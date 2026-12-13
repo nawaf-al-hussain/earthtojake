@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "cd prototype && npm ci --no-audit --no-fund",
+  "buildCommand": "cd prototype && npm run build",
+  "outputDirectory": "prototype/dist",
+  "headers": [
+    {
+      "source": "/assets/(.+)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/scene.glb",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# Only the prototype is deployed. Everything else stays out of Vercel builds —
+# smaller uploads, and the captured/extracted reference material never leaves GitHub.
+reference/
+extracted/
+tools/
+report/
+prototype/screenshots/
+prototype/node_modules/

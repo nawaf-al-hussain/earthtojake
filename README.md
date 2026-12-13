@@ -16,6 +16,38 @@
 | `extracted/` | **Decrypted** scene container: the character model `scene.glb` (Carla), the texture atlas, and the 3 world paintings |
 | `tools/` | Python scripts that reproduce the whole pipeline (handshake, decryption, extraction) |
 | `prototype/` | Original-code Three.js r180 build: procedural city + swing physics, loads the extracted character model |
+| `vercel.json` + `.vercelignore` | Deployment configuration — the only two files Vercel needs to build and serve the prototype |
+
+## Deploy (Vercel)
+
+The deploy is fully configured as code: `vercel.json` (repo root) installs and builds
+inside `prototype/`, publishes `prototype/dist`, and sets cache headers for the hashed
+bundle and the character model. `.vercelignore` keeps `reference/`, `extracted/`,
+`tools/` and `report/` out of the deployment entirely — only the playable build ships.
+
+**Option A — Git integration (recommended)**
+
+1. Make sure this repo is pushed to GitHub (it is private — keep it that way).
+2. On vercel.com → **Add New… → Project** → Import `nawaf-al-hussain/earthtojake`.
+3. Leave Framework Preset and all build settings untouched — `vercel.json` overrides
+   them; just accept the defaults and hit **Deploy**.
+4. Every push to `main` redeploys production automatically; every other branch gets a
+   preview URL. This matches the "push everything every time" workflow.
+
+**Option B — Vercel CLI**
+
+```bash
+npm i -g vercel
+vercel           # from the repo root — links the project and deploys a preview
+vercel --prod    # promote to production
+```
+
+**Keep the deployment private.** The built site serves the extracted character model
+(`prototype/public/scene.glb`), so treat the deployment URL like the repo itself:
+in Project → Settings → **Deployment Protection**, enable *Vercel Authentication*
+(scope: All deployments) so the `*.vercel.app` URL requires a login, and share it only
+with collaborators. For a genuinely public release, replace the extracted assets with
+original ones first (see the IP notice at the top).
 
 ## Prototype (playable)
 
@@ -32,6 +64,9 @@ Validation shots are generated headlessly via `tools/validate_proto.py`
 (`?freeze&shot=spawn|city|swing`).
 
 ## Headline findings
+
+> Deployment note: the production build is fully static — one HTML page, hashed JS/CSS
+> under `/assets/`, and `/scene.glb` — so it needs no server, no env vars, no functions.
 
 1. **Stack**: Three.js **r180** (WebGL 2), Vite build, no external model files — the whole
    city streams from one encrypted binary endpoint.
