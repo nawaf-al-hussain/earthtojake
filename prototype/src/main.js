@@ -1,165 +1,241 @@
-// 2.5D study replica — prototype scaffold (original code)
-// Loads the extracted character model (extracted/scene.glb) with the meshopt
-// decoder, plays the Walk clip, and drives a stub third-person controller
-// mirroring the real game's control scheme: WASD + Shift sprint + Space jump.
+// 2.5D study replica — procedural city + swing physics (original code throughout).
+// The reference look (palette, control scheme, mechanics list) comes from the RE report;
+// every line here is written from scratch for this study scaffold.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { generateCity } from "./world/city.js";
+import { makeSky, makeSunSprite } from "./systems/sky.js";
+import { Coins } from "./systems/coins.js";
+import { Player } from "./player/player.js";
 
-// Sunset palette observed on the live game
 const SKY_TOP = new THREE.Color("#18152f");
 const SKY_BOTTOM = new THREE.Color("#ff5367");
 const SUN_COLOR = new THREE.Color("#ffe998");
-const FOG_COLOR = new THREE.Color("#8a536e");
+const FOG_COLOR = new THREE.Color("#93466a");
 
 const canvas = document.getElementById("scene");
-const fill = document.getElementById("fill");
 const loaderEl = document.getElementById("loader");
+const fill = document.getElementById("fill");
 const hud = document.getElementById("hud");
+const coinHud = document.getElementById("coinhud");
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(SKY_BOTTOM);
-scene.fog = new THREE.Fog(FOG_COLOR, 60, 420);
+scene.fog = new THREE.Fog(FOG_COLOR, 70, 400);
 
-const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 1600);
 
-// Lighting: one warm sun with shadows + soft hemisphere fill
-const sun = new THREE.DirectionalLight(SUN_COLOR, 2.2);
-sun.position.set(60, 90, -40);
+scene.add(makeSky());
+
+const sun = new THREE.DirectionalLight(SUN_COLOR, 3.2);
+sun.position.set(-0.62, 0.34, 0.77).multiplyScalar(160);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -40;
-sun.shadow.camera.right = 40;
-sun.shadow.camera.top = 40;
-sun.shadow.camera.bottom = -40;
+const S = 90;
+sun.shadow.camera.left = -S;
+sun.shadow.camera.right = S;
+sun.shadow.camera.top = S;
+sun.shadow.camera.bottom = -S;
+sun.shadow.camera.far = 500;
+sun.shadow.bias = -0.0004;
 scene.add(sun);
-scene.add(new THREE.HemisphereLight(SKY_BOTTOM, SKY_TOP, 0.7));
+scene.add(sun.target);
+scene.add(new THREE.HemisphereLight(SKY_BOTTOM, SKY_TOP, 0.32));
+scene.add(new THREE.AmbientLight(new THREE.Color("#5c4f6e"), 0.42));
+scene.add(makeSunSprite());
 
-// Placeholder rooftop pad (the real city is server-streamed; rebuild it here)
-const pad = new THREE.Mesh(
-  new THREE.CylinderGeometry(6, 6.5, 2, 8),
-  new THREE.MeshStandardMaterial({ color: "#2b2440", roughness: 0.9, metalness: 0.15 })
-);
-pad.position.y = -1;
-pad.receiveShadow = true;
-scene.add(pad);
+// ---- city ----
+const city = generateCity();
+scene.add(city.group);
+scene.add(city.spawnPadLight ?? new THREE.Object3D());
+const ropeMat = new THREE.LineBasicMaterial({ color: "#ffe0b0" });
+const ropeGeo = new THREE.BufferGeometry();
+ropeGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
+const rope = new THREE.Line(ropeGeo, ropeMat);
+rope.frustumCulled = false;
+rope.visible = false;
+scene.add(rope);
 
-const grid = new THREE.GridHelper(200, 80, "#ff5367", "#3a2f4d");
-grid.position.y = -2;
-grid.visible = false;
-scene.add(grid);
+// ---- player + camera + coins ----
+const player = new Player({
+  colliders: city.colliders,
+  attachPoints: city.attachPoints,
+  spawn: city.spawn,
+  domHud: hud,
+  camera,
+  rope,
+});
+const coins = new Coins(city.coinSpots);
+scene.add(coins.group);
 
-// ---- character ----
+let coinsTaken = 0;
+coins.update(0, player.pos, () => {});
+
+// ---- Carla rig (extracted from the reference scene container) ----
 let mixer = null;
-let carla = null;
-
+let walkAction = null;
+let carlaRoot = null;
 new GLTFLoader()
   .setMeshoptDecoder(MeshoptDecoder)
   .load(
     "/scene.glb",
     (gltf) => {
-      carla = gltf.scene;
-      carla.traverse((o) => {
+      carlaRoot = gltf.scene;
+      // normalize to ~1.75 m height
+      const box = new THREE.Box3().setFromObject(carlaRoot);
+      const h = box.max.y - box.min.y;
+      const s = 1.75 / h;
+      carlaRoot.scale.setScalar(s);
+      carlaRoot.traverse((o) => {
         if (o.isMesh) {
           o.castShadow = true;
           o.frustumCulled = false;
-          const m = o.material;
-          if (m && m.map) {
-            m.map.colorSpace = THREE.SRGBColorSpace;
-            m.map.flipY = false; // glTF images are already flipped
-          }
-          if (m) {
-            m.roughness = 0.71; // matches the original material spec
-            m.metalness = 0;
+          if (o.material?.map) {
+            o.material.map.colorSpace = THREE.SRGBColorSpace;
+            o.material.map.flipY = false;
           }
         }
       });
-      scene.add(carla);
-
-      mixer = new THREE.AnimationMixer(carla);
-      const walk = gltf.animations.find((a) => /walk/i.test(a.name)) || gltf.animations[0];
-      if (walk) mixer.clipAction(walk).play();
-
+      scene.add(carlaRoot);
+      mixer = new THREE.AnimationMixer(carlaRoot);
+      const clip = gltf.animations.find((a) => /walk/i.test(a.name)) || gltf.animations[0];
+      if (clip) {
+        walkAction = mixer.clipAction(clip);
+        walkAction.play();
+        walkAction.timeScale = 1;
+      }
       loaderEl.classList.add("done");
     },
-    (ev) => {
-      if (ev.total) fill.style.width = `${(ev.loaded / ev.total) * 100}%`;
-    },
+    (ev) => ev.total && (fill.style.width = `${(ev.loaded / ev.total) * 100}%`),
     (err) => {
-      document.querySelector("#loader div").textContent = `model failed to load: ${err.message}`;
+      document.querySelector("#loader > div").textContent = `model failed: ${err.message}`;
       console.error(err);
     }
   );
 
-// ---- stub controller (full swing physics to be ported from the report) ----
-const keys = new Set();
-addEventListener("keydown", (e) => keys.add(e.code));
-addEventListener("keyup", (e) => keys.delete(e.code));
-canvas.addEventListener("click", () => canvas.focus());
-
-const player = {
-  pos: new THREE.Vector3(0, 0, 0),
-  vel: new THREE.Vector3(),
-  yaw: Math.PI,
-  onGround: true,
-};
-const WALK = 4.2; // m/s — tune against the real game
-const SPRINT = 7.5;
-const JUMP_V = 6.5;
-const GRAV = 18;
+// ---- loop (fixed-step physics for stable rope constraint) ----
 const clock = new THREE.Clock();
+let acc = 0;
+const FIXED = 1 / 120;
+let elapsed = 0;
+// ?freeze&shot=spawn|city|swing → validation mode: deterministic single render,
+// then stop the loop so headless screenshots can settle (software-GL friendly).
+const PARAMS = new URLSearchParams(location.search);
+const FREEZE = PARAMS.has("freeze");
+const SHOT = PARAMS.get("shot") || "spawn";
+
+function settle(seconds) {
+  const steps = Math.round(seconds / FIXED);
+  for (let i = 0; i < steps; i++) player.step(FIXED, player.camYaw);
+}
+
+function renderOnce() {
+  coins.update(elapsed, player.pos, () => {
+    coinsTaken++;
+    coinHud.textContent = `COINS ${coinsTaken} / ${coins.count}`;
+  });
+  if (carlaRoot) {
+    carlaRoot.position.set(player.pos.x, player.pos.y, player.pos.z);
+    carlaRoot.rotation.y = player.yaw + Math.PI;
+    if (walkAction) walkAction.timeScale = player.onGround ? 1 : 0.15;
+    mixer && mixer.update(FIXED);
+  }
+  sun.position.copy(player.pos).add(new THREE.Vector3(-98, 55, 120));
+  sun.target.position.copy(player.pos);
+  if (SHOT !== "city") followCamera();
+  renderer.render(scene, camera);
+}
+
+function followCamera() {
+  const cy = player.camYaw;
+  const cp = player.camPitch;
+  const dist = player.camDist * (1 + Math.hypot(player.vel.x, player.vel.z) * 0.02);
+  const eye = player.pos.clone().add(new THREE.Vector3(0, 1.4, 0));
+  const goal = new THREE.Vector3(
+    player.pos.x - Math.sin(cy) * Math.cos(cp) * dist,
+    player.pos.y + 1.6 + Math.sin(cp) * dist,
+    player.pos.z - Math.cos(cy) * Math.cos(cp) * dist
+  );
+  const blocked = player.camGoalBlocked(goal, eye);
+  if (blocked) goal.copy(blocked);
+  const camGround = Math.max(0, player._groundHeightAt(goal.x, goal.z, 1e9));
+  goal.y = Math.max(goal.y, camGround + 0.8);
+  camera.position.copy(goal);
+  camera.lookAt(player.pos.x, player.pos.y + 1.3, player.pos.z);
+}
 
 function tick() {
-  const dt = Math.min(clock.getDelta(), 0.05);
-
-  const fwd = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
-  const left = new THREE.Vector3(fwd.z, 0, -fwd.x);
-  const dir = new THREE.Vector3();
-  if (keys.has("KeyW")) dir.add(fwd);
-  if (keys.has("KeyS")) dir.sub(fwd);
-  if (keys.has("KeyA")) dir.add(left);
-  if (keys.has("KeyD")) dir.sub(left);
-  if (dir.lengthSq() > 0) dir.normalize();
-  const speed = keys.has("ShiftLeft") || keys.has("ShiftRight") ? SPRINT : WALK;
-  player.vel.x = dir.x * speed;
-  player.vel.z = dir.z * speed;
-
-  if (player.onGround && keys.has("Space")) {
-    player.vel.y = JUMP_V;
-    player.onGround = false;
+  const dt = Math.min(clock.getDelta(), 0.1);
+  elapsed += dt;
+  acc += dt;
+  while (acc >= FIXED) {
+    player.step(FIXED, player.camYaw);
+    acc -= FIXED;
   }
-  if (!player.onGround) player.vel.y -= GRAV * dt;
 
-  player.pos.addScaledVector(player.vel, dt);
-  if (player.pos.y <= 0) {
-    player.pos.y = 0;
-    player.vel.y = 0;
-    player.onGround = true;
-  }
-  if (dir.lengthSq() > 0) player.yaw = Math.atan2(dir.x, dir.z);
+  coins.update(elapsed, player.pos, () => {
+    coinsTaken++;
+    coinHud.textContent = `COINS ${coinsTaken} / ${coins.count}`;
+    coinHud.classList.add("pop");
+    setTimeout(() => coinHud.classList.remove("pop"), 220);
+  });
 
-  if (carla) {
-    carla.position.copy(player.pos);
-    carla.rotation.y = player.yaw + Math.PI;
+  if (carlaRoot) {
+    carlaRoot.position.set(player.pos.x, player.pos.y, player.pos.z);
+    carlaRoot.rotation.y = player.yaw + Math.PI;
+    const speed = Math.hypot(player.vel.x, player.vel.z);
+    if (walkAction) walkAction.timeScale = player.onGround ? THREE.MathUtils.clamp(speed / 3.4, 0.4, 2.2) : 0.15;
     mixer && mixer.update(dt);
   }
 
-  // chase camera
-  const camGoal = player.pos.clone().add(new THREE.Vector3(Math.sin(player.yaw) * -5, 3.2, Math.cos(player.yaw) * -5));
-  camera.position.lerp(camGoal, 1 - Math.exp(-6 * dt));
-  camera.lookAt(player.pos.x, player.pos.y + 1.4, player.pos.z);
+  sun.position.copy(player.pos).add(new THREE.Vector3(-98, 55, 120));
+  sun.target.position.copy(player.pos);
 
-  hud.textContent = `pos ${player.pos.x.toFixed(1)}, ${player.pos.y.toFixed(1)}, ${player.pos.z.toFixed(1)}  |  ${(dir.lengthSq() > 0 ? speed : 0).toFixed(1)} m/s  |  ${player.onGround ? "ground" : "air"}`;
+  followCamera();
+
   renderer.render(scene, camera);
-  requestAnimationFrame(tick);
+  if (!FREEZE) requestAnimationFrame(tick);
 }
-tick();
+
+if (FREEZE) {
+  renderer.setPixelRatio(1);
+  const waitModel = setInterval(() => {
+    // wait until Carla is loaded (or 20 s cap) before staging the shot
+    if (carlaRoot || elapsed > 20) {
+      clearInterval(waitModel);
+      if (SHOT === "city") {
+        camera.position.set(260, 300, 260);
+        camera.lookAt(0, 40, 0);
+      } else if (SHOT === "swing") {
+        // stage a mid-swing state deterministically: over the street gap east
+        // of the spawn tower, moving forward, rope to the next tower corner
+        const gapX = city.spawn.x + 22;
+        player.pos.set(gapX, city.spawn.y + 3, city.spawn.z + 6);
+        player.vel.set(7.5, -1.5, 0);
+        player.camYaw = Math.PI / 2; // look toward +x
+        player._tryAttach();
+        if (!player.swing.active) console.log("SWING-ATTACH-FAILED");
+        settle(0.55);
+      } else {
+        settle(1.0); // let spawn settle onto the pad
+      }
+      renderOnce();
+      console.log("FREEZE-DONE");
+    } else {
+      clock.getDelta(); // keep clock sane while waiting
+    }
+  }, 120);
+} else {
+  tick();
+}
 
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
