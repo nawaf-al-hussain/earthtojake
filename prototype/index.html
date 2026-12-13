@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>2.5D replica — prototype</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#18152f" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #18152f;
+        font-family: system-ui, sans-serif;
+      }
+      #scene {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      #hud {
+        position: fixed;
+        inset: auto 16px 16px auto;
+        color: #ffe998;
+        font: 12px/1.6 ui-monospace, monospace;
+        text-align: right;
+        text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+        pointer-events: none;
+        white-space: pre;
+      }
+      #loader {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        gap: 12px;
+        color: #ffcc8d;
+        background: #18152f;
+        transition: opacity 0.6s;
+      }
+      #loader.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #bar {
+        width: 240px;
+        height: 6px;
+        border-radius: 3px;
+        background: #3a2f4d;
+        overflow: hidden;
+      }
+      #fill {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, #ffe998, #ff5367);
+        transition: width 0.2s;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="scene" aria-label="2.5D replica prototype. Move with WASD, Space to jump."></canvas>
+    <div id="loader">
+      <div>loading Carla…</div>
+      <div id="bar"><div id="fill"></div></div>
+      <small style="color: #8a536e">study prototype — see ../report</small>
+    </div>
+    <div id="hud"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
