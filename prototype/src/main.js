@@ -1,6 +1,6 @@
 // 2.5D study replica — procedural city + swing physics (original code throughout).
-// The reference look (palette, control scheme, mechanics list) comes from the RE report;
-// every line here is written from scratch for this study scaffold.
+// Rendering ports the original's techniques: painted-sky dome, analytical
+// aerial perspective in the city shader, filmic post. Gameplay is our own.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -9,17 +9,14 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { generateCity } from "./world/city.js";
-import { makeSky, makeSunSprite, SUN_DIR } from "./systems/sky.js";
+import { makeSky, loadSkyTextures, SUN_DIR } from "./systems/sky.js";
+import { makeFilmPass } from "./systems/film.js";
 import { Coins } from "./systems/coins.js";
 import { Player } from "./player/player.js";
 
-const SUN_COLOR = new THREE.Color("#ffc27d");
-const FOG_COLOR = new THREE.Color("#c4877e");
-const HEMI_SKY = new THREE.Color("#ff8a6a");
-const HEMI_GROUND = new THREE.Color("#46356e");
-const AMBIENT_COLOR = new THREE.Color("#8a6f9e");
-const RIM_COLOR = new THREE.Color("#5f7cff");
-const RIM_DIR = new THREE.Vector3(0.62, 0.38, -0.77).normalize(); // cool dusk from the anti-sun side
+const SUN_COLOR = new THREE.Color("#ffb877");
+const HEMI_SKY = new THREE.Color("#8a7aa8");
+const HEMI_GROUND = new THREE.Color("#3a2e50");
 
 const canvas = document.getElementById("scene");
 const loaderEl = document.getElementById("loader");
@@ -32,47 +29,55 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.3;
+// the film pass carries the tone curve; keep the chain linear until OutputPass
+renderer.toneMapping = THREE.NoToneMapping;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(FOG_COLOR, 0.0013);
+// light haze for the few standard-material props (Carla, coins, roof props);
+// the city/sky carry the original analytical air model themselves
+scene.fog = new THREE.FogExp2(0x352d4e, 0.00045);
 
-const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 1600);
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.3, 4200);
 
-scene.add(makeSky());
-
-const sun = new THREE.DirectionalLight(SUN_COLOR, 3.4);
-sun.position.copy(SUN_DIR).multiplyScalar(170);
+const sun = new THREE.DirectionalLight(SUN_COLOR, 3.0);
+sun.position.copy(SUN_DIR).multiplyScalar(220);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-const S = 110;
+const S = 120;
 sun.shadow.camera.left = -S;
 sun.shadow.camera.right = S;
 sun.shadow.camera.top = S;
 sun.shadow.camera.bottom = -S;
-sun.shadow.camera.far = 500;
+sun.shadow.camera.far = 900;
 sun.shadow.bias = -0.0004;
 scene.add(sun);
 scene.add(sun.target);
-scene.add(new THREE.HemisphereLight(HEMI_SKY, HEMI_GROUND, 0.55));
-scene.add(new THREE.AmbientLight(AMBIENT_COLOR, 0.5));
-const rim = new THREE.DirectionalLight(RIM_COLOR, 0.9);
-rim.position.copy(RIM_DIR).multiplyScalar(150);
-scene.add(rim);
-scene.add(rim.target);
-scene.add(makeSunSprite());
+scene.add(new THREE.HemisphereLight(HEMI_SKY, HEMI_GROUND, 0.95));
+// soft fill that keeps the runner readable inside dark canyons (no shadows)
+const actorFill = new THREE.DirectionalLight(0xffd9b8, 0.85);
+actorFill.position.set(30, 42, 38);
+scene.add(actorFill);
+scene.add(actorFill.target);
 
-// ---- post: gentle bloom so windows/coins/sun glow like the reference ----
+// ---- post: bloom for the lit windows, then the film pass, then sRGB ----
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.65, 0.82));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.22, 0.55, 0.85));
+const filmPass = makeFilmPass();
+composer.addPass(filmPass);
 composer.addPass(new OutputPass());
 
-// ---- city ----
+// ---- city (built immediately; the painted sky joins when its art lands) ----
 const city = generateCity();
 scene.add(city.group);
 scene.add(city.spawnPadLight ?? new THREE.Object3D());
+let skyMesh = null;
+loadSkyTextures()
+  .then((tex) => {
+    skyMesh = makeSky(tex);
+    scene.add(skyMesh);
+  })
+  .catch((err) => console.warn("sky paintings failed to load", err));
 const ropeMat = new THREE.LineBasicMaterial({ color: "#ffe0b0" });
 const ropeGeo = new THREE.BufferGeometry();
 ropeGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
@@ -190,10 +195,12 @@ function renderOnce() {
     if (walkAction) walkAction.timeScale = player.onGround ? 1 : 0.15;
     mixer && mixer.update(FIXED);
   }
-  sun.position.copy(player.pos).addScaledVector(SUN_DIR, 170);
+  sun.position.copy(player.pos).addScaledVector(SUN_DIR, 220);
   sun.target.position.copy(player.pos);
-  rim.position.copy(player.pos).addScaledVector(RIM_DIR, 150);
-  rim.target.position.copy(player.pos);
+  actorFill.position.set(player.pos.x + 26, player.pos.y + 38, player.pos.z + 34);
+  actorFill.target.position.copy(player.pos);
+  if (skyMesh) skyMesh.material.uniforms.time.value = elapsed;
+  filmPass.uniforms.time.value = elapsed;
   if (SHOT !== "city") followCamera();
   composer.render();
 }
@@ -241,10 +248,12 @@ function tick() {
     mixer && mixer.update(dt);
   }
 
-  sun.position.copy(player.pos).addScaledVector(SUN_DIR, 170);
+  sun.position.copy(player.pos).addScaledVector(SUN_DIR, 220);
   sun.target.position.copy(player.pos);
-  rim.position.copy(player.pos).addScaledVector(RIM_DIR, 150);
-  rim.target.position.copy(player.pos);
+  actorFill.position.set(player.pos.x + 26, player.pos.y + 38, player.pos.z + 34);
+  actorFill.target.position.copy(player.pos);
+  if (skyMesh) skyMesh.material.uniforms.time.value = elapsed;
+  filmPass.uniforms.time.value = elapsed;
 
   followCamera();
 
@@ -261,8 +270,9 @@ if (FREEZE) {
     if (carlaRoot || elapsed > 20) {
       clearInterval(waitModel);
       if (SHOT === "city") {
-        camera.position.set(200, 235, 200);
-        camera.lookAt(0, 30, 0);
+        // framed like the reference vista: over the compass deck, into the sun haze
+        camera.position.set(0, 76, 30);
+        camera.lookAt(0, 34, -900);
       } else if (SHOT === "swing") {
         // stage a mid-swing state deterministically: pick a real attach point
         // near the spawn deck, hang below it with forward velocity, attach

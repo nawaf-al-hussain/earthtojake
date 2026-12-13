@@ -18,6 +18,25 @@
 | `prototype/` | Original-code Three.js r180 build: procedural city + swing physics, loads the extracted character model |
 | `prototype/vercel.json` + `.vercelignore` | Deployment configuration — the only two files Vercel needs to build and serve the prototype |
 
+## Rendering (original techniques, ported)
+
+The prototype's look is rebuilt from techniques extracted out of the shipped
+game bundle (`reference/bundle-prettified.js`), not hand-tuned guesswork:
+
+- **Painted sky** — the original "Hour of the swifts" dome shader, verbatim,
+  blending the two extracted backdrop paintings (`sundown` / `east`) along a
+  sun-following crescent, plus the sun disc + horizon blush terms.
+- **Aerial perspective** — the original analytical `air()` fog shader, verbatim,
+  applied to every city surface (facades, roofs, streets) in `world/city.js`.
+- **Facades** — procedural bay/window grid driven by the original building
+  family table (`palette.js`), district wash palettes, amber/cold lit rooms,
+  glass-tower ribbon glazing, masonry banding, setback tiers.
+- **Post** — the original's `filmic()` shoulder, contrast pivot
+  `(c-.42)*1.047+.429`, shadow press, grain and vignette (`systems/film.js`).
+
+Headless screenshots: `?freeze&shot=city|spawn|swing` renders one deterministic
+frame for `tools/validate_proto.py`.
+
 ## Deploy (Vercel)
 
 The deploy is configured as code: **`prototype/vercel.json`** (inside the Vercel project's
