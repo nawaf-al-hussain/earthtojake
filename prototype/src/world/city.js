@@ -116,7 +116,7 @@ export function generateCity({ seed = CITY.seed } = {}) {
       addParapet(b.cx, b.cz, w * 0.7, h + 1.2, parapetGeos);
       attachPoints.push(new THREE.Vector3(b.cx + w * 0.5, h, b.cz), new THREE.Vector3(b.cx - w * 0.5, h, b.cz));
       spawn.set(b.cx, h + 1.2, b.cz);
-      addCoinsAround(b.cx, b.cz, h + 3.4, coinSpots, rand);
+      addCoinsAround(b.cx, b.cz, h + 1.6, coinSpots, rand); // final y ≈ deck +1.2–1.8 → pickupable while running
       return;
     }
 

@@ -15,7 +15,21 @@
 | `reference/` | Ground truth captured from the live site: `index.html`, the Vite bundle (+ prettified copy), CSS, fonts, music, and the raw network captures of the scene handshake |
 | `extracted/` | **Decrypted** scene container: the character model `scene.glb` (Carla), the texture atlas, and the 3 world paintings |
 | `tools/` | Python scripts that reproduce the whole pipeline (handshake, decryption, extraction) |
-| `prototype/` | Original-code Three.js r180 scaffold that loads the extracted model — the starting point for the rebuild |
+| `prototype/` | Original-code Three.js r180 build: procedural city + swing physics, loads the extracted character model |
+
+## Prototype (playable)
+
+`cd prototype && npm install && npm run dev` — a seeded procedural city
+(13×13 blocks, district height falloff, lit-window facades, water towers,
+antennas, billboards, streets + river), a character controller
+(WASD / Shift sprint / Space jump-dive / hold E to swing, drag to aim,
+wheel zoom), rooftop collision, coins, HUD (`swing` timer metric included),
+and Carla (extracted rig) playing her walk clip.
+
+All prototype code is **original** — nothing was decompiled from the bundle;
+the reference look and mechanics list come from `report/REVERSE-ENGINEERING.md`.
+Validation shots are generated headlessly via `tools/validate_proto.py`
+(`?freeze&shot=spawn|city|swing`).
 
 ## Headline findings
 
