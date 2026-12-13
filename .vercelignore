@@ -1,8 +1,8 @@
-# Only the prototype is deployed. Everything else stays out of Vercel builds —
-# smaller uploads, and the captured/extracted reference material never leaves GitHub.
-reference/
-extracted/
-tools/
-report/
-prototype/screenshots/
-prototype/node_modules/
+# Keep captured/extracted reference material out of Vercel build containers.
+# Top-level directory patterns only (canonical .vercelignore format) — nested
+# patterns under prototype/ caused the build container to drop the whole
+# prototype/ tree, breaking `cd prototype` in the install command.
+reference
+extracted
+tools
+report
