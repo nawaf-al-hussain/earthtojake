@@ -4,15 +4,22 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { generateCity } from "./world/city.js";
-import { makeSky, makeSunSprite } from "./systems/sky.js";
+import { makeSky, makeSunSprite, SUN_DIR } from "./systems/sky.js";
 import { Coins } from "./systems/coins.js";
 import { Player } from "./player/player.js";
 
-const SKY_TOP = new THREE.Color("#18152f");
-const SKY_BOTTOM = new THREE.Color("#ff5367");
-const SUN_COLOR = new THREE.Color("#ffe998");
-const FOG_COLOR = new THREE.Color("#93466a");
+const SUN_COLOR = new THREE.Color("#ffc27d");
+const FOG_COLOR = new THREE.Color("#c4877e");
+const HEMI_SKY = new THREE.Color("#ff8a6a");
+const HEMI_GROUND = new THREE.Color("#46356e");
+const AMBIENT_COLOR = new THREE.Color("#8a6f9e");
+const RIM_COLOR = new THREE.Color("#5f7cff");
+const RIM_DIR = new THREE.Vector3(0.62, 0.38, -0.77).normalize(); // cool dusk from the anti-sun side
 
 const canvas = document.getElementById("scene");
 const loaderEl = document.getElementById("loader");
@@ -26,20 +33,20 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.3;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(FOG_COLOR, 70, 400);
+scene.fog = new THREE.FogExp2(FOG_COLOR, 0.0013);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 1600);
 
 scene.add(makeSky());
 
-const sun = new THREE.DirectionalLight(SUN_COLOR, 3.2);
-sun.position.set(-0.62, 0.34, 0.77).multiplyScalar(160);
+const sun = new THREE.DirectionalLight(SUN_COLOR, 3.4);
+sun.position.copy(SUN_DIR).multiplyScalar(170);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-const S = 90;
+const S = 110;
 sun.shadow.camera.left = -S;
 sun.shadow.camera.right = S;
 sun.shadow.camera.top = S;
@@ -48,9 +55,19 @@ sun.shadow.camera.far = 500;
 sun.shadow.bias = -0.0004;
 scene.add(sun);
 scene.add(sun.target);
-scene.add(new THREE.HemisphereLight(SKY_BOTTOM, SKY_TOP, 0.32));
-scene.add(new THREE.AmbientLight(new THREE.Color("#5c4f6e"), 0.42));
+scene.add(new THREE.HemisphereLight(HEMI_SKY, HEMI_GROUND, 0.55));
+scene.add(new THREE.AmbientLight(AMBIENT_COLOR, 0.5));
+const rim = new THREE.DirectionalLight(RIM_COLOR, 0.9);
+rim.position.copy(RIM_DIR).multiplyScalar(150);
+scene.add(rim);
+scene.add(rim.target);
 scene.add(makeSunSprite());
+
+// ---- post: gentle bloom so windows/coins/sun glow like the reference ----
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.65, 0.82));
+composer.addPass(new OutputPass());
 
 // ---- city ----
 const city = generateCity();
@@ -79,15 +96,37 @@ scene.add(coins.group);
 let coinsTaken = 0;
 coins.update(0, player.pos, () => {});
 
-// ---- Carla rig (extracted from the reference scene container) ----
+// ---- Carla rig (extracted scene container, loaded with the container's own
+//      technique: descriptor JSON + buffer 0 injected via a loader plugin) ----
 let mixer = null;
 let walkAction = null;
 let carlaRoot = null;
-new GLTFLoader()
-  .setMeshoptDecoder(MeshoptDecoder)
-  .load(
-    "/scene.glb",
-    (gltf) => {
+
+async function loadCarla() {
+  const res = await fetch("/scene-container.bin");
+  const n = await res.arrayBuffer();
+  fill.style.width = "40%";
+  const dv = new DataView(n);
+  const jsonLen = dv.getUint32(0, true);
+  const { paintings, descriptor } = JSON.parse(
+    new TextDecoder().decode(new Uint8Array(n, 4, jsonLen))
+  );
+  let r = 4 + jsonLen;
+  for (const [, size] of paintings) r += size; // skip the three WebP paintings
+  const buffer0 = n.slice(r); // JPEG atlas + meshopt-compressed streams
+
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  loader.register((parser) => ({
+    name: "scene-buffer",
+    beforeRoot() {
+      parser.cache.add("buffer:0", Promise.resolve(buffer0));
+    },
+  }));
+  return loader.parseAsync(descriptor, "");
+}
+
+loadCarla()
+  .then((gltf) => {
       carlaRoot = gltf.scene;
       // normalize to ~1.75 m height
       const box = new THREE.Box3().setFromObject(carlaRoot);
@@ -112,14 +151,17 @@ new GLTFLoader()
         walkAction.play();
         walkAction.timeScale = 1;
       }
+      // dev/debug hook (harmless in production)
+      Object.assign(globalThis, {
+        __carla: () => ({ carlaRoot, mixer, walkAction, clip, gltf, composer, camera, player, scene }),
+        __THREE: THREE,
+      });
       loaderEl.classList.add("done");
-    },
-    (ev) => ev.total && (fill.style.width = `${(ev.loaded / ev.total) * 100}%`),
-    (err) => {
+    })
+  .catch((err) => {
       document.querySelector("#loader > div").textContent = `model failed: ${err.message}`;
       console.error(err);
-    }
-  );
+  });
 
 // ---- loop (fixed-step physics for stable rope constraint) ----
 const clock = new THREE.Clock();
@@ -148,10 +190,12 @@ function renderOnce() {
     if (walkAction) walkAction.timeScale = player.onGround ? 1 : 0.15;
     mixer && mixer.update(FIXED);
   }
-  sun.position.copy(player.pos).add(new THREE.Vector3(-98, 55, 120));
+  sun.position.copy(player.pos).addScaledVector(SUN_DIR, 170);
   sun.target.position.copy(player.pos);
+  rim.position.copy(player.pos).addScaledVector(RIM_DIR, 150);
+  rim.target.position.copy(player.pos);
   if (SHOT !== "city") followCamera();
-  renderer.render(scene, camera);
+  composer.render();
 }
 
 function followCamera() {
@@ -164,10 +208,11 @@ function followCamera() {
     player.pos.y + 1.6 + Math.sin(cp) * dist,
     player.pos.z - Math.cos(cy) * Math.cos(cp) * dist
   );
+  const FREE_CAM = SHOT === "swing"; // staged swing shot: keep her framed
   const blocked = player.camGoalBlocked(goal, eye);
-  if (blocked) goal.copy(blocked);
+  if (blocked && !FREE_CAM) goal.copy(blocked);
   const camGround = Math.max(0, player._groundHeightAt(goal.x, goal.z, 1e9));
-  goal.y = Math.max(goal.y, camGround + 0.8);
+  if (!FREE_CAM) goal.y = Math.max(goal.y, camGround + 0.8);
   camera.position.copy(goal);
   camera.lookAt(player.pos.x, player.pos.y + 1.3, player.pos.z);
 }
@@ -196,36 +241,55 @@ function tick() {
     mixer && mixer.update(dt);
   }
 
-  sun.position.copy(player.pos).add(new THREE.Vector3(-98, 55, 120));
+  sun.position.copy(player.pos).addScaledVector(SUN_DIR, 170);
   sun.target.position.copy(player.pos);
+  rim.position.copy(player.pos).addScaledVector(RIM_DIR, 150);
+  rim.target.position.copy(player.pos);
 
   followCamera();
 
-  renderer.render(scene, camera);
+  composer.render();
   if (!FREEZE) requestAnimationFrame(tick);
 }
 
 if (FREEZE) {
   renderer.setPixelRatio(1);
+  composer.setPixelRatio(1);
+  composer.setSize(innerWidth, innerHeight);
   const waitModel = setInterval(() => {
     // wait until Carla is loaded (or 20 s cap) before staging the shot
     if (carlaRoot || elapsed > 20) {
       clearInterval(waitModel);
       if (SHOT === "city") {
-        camera.position.set(260, 300, 260);
-        camera.lookAt(0, 40, 0);
+        camera.position.set(200, 235, 200);
+        camera.lookAt(0, 30, 0);
       } else if (SHOT === "swing") {
-        // stage a mid-swing state deterministically: over the street gap east
-        // of the spawn tower, moving forward, rope to the next tower corner
-        const gapX = city.spawn.x + 22;
-        player.pos.set(gapX, city.spawn.y + 3, city.spawn.z + 6);
-        player.vel.set(7.5, -1.5, 0);
-        player.camYaw = Math.PI / 2; // look toward +x
-        player._tryAttach();
+        // stage a mid-swing state deterministically: pick a real attach point
+        // near the spawn deck, hang below it with forward velocity, attach
+        const cands = city.attachPoints
+          .filter((p) => p.y > city.spawn.y + 6)
+          .sort((a, b) => a.distanceTo(city.spawn) - b.distanceTo(city.spawn));
+        for (const pivot of cands.slice(0, 6)) {
+          // hang east of the corner over the street, swinging along -Z
+          player.pos.set(pivot.x + 7, pivot.y - 8, pivot.z);
+          player.vel.set(0, -1.2, -7.5);
+          player.camYaw = Math.PI; // look along -Z, chase-cam behind her
+          player._tryAttach();
+          if (player.swing.active) {
+            player.camPitch = 0.26; // keep the arc in frame while she swings up
+            player.camDist = 9;
+            settle(0.4); // let the pendulum establish an arc + rope visual
+            break;
+          }
+        }
         if (!player.swing.active) console.log("SWING-ATTACH-FAILED");
-        settle(0.55);
       } else {
         settle(1.0); // let spawn settle onto the pad
+      }
+      if (mixer && walkAction) {
+        // pose mid-stride so single-frame validation shots show the walk cycle
+        mixer.setTime(0.8);
+        carlaRoot.updateMatrixWorld(true);
       }
       renderOnce();
       console.log("FREEZE-DONE");
@@ -241,4 +305,5 @@ addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
 });

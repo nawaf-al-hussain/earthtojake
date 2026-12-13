@@ -66,6 +66,10 @@ and Carla (extracted rig) playing her walk clip.
 
 All prototype code is **original** — nothing was decompiled from the bundle;
 the reference look and mechanics list come from `report/REVERSE-ENGINEERING.md`.
+Carla is loaded **straight from the decrypted scene container** (`public/scene-container.bin`)
+using the container's own loading technique (descriptor JSON + buffer-0 injection via a
+loader plugin + meshopt decode) — the earlier re-exported GLBs broke the animation skin
+data, which made the character render as a collapsed heap.
 Validation shots are generated headlessly via `tools/validate_proto.py`
 (`?freeze&shot=spawn|city|swing`).
 

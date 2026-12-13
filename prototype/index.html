@@ -4,15 +4,29 @@
     <meta charset="utf-8" />
     <title>2.5D replica — prototype</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#18152f" />
+    <meta name="theme-color" content="#221a4e" />
     <style>
+      @font-face {
+        font-family: "Barlow Condensed";
+        font-style: italic;
+        font-weight: 800;
+        font-display: swap;
+        src: url("/fonts/barlow-condensed-800-italic.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Barlow";
+        font-style: normal;
+        font-weight: 500;
+        font-display: swap;
+        src: url("/fonts/barlow-500-normal.woff2") format("woff2");
+      }
       html,
       body {
         margin: 0;
         height: 100%;
         overflow: hidden;
-        background: #18152f;
-        font-family: system-ui, sans-serif;
+        background: #221a4e;
+        font-family: "Barlow", system-ui, sans-serif;
       }
       #scene {
         display: block;
@@ -21,22 +35,31 @@
         touch-action: none;
         outline: none;
       }
+      #vignette {
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(ellipse at 50% 42%, transparent 52%, rgb(26 12 38 / 0.42) 100%);
+        pointer-events: none;
+        z-index: 4;
+      }
       #hud {
         position: fixed;
-        inset: auto 16px 16px auto;
-        color: #ffe998;
-        font: 12px/1.6 ui-monospace, monospace;
+        inset: auto 18px 18px auto;
+        color: #ffe9c8;
+        font: 500 17px/1.5 "Barlow Condensed", "Barlow", system-ui, sans-serif;
+        letter-spacing: 0.06em;
         text-align: right;
-        text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+        text-shadow: 0 1px 0 rgb(40 16 30 / 0.85), 0 2px 8px rgb(40 16 30 / 0.5);
         pointer-events: none;
         white-space: pre;
       }
       #coinhud {
         position: fixed;
-        inset: 16px 16px auto auto;
-        color: #ffcc5e;
-        font: 600 16px ui-monospace, monospace;
-        text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
+        inset: 16px 18px auto auto;
+        color: #ffd76e;
+        font: italic 800 24px "Barlow Condensed", system-ui, sans-serif;
+        letter-spacing: 0.05em;
+        text-shadow: 0 1px 0 rgb(40 16 30 / 0.85), 0 0 14px rgb(255 157 60 / 0.35);
         pointer-events: none;
         transition: transform 0.15s;
       }
@@ -45,10 +68,11 @@
       }
       #hint {
         position: fixed;
-        inset: auto auto 16px 16px;
-        color: #d9a8c4;
-        font: 12px/1.7 ui-monospace, monospace;
-        text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+        inset: auto auto 18px 18px;
+        color: #f0c4d6;
+        font: 500 14px/1.7 "Barlow Condensed", "Barlow", system-ui, sans-serif;
+        letter-spacing: 0.08em;
+        text-shadow: 0 1px 0 rgb(40 16 30 / 0.85);
         pointer-events: none;
       }
       #loader {
@@ -57,8 +81,10 @@
         display: grid;
         place-content: center;
         gap: 12px;
-        color: #ffcc8d;
-        background: #18152f;
+        color: #ffd9a0;
+        background: radial-gradient(ellipse at 50% 60%, #3a2450 0%, #221a4e 70%);
+        font: italic 800 26px "Barlow Condensed", system-ui, sans-serif;
+        letter-spacing: 0.06em;
         transition: opacity 0.6s;
         z-index: 10;
       }
@@ -67,7 +93,7 @@
         pointer-events: none;
       }
       #bar {
-        width: 240px;
+        width: 260px;
         height: 6px;
         border-radius: 3px;
         background: #3a2f4d;
@@ -83,6 +109,7 @@
   </head>
   <body>
     <canvas id="scene" aria-label="2.5D replica prototype. Move with WASD, hold Shift to sprint, press Space to jump, hold E to swing, drag to aim, press Escape for all controls."></canvas>
+    <div id="vignette"></div>
     <div id="loader">
       <div>building the city…</div>
       <div id="bar"><div id="fill"></div></div>

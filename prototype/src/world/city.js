@@ -62,26 +62,20 @@ export function generateCity({ seed = CITY.seed } = {}) {
   const spawn = new THREE.Vector3(0, 0, 0);
 
   const facades = makeFacadeTextures(seed);
-  const materials = [];
-  for (let v = 0; v < FACADE_VARIANTS; v++) {
-    const m = new THREE.MeshStandardMaterial({
-      map: facades.map,
-      emissiveMap: facades.emissiveMap,
-      emissive: new THREE.Color("#ffb36b"),
-      emissiveIntensity: v === 0 ? 1.35 : v === 1 ? 0.9 : 0.55,
-      roughness: 0.9 - v * 0.08,
-      metalness: 0.08,
-      color: new THREE.Color().setHSL(0.7, 0.12, 0.62 + v * 0.1),
+  const materials = facades.map((f, v) => {
+    return new THREE.MeshStandardMaterial({
+      map: f.map,
+      emissiveMap: f.emissiveMap,
+      emissive: new THREE.Color("#ffc27d"),
+      emissiveIntensity: 1.55 - v * 0.25,
+      roughness: 0.88 - v * 0.04,
+      metalness: 0.05,
+      color: new THREE.Color("#ffffff"),
     });
-    m.map = facades.map.clone();
-    m.map.needsUpdate = true;
-    m.emissiveMap = facades.emissiveMap.clone();
-    m.emissiveMap.needsUpdate = true;
-    materials.push(m);
-  }
+  });
 
-  const roofMat = new THREE.MeshStandardMaterial({ color: "#241f2c", roughness: 0.97, metalness: 0.03 });
-  const parapetMat = new THREE.MeshStandardMaterial({ color: "#3d3547", roughness: 0.92 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: "#6e5a64", roughness: 0.95, metalness: 0.04 });
+  const parapetMat = new THREE.MeshStandardMaterial({ color: "#c9a189", roughness: 0.85 });
 
   const bGeos = [[], [], []]; // per facade variant
   const roofGeos = [];
@@ -230,10 +224,16 @@ export function generateCity({ seed = CITY.seed } = {}) {
   ground.receiveShadow = true;
   group.add(ground);
 
-  // water: river strip along -Z edge
+  // water: river strip along -Z edge — catches the sunset as a warm sheen
   const water = new THREE.Mesh(
     new THREE.PlaneGeometry(groundExtent * 1.2, groundExtent * 0.3),
-    new THREE.MeshStandardMaterial({ color: "#131a2e", roughness: 0.25, metalness: 0.6 })
+    new THREE.MeshStandardMaterial({
+      color: "#3d4a78",
+      roughness: 0.3,
+      metalness: 0.65,
+      emissive: new THREE.Color("#ff7a50"),
+      emissiveIntensity: 0.12,
+    })
   );
   water.rotation.x = -Math.PI / 2;
   water.position.set(0, 0.05, -groundExtent / 2 - groundExtent * 0.16);
@@ -249,13 +249,13 @@ function groundTex(groundExtent, blockSize, streetW, grid) {
   cv.width = cv.height = S;
   const ctx = cv.getContext("2d");
 
-  // asphalt
-  ctx.fillStyle = "#1d1b23";
+  // asphalt — violet-grey so street canyons read as cool shadow, not void
+  ctx.fillStyle = "#343042";
   ctx.fillRect(0, 0, S, S);
   for (let i = 0; i < 5000; i++) {
-    ctx.fillStyle = `rgba(255,255,255,${rand() * 0.02})`;
+    ctx.fillStyle = `rgba(255,255,255,${rand() * 0.035})`;
     ctx.fillRect(rand() * S, rand() * S, 2, 2);
-    ctx.fillStyle = `rgba(0,0,0,${rand() * 0.07})`;
+    ctx.fillStyle = `rgba(10,5,20,${rand() * 0.07})`;
     ctx.fillRect(rand() * S, rand() * S, 2, 2);
   }
 
@@ -269,7 +269,7 @@ function groundTex(groundExtent, blockSize, streetW, grid) {
     for (let gz = -Math.floor(half / pitch); gz * pitch < half; gz++) {
       const x0 = gx * pitch - blockSize / 2;
       const z0 = gz * pitch - blockSize / 2;
-      ctx.fillStyle = "#2c2933";
+      ctx.fillStyle = "#4c4258";
       ctx.fillRect(
         worldToPx(x0 - sidewalk),
         worldToPx(z0 - sidewalk),
@@ -280,7 +280,7 @@ function groundTex(groundExtent, blockSize, streetW, grid) {
   }
 
   // lane dashes along street centers
-  ctx.strokeStyle = "rgba(255,214,140,0.35)";
+  ctx.strokeStyle = "rgba(255,214,150,0.55)";
   ctx.lineWidth = Math.max(2, (0.25 / groundExtent) * S);
   ctx.setLineDash([(2.2 / groundExtent) * S, (2.8 / groundExtent) * S]);
   for (let g = -Math.floor(half / pitch); g * pitch <= half; g++) {
@@ -343,7 +343,7 @@ function buildProps(rand, colliders, attachPoints) {
         geos.push(leg);
       }
     }
-    const tankMat = new THREE.MeshStandardMaterial({ color: "#5c4a52", roughness: 0.9 });
+    const tankMat = new THREE.MeshStandardMaterial({ color: "#9a7260", roughness: 0.88 });
     const m = new THREE.Mesh(mergeGeometries(geos, false), tankMat);
     m.castShadow = true;
     group.add(m);
@@ -351,7 +351,7 @@ function buildProps(rand, colliders, attachPoints) {
 
   // AC units + antennas: instanced
   const acGeo = new THREE.BoxGeometry(1.4, 1.0, 1.1);
-  const acMat = new THREE.MeshStandardMaterial({ color: "#565a66", roughness: 0.7, metalness: 0.4 });
+  const acMat = new THREE.MeshStandardMaterial({ color: "#a09aa8", roughness: 0.65, metalness: 0.35 });
   if (acs.length) {
     const inst = new THREE.InstancedMesh(acGeo, acMat, acs.length);
     acs.forEach((t, i) => {
@@ -362,7 +362,7 @@ function buildProps(rand, colliders, attachPoints) {
     group.add(inst);
   }
 
-  const antMat = new THREE.MeshStandardMaterial({ color: "#8b8fa0", roughness: 0.6, metalness: 0.7 });
+  const antMat = new THREE.MeshStandardMaterial({ color: "#c0c4d0", roughness: 0.55, metalness: 0.6 });
   if (antennas.length) {
     const inst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.12, 6, 5), antMat, antennas.length);
     antennas.forEach((t, i) => {
@@ -383,9 +383,10 @@ function buildProps(rand, colliders, attachPoints) {
     group.add(beacons);
   }
 
-  // billboards: emissive panels on rooftops (original mock-art: color bars)
+  // billboards: emissive neon panels on rooftops (original mock-art), two color families
   if (billboards.length) {
-    const geos = [];
+    const orange = [];
+    const cyan = [];
     const legGeos = [];
     for (const b of billboards) {
       const w = 5 + b.r * 3;
@@ -393,7 +394,7 @@ function buildProps(rand, colliders, attachPoints) {
       const g = new THREE.BoxGeometry(w, h, 0.25);
       g.translate(b.x, b.y + 3.4, b.z);
       g.rotateY(b.ry);
-      geos.push(g);
+      (b.r < 0.5 ? orange : cyan).push(g);
       for (const s of [-1, 1]) {
         const leg = new THREE.BoxGeometry(0.22, 2.2, 0.22);
         leg.translate(
@@ -404,16 +405,27 @@ function buildProps(rand, colliders, attachPoints) {
         legGeos.push(leg);
       }
     }
-    const bbMat = new THREE.MeshStandardMaterial({
-      color: "#20242e",
-      emissive: new THREE.Color("#ff8a5c"),
-      emissiveIntensity: 0.9,
-      roughness: 0.6,
+    const bbMats = [
+      new THREE.MeshStandardMaterial({
+        color: "#2a2026",
+        emissive: new THREE.Color("#ff8a5c"),
+        emissiveIntensity: 1.4,
+        roughness: 0.6,
+      }),
+      new THREE.MeshStandardMaterial({
+        color: "#20242c",
+        emissive: new THREE.Color("#5cd6ff"),
+        emissiveIntensity: 1.4,
+        roughness: 0.6,
+      }),
+    ];
+    [orange, cyan].forEach((geos, i) => {
+      if (!geos.length) return;
+      const bm = new THREE.Mesh(mergeGeometries(geos, false), bbMats[i]);
+      bm.castShadow = true;
+      group.add(bm);
     });
-    const bm = new THREE.Mesh(mergeGeometries(geos, false), bbMat);
-    bm.castShadow = true;
-    group.add(bm);
-    const lm = new THREE.Mesh(mergeGeometries(legGeos, false), new THREE.MeshStandardMaterial({ color: "#4d5160", metalness: 0.5, roughness: 0.6 }));
+    const lm = new THREE.Mesh(mergeGeometries(legGeos, false), new THREE.MeshStandardMaterial({ color: "#6e7280", metalness: 0.45, roughness: 0.6 }));
     group.add(lm);
   }
 

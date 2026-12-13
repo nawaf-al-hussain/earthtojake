@@ -5,12 +5,12 @@ export class Coins {
   constructor(spots) {
     this.group = new THREE.Group();
     this.items = [];
-    const geo = new THREE.TorusGeometry(0.42, 0.14, 8, 20);
+    const geo = new THREE.TorusGeometry(0.36, 0.12, 8, 20);
     const mat = new THREE.MeshStandardMaterial({
-      color: "#ffcc5e",
-      emissive: new THREE.Color("#ff9538"),
-      emissiveIntensity: 1.4,
-      metalness: 0.9,
+      color: "#ffd76e",
+      emissive: new THREE.Color("#ff9d3c"),
+      emissiveIntensity: 2.2,
+      metalness: 0.85,
       roughness: 0.3,
     });
     this.mat = mat;
