@@ -16,21 +16,27 @@
 | `extracted/` | **Decrypted** scene container: the character model `scene.glb` (Carla), the texture atlas, and the 3 world paintings |
 | `tools/` | Python scripts that reproduce the whole pipeline (handshake, decryption, extraction) |
 | `prototype/` | Original-code Three.js r180 build: procedural city + swing physics, loads the extracted character model |
-| `vercel.json` + `.vercelignore` | Deployment configuration — the only two files Vercel needs to build and serve the prototype |
+| `prototype/vercel.json` + `.vercelignore` | Deployment configuration — the only two files Vercel needs to build and serve the prototype |
 
 ## Deploy (Vercel)
 
-The deploy is fully configured as code: `vercel.json` (repo root) installs and builds
-inside `prototype/`, publishes `prototype/dist`, and sets cache headers for the hashed
-bundle and the character model. `.vercelignore` keeps `reference/`, `extracted/`,
-`tools/` and `report/` out of the deployment entirely — only the playable build ships.
+The deploy is configured as code: **`prototype/vercel.json`** (inside the Vercel project's
+Root Directory) installs and builds with `npm ci` / `vite build`, publishes `dist`, and
+sets cache headers for the hashed bundle and the character model. `.vercelignore` (repo
+root) keeps `reference/`, `extracted/`, `tools/` and `report/` out of the deployment
+entirely — only the playable build ships.
+
+> Note: the Vercel project uses **Root Directory = `prototype`** (that's why the project
+> is named "prototype"), so deploy config must live in `prototype/vercel.json`. A
+> repo-root `vercel.json` with `cd prototype …` commands will NOT work here — the build
+> already runs with its working directory inside `prototype/`.
 
 **Option A — Git integration (recommended)**
 
 1. Make sure this repo is pushed to GitHub (it is private — keep it that way).
 2. On vercel.com → **Add New… → Project** → Import `nawaf-al-hussain/earthtojake`.
-3. Leave Framework Preset and all build settings untouched — `vercel.json` overrides
-   them; just accept the defaults and hit **Deploy**.
+3. Leave Framework Preset and all build settings untouched — `prototype/vercel.json`
+   overrides them; just accept the defaults and hit **Deploy**.
 4. Every push to `main` redeploys production automatically; every other branch gets a
    preview URL. This matches the "push everything every time" workflow.
 
