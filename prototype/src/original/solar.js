@@ -114,8 +114,8 @@ function makeShadowScene(engine, root, pickMaterial, { dynamic } = {}) {
   shadowRoot.matrixWorldAutoUpdate = false;
   root.traverseVisible((node) => {
     if (!node.isMesh || !node.castShadow) return;
-    if (dynamic && node.userData.dynamic) return;
-    if (!dynamic && node.userData.dynamic) return; // movers live in the actor pass
+    // the static bake skips movers; the actor pass renders only them
+    if (!dynamic && node.userData.dynamic) return;
     const depthMaterial = node.customDepthMaterial ?? (Array.isArray(node.material) ? node.material.map(pickMaterial) : pickMaterial(node.material));
     let ghost;
     if (node.isSkinnedMesh) {
