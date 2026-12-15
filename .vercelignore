@@ -1,10 +1,5 @@
-# Keep captured/extracted reference material out of Vercel build containers.
-# Top-level directory patterns only. NOTE: the Vercel project uses
-# Root Directory = "prototype", so the deploy config lives in
-# prototype/vercel.json (repo-root vercel.json was removed — its
-# `cd prototype` commands broke because the build already runs
-# with its working directory inside prototype/).
 reference
 extracted
 tools
 report
+scripts
