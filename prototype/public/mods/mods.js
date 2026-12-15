@@ -35,7 +35,7 @@ async function boot() {
     cityShapes: window.__2d5.cityShapes || [],
     version: "city-pack-1",
   };
-  for (const name of ["city-pack"]) {
+  for (const name of ["city-pack", "mp"]) {
     try {
       const mod = await import(`./${name}.js`);
       await mod.default(ctx);

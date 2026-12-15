@@ -1,0 +1,418 @@
+// mp — ghost-city multiplayer for the verbatim game.
+//
+// Adds other players to the world WITHOUT touching one byte of game logic:
+//   • reads local state from window.__2d5.game.motor (position/velocity/yaw/
+//     action.mode/action.anchor/action.dive) — read-only;
+//   • spawns remote players as clones of the game's own skinned "Rook" mesh
+//     (shared geometry/material, deep-cloned skeleton re-bound with the same
+//     bone-inverses), posed procedurally from their synced state;
+//   • syncs through POST /api/mp (one round trip per tick: send self, receive
+//     the room), 460 ms cadence, 160 ms interpolation buffer;
+//   • nametags: canvas-painted Barlow cards using the city-pack card material;
+//   • identity (name + accent color) in localStorage, room in the URL (?room=).
+//
+// Failure containment: every stage is guarded — if the API is unreachable the
+// chip reports SOLO and retries with backoff; the game itself is never at risk.
+
+const TAU = Math.PI * 2;
+const TICK_MS = 460;       // netcode cadence
+const RENDER_DELAY = 160;  // interpolation buffer
+const GHOST_TTL = 12000;   // no snapshot this long -> remove ghost
+const MAX_GHOSTS = 12;
+const ACCENTS = ["e85d4a", "ffb547", "6fd08c", "5aa2e8", "b07fe8", "e85d9e"];
+
+export default async function run({ engine, game, three }) {
+  const { V3 } = three;
+
+  // ---------- identity & room ----------
+  const qs = new URLSearchParams(location.search);
+  const room = (qs.get("room") || "plaza").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) || "plaza";
+  const store = (k) => {
+    try { return window.localStorage.getItem(k); } catch { return null; }
+  };
+  const save = (k, v) => { try { window.localStorage.setItem(k, v); } catch {} };
+
+  let pid = store("mp-pid");
+  if (!pid) { pid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); save("mp-pid", pid); }
+  let me = { name: store("mp-name") || "", color: store("mp-color") || ACCENTS[0] };
+  if (!/^[0-9a-f]{6}$/i.test(me.color)) me.color = ACCENTS[0];
+
+  // ---------- UI: chip + join/editor panel ----------
+  const chip = document.createElement("div");
+  chip.id = "mp-chip";
+  chip.style.cssText = `position:fixed;top:14px;left:14px;z-index:60;display:flex;align-items:center;gap:8px;
+    padding:7px 12px;border-radius:4px;background:rgba(16,13,28,.82);border:1px solid rgba(255,255,255,.14);
+    color:#ffe6b8;font:500 13px/1 "Barlow",sans-serif;letter-spacing:.06em;cursor:pointer;user-select:none;
+    box-shadow:0 2px 10px rgba(0,0,0,.45);pointer-events:auto;opacity:0;transition:opacity .6s`;
+  chip.innerHTML = `<span id="mp-dot" style="width:8px;height:8px;border-radius:50%;background:#8a8494;display:inline-block"></span>
+    <span id="mp-chiptext">LINKING…</span>`;
+  document.body.appendChild(chip);
+
+  const panel = document.createElement("div");
+  panel.id = "mp-panel";
+  panel.style.cssText = `position:fixed;top:52px;left:14px;z-index:61;width:236px;padding:14px;border-radius:6px;
+    background:rgba(16,13,28,.92);border:1px solid rgba(255,255,255,.14);color:#efe6d8;
+    font:500 13px/1.4 "Barlow",sans-serif;display:none;box-shadow:0 4px 24px rgba(0,0,0,.55);pointer-events:auto`;
+  panel.innerHTML = `
+    <div style="font:italic 800 17px "Barlow Condensed",sans-serif;letter-spacing:.04em;color:#ffe6b8;margin-bottom:8px">ROOFTOPS · GHOST CITY</div>
+    <div style="margin-bottom:10px">ROOM <b id="mp-room" style="color:#ffb547">${room}</b>
+      <button id="mp-copy" style="float:right;background:#2a2438;color:#ffe6b8;border:1px solid rgba(255,255,255,.2);border-radius:3px;padding:3px 8px;font:600 11px "Barlow";cursor:pointer">COPY LINK</button></div>
+    <div style="margin-bottom:6px;color:#b8b0c4">NAME</div>
+    <input id="mp-name" maxlength="16" value="${me.name.replace(/"/g, "")}" placeholder="Runner"
+      style="width:100%;box-sizing:border-box;background:#241f33;border:1px solid rgba(255,255,255,.18);border-radius:3px;
+      padding:6px 8px;color:#efe6d8;font:500 13px "Barlow";outline:none">
+    <div style="margin:10px 0 6px;color:#b8b0c4">ACCENT</div>
+    <div id="mp-colors" style="display:flex;gap:6px">${ACCENTS.map((c) =>
+      `<span data-c="${c}" style="width:22px;height:22px;border-radius:50%;background:#${c};cursor:pointer;
+        border:2px solid ${c.toLowerCase() === me.color.toLowerCase() ? "#fff" : "transparent"}"></span>`).join("")}</div>
+    <button id="mp-join" style="margin-top:12px;width:100%;background:#e85d4a;color:#1a1420;border:0;border-radius:3px;
+      padding:8px 0;font:italic 800 15px "Barlow Condensed";letter-spacing:.08em;cursor:pointer">ROOF IT</button>
+    <div id="mp-status" style="margin-top:8px;color:#8a8494;font-size:11px">connecting…</div>`;
+  document.body.appendChild(panel);
+
+  const dot = chip.querySelector("#mp-dot");
+  const chiptext = chip.querySelector("#mp-chiptext");
+  const statusEl = panel.querySelector("#mp-status");
+  const nameEl = panel.querySelector("#mp-name");
+  const joined = () => !!me.name;
+  const setStatus = (s, color) => { statusEl.textContent = s; if (color) statusEl.style.color = color; };
+
+  chip.addEventListener("click", () => {
+    panel.style.display = panel.style.display === "block" ? "none" : "block";
+  });
+  panel.addEventListener("keydown", (e) => e.stopPropagation()); // keep WASD out of the game while typing
+  panel.querySelector("#mp-copy").addEventListener("click", async () => {
+    const u = new URL(location.href); u.searchParams.set("room", room);
+    try { await navigator.clipboard.writeText(u.href); } catch {}
+    setStatus("invite link copied", "#6fd08c");
+  });
+  panel.querySelector("#mp-colors").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-c]");
+    if (!t) return;
+    me.color = t.dataset.c;
+    for (const el of panel.querySelectorAll("[data-c]"))
+      el.style.border = `2px solid ${el.dataset.c.toLowerCase() === me.color.toLowerCase() ? "#fff" : "transparent"}`;
+    save("mp-color", me.color);
+  });
+  panel.querySelector("#mp-join").addEventListener("click", joinFromPanel);
+  nameEl.addEventListener("keydown", (e) => { if (e.key === "Enter") joinFromPanel(); });
+
+  function joinFromPanel() {
+    me.name = nameEl.value.replace(/[^\x20-\x7e]/g, "").trim().slice(0, 16) || "Runner";
+    save("mp-name", me.name);
+    panel.style.display = "none";
+  }
+  setTimeout(() => { chip.style.opacity = "1"; }, 800);
+  if (!joined()) setTimeout(() => { panel.style.display = "block"; }, 1200);
+
+  // ---------- clone the game's own skinned character ----------
+  let srcMesh = null, srcRoot = null;
+  srcRoot = engine.scene.getObjectByName("Rook");
+  srcRoot?.traverse((o) => { if (!srcMesh && o.isSkinnedMesh) srcMesh = o; });
+  if (!srcMesh) throw new Error("player mesh not found");
+
+  const BoneC = srcMesh.skeleton.bones[0].constructor;
+  const SkelC = srcMesh.skeleton.constructor;
+  const MeshC = srcMesh.constructor;
+  const restQuat = new Map(); // boneName -> cloned rest local quaternion
+  const boneIdx = new Map();  // boneName -> index into skeleton.bones
+
+  function cloneSkinned() {
+    const srcBones = srcMesh.skeleton.bones;
+    const map = new Map();
+    for (const b of srcBones) {
+      const c = new BoneC();
+      c.name = b.name;
+      c.position.copy(b.position);
+      c.quaternion.copy(b.quaternion);
+      c.scale.copy(b.scale);
+      restQuat.set(b.name, c.quaternion.clone());
+      boneIdx.set(b.name, map.size);
+      map.set(b, c);
+    }
+    for (const b of srcBones) {
+      const c = map.get(b);
+      const p = b.parent && map.get(b.parent);
+      if (p) p.add(c);
+    }
+    const newBones = srcBones.map((b) => map.get(b));
+    // skeleton roots live under the ghost group (mirrors the actor's
+    // intermediate group: mesh + root bone as siblings — proven pattern)
+    const roots = srcBones.filter((b) => !(b.parent && map.get(b.parent))).map((b) => map.get(b));
+    const skel = new SkelC(newBones, srcMesh.skeleton.boneInverses);
+    const mesh = new MeshC(srcMesh.geometry, srcMesh.material);
+    mesh.name = "ghost-body";
+    mesh.position.copy(srcMesh.position);
+    mesh.quaternion.copy(srcMesh.quaternion);
+    mesh.scale.copy(srcMesh.scale);
+    mesh.bind(skel, srcMesh.bindMatrix);
+    mesh.bindMode = srcMesh.bindMode;
+    mesh.frustumCulled = false;
+    mesh.castShadow = srcMesh.castShadow;
+    mesh.receiveShadow = srcMesh.receiveShadow;
+    return { mesh, roots, bones: newBones };
+  }
+
+  // ---------- nametag card (reuses the city-pack card material if present) ----------
+  let cardMat = null;
+  engine.scene.traverse((o) => {
+    if (cardMat || !o.isMesh || !o.material || !o.name.startsWith("city-pack • sign")) return;
+    cardMat = o.material.clone();
+    cardMat.side = 1; // DoubleSide
+    if ("depthWrite" in cardMat) cardMat.depthWrite = false;
+  });
+
+  const tagCanvas = document.createElement("canvas");
+  tagCanvas.width = 512; tagCanvas.height = 128;
+  function makeTagTexture(name, colorHex) {
+    const cv = document.createElement("canvas");
+    cv.width = 512; cv.height = 128;
+    const g = cv.getContext("2d");
+    g.fillStyle = "rgba(14,11,24,0.82)";
+    const w = Math.max(200, Math.min(470, 44 + (name || "Runner").length * 30));
+    g.beginPath();
+    if (g.roundRect) g.roundRect((512 - w) / 2, 26, w, 66, 10); else g.rect((512 - w) / 2, 26, w, 66);
+    g.fill();
+    g.fillStyle = "#ffffff";
+    g.font = 'italic 800 52px "Barlow Condensed", "Arial Narrow", sans-serif';
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(name || "Runner", 256, 58, 430);
+    g.fillStyle = "#" + colorHex;
+    g.fillRect(256 - 70, 76, 140, 6);
+    const tex = new three.Tex();
+    tex.image = cv;
+    tex.colorSpace = three.SRGB;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  let tagUniq = 0;
+  function makeTagPlane(ghostGroup, tex) {
+    // build the tag through the game's own Batch/card pipeline (the same one
+    // city-pack signs use) — raw quads with the cloned material don't render:
+    // the card shader needs the batch attribute set
+    const b = new three.Batch();
+    const yb = 2.05, yt = 2.6, xw = 1.05;
+    const at = (color, kind, glow = 0) => ({ color, kind, glow, ao: 1 });
+    b.quad(
+      [-xw, yb, 0], [xw, yb, 0], [xw, yt, 0], [-xw, yt, 0],
+      at(0xffffff, "paint", 1),
+      [[0, 0], [1, 0], [1, 1], [0, 1]],
+    );
+    const tagName = `mp-tag-${pid}-${tagUniq++}`;
+    b.build(engine, { side: three.DoubleSide, map: tex, name: tagName });
+    const mesh = engine.scene.getObjectByName(tagName);
+    if (!mesh) return null;
+    engine.scene.remove(mesh);
+    ghostGroup.add(mesh);
+    return mesh;
+  }
+
+  // ---------- ghost registry ----------
+  const ghosts = new Map(); // pid -> {group, mesh, bones, tag, buf[], lastSeen, yawOff}
+  function spawnGhost(rec) {
+    const parts = cloneSkinned();
+    const group = new (srcRoot.constructor)();
+    group.name = "ghost:" + rec.pid;
+    group.add(parts.mesh);
+    for (const r of parts.roots) group.add(r);
+    const tag = makeTagPlane(group, makeTagTexture(rec.name, rec.color));
+    engine.scene.add(group);
+    // the cloned rest pose carries the local player's facing; ghosts rotate
+    // RELATIVE to that so remote yaw maps onto the same convention
+    const yaw0 = game.motor.yaw;
+    const gh = { group, ...parts, tag, buf: [], lastSeen: performance.now(), mode: "ground", color: rec.color, name: rec.name, yaw0 };
+    ghosts.set(rec.pid, gh);
+    return gh;
+  }
+  function removeGhost(pid) {
+    const gh = ghosts.get(pid);
+    if (!gh) return;
+    engine.scene.remove(gh.group);
+    gh.group.traverse((o) => { /* shared geo/mat — nothing to dispose */ });
+    ghosts.delete(pid);
+  }
+
+  // ---------- procedural poses (deltas on top of the cloned rest pose) ----------
+  const D = (n) => ({ name: n, x: 0, y: 0, z: 0 }); // rotation delta targets, radians
+  const POSE_BONES = ["hip", "spine_01", "spine_02", "spine_03", "neck", "head",
+    "upperarm_l", "lowerarm_l", "upperarm_r", "lowerarm_r",
+    "upperleg_l", "lowerleg_l", "upperleg_r", "lowerleg_r"];
+  const cur = new Map(); // ghost -> Map(boneName -> {x,y,z}) current smoothed deltas
+  const poseOverride = qs.get("mppose"); // debug: ?mppose=run|swing|dive|air
+  const poseOff = qs.has("mpposeoff");   // debug: skip applyPose
+  const rotOff = qs.has("mpnorot");      // debug: skip group rotation
+  const posOff = qs.has("mpnopos");      // debug: skip group position
+
+  function targetPose(mode, run, vy, t) {
+    const p = {};
+    for (const b of POSE_BONES) p[b] = D(b);
+    const legSwing = Math.sin(t * (3.2 + Math.min(run, 12) * 0.42));
+    const armSwing = Math.sin(t * (3.2 + Math.min(run, 12) * 0.42) + Math.PI);
+    if (mode === "ground") {
+      if (run > 0.6) {
+        p.upperleg_l.x = legSwing * 0.55; p.upperleg_r.x = -legSwing * 0.55;
+        p.lowerleg_l.x = Math.max(0, -legSwing) * 0.75; p.lowerleg_r.x = Math.max(0, legSwing) * 0.75;
+        p.upperarm_l.x = armSwing * 0.5; p.upperarm_r.x = -armSwing * 0.5;
+        p.lowerarm_l.x = -0.35 - Math.max(0, armSwing) * 0.2;
+        p.lowerarm_r.x = -0.35 - Math.max(0, -armSwing) * 0.2;
+        p.spine_01.x = 0.10 + Math.min(run, 10) * 0.008;
+      } else {
+        p.spine_02.x = Math.sin(t * 1.7) * 0.022;      // breathe
+        p.upperarm_l.z = 0.05 + Math.sin(t * 1.1) * 0.02;
+        p.upperarm_r.z = -0.05 - Math.sin(t * 1.1) * 0.02;
+      }
+    } else if (mode === "swing") {
+      p.upperarm_l.z = 2.45; p.upperarm_r.z = -2.45;   // both arms overhead (rope grip)
+      p.lowerarm_l.z = 0.25; p.lowerarm_r.z = -0.25;
+      p.upperleg_l.x = 0.22; p.upperleg_r.x = 0.22;
+      p.lowerleg_l.x = 0.5; p.lowerleg_r.x = 0.5;
+      p.spine_01.x = -0.12; p.head.x = -0.18;
+    } else if (mode === "dive") {
+      p.upperarm_l.x = 1.7; p.upperarm_r.x = 1.7;      // arms swept back
+      p.upperarm_l.z = 0.3; p.upperarm_r.z = -0.3;
+      p.spine_01.x = -0.22; p.neck.x = -0.3; p.head.x = -0.15;
+      p.upperleg_l.x = 0.12; p.upperleg_r.x = 0.12;
+      p.lowerleg_l.x = 0.1; p.lowerleg_r.x = 0.1;
+    } else if (mode === "air") {
+      if (vy > 1.5) {                                  // leap: arms up, legs tuck
+        p.upperarm_l.z = 1.15; p.upperarm_r.z = -1.15;
+        p.upperarm_l.x = -0.5; p.upperarm_r.x = -0.5;
+        p.upperleg_l.x = -0.45; p.upperleg_r.x = -0.35;
+        p.lowerleg_l.x = 0.8; p.lowerleg_r.x = 0.7;
+        p.spine_01.x = -0.08;
+      } else {                                         // falling: spread, slight flail
+        const f = Math.sin(t * 8.5);
+        p.upperarm_l.z = 1.25 + f * 0.12; p.upperarm_r.z = -1.25 - f * 0.12;
+        p.upperleg_l.x = 0.25 + f * 0.06; p.upperleg_r.x = 0.2 - f * 0.06;
+        p.lowerleg_l.x = 0.45; p.lowerleg_r.x = 0.4;
+        p.spine_01.x = 0.14;
+      }
+    }
+    return p;
+  }
+
+  function applyPose(gh, tgt, dt) {
+    let cm = cur.get(gh);
+    if (!cm) { cm = new Map(); for (const b of POSE_BONES) cm.set(b, { x: 0, y: 0, z: 0 }); cur.set(gh, cm); }
+    const k = 1 - Math.exp(-dt * 9);
+    for (const b of POSE_BONES) {
+      const bi = boneIdx.get(b);
+      if (bi === undefined) continue;
+      const bone = gh.bones[bi];
+      const rest = restQuat.get(b);
+      const c = cm.get(b);
+      const g = tgt[b];
+      c.x += (g.x - c.x) * k; c.y += (g.y - c.y) * k; c.z += (g.z - c.z) * k;
+      bone.quaternion.copy(rest);
+      if (c.x) bone.rotateX(c.x);
+      if (c.y) bone.rotateY(c.y);
+      if (c.z) bone.rotateZ(c.z);
+    }
+  }
+
+  // ---------- netcode ----------
+  let backoff = 0;
+  let lastNet = 0;
+  const angleLerp = (a, b, t) => {
+    const d = (((b - a + Math.PI) % TAU) + TAU) % TAU - Math.PI; // shortest arc
+    return a + d * t;
+  };
+
+  function sampleSelf() {
+    const m = game.motor, act = m.action || {};
+    const anchor = act.anchor && typeof act.anchor === "object" && act.anchor.x != null
+      ? [+(+act.anchor.x).toFixed(1), +(+act.anchor.y).toFixed(1), +(+act.anchor.z).toFixed(1)] : null;
+    const mode = anchor ? "swing" : (act.dive ? "dive" : (act.mode === "ground" ? "ground" : "air"));
+    return {
+      p: [+m.position.x.toFixed(1), +m.position.y.toFixed(1), +m.position.z.toFixed(1)],
+      v: [+m.velocity.x.toFixed(1), +m.velocity.y.toFixed(1), +m.velocity.z.toFixed(1)],
+      yaw: +m.yaw.toFixed(3), run: +m.runSpeed.toFixed(2),
+      m: mode, a: anchor,
+    };
+  }
+
+  async function netTick(now) {
+    if (now - lastNet < TICK_MS + backoff) return;
+    lastNet = now;
+    const self = sampleSelf();
+    try {
+      const r = await fetch("/api/mp", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ room, pid, name: me.name, color: me.color, s: self }),
+      });
+      if (!r.ok) throw new Error("http " + r.status);
+      const data = await r.json();
+      backoff = Math.max(0, backoff / 2);
+      dot.style.background = "#6fd08c";
+      const seen = new Set();
+      for (const p of data.players.slice(0, MAX_GHOSTS)) {
+        if (p.pid === pid || !p.s || !Array.isArray(p.s.p)) continue;
+        seen.add(p.pid);
+        let gh = ghosts.get(p.pid);
+        if (!gh) gh = spawnGhost(p);
+        gh.lastSeen = performance.now();
+        gh.mode = p.s.m || "ground";
+        gh.buf.push({ t: performance.now() - Math.min(p.age || 0, 300), p: p.s.p, v: p.s.v, yaw: p.s.yaw, run: p.s.run, m: gh.mode });
+        if (gh.buf.length > 6) gh.buf.shift();
+        if (gh.tag && gh.name !== p.name) { gh.name = p.name; }
+      }
+      for (const other of ghosts.keys()) if (!seen.has(other)) {
+        if (performance.now() - ghosts.get(other).lastSeen > GHOST_TTL) removeGhost(other);
+      }
+      const mates = seen.size;
+      chiptext.textContent = `ROOM ${room.toUpperCase()} · ${mates} ROOFMATE${mates === 1 ? "" : "S"}`;
+      setStatus(joined() ? "live" : "enter a name to introduce yourself", "#8a8494");
+    } catch (e) {
+      backoff = Math.min(5000, backoff * 2 + 600);
+      dot.style.background = "#e8a37c";
+      chiptext.textContent = `ROOM ${room.toUpperCase()} · SOLO (offline)`;
+      setStatus("reaching the rooftops…", "#8a8494");
+    }
+  }
+
+  // ---------- per-frame update ----------
+  let prevT = performance.now();
+  function frame() {
+    requestAnimationFrame(frame);
+    if (document.hidden) return;
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - prevT) / 1000);
+    prevT = now;
+    const t = now / 1000;
+
+    for (const [pidOther, gh] of ghosts) {
+      const buf = gh.buf;
+      if (!buf.length) continue;
+      const rt = now - RENDER_DELAY;
+      // find bracketing snapshots
+      let a = buf[0], b = buf[buf.length - 1];
+      for (let i = 0; i < buf.length - 1; i++) {
+        if (buf[i].t <= rt && buf[i + 1].t >= rt) { a = buf[i]; b = buf[i + 1]; break; }
+      }
+      const span = Math.max(1, b.t - a.t);
+      const alpha = Math.max(0, Math.min(1, (rt - a.t) / span));
+      const ex = Math.max(0, rt - b.t); // extrapolation beyond newest snapshot
+      const px = a.p[0] + (b.p[0] - a.p[0]) * alpha + (b.v ? b.v[0] : 0) * Math.min(ex, 300) / 1000;
+      const py = a.p[1] + (b.p[1] - a.p[1]) * alpha + (b.v ? b.v[1] : 0) * Math.min(ex, 300) / 1000;
+      const pz = a.p[2] + (b.p[2] - a.p[2]) * alpha + (b.v ? b.v[2] : 0) * Math.min(ex, 300) / 1000;
+      if (!posOff) gh.group.position.set(px, py, pz);
+      // face the remote player's reported yaw, relative to the cloned rest facing
+      const yaw = angleLerp(a.yaw, b.yaw, alpha);
+      if (!rotOff) gh.group.rotation.set(0, yaw - (gh.yaw0 || 0), 0);
+      // pose
+      const vy = b.v ? b.v[1] : 0;
+      const mode = poseOverride || b.m;
+      if (!poseOff) applyPose(gh, targetPose(mode, b.run || 0, vy, t), dt);
+      // billboard the nametag
+      if (gh.tag && engine.camera) gh.tag.quaternion.copy(engine.camera.quaternion);
+    }
+    netTick(now);
+  }
+  requestAnimationFrame(frame);
+
+  console.info("[mp] ghost city up — room", room, "pid", pid);
+  window.__2d5.mp = { room, pid, ghosts, get self() { return sampleSelf(); } };
+}
