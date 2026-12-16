@@ -338,11 +338,14 @@ export default async function run({ engine, game, three }) {
     lastNet = now;
     const self = sampleSelf();
     try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 8000); // a hung request must never stall presence
       const r = await fetch("/api/mp", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ room, pid, name: me.name, color: me.color, s: self }),
-      });
+        signal: ctl.signal,
+      }).finally(() => clearTimeout(timer));
       if (!r.ok) throw new Error("http " + r.status);
       const data = await r.json();
       backoff = Math.max(0, backoff / 2);
