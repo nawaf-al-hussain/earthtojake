@@ -98,6 +98,14 @@ export default async function handler(req, res) {
         run: Number(s.run) || 0,
         m: clean(s.m, 8) || "ground",
         a: Array.isArray(s.a) ? s.a.map(Number).slice(0, 3) : null,
+        // swing channel: gripping hand (±1), rope tension 0..1, dive flag,
+        // ground clearance (units, capped by the motor at 150), and seconds
+        // to touchdown (99 == none/∞) — the receiver's pose math reads these
+        h: Math.max(-1, Math.min(1, Math.round(Number(s.h) || 0))),
+        tn: Math.max(0, Math.min(1, Number(s.tn) || 0)),
+        dv: s.dv ? 1 : 0,
+        cl: Math.max(0, Math.min(150, Math.round(Number(s.cl) || 0))),
+        td: Math.max(0, Math.min(99, Math.round((Number(s.td) || 0) * 100) / 100)),
       };
       if (em) state.em = em;
       if (chat && chat.t) state.chat = chat;
