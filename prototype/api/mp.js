@@ -92,6 +92,22 @@ export default async function handler(req, res) {
       const client = await db().connect();
       try {
         await ensureSchema(client);
+        // room cap: 12 players max. An overflowing joiner is told `full` and
+        // does NOT take a row — waiters can never flicker into the incumbents'
+        // rosters as phantom ghosts. They still receive the incumbents (they
+        // spectate the room) and slow-poll until a spot frees (TTL expiry).
+        const cnt = await client.query(
+          `select count(*)::int as n from mp_presence
+            where room = $1 and pid <> $2 and ts > now() - interval '${PRESENCE_TTL}'`,
+          [room, pid]);
+        if (cnt.rows[0].n >= MAX_PLAYERS) {
+          const roomies = await client.query(
+            `select pid, name, color, s, ts from mp_presence
+              where room = $1 and pid <> $2 and ts > now() - interval '${PRESENCE_TTL}'
+              order by ts desc limit ${MAX_PLAYERS}`,
+            [room, pid]);
+          return res.status(200).json({ now: Date.now(), full: true, players: roomies.rows.map(rowOf) });
+        }
         await client.query(
           `insert into mp_presence (room, pid, name, color, s, ts)
            values ($1,$2,$3,$4,$5, now())

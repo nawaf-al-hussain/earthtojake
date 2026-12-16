@@ -35,25 +35,32 @@ async function db() {
 
 async function pgUpsert(room, pid, name, color, s) {
   const c = await db();
+  // room cap mirrors api/mp.js: overflowing joiners get `full` and NO row
+  const cnt = await c.query(`select count(*)::int as n from mp_presence
+    where room=$1 and pid<>$2 and ts > now() - interval '12 seconds'`, [room, pid]);
+  const r = await c.query(`select pid,name,color,s,extract(epoch from ts)*1000 as t from mp_presence
+    where room=$1 and pid<>$2 and ts > now() - interval '12 seconds' order by ts desc limit ${MAX_PLAYERS}`, [room, pid]);
+  const map = (row) => ({ pid: row.pid, name: row.name, color: row.color, s: row.s,
+    age: Math.max(0, Math.round(Date.now() - Number(row.t))) });
+  if (cnt.rows[0].n >= MAX_PLAYERS) return { full: true, players: r.rows.map(map) };
   await c.query(`insert into mp_presence (room,pid,name,color,s,ts) values ($1,$2,$3,$4,$5,now())
     on conflict (room,pid) do update set name=excluded.name,color=excluded.color,s=excluded.s,ts=now()`,
     [room, pid, name, color, JSON.stringify(s)]);
   await c.query(`delete from mp_presence where ts < now() - interval '90 seconds'`);
-  const r = await c.query(`select pid,name,color,s,extract(epoch from ts)*1000 as t from mp_presence
-    where room=$1 and pid<>$2 and ts > now() - interval '12 seconds' order by ts desc limit ${MAX_PLAYERS}`, [room, pid]);
-  return r.rows.map((row) => ({ pid: row.pid, name: row.name, color: row.color, s: row.s,
-    age: Math.max(0, Math.round(Date.now() - Number(row.t))) }));
+  return { full: false, players: r.rows.map(map) };
 }
 
 function memTick(room, pid, name, color, s) {
   const now = Date.now();
-  mem.set(room + "|" + pid, { room, pid, name, color, s, ts: now });
   for (const [k, v] of mem) if (now - v.ts > GC) mem.delete(k);
-  const players = [];
+  const others = [];
   for (const v of mem.values())
-    if (v.room === room && v.pid !== pid && now - v.ts <= TTL) players.push(v);
-  players.sort((a, b) => b.ts - a.ts);
-  return players.slice(0, MAX_PLAYERS).map(({ pid, name, color, s, ts }) => ({ pid, name, color, s, age: now - ts }));
+    if (v.room === room && v.pid !== pid && now - v.ts <= TTL) others.push(v);
+  others.sort((a, b) => b.ts - a.ts);
+  const view = others.slice(0, MAX_PLAYERS).map(({ pid, name, color, s, ts }) => ({ pid, name, color, s, age: now - ts }));
+  if (others.length >= MAX_PLAYERS) return { full: true, players: view };
+  mem.set(room + "|" + pid, { room, pid, name, color, s, ts: now });
+  return { full: false, players: view };
 }
 
 function readBody(req, limit = 4096) {
@@ -85,16 +92,16 @@ const server = http.createServer(async (req, res) => {
           m: String(j.s.m || "ground").slice(0, 8),
           a: Array.isArray(j.s.a) ? j.s.a.map(Number).slice(0, 3) : null,
         } : {};
-        const players = DB_URL
+        const r = DB_URL
           ? await pgUpsert(room, pid, name, color, s)
           : memTick(room, pid, name, color, s);
         res.writeHead(200);
-        return res.end(JSON.stringify({ now: Date.now(), players }));
+        return res.end(JSON.stringify({ now: Date.now(), full: r.full, players: r.players }));
       }
       if (req.method === "GET") {
         const room = (url.searchParams.get("room") || "plaza").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) || "plaza";
         const players = DB_URL
-          ? (await pgUpsert(room, "__read", "", "", {})).filter((p) => p.pid !== "__read")
+          ? (await pgUpsert(room, "__read", "", "", {})).players.filter((p) => p.pid !== "__read")
           : [...mem.values()].filter((v) => v.room === room && Date.now() - v.ts <= TTL)
               .sort((a, b) => b.ts - a.ts)
               .slice(0, MAX_PLAYERS).map(({ pid, name, color, s, ts }) => ({ pid, name, color, s, age: Date.now() - ts }));

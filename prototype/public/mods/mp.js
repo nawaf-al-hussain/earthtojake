@@ -15,6 +15,12 @@
 //     extrapolation (glides to a stop instead of overshooting/snap-back),
 //     light render damper for snapshot-quantization kinks;
 //   • nametags: canvas-painted Barlow cards using the city-pack card material;
+//   • join/leave polish: ghosts POP in (ease-out-back scale) and SHRINK out
+//     on their way to despawn — scale only, the body material is shared with
+//     the local player so opacity is off the table;
+//   • rooms cap at 12: an overflowing joiner spectates the room (it still
+//     receives the incumbents) with a FULL chip and slow-polls until a spot
+//     frees — it never takes a presence row, so incumbents never see phantoms;
 //   • identity (name + accent color) in localStorage, room in the URL (?room=).
 //
 // Failure containment: every stage is guarded — if the API is unreachable the
@@ -24,10 +30,16 @@ const TAU = Math.PI * 2;
 const TICK_MS = 150;       // netcode send cadence when the link allows it
 const RENDER_FACTOR = 1.8; // render buffer ≈ 1.8 × observed snapshot interval
 let RENDER_DELAY = 200;    // adaptive, clamped 130–340 ms
-const GHOST_TTL = 12000;   // no snapshot this long -> remove ghost
+const GHOST_TTL = 12000;   // kept for parity with the server TTL
+const MISS_TTL = 4000;     // peer absent from the roster this long -> shrink out
+                           // (absent already means their row expired server-side:
+                           //  they haven't POSTed for ≥12 s — don't wait 12 more)
 const MAX_GHOSTS = 12;
 const SNAP_DIST = 6;       // snapshot jump larger than this teleports, not blends
 const EX_TAU = 0.7;        // extrapolation velocity decay constant (s)
+const SPAWN_MS = 450;      // ghost pop-in duration (ease-out-back scale)
+const LEAVE_MS = 320;      // ghost shrink-out duration before despawn
+const FULL_BACKOFF = 2800; // room-full waiters slow-poll at this cadence
 const ACCENTS = ["e85d4a", "ffb547", "6fd08c", "5aa2e8", "b07fe8", "e85d9e"];
 
 export default async function run({ engine, game, three }) {
@@ -234,6 +246,8 @@ export default async function run({ engine, game, three }) {
     const parts = cloneSkinned();
     const group = new (srcRoot.constructor)();
     group.name = "ghost:" + rec.pid;
+    // land on the first snapshot immediately instead of a frame at the origin
+    if (rec.s && Array.isArray(rec.s.p)) group.position.set(+rec.s.p[0] || 0, +rec.s.p[1] || 0, +rec.s.p[2] || 0);
     group.add(parts.mesh);
     for (const r of parts.roots) group.add(r);
     const tag = makeTagPlane(group, makeTagTexture(rec.name, rec.color));
@@ -241,9 +255,17 @@ export default async function run({ engine, game, three }) {
     // the cloned rest pose carries the local player's facing; ghosts rotate
     // RELATIVE to that so remote yaw maps onto the same convention
     const yaw0 = game.motor.yaw;
-    const gh = { group, ...parts, tag, buf: [], lastSeen: performance.now(), mode: "ground", poseMode: "ground", modeSince: 0, color: rec.color, name: rec.name, yaw0, runS: 0, gait: Math.random() * TAU, yawV: 0 };
+    const gh = { group, ...parts, tag, buf: [], lastSeen: performance.now(), mode: "ground", poseMode: "ground", modeSince: 0, color: rec.color, name: rec.name, yaw0, runS: 0, gait: Math.random() * TAU, yawV: 0, spawnT: performance.now(), leaving: false, leaveT: 0 };
+    group.scale.setScalar(0.001); // pops in via the frame loop (ease-out-back)
     ghosts.set(rec.pid, gh);
     return gh;
+  }
+  function leaveGhost(pid) {
+    // start the shrink-out; the frame loop finishes it and calls removeGhost
+    const gh = ghosts.get(pid);
+    if (!gh || gh.leaving) return;
+    gh.leaving = true;
+    gh.leaveT = performance.now();
   }
   function removeGhost(pid) {
     const gh = ghosts.get(pid);
@@ -342,7 +364,7 @@ export default async function run({ engine, game, three }) {
   let inFlight = false;      // one request at a time — see netTick
   let lastRecv = 0;          // arrival time of the previous response
   let pingMs = 0;            // EMA of request round trip
-  const stats = { interp: 0, extrap: 0, snaps: 0, sjumps: 0 };
+  const stats = { interp: 0, extrap: 0, snaps: 0, sjumps: 0, spawns: 0, leaves: 0, fulls: 0 };
   const angleLerp = (a, b, t) => {
     const d = (((b - a + Math.PI) % TAU) + TAU) % TAU - Math.PI; // shortest arc
     return a + d * t;
@@ -385,26 +407,35 @@ export default async function run({ engine, game, three }) {
       const data = await r.json();
       pingMs = pingMs ? pingMs * 0.8 + (performance.now() - tSend) * 0.2 : performance.now() - tSend;
       const tRecv = performance.now();
-      if (lastRecv) {
-        // adaptive buffer: follow the observed snapshot interval so the render
-        // time stays bracketed between two fresh snapshots. Ignore outliers
-        // (GC pauses, tab sleeps) — they inflate the buffer and make ghosts
-        // visibly trail reality.
-        const iv = tRecv - lastRecv;
-        if (iv > 30 && iv < 2500) {
-          const ema = RENDER_DELAY / RENDER_FACTOR;
-          RENDER_DELAY = Math.max(130, Math.min(340, RENDER_FACTOR * (ema * 0.7 + iv * 0.3)));
+      const full = !!data.full;
+      if (!full) {
+        if (lastRecv) {
+          // adaptive buffer: follow the observed snapshot interval so the render
+          // time stays bracketed between two fresh snapshots. Ignore outliers
+          // (GC pauses, tab sleeps) — they inflate the buffer and make ghosts
+          // visibly trail reality.
+          const iv = tRecv - lastRecv;
+          if (iv > 30 && iv < 2500) {
+            const ema = RENDER_DELAY / RENDER_FACTOR;
+            RENDER_DELAY = Math.max(130, Math.min(340, RENDER_FACTOR * (ema * 0.7 + iv * 0.3)));
+          }
         }
+        lastRecv = tRecv;
+        backoff = Math.max(0, backoff / 2);
+        dot.style.background = "#6fd08c";
+      } else {
+        // room full: spectate the incumbents and slow-poll until a spot frees
+        stats.fulls++;
+        backoff = FULL_BACKOFF;
+        dot.style.background = "#e8a37c";
       }
-      lastRecv = tRecv;
-      backoff = Math.max(0, backoff / 2);
-      dot.style.background = "#6fd08c";
       const seen = new Set();
       for (const p of data.players.slice(0, MAX_GHOSTS)) {
         if (p.pid === pid || !p.s || !Array.isArray(p.s.p)) continue;
         seen.add(p.pid);
         let gh = ghosts.get(p.pid);
-        if (!gh) gh = spawnGhost(p);
+        if (!gh) { gh = spawnGhost(p); stats.spawns++; }
+        if (gh.leaving) { gh.leaving = false; gh.leaveT = 0; gh.spawnT = tRecv; } // came back — re-pop
         gh.lastSeen = tRecv;
         const prev = gh.buf.length ? gh.buf[gh.buf.length - 1] : null;
         gh.mode = p.s.m || "ground";
@@ -427,11 +458,15 @@ export default async function run({ engine, game, three }) {
         if (gh.tag && gh.name !== p.name) { gh.name = p.name; }
       }
       for (const other of ghosts.keys()) if (!seen.has(other)) {
-        if (performance.now() - ghosts.get(other).lastSeen > GHOST_TTL) removeGhost(other);
+        const og = ghosts.get(other);
+        if (!og.leaving && performance.now() - og.lastSeen > MISS_TTL) leaveGhost(other);
       }
       const mates = seen.size;
-      chiptext.textContent = `ROOM ${room.toUpperCase()} · ${mates} ROOFMATE${mates === 1 ? "" : "S"}`;
-      setStatus(joined() ? "live" : "enter a name to introduce yourself", "#8a8494");
+      chiptext.textContent = full
+        ? `ROOM ${room.toUpperCase()} · FULL (12/12) — watching`
+        : `ROOM ${room.toUpperCase()} · ${mates} ROOFMATE${mates === 1 ? "" : "S"}`;
+      setStatus(full ? "room is full — you're watching from the roof" : (joined() ? "live" : "enter a name to introduce yourself"),
+        full ? "#e8a37c" : "#8a8494");
     } catch (e) {
       backoff = Math.min(5000, backoff * 2 + 600);
       dot.style.background = "#e8a37c";
@@ -453,6 +488,20 @@ export default async function run({ engine, game, three }) {
     const t = now / 1000;
 
     for (const [pidOther, gh] of ghosts) {
+      // spawn pop / leave shrink — SCALE only (opacity would need the body
+      // material, which is shared with the local player)
+      if (gh.leaving) {
+        const k = Math.min(1, (now - gh.leaveT) / LEAVE_MS);
+        gh.group.scale.setScalar(Math.max(0.001, 1 - k * k * k));
+        if (k >= 1) { stats.leaves++; removeGhost(pidOther); }
+        continue; // frozen while shrinking out
+      }
+      if (gh.spawnT) {
+        const k = Math.min(1, (now - gh.spawnT) / SPAWN_MS);
+        const q = k - 1; // easeOutBack: 0 → overshoot ~1.1 → 1
+        gh.group.scale.setScalar(Math.max(0.001, 1 + 2.70158 * q * q * q + 1.70158 * q * q));
+        if (k >= 1) { gh.spawnT = 0; gh.group.scale.setScalar(1); }
+      }
       const buf = gh.buf;
       if (!buf.length) continue;
       const rt = now - RENDER_DELAY;
