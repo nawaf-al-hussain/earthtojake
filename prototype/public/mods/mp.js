@@ -371,7 +371,9 @@ export default async function run({ engine, game, three }) {
     const self = sampleSelf();
     try {
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 8000); // a hung request must never stall presence
+      const timer = setTimeout(() => ctl.abort(), 5000); // a hung request must never stall presence —
+                                                         // abort 5s + backoff keeps the worst-case
+                                                         // cadence under the 12s presence TTL
       const tSend = performance.now();
       const r = await fetch("/api/mp", {
         method: "POST",

@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Sync/smoothness probe v2 on the live deployment.
+"""Sync/smoothness probe v3 on the live deployment.
 
-Lessons: never lean on page.evaluate against a saturated renderer main
-thread. B's authoritative state therefore comes from the SERVER roster
-(same data A receives), and every B mutation is retry-wrapped.
+Lessons learned:
+  * never lean on page.evaluate against a saturated renderer main thread —
+    B's authoritative state comes from the SERVER roster (same data A receives)
+  * an UNPAUSED headless page saturates the main thread (swiftshader) so fetch
+    continuations stall ~9s — with serialized ping-pong ticks that kills the
+    12s presence TTL. Both clients are therefore PAUSED (paused pages answer
+    in ~75ms and tick at full 150ms cadence), and B is teleported into place
+    instead of dropped — this validates the NETCODE, not the headless renderer.
 
 Phases (sampled on A's rendered ghost, ~120ms cadence):
-  1. B idle (paused after settle) -> ghost nearly still (no extrap drift)
+  1. B idle (paused at deck)      -> ghost nearly still (no extrap drift)
   2. B teleports 30u              -> ghost snaps within ~2s (no city sweep)
   3. B steps 2u x6 every 0.55s    -> ghost tracks within ~1 step (no rubber band)
 """
@@ -83,19 +88,21 @@ async def main():
 
         print("booting B (mover)…"); t0 = time.time()
         pidB = await boot(pb)
-        print(f"  B pid={pidB} boot {time.time()-t0:.0f}s")
-        await b_set(pb, f"() => {{ window.__2d5.game.motor.position.set({DECK[0]},{DECK[1]+26},{DECK[2]}); }}")
+        # pause FIRST (frozen main thread is fast), then teleport into place —
+        # an unpaused swiftshader page stalls fetch continuations ~9s and would
+        # breach the 12s presence TTL with serialized ticks
+        await b_set(pb, "() => { window.__2d5.game.state.paused = true; }")
+        await b_set(pb, f"() => {{ window.__2d5.game.motor.position.set({DECK[0]},{DECK[1]},{DECK[2]}); }}")
         settled = None
-        for _ in range(40):  # poll the SERVER view of B until it lands
+        for _ in range(40):  # poll the SERVER view of B until its row appears
             await asyncio.sleep(1.0)
             r = row_of(roster(), pidB)
-            if r and r["s"]["m"] == "ground" and abs(r["s"]["v"][1]) < 0.6:
+            if r:
                 settled = r["s"]["p"]; break
-        print(f"  B settled (per server): {json.dumps(settled)}")
-        await b_set(pb, "() => { window.__2d5.game.state.paused = true; }")  # freeze B
+        print(f"  B pid={pidB} boot {time.time()-t0:.0f}s, row (per server): {json.dumps(settled)}")
         await asyncio.sleep(4)
 
-        # PHASE 1: B idle
+        # PHASE 1: B idle (paused at deck)
         s1 = await sample(pa, 40)
         ps = [d["p"] for _, d in s1]
         med = [sorted(c[i] for c in ps)[len(ps)//2] for i in range(3)] if ps else [0,0,0]
