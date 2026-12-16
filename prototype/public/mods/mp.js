@@ -426,6 +426,17 @@ export default async function run({ engine, game, three }) {
   }
   requestAnimationFrame(frame);
 
+  // background-tab heartbeat: a hidden tab's rAF stops entirely, so the
+  // rAF-driven tick chain dies and the 12s presence TTL expires the player
+  // out of the room. A Web Worker's timers are NOT visibility-throttled, so
+  // it keeps nudging netTick (which self-throttles via lastNet) every 4s no
+  // matter the tab state — two tabs of one browser stay in the room together.
+  try {
+    const hb = new Worker(URL.createObjectURL(new Blob(
+      ["setInterval(()=>postMessage(0),4000)"], { type: "text/javascript" })));
+    hb.onmessage = () => { if (document.hidden) netTick(performance.now()); };
+  } catch {}
+
   console.info("[mp] ghost city up — room", room, "pid", pid);
   window.__2d5.mp = { room, pid, ghosts, get self() { return sampleSelf(); } };
 }
