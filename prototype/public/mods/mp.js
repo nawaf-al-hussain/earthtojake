@@ -7,7 +7,9 @@
 //     (shared geometry/material, deep-cloned skeleton re-bound with the same
 //     bone-inverses), posed procedurally from their synced state;
 //   • syncs through POST /api/mp (one round trip per tick: send self, receive
-//     the room), 460 ms cadence, 160 ms interpolation buffer;
+//     the room), 150 ms cadence, adaptive interpolation buffer (~2.5× the
+//     observed snapshot interval — render time stays bracketed between two
+//     snapshots, velocity extrapolation is only a starvation fallback);
 //   • nametags: canvas-painted Barlow cards using the city-pack card material;
 //   • identity (name + accent color) in localStorage, room in the URL (?room=).
 //
@@ -15,10 +17,11 @@
 // chip reports SOLO and retries with backoff; the game itself is never at risk.
 
 const TAU = Math.PI * 2;
-const TICK_MS = 460;       // netcode cadence
-const RENDER_DELAY = 160;  // interpolation buffer
+const TICK_MS = 150;       // netcode cadence (~6.7 sends/s per client)
+let RENDER_DELAY = 200;    // adaptive: 2.5 × observed snapshot interval
 const GHOST_TTL = 12000;   // no snapshot this long -> remove ghost
 const MAX_GHOSTS = 12;
+const SNAP_DIST = 6;       // snapshot jump larger than this teleports, not blends
 const ACCENTS = ["e85d4a", "ffb547", "6fd08c", "5aa2e8", "b07fe8", "e85d9e"];
 
 export default async function run({ engine, game, three }) {
@@ -232,7 +235,7 @@ export default async function run({ engine, game, three }) {
     // the cloned rest pose carries the local player's facing; ghosts rotate
     // RELATIVE to that so remote yaw maps onto the same convention
     const yaw0 = game.motor.yaw;
-    const gh = { group, ...parts, tag, buf: [], lastSeen: performance.now(), mode: "ground", color: rec.color, name: rec.name, yaw0 };
+    const gh = { group, ...parts, tag, buf: [], lastSeen: performance.now(), mode: "ground", poseMode: "ground", modeSince: 0, color: rec.color, name: rec.name, yaw0 };
     ghosts.set(rec.pid, gh);
     return gh;
   }
@@ -306,7 +309,9 @@ export default async function run({ engine, game, three }) {
   function applyPose(gh, tgt, dt) {
     let cm = cur.get(gh);
     if (!cm) { cm = new Map(); for (const b of POSE_BONES) cm.set(b, { x: 0, y: 0, z: 0 }); cur.set(gh, cm); }
-    const k = 1 - Math.exp(-dt * 9);
+    // fresh mode transitions catch up faster so ground<->air<->swing reads clean
+    const rate = performance.now() - (gh.modeSince || 0) < 350 ? 18 : 11;
+    const k = 1 - Math.exp(-dt * rate);
     for (const b of POSE_BONES) {
       const bi = boneIdx.get(b);
       if (bi === undefined) continue;
@@ -325,6 +330,9 @@ export default async function run({ engine, game, three }) {
   // ---------- netcode ----------
   let backoff = 0;
   let lastNet = 0;
+  let lastRecv = 0;          // arrival time of the previous response
+  let pingMs = 0;            // EMA of request round trip
+  const stats = { interp: 0, extrap: 0, snaps: 0, sjumps: 0 };
   const angleLerp = (a, b, t) => {
     const d = (((b - a + Math.PI) % TAU) + TAU) % TAU - Math.PI; // shortest arc
     return a + d * t;
@@ -350,6 +358,7 @@ export default async function run({ engine, game, three }) {
     try {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 8000); // a hung request must never stall presence
+      const tSend = performance.now();
       const r = await fetch("/api/mp", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -358,6 +367,16 @@ export default async function run({ engine, game, three }) {
       }).finally(() => clearTimeout(timer));
       if (!r.ok) throw new Error("http " + r.status);
       const data = await r.json();
+      pingMs = pingMs ? pingMs * 0.8 + (performance.now() - tSend) * 0.2 : performance.now() - tSend;
+      const tRecv = performance.now();
+      if (lastRecv) {
+        // adaptive buffer: follow the observed snapshot interval so the render
+        // time is (almost) always bracketed between two fresh snapshots
+        const iv = Math.min(2000, tRecv - lastRecv);
+        const ema = RENDER_DELAY / 2.5;
+        RENDER_DELAY = Math.max(140, Math.min(420, 2.5 * (ema * 0.75 + iv * 0.25)));
+      }
+      lastRecv = tRecv;
       backoff = Math.max(0, backoff / 2);
       dot.style.background = "#6fd08c";
       const seen = new Set();
@@ -366,10 +385,14 @@ export default async function run({ engine, game, three }) {
         seen.add(p.pid);
         let gh = ghosts.get(p.pid);
         if (!gh) gh = spawnGhost(p);
-        gh.lastSeen = performance.now();
+        gh.lastSeen = tRecv;
+        const prev = gh.buf.length ? gh.buf[gh.buf.length - 1] : null;
         gh.mode = p.s.m || "ground";
-        gh.buf.push({ t: performance.now() - Math.min(p.age || 0, 300), p: p.s.p, v: p.s.v, yaw: p.s.yaw, run: p.s.run, m: gh.mode });
-        if (gh.buf.length > 6) gh.buf.shift();
+        if (gh.mode !== gh.poseMode) { gh.poseMode = gh.mode; gh.modeSince = tRecv; }
+        gh.buf.push({ t: tRecv - Math.min(p.age || 0, 300), p: p.s.p, v: p.s.v, yaw: p.s.yaw, run: p.s.run, m: gh.mode, a: p.s.a || null });
+        stats.snaps++;
+        if (gh.buf.length > 10) gh.buf.shift();
+        if (prev && prev.m !== gh.mode) gh.modeSince = tRecv;
         if (gh.tag && gh.name !== p.name) { gh.name = p.name; }
       }
       for (const other of ghosts.keys()) if (!seen.has(other)) {
@@ -405,12 +428,19 @@ export default async function run({ engine, game, three }) {
       for (let i = 0; i < buf.length - 1; i++) {
         if (buf[i].t <= rt && buf[i + 1].t >= rt) { a = buf[i]; b = buf[i + 1]; break; }
       }
+      // teleport / respawn: consecutive snapshots far apart must NOT blend —
+      // sweeping a ghost across the city reads as desync. Jump straight to b.
+      const jump = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]);
+      if (jump > SNAP_DIST) { a = b; stats.sjumps++; }
       const span = Math.max(1, b.t - a.t);
       const alpha = Math.max(0, Math.min(1, (rt - a.t) / span));
       const ex = Math.max(0, rt - b.t); // extrapolation beyond newest snapshot
-      const px = a.p[0] + (b.p[0] - a.p[0]) * alpha + (b.v ? b.v[0] : 0) * Math.min(ex, 300) / 1000;
-      const py = a.p[1] + (b.p[1] - a.p[1]) * alpha + (b.v ? b.v[1] : 0) * Math.min(ex, 300) / 1000;
-      const pz = a.p[2] + (b.p[2] - a.p[2]) * alpha + (b.v ? b.v[2] : 0) * Math.min(ex, 300) / 1000;
+      const exCap = Math.max(120, RENDER_DELAY * 0.6); // starvation fallback only
+      if (ex > 0) stats.extrap++; else stats.interp++;
+      const exs = Math.min(ex, exCap) / 1000;
+      const px = a.p[0] + (b.p[0] - a.p[0]) * alpha + (b.v ? b.v[0] : 0) * exs;
+      const py = a.p[1] + (b.p[1] - a.p[1]) * alpha + (b.v ? b.v[1] : 0) * exs;
+      const pz = a.p[2] + (b.p[2] - a.p[2]) * alpha + (b.v ? b.v[2] : 0) * exs;
       if (!posOff) gh.group.position.set(px, py, pz);
       // face the remote player's reported yaw, relative to the cloned rest facing
       const yaw = angleLerp(a.yaw, b.yaw, alpha);
@@ -429,14 +459,20 @@ export default async function run({ engine, game, three }) {
   // background-tab heartbeat: a hidden tab's rAF stops entirely, so the
   // rAF-driven tick chain dies and the 12s presence TTL expires the player
   // out of the room. A Web Worker's timers are NOT visibility-throttled, so
-  // it keeps nudging netTick (which self-throttles via lastNet) every 4s no
-  // matter the tab state — two tabs of one browser stay in the room together.
+  // it keeps nudging netTick (which self-throttles via lastNet) every 2.5s
+  // no matter the tab state — two tabs of one browser stay in the room together.
   try {
     const hb = new Worker(URL.createObjectURL(new Blob(
-      ["setInterval(()=>postMessage(0),4000)"], { type: "text/javascript" })));
+      ["setInterval(()=>postMessage(0),2500)"], { type: "text/javascript" })));
     hb.onmessage = () => { if (document.hidden) netTick(performance.now()); };
   } catch {}
 
   console.info("[mp] ghost city up — room", room, "pid", pid);
-  window.__2d5.mp = { room, pid, ghosts, get self() { return sampleSelf(); } };
+  window.__2d5.mp = {
+    room, pid, ghosts,
+    get self() { return sampleSelf(); },
+    stats,
+    get ping() { return Math.round(pingMs); },
+    get renderDelay() { return Math.round(RENDER_DELAY); },
+  };
 }

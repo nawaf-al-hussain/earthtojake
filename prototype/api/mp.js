@@ -16,6 +16,7 @@ const MAX_BODY = 4096;
 const MAX_PLAYERS = 12;
 
 let pool = null;
+let schemaReady = false; // one cold-start migration per lambda instance
 function db() {
   if (!pool) {
     pool = new pg.Pool({
@@ -30,6 +31,7 @@ function db() {
 }
 
 async function ensureSchema(client) {
+  if (schemaReady) return; // cuts 2 round trips off every presence tick
   await client.query(`
     create table if not exists mp_presence (
       room  text not null,
@@ -42,6 +44,7 @@ async function ensureSchema(client) {
     )`);
   await client.query(
     `create index if not exists mp_presence_room_ts on mp_presence (room, ts desc)`);
+  schemaReady = true;
 }
 
 function clean(v, max) {
@@ -95,7 +98,11 @@ export default async function handler(req, res) {
            on conflict (room, pid) do update
              set name = excluded.name, color = excluded.color, s = excluded.s, ts = now()`,
           [room, pid, name, color, JSON.stringify(state)]);
-        await client.query(`delete from mp_presence where ts < now() - interval '${GC_TTL}'`);
+        // garbage-collect opportunistically — sampling keeps the hot path
+        // lean now that clients tick every 150 ms
+        if (Math.random() < 0.02) {
+          await client.query(`delete from mp_presence where ts < now() - interval '${GC_TTL}'`);
+        }
         const others = await client.query(
           `select pid, name, color, s, ts from mp_presence
             where room = $1 and pid <> $2 and ts > now() - interval '${PRESENCE_TTL}'
