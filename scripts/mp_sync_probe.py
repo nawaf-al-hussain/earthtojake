@@ -10,10 +10,10 @@ Phases (sampled on A's rendered ghost, ~120ms cadence):
   2. B teleports 30u              -> ghost snaps within ~2s (no city sweep)
   3. B steps 2u x6 every 0.55s    -> ghost tracks within ~1 step (no rubber band)
 """
-import asyncio, json, time, urllib.request
+import asyncio, json, os, time, urllib.request
 from playwright.async_api import async_playwright
 
-BASE = "https://prototype-five-pi-32.vercel.app"
+BASE = os.environ.get("MP_BASE", "https://prototype-five-pi-32.vercel.app").rstrip("/")
 ROOM = f"sync-{int(time.time())}"
 DECK = [96, 435, 296.5]
 

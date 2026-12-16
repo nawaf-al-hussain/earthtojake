@@ -7,9 +7,13 @@
 //     (shared geometry/material, deep-cloned skeleton re-bound with the same
 //     bone-inverses), posed procedurally from their synced state;
 //   • syncs through POST /api/mp (one round trip per tick: send self, receive
-//     the room), 150 ms cadence, adaptive interpolation buffer (~2.5× the
-//     observed snapshot interval — render time stays bracketed between two
-//     snapshots, velocity extrapolation is only a starvation fallback);
+//     the room); strictly ONE request in flight (ping-pong cadence — out-of-
+//     order responses can't scramble the snapshot buffers), adaptive
+//     interpolation buffer ≈1.8× the observed snapshot interval;
+//   • ghost motion: integrated gait phase (no run-cycle pops at snapshot
+//     edges), angular-velocity yaw extrapolation, decaying-velocity position
+//     extrapolation (glides to a stop instead of overshooting/snap-back),
+//     light render damper for snapshot-quantization kinks;
 //   • nametags: canvas-painted Barlow cards using the city-pack card material;
 //   • identity (name + accent color) in localStorage, room in the URL (?room=).
 //
@@ -17,11 +21,13 @@
 // chip reports SOLO and retries with backoff; the game itself is never at risk.
 
 const TAU = Math.PI * 2;
-const TICK_MS = 150;       // netcode cadence (~6.7 sends/s per client)
-let RENDER_DELAY = 200;    // adaptive: 2.5 × observed snapshot interval
+const TICK_MS = 150;       // netcode send cadence when the link allows it
+const RENDER_FACTOR = 1.8; // render buffer ≈ 1.8 × observed snapshot interval
+let RENDER_DELAY = 200;    // adaptive, clamped 130–340 ms
 const GHOST_TTL = 12000;   // no snapshot this long -> remove ghost
 const MAX_GHOSTS = 12;
 const SNAP_DIST = 6;       // snapshot jump larger than this teleports, not blends
+const EX_TAU = 0.7;        // extrapolation velocity decay constant (s)
 const ACCENTS = ["e85d4a", "ffb547", "6fd08c", "5aa2e8", "b07fe8", "e85d9e"];
 
 export default async function run({ engine, game, three }) {
@@ -235,7 +241,7 @@ export default async function run({ engine, game, three }) {
     // the cloned rest pose carries the local player's facing; ghosts rotate
     // RELATIVE to that so remote yaw maps onto the same convention
     const yaw0 = game.motor.yaw;
-    const gh = { group, ...parts, tag, buf: [], lastSeen: performance.now(), mode: "ground", poseMode: "ground", modeSince: 0, color: rec.color, name: rec.name, yaw0 };
+    const gh = { group, ...parts, tag, buf: [], lastSeen: performance.now(), mode: "ground", poseMode: "ground", modeSince: 0, color: rec.color, name: rec.name, yaw0, runS: 0, gait: Math.random() * TAU, yawV: 0 };
     ghosts.set(rec.pid, gh);
     return gh;
   }
@@ -244,6 +250,7 @@ export default async function run({ engine, game, three }) {
     if (!gh) return;
     engine.scene.remove(gh.group);
     gh.group.traverse((o) => { /* shared geo/mat — nothing to dispose */ });
+    cur.delete(gh); // pose deltas are keyed per ghost — don't leak across join/leave
     ghosts.delete(pid);
   }
 
@@ -258,11 +265,13 @@ export default async function run({ engine, game, three }) {
   const rotOff = qs.has("mpnorot");      // debug: skip group rotation
   const posOff = qs.has("mpnopos");      // debug: skip group position
 
-  function targetPose(mode, run, vy, t) {
+  function targetPose(mode, run, vy, t, gait) {
     const p = {};
     for (const b of POSE_BONES) p[b] = D(b);
-    const legSwing = Math.sin(t * (3.2 + Math.min(run, 12) * 0.42));
-    const armSwing = Math.sin(t * (3.2 + Math.min(run, 12) * 0.42) + Math.PI);
+    // gait is phase-INTEGRATED upstream (frame loop) — sampling sin(t·freq)
+    // here would pop whenever freq (run speed) steps at a snapshot edge
+    const legSwing = Math.sin(gait);
+    const armSwing = Math.sin(gait + Math.PI);
     if (mode === "ground") {
       if (run > 0.6) {
         p.upperleg_l.x = legSwing * 0.55; p.upperleg_r.x = -legSwing * 0.55;
@@ -330,6 +339,7 @@ export default async function run({ engine, game, three }) {
   // ---------- netcode ----------
   let backoff = 0;
   let lastNet = 0;
+  let inFlight = false;      // one request at a time — see netTick
   let lastRecv = 0;          // arrival time of the previous response
   let pingMs = 0;            // EMA of request round trip
   const stats = { interp: 0, extrap: 0, snaps: 0, sjumps: 0 };
@@ -352,8 +362,12 @@ export default async function run({ engine, game, three }) {
   }
 
   async function netTick(now) {
-    if (now - lastNet < TICK_MS + backoff) return;
+    // strictly one request in flight: overlapping ticks make responses land
+    // out of order and scramble the snapshot buffers (visible rubber-banding).
+    // Cadence becomes ping-pong: max(TICK_MS, round-trip time).
+    if (inFlight || now - lastNet < TICK_MS + backoff) return;
     lastNet = now;
+    inFlight = true;
     const self = sampleSelf();
     try {
       const ctl = new AbortController();
@@ -371,10 +385,14 @@ export default async function run({ engine, game, three }) {
       const tRecv = performance.now();
       if (lastRecv) {
         // adaptive buffer: follow the observed snapshot interval so the render
-        // time is (almost) always bracketed between two fresh snapshots
-        const iv = Math.min(2000, tRecv - lastRecv);
-        const ema = RENDER_DELAY / 2.5;
-        RENDER_DELAY = Math.max(140, Math.min(420, 2.5 * (ema * 0.75 + iv * 0.25)));
+        // time stays bracketed between two fresh snapshots. Ignore outliers
+        // (GC pauses, tab sleeps) — they inflate the buffer and make ghosts
+        // visibly trail reality.
+        const iv = tRecv - lastRecv;
+        if (iv > 30 && iv < 2500) {
+          const ema = RENDER_DELAY / RENDER_FACTOR;
+          RENDER_DELAY = Math.max(130, Math.min(340, RENDER_FACTOR * (ema * 0.7 + iv * 0.3)));
+        }
       }
       lastRecv = tRecv;
       backoff = Math.max(0, backoff / 2);
@@ -389,10 +407,21 @@ export default async function run({ engine, game, three }) {
         const prev = gh.buf.length ? gh.buf[gh.buf.length - 1] : null;
         gh.mode = p.s.m || "ground";
         if (gh.mode !== gh.poseMode) { gh.poseMode = gh.mode; gh.modeSince = tRecv; }
-        gh.buf.push({ t: tRecv - Math.min(p.age || 0, 300), p: p.s.p, v: p.s.v, yaw: p.s.yaw, run: p.s.run, m: gh.mode, a: p.s.a || null });
+        if (prev && prev.m !== gh.mode) gh.modeSince = tRecv;
+        const st = { t: tRecv - Math.min(p.age || 0, 1000), p: p.s.p, v: p.s.v, yaw: p.s.yaw, run: p.s.run, m: gh.mode, a: p.s.a || null };
+        if (prev && st.t <= prev.t) st.t = prev.t + 1; // arrival jitter can't reorder the buffer
+        // angular velocity from the last two snapshots: facing keeps turning
+        // through extrapolation instead of freezing (freeze reads as stutter)
+        if (prev) {
+          const dts = (st.t - prev.t) / 1000;
+          if (dts > 0.03 && dts < 1.5) {
+            const d = (((st.yaw - prev.yaw + Math.PI) % TAU) + TAU) % TAU - Math.PI;
+            gh.yawV = Math.max(-7, Math.min(7, (d / dts) * 0.55 + (gh.yawV || 0) * 0.45));
+          }
+        }
+        gh.buf.push(st);
         stats.snaps++;
         if (gh.buf.length > 10) gh.buf.shift();
-        if (prev && prev.m !== gh.mode) gh.modeSince = tRecv;
         if (gh.tag && gh.name !== p.name) { gh.name = p.name; }
       }
       for (const other of ghosts.keys()) if (!seen.has(other)) {
@@ -406,6 +435,8 @@ export default async function run({ engine, game, three }) {
       dot.style.background = "#e8a37c";
       chiptext.textContent = `ROOM ${room.toUpperCase()} · SOLO (offline)`;
       setStatus("reaching the rooftops…", "#8a8494");
+    } finally {
+      inFlight = false;
     }
   }
 
@@ -435,20 +466,36 @@ export default async function run({ engine, game, three }) {
       const span = Math.max(1, b.t - a.t);
       const alpha = Math.max(0, Math.min(1, (rt - a.t) / span));
       const ex = Math.max(0, rt - b.t); // extrapolation beyond newest snapshot
-      const exCap = Math.max(120, RENDER_DELAY * 0.6); // starvation fallback only
       if (ex > 0) stats.extrap++; else stats.interp++;
-      const exs = Math.min(ex, exCap) / 1000;
+      // decaying-velocity extrapolation: integrates v·(1−t/τ) so a starved
+      // ghost glides to a stop instead of overshooting and snapping back
+      const exT = Math.min(ex, Math.max(150, RENDER_DELAY)) / 1000;
+      const exs = exT < EX_TAU ? exT - (exT * exT) / (2 * EX_TAU) : EX_TAU / 2;
       const px = a.p[0] + (b.p[0] - a.p[0]) * alpha + (b.v ? b.v[0] : 0) * exs;
       const py = a.p[1] + (b.p[1] - a.p[1]) * alpha + (b.v ? b.v[1] : 0) * exs;
       const pz = a.p[2] + (b.p[2] - a.p[2]) * alpha + (b.v ? b.v[2] : 0) * exs;
-      if (!posOff) gh.group.position.set(px, py, pz);
+      if (!posOff) {
+        // light render damper (~25 ms lag): irons out snapshot-quantization
+        // kinks; real teleports still snap because they exceed the threshold
+        const gp = gh.group.position;
+        const dj = Math.hypot(px - gp.x, py - gp.y, pz - gp.z);
+        if (dj > 4) gp.set(px, py, pz);
+        else {
+          const kd = 1 - Math.exp(-dt * 42);
+          gp.x += (px - gp.x) * kd; gp.y += (py - gp.y) * kd; gp.z += (pz - gp.z) * kd;
+        }
+      }
       // face the remote player's reported yaw, relative to the cloned rest facing
-      const yaw = angleLerp(a.yaw, b.yaw, alpha);
+      const yaw = angleLerp(a.yaw, b.yaw, alpha) + (gh.yawV || 0) * exs;
       if (!rotOff) gh.group.rotation.set(0, yaw - (gh.yaw0 || 0), 0);
       // pose
       const vy = b.v ? b.v[1] : 0;
       const mode = poseOverride || b.m;
-      if (!poseOff) applyPose(gh, targetPose(mode, b.run || 0, vy, t), dt);
+      // smooth run speed and INTEGRATE the gait phase: sampling sin(t·freq(run))
+      // pops when freq steps at snapshot edges; an integrated phase only bends
+      gh.runS = (gh.runS || 0) + ((b.run || 0) - (gh.runS || 0)) * (1 - Math.exp(-dt * 6));
+      gh.gait = (gh.gait || Math.random() * TAU) + dt * (3.2 + Math.min(gh.runS, 12) * 0.42);
+      if (!poseOff) applyPose(gh, targetPose(mode, gh.runS, vy, t, gh.gait), dt);
       // billboard the nametag
       if (gh.tag && engine.camera) gh.tag.quaternion.copy(engine.camera.quaternion);
     }
