@@ -14,8 +14,16 @@ Hard-won sequencing baked in:
 import asyncio, base64, json, subprocess, sys, time
 from playwright.async_api import async_playwright
 
+# optional: --url https://... (runs against a real deployment, no local shim)
+args = sys.argv[1:]
+base = None
+room = "validation-1"
+if "--url" in args:
+    base = args[args.index("--url") + 1].rstrip("/")
+if "--room" in args:
+    room = args[args.index("--room") + 1]
 PORT = 8800
-URL = f"http://127.0.0.1:{PORT}/?room=validation-1"
+URL = f"{base}/?room={room}" if base else f"http://127.0.0.1:{PORT}/?room={room}"
 
 PRESERVE = """
 const origGetContext = HTMLCanvasElement.prototype.getContext;
@@ -75,8 +83,17 @@ async def boot(page, tag):
     t0 = time.time()
     await page.goto(URL, wait_until="domcontentloaded", timeout=60000)
     await page.wait_for_selector("#dawn.ready", state="attached", timeout=300000)
-    mp_ok = await page.evaluate("() => !!window.__2d5.mp")
-    chip = await page.evaluate("() => document.getElementById('mp-chip')?.textContent")
+    # the mod loader polls via rAF (one poll per frame — seconds apart under
+    # swiftshader) and only sets window.__2d5.mp at the END of its init, so a
+    # one-shot check right after "ready" races the loader: poll instead
+    mp_ok = False
+    chip = None
+    for _ in range(90):
+        mp_ok = await page.evaluate("() => !!window.__2d5.mp")
+        if mp_ok:
+            chip = await page.evaluate("() => document.getElementById('mp-chip')?.textContent")
+            break
+        await page.wait_for_timeout(2000)
     print(f"  [{tag}] boot {time.time()-t0:.0f}s  mp={mp_ok}  chip={chip!r}")
     return mp_ok
 
@@ -97,26 +114,34 @@ async def capture(ctx, page, path):
     return False
 
 async def main():
-    shim = subprocess.Popen(["node", "/home/z/my-project/work/repo-earthtojake/prototype/tools/mp_local_server.js",
-                             "/home/z/my-project/work/repo-earthtojake/prototype/public"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            env={"PATH": "/usr/bin:/bin:/usr/local/bin", "MP_PORT": str(PORT)})
-    time.sleep(1.0)
+    shim = None
+    if not base:
+        shim = subprocess.Popen(["node", "/home/z/my-project/work/repo-earthtojake/prototype/tools/mp_local_server.js",
+                                 "/home/z/my-project/work/repo-earthtojake/prototype/public"],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                env={"PATH": "/usr/bin:/bin:/usr/local/bin", "MP_PORT": str(PORT)})
+        time.sleep(1.0)
     ok = False
     try:
         async with async_playwright() as p:
-            browser = await p.chromium.launch(headless=True, args=[
+            launch = dict(headless=True, args=[
                 "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
                 "--disable-frame-rate-limit"])
+            # two SEPARATE browser processes: same-process contexts share a
+            # renderer main thread and the unthrottled rAF loop of A starves B
+            # (B's rAF never services -> netTick never runs -> LINKING forever)
+            browserA = await p.chromium.launch(**launch)
+            browserB = await p.chromium.launch(**launch)
+            browser = browserA  # nomods regression rides in A's process
 
-            ctxA = await browser.new_context(viewport={"width": 800, "height": 450})
+            ctxA = await browserA.new_context(viewport={"width": 800, "height": 450})
             await ctxA.add_init_script(PRESERVE)
             await ctxA.add_init_script(ident_script("Nova", "e85d4a", "aa000001"))
             pa = await ctxA.new_page()
             errsA = []
             pa.on("pageerror", lambda e: errsA.append(str(e)[:150]))
 
-            ctxB = await browser.new_context(viewport={"width": 640, "height": 360})
+            ctxB = await browserB.new_context(viewport={"width": 640, "height": 360})
             await ctxB.add_init_script(PRESERVE)
             await ctxB.add_init_script(ident_script("Kestrel", "5aa2e8", "aa000002"))
             pb = await ctxB.new_page()
@@ -167,29 +192,31 @@ async def main():
             # the capturing one renders at full speed (frame 2 carries the ghost)
             await pb.evaluate("() => { window.__2d5.game.state.paused = true; }")
             await pa.wait_for_timeout(400)
-            shotA = await capture(ctxA, pa, "/tmp/mp_view_A.png")
+            shotA = await capture(ctxA, pa, "/home/z/my-project/download/mp-live-A.png")
             await pa.evaluate("() => { window.__2d5.game.state.paused = true; }")
             await pb.evaluate("() => { window.__2d5.game.state.paused = false; }")
             await pb.wait_for_timeout(400)
-            shotB = await capture(ctxB, pb, "/tmp/mp_view_B.png")
+            shotB = await capture(ctxB, pb, "/home/z/my-project/download/mp-live-B.png")
             print("screenshots:", shotA, shotB)
             print("pageerrors A:", errsA[:4], " B:", errsB[:4])
 
             await ctxA.close()
             await ctxB.close()
+            await browserB.close()
             await asyncio.sleep(1.0)
 
             # nomods regression
             ctxC = await browser.new_context(viewport={"width": 480, "height": 270})
             pc = await ctxC.new_page()
-            await pc.goto(f"http://127.0.0.1:{PORT}/?nomods", wait_until="domcontentloaded", timeout=60000)
+            await pc.goto(f"{base or f'http://127.0.0.1:{PORT}'}/?nomods", wait_until="domcontentloaded", timeout=60000)
             await pc.wait_for_selector("#dawn.ready", state="attached", timeout=300000)
             assert await pc.evaluate("() => !window.__2d5.mp"), "nomods still spawned mp"
             print("nomods regression: OK")
             ok = True
-            await browser.close()
+            await browserA.close()
     finally:
-        shim.terminate()
+        if shim:
+            shim.terminate()
     print("MULTIPLAYER VALIDATION:", "PASS" if ok else "INCOMPLETE")
 
 asyncio.run(main())
