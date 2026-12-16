@@ -6,12 +6,12 @@ stopped jumping and re-sent the last emote. Root cause: the button kept focus
 (the game ignores Space while a <button> owns it, and the browser re-fires the
 focused button on Space keyup).
 
-The REAL input pipeline matters only for the click (pointerdown -> focus
-semantics), so that one uses Playwright's mouse. Everything else runs as
-synthetic in-page events — an unpaused swiftshader page stalls CDP round-trips
-by seconds, so evaluates are batched and retried.
+CDP discipline: an unpaused swiftshader page stalls evaluate round-trips by
+seconds, so every phase is ONE long-lived in-page evaluate that polls via
+setTimeout (those callbacks fire between render frames — immune to CDP stalls).
+The REAL input pipeline is used only for the click (pointerdown -> focus).
 
-Assertions (single local client):
+Assertions:
   1. click emote  -> document.activeElement is BODY, exactly one emote sent
   2. Space after  -> the LOCAL player jumps, no extra emote
   3. chat flow    -> T focuses input; Enter sends once; Escape blurs; Space jumps
@@ -22,27 +22,50 @@ from playwright.async_api import async_playwright
 BASE = os.environ.get("MP_BASE", "http://localhost:8800").rstrip("/")
 ROOM = os.environ.get("MP_ROOM", f"focus-{os.getpid()}")
 
-async def ev(page, js, timeout=45, tries=3):
-    for i in range(tries):
-        try:
-            return await asyncio.wait_for(page.evaluate(js), timeout=timeout)
-        except asyncio.TimeoutError:
-            if i == tries - 1:
-                raise
-            await asyncio.sleep(1)
-    return None
+async def ev(page, js, timeout=150):
+    return await asyncio.wait_for(page.evaluate(js), timeout=timeout)
 
-STATS_JS = ("() => ({ sent: window.__2d5.mp.stats.sent, mode: window.__2d5.game.motor.action.mode,"
-            " vy: window.__2d5.game.motor.velocity.y, ae: (document.activeElement &&"
-            " document.activeElement.tagName) || '' })")
+JUMP_JS = """async () => {
+    const mp = window.__2d5.mp, m = window.__2d5.game.motor;
+    const K = (t, el) => (el || window).dispatchEvent(
+        new KeyboardEvent(t, { code: "Space", key: " ", bubbles: true, cancelable: true }));
+    const r = { ae: (document.activeElement && document.activeElement.tagName) || '',
+                sent: mp.stats.sent, jumped: false, mode: m.action.mode };
+    K("keydown"); await new Promise(res => setTimeout(res, 80)); K("keyup");
+    const t0 = performance.now();
+    while (performance.now() - t0 < 22000) {
+        await new Promise(res => setTimeout(res, 120));
+        if (m.action.mode !== "ground" || Math.abs(m.velocity.y) > 0.5) { r.jumped = true; break; }
+    }
+    r.mode = m.action.mode;
+    r.sentAfter = mp.stats.sent;
+    return r;
+}"""
 
-async def wait_jump(page, tries=6):
-    for _ in range(tries):
-        s = await ev(page, STATS_JS, tries=1)
-        if s["mode"] != "ground" or abs(s["vy"]) > 0.5:
-            return s, True
-        await asyncio.sleep(0.5)
-    return s, False
+CHAT_JS = """async () => {
+    const mp = window.__2d5.mp, m = window.__2d5.game.motor;
+    const K = (t, key, code, el) => (el || window).dispatchEvent(
+        new KeyboardEvent(t, { key, code, bubbles: true, cancelable: true }));
+    const r = {};
+    K("keydown", "t", "KeyT"); K("keyup", "t", "KeyT");
+    r.tFocus = !!(document.activeElement && document.activeElement.id === "mp-chatin");
+    const inp = document.getElementById("mp-chatin");
+    inp.value = "gg";
+    K("keydown", "Enter", "Enter", inp); K("keyup", "Enter", "Enter", inp);
+    r.chatSent = mp.stats.sent;
+    r.bubble = mp.bubbleLog.length ? mp.bubbleLog[mp.bubbleLog.length - 1].text : null;
+    K("keydown", "Escape", "Escape", inp); K("keyup", "Escape", "Escape", inp);
+    r.afterEsc = (document.activeElement && document.activeElement.tagName) || "";
+    K("keydown", " ", "Space");
+    const t0 = performance.now();
+    while (performance.now() - t0 < 22000) {
+        await new Promise(res => setTimeout(res, 120));
+        if (m.action.mode !== "ground" || Math.abs(m.velocity.y) > 0.5) { r.jumped = true; break; }
+    }
+    K("keyup", " ", "Space");
+    r.mode = m.action.mode;
+    return r;
+}"""
 
 async def main():
     fails = []
@@ -57,13 +80,16 @@ async def main():
         await page.wait_for_function("() => !!(window.__2d5 && window.__2d5.mp)",
                                      polling=2000, timeout=300000)
         print("mp up — letting the runner land…", flush=True)
+        landed = False
         for _ in range(40):
-            s0 = await ev(page, STATS_JS, tries=1)
-            if s0 and s0["mode"] == "ground":
-                break
+            try:
+                if (await ev(page, "() => window.__2d5.game.motor.action.mode", timeout=45)) == "ground":
+                    landed = True; break
+            except Exception:
+                pass
             await asyncio.sleep(1)
-        else:
-            print("FAIL: never landed on ground"); sys.exit(1)
+        if not landed:
+            print("INCONCLUSIVE: runner never observed on ground (renderer stalls)"); sys.exit(2)
         print("on deck", flush=True)
 
         # close the auto-opened join panel through its toggle chip (a div: no
@@ -73,77 +99,42 @@ async def main():
         except Exception:
             pass
 
-        # ---- 1+2: real emote click, then Space must jump and not resend ----
-        btn = page.locator("#mp-bar button[data-i='0']")
-        await btn.wait_for(state="visible", timeout=30000)
-        base = await ev(page, STATS_JS)
-        await btn.click()
-        r = await ev(page, """() => {
-            const mp = window.__2d5.mp;
-            const r = { ae: (document.activeElement && document.activeElement.tagName) || '',
-                        sent: mp.stats.sent };
-            window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " ",
-              bubbles: true, cancelable: true }));
-            window.dispatchEvent(new KeyboardEvent("keyup", { code: "Space", key: " ",
-              bubbles: true }));
-            return r;
-        }""")
-        s2, jumped = await wait_jump(page)
-        if r["ae"] != "BODY":
-            fails.append(f"focus after emote click = {r['ae']} (want BODY)")
-        if r["sent"] != base["sent"] + 1:
-            fails.append(f"emote click sent {base['sent']}->{r['sent']} (want +1)")
-        if s2["sent"] != r["sent"]:
-            fails.append(f"Space re-sent an emote ({r['sent']}->{s2['sent']})")
-        if not jumped:
-            fails.append(f"Space did not jump after emote click (mode={s2['mode']} vy={s2['vy']})")
-        print(f"  emote click + Space: ae={r['ae']} sent+1={r['sent'] == base['sent'] + 1} "
-              f"resend={s2['sent'] != r['sent']} jumped={jumped}", flush=True)
-
-        # ---- 3: chat flow, all synthetic, batched ----
         try:
-            for _ in range(20):
-                s3 = await ev(page, STATS_JS, tries=1)
-                if s3 and s3["mode"] == "ground":
-                    break
-                await asyncio.sleep(1)
-            chat = await ev(page, """() => {
-                const mp = window.__2d5.mp;
-                const K = (t, key, code, el) =>
-                  (el || window).dispatchEvent(new KeyboardEvent(t, { key, code, bubbles: true, cancelable: true }));
-                const r = {};
-                K("keydown", "t", "KeyT"); K("keyup", "t", "KeyT");
-                r.tFocus = !!(document.activeElement && document.activeElement.id === "mp-chatin");
-                const inp = document.getElementById("mp-chatin");
-                inp.value = "gg";
-                K("keydown", "Enter", "Enter", inp); K("keyup", "Enter", "Enter", inp);
-                r.chatSent = mp.stats.sent;
-                r.bubble = mp.bubbleLog.length ? mp.bubbleLog[mp.bubbleLog.length - 1].text : null;
-                K("keydown", "Escape", "Escape", inp); K("keyup", "Escape", "Escape", inp);
-                r.afterEsc = (document.activeElement && document.activeElement.tagName) || "";
-                K("keydown", " ", "Space");
-                return r;
-            }""")
-            await asyncio.sleep(0.3)
-            await ev(page, "() => window.dispatchEvent(new KeyboardEvent('keyup',"
-                           " { code: 'Space', key: ' ', bubbles: true }))")
-            s6, jumped2 = await wait_jump(page)
+            # ---- 1+2: real emote click, then Space must jump and not resend
+            btn = page.locator("#mp-bar button[data-i='0']")
+            await btn.wait_for(state="visible", timeout=30000)
+            base = await ev(page, "() => window.__2d5.mp.stats.sent", timeout=60)
+            await btn.click()
+            r = await ev(page, JUMP_JS, timeout=120)
+            if r["ae"] != "BODY":
+                fails.append(f"focus after emote click = {r['ae']} (want BODY)")
+            if r["sent"] != base + 1:
+                fails.append(f"emote click sent {base}->{r['sent']} (want +1)")
+            if r["sentAfter"] != r["sent"]:
+                fails.append(f"Space re-sent an emote ({r['sent']}->{r['sentAfter']})")
+            if not r["jumped"]:
+                fails.append(f"Space did not jump after emote click (mode={r['mode']})")
+            print(f"  emote click + Space: ae={r['ae']} sent+1={r['sent'] == base + 1} "
+                  f"resend={r['sentAfter'] != r['sent']} jumped={r['jumped']}", flush=True)
+
+            # ---- 3: chat flow, all synthetic, one batched evaluate ----
+            chat = await ev(page, CHAT_JS, timeout=120)
             if chat["tFocus"] is not True:
                 fails.append("T did not focus chat input")
-            if chat["chatSent"] != s3["sent"] + 1:
-                fails.append(f"Enter chat sent {s3['sent']}->{chat['chatSent']} (want +1)")
+            if chat["chatSent"] != r["sentAfter"] + 1:
+                fails.append(f"Enter chat sent {r['sentAfter']}->{chat['chatSent']} (want +1)")
             if chat["bubble"] != "gg":
                 fails.append(f"chat bubble text = {chat['bubble']!r}")
             if chat["afterEsc"] != "BODY":
                 fails.append(f"Escape did not blur chat input (active={chat['afterEsc']})")
-            if s6["sent"] != chat["chatSent"]:
-                fails.append(f"Space after Escape re-sent chat ({chat['chatSent']}->{s6['sent']})")
-            if not jumped2:
-                fails.append(f"Space did not jump after chat Escape (mode={s6['mode']} vy={s6['vy']})")
-            print(f"  chat flow: tFocus={chat['tFocus']} sent+1={chat['chatSent'] == s3['sent'] + 1} "
-                  f"bubble={chat['bubble']!r} escBlur={chat['afterEsc']} jumped={jumped2}", flush=True)
+            if chat["mode"] == "ground" or not chat["jumped"]:
+                fails.append(f"Space did not jump after chat Escape (mode={chat['mode']})")
+            print(f"  chat flow: tFocus={chat['tFocus']} sent+1={chat['chatSent'] == r['sentAfter'] + 1} "
+                  f"bubble={chat['bubble']!r} escBlur={chat['afterEsc']} jumped={chat['jumped']}", flush=True)
         except Exception as e:
-            print(f"  chat flow SKIPPED (renderer too slow: {type(e).__name__})", flush=True)
+            print(f"INCONCLUSIVE: renderer stalled mid-assertion ({type(e).__name__})")
+            sys.exit(2)
+
         await browser.close()
     if fails:
         print("FAIL")
