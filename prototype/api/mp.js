@@ -79,7 +79,18 @@ export default async function handler(req, res) {
       const color = clean(j.color, 8).replace(/[^0-9a-f]/gi, "") || "e85d4a";
       if (!pid) return res.status(400).json({ error: "pid required" });
       const s = j.s && typeof j.s === "object" ? j.s : {};
-      // keep the state packet small: numbers only
+      // chat & emotes ride the same row: emote ids are small ints, chat text is
+      // printable-ASCII only (clean()), and q is a per-client monotonic sequence
+      // so receivers bubble each message exactly once
+      const em = j.em && typeof j.em === "object" ? {
+        i: Math.max(0, Math.min(5, Math.floor(Number(j.em.i) || 0))),
+        q: Math.max(0, Math.min(1e9, Math.floor(Number(j.em.q) || 0))),
+      } : null;
+      const chat = j.chat && typeof j.chat === "object" ? {
+        t: clean(j.chat.t, 48),
+        q: Math.max(0, Math.min(1e9, Math.floor(Number(j.chat.q) || 0))),
+      } : null;
+      // keep the state packet small: numbers only (+ optional em/chat)
       const state = {
         p: Array.isArray(s.p) ? s.p.map(Number).slice(0, 3) : [0, 0, 0],
         v: Array.isArray(s.v) ? s.v.map(Number).slice(0, 3) : [0, 0, 0],
@@ -88,6 +99,8 @@ export default async function handler(req, res) {
         m: clean(s.m, 8) || "ground",
         a: Array.isArray(s.a) ? s.a.map(Number).slice(0, 3) : null,
       };
+      if (em) state.em = em;
+      if (chat && chat.t) state.chat = chat;
 
       const client = await db().connect();
       try {

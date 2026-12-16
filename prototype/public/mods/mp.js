@@ -15,6 +15,13 @@
 //     extrapolation (glides to a stop instead of overshooting/snap-back),
 //     light render damper for snapshot-quantization kinks;
 //   • nametags: canvas-painted Barlow cards using the city-pack card material;
+//   • roster panel: the join panel lists everyone in the room (accent dot +
+//     name + YOU marker), rebuilt only when membership/names actually change;
+//   • chat & emotes: quick emotes (keys 1-6 or the bottom bar) and free text
+//     (T opens the input) ride along in the presence blob — receivers pop a
+//     canvas bubble over the speaker's head (and over your own) for ~4 s;
+//   • ghost bodies are solid to YOU: the local player is pushed out of
+//     overlapping ghosts each frame (swings exempt — never fight the rope);
 //   • join/leave polish: ghosts POP in (ease-out-back scale) and SHRINK out
 //     on their way to despawn — scale only, the body material is shared with
 //     the local player so opacity is off the table;
@@ -40,6 +47,12 @@ const EX_TAU = 0.7;        // extrapolation velocity decay constant (s)
 const SPAWN_MS = 450;      // ghost pop-in duration (ease-out-back scale)
 const LEAVE_MS = 320;      // ghost shrink-out duration before despawn
 const FULL_BACKOFF = 2800; // room-full waiters slow-poll at this cadence
+const BUBBLE_MS = 4200;    // chat/emote bubble lifetime over a speaker's head
+const OUTGOING_MS = 6000;  // how long your last emote/chat keeps riding the tick
+const EMOTES = ["HI!", "NICE!", "HA HA", "WOO!", "FOLLOW ME", "BYE!"];
+const COLLIDE_R = 0.62;    // combined body radius: local player vs a ghost
+const COLLIDE_DY = 1.9;    // height window — players on different floors don't collide
+const COLLIDE_MAX = 0.45;  // per-frame push cap (units)
 const ACCENTS = ["e85d4a", "ffb547", "6fd08c", "5aa2e8", "b07fe8", "e85d9e"];
 
 export default async function run({ engine, game, three }) {
@@ -96,6 +109,8 @@ export default async function run({ engine, game, three }) {
     <div id="mp-colors" style="display:flex;gap:6px">${ACCENTS.map((c) =>
       `<span data-c="${c}" style="width:22px;height:22px;border-radius:50%;background:#${c};cursor:pointer;
         border:2px solid ${c.toLowerCase() === me.color.toLowerCase() ? "#fff" : "transparent"}"></span>`).join("")}</div>
+    <div style="margin:12px 0 4px;color:#b8b0c4">ROOFMATES <b id="mp-rostern" style="float:right;color:#ffe6b8">1/12</b></div>
+    <div id="mp-roster" style="display:flex;flex-direction:column;gap:4px;max-height:118px;overflow-y:auto"></div>
     <button id="mp-join" style="margin-top:12px;width:100%;background:#e85d4a;color:#1a1420;border:0;border-radius:3px;
       padding:8px 0;font:italic 800 15px "Barlow Condensed";letter-spacing:.08em;cursor:pointer">ROOF IT</button>
     <div id="mp-status" style="margin-top:8px;color:#8a8494;font-size:11px">connecting…</div>`;
@@ -127,6 +142,75 @@ export default async function run({ engine, game, three }) {
   });
   panel.querySelector("#mp-join").addEventListener("click", joinFromPanel);
   nameEl.addEventListener("keydown", (e) => { if (e.key === "Enter") joinFromPanel(); });
+
+  // ---------- roster panel ----------
+  const rosterEl = panel.querySelector("#mp-roster");
+  const rosterN = panel.querySelector("#mp-rostern");
+  let rosterSig = "\u0000"; // force the first paint
+  function renderRoster(list) {
+    const sig = list.map((r) => `${r.name}|${r.color}${r.you ? "|y" : ""}`).join(",");
+    rosterN.textContent = `${list.length}/12`;
+    if (sig === rosterSig) return; // membership/names unchanged — don't churn the DOM
+    rosterSig = sig;
+    rosterEl.textContent = "";
+    for (const r of list) {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:center;gap:7px;min-width:0";
+      const dot = document.createElement("span");
+      dot.style.cssText = `width:9px;height:9px;border-radius:50%;flex:0 0 auto;background:#${
+        /^[0-9a-f]{6}$/i.test(r.color) ? r.color : ACCENTS[0]}`;
+      const nm = document.createElement("span");
+      nm.textContent = r.name || "Runner"; // textContent — remote names never touch innerHTML
+      nm.style.cssText = "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" +
+        (r.you ? ";color:#ffe6b8" : "");
+      row.append(dot, nm);
+      if (r.you) {
+        const y = document.createElement("span");
+        y.textContent = "YOU";
+        y.style.cssText = "color:#8a8494;font-size:10px;letter-spacing:.08em";
+        row.append(y);
+      }
+      rosterEl.append(row);
+    }
+  }
+
+  // ---------- emote bar + quick chat ----------
+  const bar = document.createElement("div");
+  bar.id = "mp-bar";
+  bar.style.cssText = `position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:60;display:flex;gap:6px;
+    align-items:center;pointer-events:auto;opacity:0;transition:opacity .6s;user-select:none`;
+  bar.innerHTML = `
+    <input id="mp-chatin" maxlength="48" placeholder="say something — T" autocomplete="off" spellcheck="false"
+      style="width:186px;box-sizing:border-box;background:rgba(16,13,28,.82);border:1px solid rgba(255,255,255,.14);
+      border-radius:4px;padding:7px 10px;color:#ffe6b8;font:500 12px 'Barlow',sans-serif;outline:none">
+    ${EMOTES.map((t, i) => `<button data-i="${i}" style="background:rgba(16,13,28,.82);border:1px solid rgba(255,255,255,.18);
+      border-radius:4px;color:#ffe6b8;padding:7px 10px;font:600 11px 'Barlow',sans-serif;cursor:pointer;
+      letter-spacing:.05em;white-space:nowrap">${t}</button>`).join("")}`;
+  document.body.appendChild(bar);
+  const chatIn = bar.querySelector("#mp-chatin");
+  bar.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-i]");
+    if (b) sendEmote(+b.dataset.i);
+  });
+  chatIn.addEventListener("keydown", (e) => {
+    e.stopPropagation(); // keep WASD out of the game while typing (panel pattern)
+    if (e.key === "Enter") sendChat(chatIn.value);
+    else if (e.key === "Escape") { chatIn.value = ""; chatIn.blur(); }
+  });
+  // hotkeys in CAPTURE phase so the game never sees T / 1-6; typing into any
+  // input keeps its keys (digits must type into the field, not emote)
+  window.addEventListener("keydown", (e) => {
+    const tgt = e.target;
+    if (tgt && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA")) return;
+    if (e.key === "t" || e.key === "T") {
+      e.preventDefault(); e.stopPropagation();
+      chatIn.focus();
+      return;
+    }
+    const n = Number(e.key);
+    if (n >= 1 && n <= EMOTES.length) { e.stopPropagation(); sendEmote(n - 1); }
+  }, true);
+  setTimeout(() => { bar.style.opacity = "1"; }, 800);
 
   function joinFromPanel() {
     me.name = nameEl.value.replace(/[^\x20-\x7e]/g, "").trim().slice(0, 16) || "Runner";
@@ -219,26 +303,82 @@ export default async function run({ engine, game, three }) {
   }
 
   let tagUniq = 0;
-  function makeTagPlane(ghostGroup, tex) {
-    // build the tag through the game's own Batch/card pipeline (the same one
+  function makeCardPlane(parent, tex, yb, yt, xw, label) {
+    // build the card through the game's own Batch/card pipeline (the same one
     // city-pack signs use) — raw quads with the cloned material don't render:
     // the card shader needs the batch attribute set
     const b = new three.Batch();
-    const yb = 2.05, yt = 2.6, xw = 1.05;
     const at = (color, kind, glow = 0) => ({ color, kind, glow, ao: 1 });
     b.quad(
       [-xw, yb, 0], [xw, yb, 0], [xw, yt, 0], [-xw, yt, 0],
       at(0xffffff, "paint", 1),
       [[0, 0], [1, 0], [1, 1], [0, 1]],
     );
-    const tagName = `mp-tag-${pid}-${tagUniq++}`;
-    b.build(engine, { side: three.DoubleSide, map: tex, name: tagName });
-    const mesh = engine.scene.getObjectByName(tagName);
+    const name = `${label}-${pid}-${tagUniq++}`;
+    b.build(engine, { side: three.DoubleSide, map: tex, name });
+    const mesh = engine.scene.getObjectByName(name);
     if (!mesh) return null;
     engine.scene.remove(mesh);
-    ghostGroup.add(mesh);
+    parent.add(mesh);
     return mesh;
   }
+  function makeTagPlane(ghostGroup, tex) {
+    return makeCardPlane(ghostGroup, tex, 2.05, 2.6, 1.05, "mp-tag");
+  }
+
+  // ---------- chat / emote bubbles (same card pipeline, above the nametag) ----------
+  function makeBubbleTexture(text, colorHex, isEmote, cw) {
+    const cv = document.createElement("canvas");
+    cv.width = cw; cv.height = 144;
+    const g = cv.getContext("2d");
+    const w = cw - 40, y = 18, h = 76;
+    g.fillStyle = "rgba(14,11,24,0.9)";
+    g.beginPath();
+    if (g.roundRect) g.roundRect(20, y, w, h, 14); else g.rect(20, y, w, h);
+    g.fill();
+    g.lineWidth = 5;
+    g.strokeStyle = isEmote ? "#" + colorHex : "rgba(255,255,255,0.38)";
+    g.stroke();
+    g.beginPath();                                   // tail toward the speaker
+    g.moveTo(cw / 2 - 15, y + h - 2);
+    g.lineTo(cw / 2 + 15, y + h - 2);
+    g.lineTo(cw / 2, y + h + 21);
+    g.closePath();
+    g.fillStyle = "rgba(14,11,24,0.9)";
+    g.fill();
+    g.fillStyle = isEmote ? "#" + colorHex : "#ffffff";
+    g.font = 'italic 800 40px "Barlow Condensed", "Arial Narrow", sans-serif';
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(text, cw / 2, y + h / 2 + 2, w - 26);
+    const tex = new three.Tex();
+    tex.image = cv;
+    tex.colorSpace = three.SRGB;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  }
+  function dropBubbleMesh(b) {
+    if (!b) return;
+    try { if (b.mesh.geometry && b.mesh.geometry.dispose) b.mesh.geometry.dispose(); } catch {}
+    try { if (b.mesh.material && b.mesh.material.map && b.mesh.material.map.dispose) b.mesh.material.map.dispose(); } catch {}
+    if (b.mesh.parent) b.mesh.parent.remove(b.mesh);
+  }
+  function bubbleFor(parent, colorHex, text, isEmote, old) {
+    dropBubbleMesh(old);
+    const t = String(text || "…").slice(0, 24);
+    const cw = Math.max(256, Math.min(512, 96 + t.length * 26));
+    const tex = makeBubbleTexture(t, colorHex, isEmote, cw);
+    const h = 0.6, w = h * (cw / 144); // keep the canvas aspect on the quad
+    const mesh = makeCardPlane(parent, tex, 2.78, 2.78 + h, w / 2, "mp-bubble");
+    stats.bubbles++;
+    bubbleLog.push({ text: t, emote: !!isEmote, at: Date.now() });
+    if (bubbleLog.length > 6) bubbleLog.shift();
+    return mesh ? { mesh, born: performance.now() } : null;
+  }
+  // the local player's bubble floats on its own anchor that shadows the motor
+  const localAnchor = new (srcRoot.constructor)();
+  engine.scene.add(localAnchor);
+  let localBubble = null;
 
   // ---------- ghost registry ----------
   const ghosts = new Map(); // pid -> {group, mesh, bones, tag, buf[], lastSeen, yawOff}
@@ -255,7 +395,7 @@ export default async function run({ engine, game, three }) {
     // the cloned rest pose carries the local player's facing; ghosts rotate
     // RELATIVE to that so remote yaw maps onto the same convention
     const yaw0 = game.motor.yaw;
-    const gh = { group, ...parts, tag, buf: [], lastSeen: performance.now(), mode: "ground", poseMode: "ground", modeSince: 0, color: rec.color, name: rec.name, yaw0, runS: 0, gait: Math.random() * TAU, yawV: 0, spawnT: performance.now(), leaving: false, leaveT: 0 };
+    const gh = { group, ...parts, tag, buf: [], lastSeen: performance.now(), mode: "ground", poseMode: "ground", modeSince: 0, color: rec.color, name: rec.name, yaw0, runS: 0, gait: Math.random() * TAU, yawV: 0, spawnT: performance.now(), leaving: false, leaveT: 0, emQ: 0, chatQ: 0, bubble: null };
     group.scale.setScalar(0.001); // pops in via the frame loop (ease-out-back)
     ghosts.set(rec.pid, gh);
     return gh;
@@ -271,6 +411,7 @@ export default async function run({ engine, game, three }) {
     const gh = ghosts.get(pid);
     if (!gh) return;
     engine.scene.remove(gh.group);
+    dropBubbleMesh(gh.bubble);
     gh.group.traverse((o) => { /* shared geo/mat — nothing to dispose */ });
     cur.delete(gh); // pose deltas are keyed per ghost — don't leak across join/leave
     ghosts.delete(pid);
@@ -286,6 +427,7 @@ export default async function run({ engine, game, three }) {
   const poseOff = qs.has("mpposeoff");   // debug: skip applyPose
   const rotOff = qs.has("mpnorot");      // debug: skip group rotation
   const posOff = qs.has("mpnopos");      // debug: skip group position
+  const collOff = qs.has("mpnocollide"); // debug: ghosts phase through you
 
   function targetPose(mode, run, vy, t, gait) {
     const p = {};
@@ -358,13 +500,31 @@ export default async function run({ engine, game, three }) {
     }
   }
 
+  // ---------- outgoing emotes / chat ----------
+  let emSeq = 0;
+  const outgoing = {}; // {em:{i,q,at}, chat:{t,q,at}} — rides the presence tick
+  function sendEmote(i) {
+    if (!(i >= 0 && i < EMOTES.length)) return;
+    outgoing.em = { i, q: ++emSeq, at: performance.now() };
+    localBubble = bubbleFor(localAnchor, me.color, EMOTES[i], true, localBubble);
+    stats.sent++;
+  }
+  function sendChat(text) {
+    const t = String(text || "").replace(/[^\x20-\x7e]/g, " ").replace(/\s+/g, " ").trim().slice(0, 48);
+    if (!t) return;
+    outgoing.chat = { t, q: ++emSeq, at: performance.now() };
+    localBubble = bubbleFor(localAnchor, me.color, t, false, localBubble);
+    stats.sent++;
+  }
+
   // ---------- netcode ----------
   let backoff = 0;
   let lastNet = 0;
   let inFlight = false;      // one request at a time — see netTick
   let lastRecv = 0;          // arrival time of the previous response
   let pingMs = 0;            // EMA of request round trip
-  const stats = { interp: 0, extrap: 0, snaps: 0, sjumps: 0, spawns: 0, leaves: 0, fulls: 0 };
+  const stats = { interp: 0, extrap: 0, snaps: 0, sjumps: 0, spawns: 0, leaves: 0, fulls: 0, bumps: 0, bubbles: 0, sent: 0 };
+  const bubbleLog = []; // last few bubbles — debug/probe window into what was said
   const angleLerp = (a, b, t) => {
     const d = (((b - a + Math.PI) % TAU) + TAU) % TAU - Math.PI; // shortest arc
     return a + d * t;
@@ -400,7 +560,11 @@ export default async function run({ engine, game, three }) {
       const r = await fetch("/api/mp", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ room, pid, name: me.name, color: me.color, s: self }),
+        body: JSON.stringify({
+          room, pid, name: me.name, color: me.color, s: self,
+          em: outgoing.em && now - outgoing.em.at < OUTGOING_MS ? { i: outgoing.em.i, q: outgoing.em.q } : null,
+          chat: outgoing.chat && now - outgoing.chat.at < OUTGOING_MS ? { t: outgoing.chat.t, q: outgoing.chat.q } : null,
+        }),
         signal: ctl.signal,
       }).finally(() => clearTimeout(timer));
       if (!r.ok) throw new Error("http " + r.status);
@@ -452,6 +616,16 @@ export default async function run({ engine, game, three }) {
             gh.yawV = Math.max(-7, Math.min(7, (d / dts) * 0.55 + (gh.yawV || 0) * 0.45));
           }
         }
+        // emotes/chat ride the presence row: a per-client monotonic q means
+        // each message bubbles exactly once, no matter how often we re-read it
+        if (p.s.em && (p.s.em.q || 0) > gh.emQ) {
+          gh.emQ = p.s.em.q || 0;
+          gh.bubble = bubbleFor(gh.group, gh.color, EMOTES[p.s.em.i % EMOTES.length], true, gh.bubble);
+        }
+        if (p.s.chat && p.s.chat.t && (p.s.chat.q || 0) > gh.chatQ) {
+          gh.chatQ = p.s.chat.q || 0;
+          gh.bubble = bubbleFor(gh.group, gh.color, p.s.chat.t, false, gh.bubble);
+        }
         gh.buf.push(st);
         stats.snaps++;
         if (gh.buf.length > 10) gh.buf.shift();
@@ -461,6 +635,12 @@ export default async function run({ engine, game, three }) {
         const og = ghosts.get(other);
         if (!og.leaving && performance.now() - og.lastSeen > MISS_TTL) leaveGhost(other);
       }
+      // roster panel: self first, then everyone we can see; a room-full
+      // spectator isn't in the room, so they only list the incumbents
+      const list = [];
+      if (!full) list.push({ name: me.name, color: me.color, you: true });
+      for (const p of data.players) if (p.pid !== pid && p.s) list.push({ name: p.name, color: p.color, you: false });
+      renderRoster(list);
       const mates = seen.size;
       chiptext.textContent = full
         ? `ROOM ${room.toUpperCase()} · FULL (12/12) — watching`
@@ -549,6 +729,45 @@ export default async function run({ engine, game, three }) {
       if (!poseOff) applyPose(gh, targetPose(mode, gh.runS, vy, t, gh.gait), dt);
       // billboard the nametag
       if (gh.tag && engine.camera) gh.tag.quaternion.copy(engine.camera.quaternion);
+      // chat/emote bubble: billboard, pop in, drop off after BUBBLE_MS
+      if (gh.bubble) {
+        gh.bubble.mesh.quaternion.copy(engine.camera.quaternion);
+        const pop = Math.min(1, (now - gh.bubble.born) / 140);
+        gh.bubble.mesh.scale.setScalar(0.55 + 0.45 * pop);
+        if (now - gh.bubble.born > BUBBLE_MS) { dropBubbleMesh(gh.bubble); gh.bubble = null; }
+      }
+    }
+    // the local player's bubble shadows the motor (same offsets as ghosts')
+    const mpSelf = game.motor.position;
+    localAnchor.position.set(mpSelf.x, mpSelf.y, mpSelf.z);
+    if (localBubble) {
+      localBubble.mesh.quaternion.copy(engine.camera.quaternion);
+      const pop = Math.min(1, (now - localBubble.born) / 140);
+      localBubble.mesh.scale.setScalar(0.55 + 0.45 * pop);
+      if (now - localBubble.born > BUBBLE_MS) { dropBubbleMesh(localBubble); localBubble = null; }
+    }
+    // ghost bodies are solid to the local player: push OUT along the horizontal
+    // normal. Ghosts themselves never get pushed (snapshot-driven — moving
+    // them desyncs the room), and swings are exempt: the rope constraint would
+    // fight the nudge. Height window keeps different floors from colliding.
+    if (!collOff) {
+      const act = game.motor.action || {};
+      if (!act.anchor) {
+        for (const [, gh] of ghosts) {
+          if (gh.leaving || !gh.group) continue;
+          const gp = gh.group.position;
+          const dy = mpSelf.y - gp.y;
+          if (dy > COLLIDE_DY || dy < -COLLIDE_DY) continue;
+          const dx = mpSelf.x - gp.x, dz = mpSelf.z - gp.z;
+          const d = Math.hypot(dx, dz);
+          if (d >= COLLIDE_R) continue;
+          let nx = dx / d, nz = dz / d;
+          if (!isFinite(nx) || d < 0.05) { nx = 1; nz = 0; } // dead center — shove +x
+          const push = Math.min(COLLIDE_R - d, COLLIDE_MAX);
+          mpSelf.x += nx * push; mpSelf.z += nz * push;
+          stats.bumps++;
+        }
+      }
     }
     netTick(now);
   }
@@ -570,6 +789,13 @@ export default async function run({ engine, game, three }) {
     room, pid, ghosts,
     get self() { return sampleSelf(); },
     stats,
+    bubbleLog,
+    sendEmote, sendChat,
+    get roster() {
+      const l = [...ghosts.entries()].map(([p, g]) => ({ pid: p, name: g.name, color: g.color }));
+      l.push({ pid, name: me.name, color: me.color, you: true });
+      return l;
+    },
     get ping() { return Math.round(pingMs); },
     get renderDelay() { return Math.round(RENDER_DELAY); },
   };
