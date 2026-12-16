@@ -34,6 +34,16 @@ export default async function run({ engine, game, three }) {
 
   let pid = store("mp-pid");
   if (!pid) { pid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); save("mp-pid", pid); }
+  // every browser TAB is its own player: sessionStorage is scoped per tab,
+  // so two tabs (or windows) of the same browser join as two pids instead of
+  // upserting one shared row and filtering each other out of the room
+  let tab = null;
+  try { tab = window.sessionStorage.getItem("mp-tab"); } catch {}
+  if (!tab) {
+    tab = Math.random().toString(36).slice(2, 6);
+    try { window.sessionStorage.setItem("mp-tab", tab); } catch {}
+  }
+  pid = (pid + "-" + tab).slice(0, 32);
   let me = { name: store("mp-name") || "", color: store("mp-color") || ACCENTS[0] };
   if (!/^[0-9a-f]{6}$/i.test(me.color)) me.color = ACCENTS[0];
 
