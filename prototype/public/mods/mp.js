@@ -10,10 +10,18 @@
 //     the room); strictly ONE request in flight (ping-pong cadence — out-of-
 //     order responses can't scramble the snapshot buffers), adaptive
 //     interpolation buffer ≈1.8× the observed snapshot interval;
-//   • ghost motion: integrated gait phase (no run-cycle pops at snapshot
-//     edges), angular-velocity yaw extrapolation, decaying-velocity position
-//     extrapolation (glides to a stop instead of overshooting/snap-back),
-//     light render damper for snapshot-quantization kinks;
+//   • ghost motion: cubic Hermite arcs between snapshots (reported velocities
+//     as tangents — swings stay arcs instead of 150 ms chords), integrated
+//     gait phase (no run-cycle pops at snapshot edges), angular-velocity yaw
+//     extrapolation, decaying-velocity extrapolation (glides to a stop
+//     instead of overshooting/snap-back), light render dampers on position
+//     AND yaw for the last quantization kinks;
+//   • real action modes: ground/air/jump/vault/swing/wall/swim/land/dive each
+//     get their own procedural pose — the ghost reads as what the remote
+//     player is actually doing;
+//   • the emote bar & panel buttons never steal keyboard focus: Space keeps
+//     jumping after a click (the game ignores Space while a button owns it,
+//     and the browser re-fires the focused button on Space keyup);
 //   • nametags: canvas-painted Barlow cards using the city-pack card material;
 //   • roster panel: the join panel lists everyone in the room (accent dot +
 //     name + YOU marker), rebuilt only when membership/names actually change;
@@ -34,9 +42,9 @@
 // chip reports SOLO and retries with backoff; the game itself is never at risk.
 
 const TAU = Math.PI * 2;
-const TICK_MS = 150;       // netcode send cadence when the link allows it
-const RENDER_FACTOR = 1.8; // render buffer ≈ 1.8 × observed snapshot interval
-let RENDER_DELAY = 200;    // adaptive, clamped 130–340 ms
+const TICK_MS = 120;       // netcode send cadence when the link allows it
+const RENDER_FACTOR = 1.6; // render buffer ≈ 1.6 × observed snapshot interval
+let RENDER_DELAY = 200;    // adaptive, clamped 110–320 ms
 const GHOST_TTL = 12000;   // kept for parity with the server TTL
 const MISS_TTL = 4000;     // peer absent from the roster this long -> shrink out
                            // (absent already means their row expired server-side:
@@ -54,6 +62,8 @@ const COLLIDE_R = 0.62;    // combined body radius: local player vs a ghost
 const COLLIDE_DY = 1.9;    // height window — players on different floors don't collide
 const COLLIDE_MAX = 0.45;  // per-frame push cap (units)
 const ACCENTS = ["e85d4a", "ffb547", "6fd08c", "5aa2e8", "b07fe8", "e85d9e"];
+const MP_MODES = new Set(["ground", "air", "jump", "vault", "swing", "wall", "swim", "land", "dive"]);
+const ZV = [0, 0, 0];      // snapshot missing a velocity falls back to still
 
 export default async function run({ engine, game, three }) {
   const { V3 } = three;
@@ -127,10 +137,17 @@ export default async function run({ engine, game, three }) {
     panel.style.display = panel.style.display === "block" ? "none" : "block";
   });
   panel.addEventListener("keydown", (e) => e.stopPropagation()); // keep WASD out of the game while typing
-  panel.querySelector("#mp-copy").addEventListener("click", async () => {
+  // clicking a button must never leave it focused: the game ignores Space
+  // while a <button> owns it, and the browser re-fires the focused button on
+  // Space keyup (your last emote instead of your jump). preventDefault on
+  // pointerdown stops the focus transfer; blur() covers keyboard activation.
+  const copyBtn = panel.querySelector("#mp-copy");
+  copyBtn.addEventListener("pointerdown", (e) => e.preventDefault());
+  copyBtn.addEventListener("click", async () => {
     const u = new URL(location.href); u.searchParams.set("room", room);
     try { await navigator.clipboard.writeText(u.href); } catch {}
     setStatus("invite link copied", "#6fd08c");
+    copyBtn.blur();
   });
   panel.querySelector("#mp-colors").addEventListener("click", (e) => {
     const t = e.target.closest("[data-c]");
@@ -140,7 +157,9 @@ export default async function run({ engine, game, three }) {
       el.style.border = `2px solid ${el.dataset.c.toLowerCase() === me.color.toLowerCase() ? "#fff" : "transparent"}`;
     save("mp-color", me.color);
   });
-  panel.querySelector("#mp-join").addEventListener("click", joinFromPanel);
+  const joinBtn = panel.querySelector("#mp-join");
+  joinBtn.addEventListener("pointerdown", (e) => e.preventDefault());
+  joinBtn.addEventListener("click", () => { joinFromPanel(); joinBtn.blur(); });
   nameEl.addEventListener("keydown", (e) => { if (e.key === "Enter") joinFromPanel(); });
 
   // ---------- roster panel ----------
@@ -188,9 +207,13 @@ export default async function run({ engine, game, three }) {
       letter-spacing:.05em;white-space:nowrap">${t}</button>`).join("")}`;
   document.body.appendChild(bar);
   const chatIn = bar.querySelector("#mp-chatin");
+  // emote buttons: same focus discipline — click sends, keyboard keeps the game
+  bar.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("[data-i]")) e.preventDefault();
+  });
   bar.addEventListener("click", (e) => {
     const b = e.target.closest("[data-i]");
-    if (b) sendEmote(+b.dataset.i);
+    if (b) { sendEmote(+b.dataset.i); b.blur(); }
   });
   chatIn.addEventListener("keydown", (e) => {
     e.stopPropagation(); // keep WASD out of the game while typing (panel pattern)
@@ -429,16 +452,24 @@ export default async function run({ engine, game, three }) {
   const posOff = qs.has("mpnopos");      // debug: skip group position
   const collOff = qs.has("mpnocollide"); // debug: ghosts phase through you
 
+  // one pose object reused across frames — applyPose consumes it synchronously;
+  // allocating ~15 objects per ghost per frame showed up as GC hitches
+  const POSE_OUT = {};
+  for (const b of POSE_BONES) POSE_OUT[b] = D(b);
+  const MODE_ALIAS = { jump: "air", swim: "dive" };
+
   function targetPose(mode, run, vy, t, gait) {
-    const p = {};
-    for (const b of POSE_BONES) p[b] = D(b);
+    const p = POSE_OUT;
+    for (const b of POSE_BONES) { const d = p[b]; d.x = 0; d.y = 0; d.z = 0; }
+    mode = MODE_ALIAS[mode] || mode;
     // gait is phase-INTEGRATED upstream (frame loop) — sampling sin(t·freq)
     // here would pop whenever freq (run speed) steps at a snapshot edge
     const legSwing = Math.sin(gait);
     const armSwing = Math.sin(gait + Math.PI);
     if (mode === "ground") {
       if (run > 0.6) {
-        p.upperleg_l.x = legSwing * 0.55; p.upperleg_r.x = -legSwing * 0.55;
+        const amp = 0.55 + Math.min(run, 12) * 0.012; // stride widens with speed
+        p.upperleg_l.x = legSwing * amp; p.upperleg_r.x = -legSwing * amp;
         p.lowerleg_l.x = Math.max(0, -legSwing) * 0.75; p.lowerleg_r.x = Math.max(0, legSwing) * 0.75;
         p.upperarm_l.x = armSwing * 0.5; p.upperarm_r.x = -armSwing * 0.5;
         p.lowerarm_l.x = -0.35 - Math.max(0, armSwing) * 0.2;
@@ -461,7 +492,28 @@ export default async function run({ engine, game, three }) {
       p.spine_01.x = -0.22; p.neck.x = -0.3; p.head.x = -0.15;
       p.upperleg_l.x = 0.12; p.upperleg_r.x = 0.12;
       p.lowerleg_l.x = 0.1; p.lowerleg_r.x = 0.1;
-    } else if (mode === "air") {
+    } else if (mode === "land") {
+      // landing absorb: knees bent, arms forward for balance
+      p.upperleg_l.x = 0.5; p.upperleg_r.x = 0.5;
+      p.lowerleg_l.x = 0.95; p.lowerleg_r.x = 0.95;
+      p.upperarm_l.x = -0.4; p.upperarm_r.x = -0.4;
+      p.lowerarm_l.x = -0.25; p.lowerarm_r.x = -0.25;
+      p.spine_01.x = 0.3; p.spine_02.x = 0.12; p.head.x = -0.1;
+    } else if (mode === "vault") {
+      // hand-planted vault: lead leg tucked, trail leg sweeping, arms down
+      p.upperarm_l.x = 0.95; p.upperarm_r.x = 0.95;
+      p.lowerarm_l.x = -0.5; p.lowerarm_r.x = -0.5;
+      p.upperleg_l.x = -0.85; p.lowerleg_l.x = 1.25;
+      p.upperleg_r.x = -0.25; p.lowerleg_r.x = 0.55;
+      p.spine_01.x = 0.18;
+    } else if (mode === "wall") {
+      // wall cling: both arms overhead bracing, one knee raised
+      p.upperarm_l.z = 2.1; p.upperarm_r.z = -2.1;
+      p.lowerarm_l.z = 0.3; p.lowerarm_r.z = -0.3;
+      p.upperleg_l.x = -0.5; p.lowerleg_l.x = 0.9;
+      p.upperleg_r.x = 0.15; p.lowerleg_r.x = 0.35;
+      p.spine_01.x = 0.15;
+    } else {                                           // air + anything unknown
       if (vy > 1.5) {                                  // leap: arms up, legs tuck
         p.upperarm_l.z = 1.15; p.upperarm_r.z = -1.15;
         p.upperarm_l.x = -0.5; p.upperarm_r.x = -0.5;
@@ -534,7 +586,9 @@ export default async function run({ engine, game, three }) {
     const m = game.motor, act = m.action || {};
     const anchor = act.anchor && typeof act.anchor === "object" && act.anchor.x != null
       ? [+(+act.anchor.x).toFixed(1), +(+act.anchor.y).toFixed(1), +(+act.anchor.z).toFixed(1)] : null;
-    const mode = anchor ? "swing" : (act.dive ? "dive" : (act.mode === "ground" ? "ground" : "air"));
+    // pass the game's own action mode through verbatim — receivers pose each
+    // mode distinctly (ground/air/jump/vault/swing/wall/swim/land/dive)
+    const mode = anchor ? "swing" : (act.dive ? "dive" : (MP_MODES.has(act.mode) ? act.mode : "air"));
     return {
       p: [+m.position.x.toFixed(1), +m.position.y.toFixed(1), +m.position.z.toFixed(1)],
       v: [+m.velocity.x.toFixed(1), +m.velocity.y.toFixed(1), +m.velocity.z.toFixed(1)],
@@ -581,7 +635,7 @@ export default async function run({ engine, game, three }) {
           const iv = tRecv - lastRecv;
           if (iv > 30 && iv < 2500) {
             const ema = RENDER_DELAY / RENDER_FACTOR;
-            RENDER_DELAY = Math.max(130, Math.min(340, RENDER_FACTOR * (ema * 0.7 + iv * 0.3)));
+            RENDER_DELAY = Math.max(110, Math.min(320, RENDER_FACTOR * (ema * 0.7 + iv * 0.3)));
           }
         }
         lastRecv = tRecv;
@@ -702,9 +756,31 @@ export default async function run({ engine, game, three }) {
       // ghost glides to a stop instead of overshooting and snapping back
       const exT = Math.min(ex, Math.max(150, RENDER_DELAY)) / 1000;
       const exs = exT < EX_TAU ? exT - (exT * exT) / (2 * EX_TAU) : EX_TAU / 2;
-      const px = a.p[0] + (b.p[0] - a.p[0]) * alpha + (b.v ? b.v[0] : 0) * exs;
-      const py = a.p[1] + (b.p[1] - a.p[1]) * alpha + (b.v ? b.v[1] : 0) * exs;
-      const pz = a.p[2] + (b.p[2] - a.p[2]) * alpha + (b.v ? b.v[2] : 0) * exs;
+      // cubic Hermite between snapshots with the reported velocities as
+      // tangents: arcs (swings, jumps, falls) stay arcs instead of being cut
+      // into 150 ms chords — that chord-cutting was the residual chop
+      const spanS = span / 1000;
+      const u2 = alpha * alpha, u3 = u2 * alpha;
+      const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + alpha;
+      const h01 = 3 * u2 - 2 * u3, h11 = u3 - u2;
+      const av = a.v || ZV, bv = b.v || ZV;
+      let hx = h00 * a.p[0] + h10 * spanS * av[0] + h01 * b.p[0] + h11 * spanS * bv[0];
+      let hy = h00 * a.p[1] + h10 * spanS * av[1] + h01 * b.p[1] + h11 * spanS * bv[1];
+      let hz = h00 * a.p[2] + h10 * spanS * av[2] + h01 * b.p[2] + h11 * spanS * bv[2];
+      // tangent-anomaly guard: hermite overshoots when velocity flips under it
+      // (landing impact, hard reversal) — fall back to the linear blend when
+      // the curve strays implausibly far from the chord
+      const dev = Math.abs(hx - (a.p[0] + (b.p[0] - a.p[0]) * alpha))
+        + Math.abs(hy - (a.p[1] + (b.p[1] - a.p[1]) * alpha))
+        + Math.abs(hz - (a.p[2] + (b.p[2] - a.p[2]) * alpha));
+      if (dev > Math.max(0.8, 0.3 * jump)) {
+        hx = a.p[0] + (b.p[0] - a.p[0]) * alpha;
+        hy = a.p[1] + (b.p[1] - a.p[1]) * alpha;
+        hz = a.p[2] + (b.p[2] - a.p[2]) * alpha;
+      }
+      const px = hx + bv[0] * exs;
+      const py = hy + bv[1] * exs;
+      const pz = hz + bv[2] * exs;
       if (!posOff) {
         // light render damper (~25 ms lag): irons out snapshot-quantization
         // kinks; real teleports still snap because they exceed the threshold
@@ -718,14 +794,23 @@ export default async function run({ engine, game, three }) {
       }
       // face the remote player's reported yaw, relative to the cloned rest facing
       const yaw = angleLerp(a.yaw, b.yaw, alpha) + (gh.yawV || 0) * exs;
-      if (!rotOff) gh.group.rotation.set(0, yaw - (gh.yaw0 || 0), 0);
-      // pose
-      const vy = b.v ? b.v[1] : 0;
+      if (!rotOff) {
+        // wrap-safe render damper (same ~25 ms as position): irons the last
+        // yaw kinks at snapshot edges without overshooting on flick-stops
+        if (gh.yawS == null) gh.yawS = yaw;
+        const dyaw = (((yaw - gh.yawS + Math.PI) % TAU) + TAU) % TAU - Math.PI;
+        gh.yawS += dyaw * (1 - Math.exp(-dt * 42));
+        gh.group.rotation.set(0, gh.yawS - (gh.yaw0 || 0), 0);
+      }
+      // pose — velocity interpolated too, so the leap-vs-fall choice stops
+      // popping at snapshot edges
+      const vy = av[1] + (bv[1] - av[1]) * alpha;
       const mode = poseOverride || b.m;
       // smooth run speed and INTEGRATE the gait phase: sampling sin(t·freq(run))
       // pops when freq steps at snapshot edges; an integrated phase only bends
       gh.runS = (gh.runS || 0) + ((b.run || 0) - (gh.runS || 0)) * (1 - Math.exp(-dt * 6));
-      gh.gait = (gh.gait || Math.random() * TAU) + dt * (3.2 + Math.min(gh.runS, 12) * 0.42);
+      // stride rate scales with real speed now: ~0.9 Hz walk → 2.3 Hz sprint
+      gh.gait = (gh.gait || Math.random() * TAU) + dt * (3.4 + Math.min(gh.runS, 12) * 1.05);
       if (!poseOff) applyPose(gh, targetPose(mode, gh.runS, vy, t, gh.gait), dt);
       // billboard the nametag
       if (gh.tag && engine.camera) gh.tag.quaternion.copy(engine.camera.quaternion);
