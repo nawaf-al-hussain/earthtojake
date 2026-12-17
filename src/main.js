@@ -745,7 +745,7 @@ function realtime(ctx,game,wardrobe){
         if(!wanted())return joined.stop(true)
         // The map shows where the others are (routes/minimap.js).
         people=ctx.others=mine.people=joined
-      }).catch(()=>{})
+      }).catch(err=>{console.error('crowd',err)})
     },wait)
   }
   // Out of the room and rid of everything of it, as if never joined.
