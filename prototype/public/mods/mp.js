@@ -1162,7 +1162,16 @@ export default async function run({ engine, game, three }) {
           const iv = (typeof data.now === "number" && lastSrvNow != null)
             ? data.now - lastSrvNow
             : tRecv - lastRecv;
-          if (iv > 8 && iv < 2500) {
+          // Outlier ceiling is RELATIVE on the edge stream: a 20 Hz push has
+          // no business showing 2 s intervals, and letting them through let
+          // every main-thread stall re-inflate the buffer (the ghost lagged
+          // forever after one pause). A link that is GENUINELY slower still
+          // adapts — the ceiling floats at 4× the running mean (min 600 ms) —
+          // while one-off gaps (stalls, tab resumes — 20× the mean) are
+          // ignored. HTTP keeps its absolute 2.5 s bound: there the interval
+          // IS the RTT and legitimately spikes to p95 ~340 ms.
+          const ivMax = wsOk ? Math.max(600, ivEma * 4) : 2500;
+          if (iv > 8 && iv < ivMax) {
             const d = iv - ivEma;
             ivEma += d * 0.25;
             ivDev = ivDev * 0.8 + Math.abs(d) * 0.2;
