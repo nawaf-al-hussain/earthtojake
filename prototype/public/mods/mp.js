@@ -93,7 +93,12 @@ const WS_DELAY_MIN = 90;   // jitter-buffer floor on the edge link — the pushe
                            // steady (~30 ms intervals, tiny σ), so the ghost can render
                            // closer to now than the HTTP floor below
 const RENDER_FACTOR = 1.6; // render buffer ≈ 1.6 × observed snapshot interval
-const JITTER_K = 1.9;      // + 1.9 × interval deviation — headroom for RTT spikes
+const JITTER_K = 1.9;      // + 1.9 × interval deviation — headroom for RTT spikes (HTTP:
+                           // the interval IS the RTT, so σ carries the whole network)
+const WS_JITTER_K = 1.0;   // edge stream: the interval rides the relay's own stamps, so
+                           // σ only sees the coalescing window (±30 ms, bounded server-
+                           // side) — the network jitter is NOT in that σ, and 1.9× it
+                           // would double-reserve and park the buffer ~60 ms too deep
 const DELAY_MIN = 130;     // render-buffer floor (ms)
 const DELAY_MAX = 460;     // render-buffer ceiling (ms)
 const SLEW_GROW = 110;     // render-delay FILL rate (ms/s) — grows invisibly
@@ -1175,8 +1180,8 @@ export default async function run({ engine, game, three }) {
             const d = iv - ivEma;
             ivEma += d * 0.25;
             ivDev = ivDev * 0.8 + Math.abs(d) * 0.2;
-            delayTarget = Math.max(wsOk ? WS_DELAY_MIN : DELAY_MIN, Math.min(DELAY_MAX,
-              RENDER_FACTOR * ivEma + JITTER_K * ivDev));
+            delayTarget = Math.max(wsOk ? WS_DELAY_MIN : DELAY_MIN,
+              Math.min(DELAY_MAX, RENDER_FACTOR * ivEma + (wsOk ? WS_JITTER_K : JITTER_K) * ivDev));
           }
         }
         lastRecv = tRecv;

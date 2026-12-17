@@ -26,7 +26,10 @@ BASE = os.environ.get("MP_BASE", "https://prototype-five-pi-32.vercel.app").rstr
 ROOM = f"edge-prod-{int(time.time())}"
 
 PEER_JS = """() => {
-  const room = new URLSearchParams(location.search).get('room') || 'plaza';
+  if (window.__peerInit) return;
+  window.__peerInit = true;
+  const room = window.__peerRoom
+    || new URLSearchParams(location.search).get('room') || 'plaza';
   const ANCHOR = [88, 464, 287], ROPE = 14, W = 1.9;
   const ws = new WebSocket(`wss://mp-relay.ghostcity-mp.workers.dev/ws?room=${room}&pid=prod-peer-1&name=Swinger&color=5aa2e8`);
   window.__peer = { n: 0, open: false, errs: [] };
@@ -80,11 +83,16 @@ async def main():
         out = {"edge": False, "chip": False, "web": False, "loc": False,
                "locTracks": False, "delay": False, "clock": False, "peer": 0}
 
-        # the peer rides the page's own network stack — start it once the page is live
-        try:
-            await ev(page, PEER_JS, timeout=30, tries=2)
-        except Exception as e:
-            print("peer inject failed:", e)
+        # The peer lives in its OWN TAB: a bare page whose only job is the
+        # 20 Hz swing stream, so the game tab's swiftshader jank cannot
+        # throttle it (an in-page peer collapsed to ~1 frame/s, which is a
+        # genuinely slow link and makes the adaptive buffer grow — correct
+        # behavior, wrong test). Same browser: Chromium's direct network
+        # stack reaches the relay even where CLI tools are proxied.
+        peer_page = await (await br.new_context(viewport={"width": 320, "height": 200})).new_page()
+        await peer_page.add_init_script("window.__peerRoom = '" + ROOM + "'; (" + PEER_JS + ")();")
+        await peer_page.goto("data:text/html,<title>peer</title>", wait_until="domcontentloaded")
+        # the game page: no in-page peer injection anymore
 
         # --- EDGE: on the WS fast path
         for _ in range(30):
@@ -166,7 +174,7 @@ async def main():
             out["locTracks"] = bool(loc0[0] != loc1[0] or loc0[1] != loc1[1])
             out["distTxt"] = [loc0[1], loc1[1]]
         try:
-            peer = await ev(page, "() => window.__peer", timeout=25, tries=1)
+            peer = await ev(peer_page, "() => window.__peer", timeout=25, tries=1)
             out["peer"] = (peer or {}).get("n", 0)
             out["peerOpen"] = (peer or {}).get("open", False)
         except Exception:
@@ -175,6 +183,10 @@ async def main():
         print("PROD-EDGE RESULT:", json.dumps(out))
         if errors:
             print("console errors (first 4):", [e[:120] for e in errors[:4]])
+        try:
+            await peer_page.close()
+        except Exception:
+            pass
         await br.close()
     gates = [("EDGE", out.get("edge")), ("CHIP", out.get("chip")), ("WEB", out.get("web")),
              ("LOC", out.get("loc")), ("LOCTRACKS", out.get("locTracks")),
