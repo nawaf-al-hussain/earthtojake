@@ -16,11 +16,17 @@
 //   • the swing state rides the presence row (anchor/hand/tension/
 //     touchdown/clearance/dive) and swinging ghosts draw their rope: a
 //     camera-facing ink ribbon streamed from the gripping wrist (the actor's
-//     own wrist exit point) to the anchor each frame, sagging when slack;
+//     own wrist exit point) to the anchor each frame, sagging when slack —
+//     width compensated for camera distance (constant ~screen width, so the
+//     web stays readable across the city) and guarded against the
+//     along-the-rope view that would collapse it edge-on;
 //   • ghost motion: cubic Hermite arcs between snapshots (reported
 //     velocities as tangents — swings stay arcs instead of 150 ms chords),
 //     angular-velocity yaw extrapolation, decaying-velocity extrapolation
-//     (glides to a stop), light render dampers on position AND yaw;
+//     (glides to a stop; SWINGS extrapolate as a rotation on the rope sphere
+//     instead of a straight line — a swinging ghost never drifts off its arc
+//     and snaps back when a snapshot lands), light render dampers on
+//     position AND yaw;
 //   • syncs through POST /api/mp (one round trip per tick: send self,
 //     receive the room); strictly ONE request in flight (ping-pong cadence —
 //     out-of-order responses can't scramble the snapshot buffers), adaptive
@@ -514,6 +520,13 @@ export default async function run({ engine, game, three }) {
   // through its non-swinging life as a hidden placeholder would never update.
   // Build-then-write-then-render in the same tick is the proven tag/bubble
   // sequence, verified against an in-page control quad.
+  // WIDTH: the ribbon is world-space sized (0.11u at the wrist), which reads
+  // fine at ~25u but sub-pixel past ~60u — exactly where you WATCH someone
+  // swing across the city. The width now scales with the camera distance
+  // (constant ~4px screen width), like the game's own screen-space ink nib.
+  // COLLAPSE: looking straight along the rope zeroes the cross(tangent,toEye)
+  // side vector — fall back to a stable perpendicular so the web never
+  // vanishes edge-on.
   function streamRope(gh) {
     const an = gh.sa.anchor;
     const gp = gh.group.position, yaw = gh.group.rotation.y;
@@ -535,7 +548,7 @@ export default async function run({ engine, game, three }) {
     const mx = (wp.x + anL.x) / 2, mz = (wp.z + anL.z) / 2;
     const my = (wp.y + anL.y) / 2 - sag;
     let pLx = 0, pLy = 0, pLz = 0, pRx = 0, pRy = 0, pRz = 0, pNx = 0, pNy = 32767, pNz = 0;
-    const hw0 = 0.11, hw1 = 0.06; // readable at gameplay distance — the game's own rope is a real ribbon, not a hairline
+    const hw0 = 0.11, hw1 = 0.06; // world-space base; widened per point below
     for (let i = 0; i <= ROPE_SEGS; i++) {
       const t = i / ROPE_SEGS, it = 1 - t;
       const px = it * it * wp.x + 2 * it * t * mx + t * t * anL.x;
@@ -546,8 +559,20 @@ export default async function run({ engine, game, three }) {
       const tz = 2 * it * (mz - wp.z) + 2 * t * (anL.z - mz);
       const vx = px - cam.x, vy = py - cam.y, vz = pz - cam.z;
       let sx = ty * vz - tz * vy, sy = tz * vx - tx * vz, sz = tx * vy - ty * vx;
-      const sl = Math.hypot(sx, sy, sz) || 1;
-      const hw = hw0 + (hw1 - hw0) * t;
+      let sl = Math.hypot(sx, sy, sz);
+      const tl = Math.hypot(tx, ty, tz) || 1;
+      if (sl < 0.12 * tl) {
+        // near-degenerate (view along the rope): rebuild the side vector from
+        // a stable reference axis instead of letting the ribbon shrink to nil
+        let axr = 0, ayr = 1, azr = 0;                    // local up
+        if (Math.abs(ty) > 0.85 * tl) { ayr = 0; azr = 1; } // rope near-vertical → use z
+        sx = ty * azr - tz * ayr; sy = tz * axr - tx * azr; sz = tx * ayr - ty * axr;
+        sl = Math.hypot(sx, sy, sz) || 1;
+      }
+      // constant-screen-width: world width grows with camera distance
+      const viewD = Math.hypot(vx, vy, vz) || 0.001;
+      const wS = Math.min(4.5, Math.max(1, viewD / 26));
+      const hw = (hw0 + (hw1 - hw0) * t) * wS;
       sx = sx / sl * hw; sy = sy / sl * hw; sz = sz / sl * hw;
       const el = Math.hypot(vx, vy, vz) || 1;
       const ex = -vx / el, ey = -vy / el, ez = -vz / el; // to-eye (points at camera)
@@ -913,9 +938,39 @@ export default async function run({ engine, game, three }) {
         hy = a.p[1] + (b.p[1] - a.p[1]) * alpha;
         hz = a.p[2] + (b.p[2] - a.p[2]) * alpha;
       }
-      const px = hx + bv[0] * exs;
-      const py = hy + bv[1] * exs;
-      const pz = hz + bv[2] * exs;
+      // EXTRAPOLATION, two flavours:
+      //   free fall / run — straight line along the velocity, decaying;
+      //   SWING — rotation on the rope sphere. A swing arc curves away from
+      //   the velocity tangent every frame, so linear extrapolation drifts
+      //   off the arc and SNAPS BACK each time a snapshot lands (the residual
+      //   "choppy swing-away"). Rotating the hermite point around the pendulum
+      //   axis (r̂ × tangential direction) by ω·t stays exactly on the arc.
+      let px = hx + bv[0] * exs;
+      let py = hy + bv[1] * exs;
+      let pz = hz + bv[2] * exs;
+      if (ex > 0 && b.m === "swing" && Array.isArray(b.a) && b.a.length >= 3) {
+        const axr = +b.a[0] || 0, ayr = +b.a[1] || 0, azr = +b.a[2] || 0;
+        const rx = hx - axr, ry = hy - ayr, rz = hz - azr;
+        const rl = Math.hypot(rx, ry, rz);
+        const vl = Math.hypot(bv[0], bv[1], bv[2]);
+        if (rl > 1.2 && vl > 0.01) {
+          const rd = (bv[0] * rx + bv[1] * ry + bv[2] * rz) / (rl * rl); // radial share
+          const tx = bv[0] - rd * rx, ty = bv[1] - rd * ry, tz = bv[2] - rd * rz;
+          const tln = Math.hypot(tx, ty, tz);
+          if (tln > 0.01) {
+            // axis = r̂ × t̂ (unit) — n × r̂ = t̂, so +angle moves along the swing
+            const nx = (ry * tz - rz * ty) / (rl * tln);
+            const ny = (rz * tx - rx * tz) / (rl * tln);
+            const nz = (rx * ty - ry * tx) / (rl * tln);
+            const ang = (tln / rl) * exs;
+            const ca = Math.cos(ang), sa2 = Math.sin(ang);
+            const dn = nx * rx + ny * ry + nz * rz; // ≈0, kept exact by Rodrigues
+            px = axr + rx * ca + (ny * rz - nz * ry) * sa2 + nx * dn * (1 - ca);
+            py = ayr + ry * ca + (nz * rx - nx * rz) * sa2 + ny * dn * (1 - ca);
+            pz = azr + rz * ca + (nx * ry - ny * rx) * sa2 + nz * dn * (1 - ca);
+          }
+        }
+      }
       if (!posOff) {
         // light render damper (~25 ms lag): irons out snapshot-quantization
         // kinks; real teleports still snap because they exceed the threshold
