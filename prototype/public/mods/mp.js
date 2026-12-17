@@ -973,12 +973,18 @@ export default async function run({ engine, game, three }) {
       }
       if (!posOff) {
         // light render damper (~25 ms lag): irons out snapshot-quantization
-        // kinks; real teleports still snap because they exceed the threshold
+        // kinks; real teleports still snap because they exceed the threshold.
+        // SOFT RECOVERY: the damper runs full-strength for the everyday
+        // sub-0.5u tracking, but the rare BIG arrival correction (a network
+        // stall's snap-back after extrapolation) is rate-limited — a 2u jerk
+        // in one frame reads as a stutter; the same correction glided onto
+        // the arc over ~0.3 s reads as the swing surging ahead. Normal
+        // operation (err ≤ ~0.5u) is untouched by the cap.
         const gp = gh.group.position;
         const dj = Math.hypot(px - gp.x, py - gp.y, pz - gp.z);
         if (dj > 4) gp.set(px, py, pz);
         else {
-          const kd = 1 - Math.exp(-dt * 42);
+          const kd = 1 - Math.exp(-dt * Math.min(42, 21 / Math.max(dj, 1e-4)));
           gp.x += (px - gp.x) * kd; gp.y += (py - gp.y) * kd; gp.z += (pz - gp.z) * kd;
         }
       }
