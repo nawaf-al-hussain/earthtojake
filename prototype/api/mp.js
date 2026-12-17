@@ -44,8 +44,23 @@ async function ensureSchema(client) {
     )`);
   await client.query(
     `create index if not exists mp_presence_room_ts on mp_presence (room, ts desc)`);
+  // per-room world clock: every client simulates the ambient city (traffic,
+  // pedestrians, sky, water) at (server now - t0) so two players that booted
+  // minutes apart still see the SAME cars at the SAME places
+  await client.query(`
+    create table if not exists mp_rooms (
+      room text primary key,
+      t0   timestamptz not null default now()
+    )`);
   schemaReady = true;
 }
+
+// Room age in one round trip: upsert-if-absent + always RETURN the stored
+// row (do update + least() keeps the original t0 while forcing a return).
+const ROOM_EPOCH_SQL = `
+  insert into mp_rooms (room, t0) values ($1, now())
+  on conflict (room) do update set t0 = least(mp_rooms.t0, excluded.t0)
+  returning extract(epoch from (now() - t0)) as age_s`;
 
 function clean(v, max) {
   return typeof v === "string" ? v.replace(/[^\x20-\x7e]/g, "").slice(0, max) : "";
@@ -136,16 +151,26 @@ export default async function handler(req, res) {
              set name = excluded.name, color = excluded.color, s = excluded.s, ts = now()`,
           [room, pid, name, color, JSON.stringify(state)]);
         // garbage-collect opportunistically — sampling keeps the hot path
-        // lean now that clients tick every 150 ms
+        // lean now that clients tick every 150 ms. Rooms die with their last
+        // player: a room that goes quiet resets its world clock on next join.
         if (Math.random() < 0.02) {
           await client.query(`delete from mp_presence where ts < now() - interval '${GC_TTL}'`);
+          await client.query(
+            `delete from mp_rooms r where not exists (
+               select 1 from mp_presence p
+                where p.room = r.room and p.ts > now() - interval '${PRESENCE_TTL}')`);
         }
+        const epoch = await client.query(ROOM_EPOCH_SQL, [room]);
+        const ageS = epoch.rows[0]?.age_s;
+        const age = typeof ageS === "number" ? Math.max(0, Math.round(ageS * 1000) / 1000) : null;
         const others = await client.query(
           `select pid, name, color, s, ts from mp_presence
             where room = $1 and pid <> $2 and ts > now() - interval '${PRESENCE_TTL}'
             order by ts desc limit ${MAX_PLAYERS}`,
           [room, pid]);
-        return res.status(200).json({ now: Date.now(), players: others.rows.map(rowOf) });
+        // age: seconds since the room's world clock started. Clients render
+        // the ambient city at this clock so everyone sees the same traffic.
+        return res.status(200).json({ now: Date.now(), age, players: others.rows.map(rowOf) });
       } finally {
         client.release();
       }

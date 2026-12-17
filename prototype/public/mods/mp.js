@@ -14,12 +14,20 @@
 //     tautness carried by the synced tension. No lookalike hand-rolled
 //     poses: what you see on a ghost is computed by the game's own code.
 //   • the swing state rides the presence row (anchor/hand/tension/
-//     touchdown/clearance/dive) and swinging ghosts draw their rope: a
-//     camera-facing ink ribbon streamed from the gripping wrist (the actor's
-//     own wrist exit point) to the anchor each frame, sagging when slack —
-//     width compensated for camera distance (constant ~screen width, so the
-//     web stays readable across the city) and guarded against the
-//     along-the-rope view that would collapse it edge-on;
+//     touchdown/clearance/dive) and swinging ghosts draw their web with the
+//     GAME'S OWN renderer (window.__2d5.makeWeb, an additive hook next to
+//     the game's own ip0): a fresh Silverpoint ink instance per ghost — the
+//     exact code that draws YOUR web: wrist-to-anchor ink ribbons, cast/
+//     catch/release flicks, wrist & feet spark trails, sag from the synced
+//     tension. mp feeds it the ghost's synced action and the actor's real
+//     world-space wrists each frame; instances are pooled, never leaked;
+//   • the whole ambient city runs on a SHARED room clock: traffic,
+//     pedestrians, traffic lights, sky drift and water are pure functions of
+//     the game's sim time, which used to start at 0 on every boot — two
+//     clients saw two different cities. The server anchors a per-room epoch
+//     (age), and mp rewrites the engine render time to that clock (snapped
+//     on join/resume, slewed ≤12%/s through everyday drift). Player
+//     animation and netcode interpolation are untouched;
 //   • ghost motion: cubic Hermite arcs between snapshots (reported
 //     velocities as tangents — swings stay arcs instead of 150 ms chords),
 //     angular-velocity yaw extrapolation, decaying-velocity extrapolation
@@ -84,10 +92,46 @@ const ACTOR_DT = 1 / 60;   // the game steps its animation a fixed 1/60 per
                            // callback (h8) — ghosts march on the exact same
                            // clock so they blend with the local player's pace
 const SPAWN_STAGGER = 260; // ms between actor builds — see header
-const ROPE_SEGS = 10;      // ribbon segments, wrist -> anchor
 
 export default async function run({ engine, game, three }) {
   const { V3 } = three;
+
+  // ---------- shared room world clock ----------
+  // Traffic, pedestrians, traffic lights, sky drift and water are all PURE
+  // functions of the game's sim time — which starts at 0 on every page boot
+  // and freezes whenever the tab is hidden. Two clients that booted minutes
+  // apart were literally simulating two different cities (the "traffic/npc
+  // of both players are different" report). The server anchors a per-room
+  // epoch (age = seconds since the room was created); we rewrite the engine
+  // render time to that shared clock so every client simulates the SAME
+  // ambient world. Player animation is untouched: it rides the synced poses,
+  // not this clock, and the engine render wrap is a pure time rewrite.
+  let roomAge = null, roomAgeAt = 0; // last server-anchored (age, performance.now)
+  let clockOff = null;               // renderTime = localSim + clockOff
+  let clockPrevM = null;
+  const wrapDbg = { n: 0, lastM: null, lastOut: null, lastAge: null };
+  const roomClock = () =>
+    roomAge == null ? null : roomAge + (performance.now() - roomAgeAt) / 1000;
+  if (typeof engine.render === "function") {
+    const origRender = engine.render;
+    engine.render = (M, v, y, L) => {
+      const age = roomClock();
+      wrapDbg.n++; wrapDbg.lastM = M; wrapDbg.lastAge = age;
+      if (age == null) { wrapDbg.lastOut = M; return origRender(M, v, y, L); }
+      // sim dt for the slew (capped: a reset/stall makes M jump, never slew)
+      const dtM = Math.min(0.5, clockPrevM == null ? 1 / 60 : Math.max(0.001, M - clockPrevM));
+      clockPrevM = M;
+      const target = age - M; // offset that puts this frame on the room clock
+      if (clockOff == null || Math.abs(target - clockOff) > 1.5)
+        clockOff = target; // fresh join / resume after pause: snap the phase
+      else
+        // everyday drift: chase with a ~3 s time constant, capped at a 12%/s
+        // time rate so the correction itself is never visible
+        clockOff += Math.max(-0.12, Math.min(0.12, (target - clockOff) * 0.35)) * dtM;
+      wrapDbg.lastOut = M + clockOff;
+      return origRender(M + clockOff, v, y, L);
+    };
+  }
 
   // ---------- identity & room ----------
   const qs = new URLSearchParams(location.search);
@@ -438,172 +482,34 @@ export default async function run({ engine, game, three }) {
   engine.scene.add(localAnchor);
   let localBubble = null;
 
-  // ---------- ghost rope ribbon (drawn while the remote swings) ----------
-  // The game streams its own rope from the gripping wrist to the anchor
-  // (ip0 draws from actor.wrists). Ghosts get the same read: a camera-facing
-  // ribbon through the game's Batch pipeline, positions re-streamed every
-  // frame, sagging when the synced tension is low.
-  // The texture is built LAZILY at first use: the engine's texture reclaimer
-  // (Dst) resizes detached-canvas textures that exist during boot to 1×1 —
-  // every mp texture created mid-session (tags, bubbles) renders fine, the
-  // one created at mod init did not.
-  let ropeTex = null;
-  function buildRopeTex() {
-    const cv = document.createElement("canvas");
-    cv.width = 8; cv.height = 64;
-    const g = cv.getContext("2d");
-    g.fillStyle = "#e8d5b0";      // warm cream — the game's rope reads as a
-    g.fillRect(0, 0, 8, 64);      // bright paper ribbon against the dusk sky
-    g.fillStyle = "#b59a6e";
-    for (let y = 0; y < 64; y += 4) {
-      g.globalAlpha = 0.35 + 0.3 * Math.abs(Math.sin(y * 0.9));
-      g.fillRect(0, y, 8, 2);
-    }
-    g.globalAlpha = 1;
-    const tex = new three.Tex();
-    tex.image = cv;
-    tex.colorSpace = three.SRGB;
-    tex.anisotropy = 4;
-    tex.needsUpdate = true;
-    return tex;
+  // ---------- ghost webs: the game's OWN web renderer ----------
+  // window.__2d5.makeWeb (additive bundle hook right next to the game's own
+  // ip0) builds a FRESH instance of the exact code that draws the local
+  // player's web: the Silverpoint ink pass — camera-facing ink ribbons from
+  // the gripping wrist to the anchor, cast/catch/release flicks, wrist and
+  // feet spark trails — every line of it the game's own math. mp feeds each
+  // instance the ghost's synced action (anchor/hand/tension/velocity/mode)
+  // and the ghost actor's real world-space wrists, then steps it once per
+  // frame. No lookalike ribbon, no streamed batch buffers, nothing that can
+  // be "baked wrong": whatever the game draws for you, it draws for everyone.
+  // Instances are pooled (reset() clears every spring/spark/trail), so a
+  // long session never accumulates ink meshes.
+  const webPool = [];
+  function acquireWeb() {
+    if (!window.__2d5 || typeof window.__2d5.makeWeb !== "function") return null;
+    if (webPool.length) return webPool.pop();
+    try { return window.__2d5.makeWeb(); } catch { return null; }
   }
-  function makeRope(parentGroup) {
-    ropeTex ??= buildRopeTex();
-    const b = new three.Batch();
-    const at = (color, kind, glow = 0) => ({ color, kind, glow, ao: 1 });
-    // placeholder corners: a tiny square — real positions stream every frame;
-    // fully degenerate quads would push a zero-length normal into the batch
-    const e = 0.01;
-    for (let i = 0; i < ROPE_SEGS; i++)
-      b.quad([0, 0, 0], [e, 0, 0], [e, e, 0], [0, e, 0], at(0xffffff, "paint", 1), [[0, 0], [1, 0], [1, 1], [0, 1]]);
-    const name = `mp-rope-${pid}-${tagUniq++}`;
-    try {
-      // build into the scene, then RE-PARENT into the ghost group — the tag
-      // pattern (batch meshes left at the scene root don't render; and keep
-      // the default castShadow like the tags — the only mp mesh that shipped
-      // with shadow:false never drew). NO `dynamic:true` either: the material
-      // factory maps it to defines.IN_MOTION (the movers' instanced vertex
-      // path) which displaces foreign meshes out of the world. The streamed
-      // buffers are claimed with Nst's own escape hatch instead.
-      b.build(engine, { side: three.DoubleSide, map: ropeTex, name });
-    } catch { return null; }
-    const mesh = engine.scene.getObjectByName(name);
-    if (!mesh) return null;
-    engine.scene.remove(mesh);
-    parentGroup.add(mesh);
-    mesh.frustumCulled = false;
-    mesh.visible = false;
-    // the card shader lights by vertex NORMAL — stream those too (the ribbon
-    // faces the camera, so each quad's normal is its own to-eye direction;
-    // stale placeholder normals rendered the rope to ink against the sky).
-    // NO usage overrides, NO onUploadCallback claims: the engine's Nst pass
-    // must be allowed to adopt the geometry exactly like it adopts the tag/
-    // bubble cards (empirically, meshes that opt out of Nst never draw; and
-    // Hst only reclaims buffers that never needsUpdate'd — ours always have).
-    return { mesh, pos: mesh.geometry.attributes.position, nor: mesh.geometry.attributes.normal };
+  function releaseWeb(gh) {
+    const w = gh.web;
+    gh.web = null;
+    gh.webHold = 0;
+    if (!w) return;
+    try { w.reset(); } catch {}
+    if (webPool.length < 12) webPool.push(w);
   }
-  function disposeRope(gh) {
-    const r = gh.rope;
-    gh.rope = null;
-    if (!r) return;
-    if (r.mesh.parent) r.mesh.parent.remove(r.mesh);
-    try { r.mesh.geometry.dispose?.(); } catch {}
-    try { r.mesh.material.dispose?.(); } catch {} // ropeTex is shared — kept
-  }
-  // wrist → anchor along a sagging quadratic; quads pushed at build time as
-  // (L_i, R_i, R_{i+1}, L_{i+1}) — camera-facing via cross(tangent, toEye),
-  // normals streamed with the same to-eye vectors so the ink shader lights it.
-  // The mesh lives under the ghost group, so everything is computed in the
-  // group's LOCAL frame (world points un-rotated by the group yaw).
-  // Built FRESH on every swing entry (and disposed on swing exit): the engine
-  // bakes batch meshes by their first-seen vertex state, so a rope that sat
-  // through its non-swinging life as a hidden placeholder would never update.
-  // Build-then-write-then-render in the same tick is the proven tag/bubble
-  // sequence, verified against an in-page control quad.
-  // WIDTH: the ribbon is world-space sized (0.11u at the wrist), which reads
-  // fine at ~25u but sub-pixel past ~60u — exactly where you WATCH someone
-  // swing across the city. The width now scales with the camera distance
-  // (constant ~4px screen width), like the game's own screen-space ink nib.
-  // COLLAPSE: looking straight along the rope zeroes the cross(tangent,toEye)
-  // side vector — fall back to a stable perpendicular so the web never
-  // vanishes edge-on.
-  function streamRope(gh) {
-    const an = gh.sa.anchor;
-    const gp = gh.group.position, yaw = gh.group.rotation.y;
-    const cR = Math.cos(yaw), sR = Math.sin(yaw);
-    const toLocal = (wx, wy, wz) => {
-      const dx = wx - gp.x, dz = wz - gp.z;
-      return { x: cR * dx - sR * dz, y: wy - gp.y, z: sR * dx + cR * dz };
-    };
-    const wW = gh.act.wrists[gh.sa.hand < 0 ? 1 : 0];
-    const wp = toLocal(wW.x, wW.y, wW.z);
-    const anL = toLocal(an.x, an.y, an.z);
-    const camP = engine.camera.position;
-    const cam = toLocal(camP.x, camP.y, camP.z);
-    const arr = gh.rope.pos.array;
-    const arrN = gh.rope.nor.array;
-    const dxa = anL.x - wp.x, dya = anL.y - wp.y, dza = anL.z - wp.z;
-    const dist = Math.hypot(dxa, dya, dza) || 0.001;
-    const sag = (1 - Math.min(1, gh.sa.tension || 1)) * 0.11 * dist;
-    const mx = (wp.x + anL.x) / 2, mz = (wp.z + anL.z) / 2;
-    const my = (wp.y + anL.y) / 2 - sag;
-    let pLx = 0, pLy = 0, pLz = 0, pRx = 0, pRy = 0, pRz = 0, pNx = 0, pNy = 32767, pNz = 0;
-    const hw0 = 0.11, hw1 = 0.06; // world-space base; widened per point below
-    for (let i = 0; i <= ROPE_SEGS; i++) {
-      const t = i / ROPE_SEGS, it = 1 - t;
-      const px = it * it * wp.x + 2 * it * t * mx + t * t * anL.x;
-      const py = it * it * wp.y + 2 * it * t * my + t * t * anL.y;
-      const pz = it * it * wp.z + 2 * it * t * mz + t * t * anL.z;
-      const tx = 2 * it * (mx - wp.x) + 2 * t * (anL.x - mx);
-      const ty = 2 * it * (my - wp.y) + 2 * t * (anL.y - my);
-      const tz = 2 * it * (mz - wp.z) + 2 * t * (anL.z - mz);
-      const vx = px - cam.x, vy = py - cam.y, vz = pz - cam.z;
-      let sx = ty * vz - tz * vy, sy = tz * vx - tx * vz, sz = tx * vy - ty * vx;
-      let sl = Math.hypot(sx, sy, sz);
-      const tl = Math.hypot(tx, ty, tz) || 1;
-      if (sl < 0.12 * tl) {
-        // near-degenerate (view along the rope): rebuild the side vector from
-        // a stable reference axis instead of letting the ribbon shrink to nil
-        let axr = 0, ayr = 1, azr = 0;                    // local up
-        if (Math.abs(ty) > 0.85 * tl) { ayr = 0; azr = 1; } // rope near-vertical → use z
-        sx = ty * azr - tz * ayr; sy = tz * axr - tx * azr; sz = tx * ayr - ty * axr;
-        sl = Math.hypot(sx, sy, sz) || 1;
-      }
-      // constant-screen-width: world width grows with camera distance.
-      // Screen px = 0.11·wS / (2·viewD·tan(fov/2)) · viewportH — with
-      // fov 44° that is 0.11·480/(k·0.808) px: k=26 gave ~2.5px (still
-      // hairline past 60u), k=16 gives a true ~4px nib at any distance
-      // (cap 10 keeps the far ribbon from growing absurd in world units).
-      const viewD = Math.hypot(vx, vy, vz) || 0.001;
-      const wS = Math.min(10, Math.max(1, viewD / 16));
-      const hw = (hw0 + (hw1 - hw0) * t) * wS;
-      sx = sx / sl * hw; sy = sy / sl * hw; sz = sz / sl * hw;
-      const el = Math.hypot(vx, vy, vz) || 1;
-      const ex = -vx / el, ey = -vy / el, ez = -vz / el; // to-eye (points at camera)
-      // the batch's normal attribute is a NORMALIZED Int16Array — pack as v·32767
-      const nxq = Math.round(ex * 32767), nyq = Math.round(ey * 32767), nzq = Math.round(ez * 32767);
-      if (i > 0) {
-        const o2 = (i - 1) * 12;
-        arr[o2] = pLx;     arr[o2 + 1] = pLy;  arr[o2 + 2] = pLz;   // L_{i-1}
-        arr[o2 + 3] = pRx; arr[o2 + 4] = pRy;  arr[o2 + 5] = pRz;   // R_{i-1}
-        arr[o2 + 6] = px + sx; arr[o2 + 7] = py + sy; arr[o2 + 8] = pz + sz;  // R_i
-        arr[o2 + 9] = px - sx; arr[o2 + 10] = py - sy; arr[o2 + 11] = pz - sz; // L_i
-        arrN[o2] = pNx;     arrN[o2 + 1] = pNy;  arrN[o2 + 2] = pNz;
-        arrN[o2 + 3] = pNx; arrN[o2 + 4] = pNy;  arrN[o2 + 5] = pNz;
-        arrN[o2 + 6] = nxq; arrN[o2 + 7] = nyq; arrN[o2 + 8] = nzq;
-        arrN[o2 + 9] = nxq; arrN[o2 + 10] = nyq; arrN[o2 + 11] = nzq;
-      }
-      pLx = px - sx; pLy = py - sy; pLz = pz - sz;
-      pRx = px + sx; pRy = py + sy; pRz = pz + sz;
-      pNx = nxq; pNy = nyq; pNz = nzq;
-    }
-    gh.rope.pos.needsUpdate = true;
-    gh.rope.nor.needsUpdate = true;
-    gh.rope.mesh.visible = true;
-  }
-
   // ---------- ghost registry ----------
-  // pid -> {act, group, bones, tag, rope, buf[], lastSeen, sa (ghost action), …}
+  // pid -> {act, group, bones, tag, web, buf[], lastSeen, sa (ghost action), …}
   const ghosts = new Map();
   const pendingSpawns = new Map(); // pid -> latest presence row, built staggered
   let lastSpawnAt = 0;
@@ -627,7 +533,7 @@ export default async function run({ engine, game, three }) {
     const tag = makeTagPlane(group, makeTagTexture(rec.name, rec.color));
     engine.scene.add(group);
     const gh = {
-      act, group, bones: tpl.bones, tag, rope: null, // built on first swing
+      act, group, bones: tpl.bones, tag, web: null, webHold: 0, // web: acquired on first swing
       buf: [], lastSeen: performance.now(), mode: "ground", modeSince: performance.now(),
       color: rec.color, name: rec.name, yawS: null,
       spawnT: performance.now(), leaving: false, leaveT: 0, emQ: 0, chatQ: 0, bubble: null,
@@ -645,6 +551,9 @@ export default async function run({ engine, game, three }) {
     };
     group.scale.setScalar(0.001); // pops in via the frame loop (ease-out-back)
     ghosts.set(rec.pid, gh);
+    // reusable motor-like shim for the game's web renderer: .action is the
+    // live synced action, .position the live ghost position, .yaw set per frame
+    gh.webMotor = { action: gh.sa, yaw: 0, position: group.position };
     return gh;
   }
   function leaveGhost(pid) {
@@ -660,7 +569,7 @@ export default async function run({ engine, game, three }) {
     pendingSpawns.delete(pid);
     engine.scene.remove(gh.group);
     dropBubbleMesh(gh.bubble);
-    disposeRope(gh);
+    releaseWeb(gh);
     if (gh.act) {
       // the actor build created its own geometry, materials and canvas
       // textures. The template's geometry/material/boneInverses are SHARED
@@ -773,6 +682,12 @@ export default async function run({ engine, game, three }) {
       pingMs = pingMs ? pingMs * 0.8 + (performance.now() - tSend) * 0.2 : performance.now() - tSend;
       const tRecv = performance.now();
       const full = !!data.full;
+      // the room's world clock (seconds since the room was created): re-anchors
+      // the ambient-city phase every tick, in BOTH the live and spectate paths
+      if (typeof data.age === "number" && Number.isFinite(data.age) && data.age >= 0) {
+        roomAge = data.age;
+        roomAgeAt = tRecv;
+      }
       if (!full) {
         if (lastRecv) {
           // adaptive buffer: follow the observed snapshot interval so the render
@@ -890,7 +805,7 @@ export default async function run({ engine, game, three }) {
       if (gh.leaving) {
         const k = Math.min(1, (now - gh.leaveT) / LEAVE_MS);
         gh.group.scale.setScalar(Math.max(0.001, 1 - k * k * k));
-        disposeRope(gh);
+        releaseWeb(gh);
         if (k >= 1) { stats.leaves++; removeGhost(pidOther); }
         continue; // frozen while shrinking out
       }
@@ -1052,12 +967,35 @@ export default async function run({ engine, game, three }) {
       const runI = ex > 0 ? (b.run || 0) : (a.run || 0) + ((b.run || 0) - (a.run || 0)) * alpha;
       if (!poseOff) gh.act.update(game.t, ACTOR_DT, runI, false, sa);
 
-      // rope: wrist → anchor (wrists are world-space, fresh from the update)
-      if (sa.mode === "swing" && sa.anchor && !poseOff && gh.act) {
-        if (!gh.rope) { try { gh.rope = makeRope(gh.group); } catch { gh.rope = null; } }
-        if (gh.rope) streamRope(gh);
-      } else if (gh.rope) {
-        disposeRope(gh); // every swing gets a fresh build+write+render tick
+      // web: the game's own renderer, driven by the synced swing state. The
+      // instance is acquired on the first swing frame and kept stepping for
+      // ~0.7 s after the release so the game's release flick + ribbon fade
+      // play out exactly like they do for the local player. Wrists are world
+      // space, fresh from the update above; the anchor/hand/tension/velocity
+      // are the same synced fields the pose math consumed.
+      const swinging = sa.mode === "swing" && !!sa.anchor && !poseOff;
+      if (swinging) gh.webHold = now + 700;
+      // two strikes bench the instance for the REST of this swing: the hold
+      // keeps refreshing while swinging (700 ms) but the bench is longer, so
+      // a broken renderer can never churn out fresh ink meshes per frame
+      if (gh.webHold > now && !(gh.webBench && now < gh.webBench)) {
+        if (!gh.web) { gh.web = acquireWeb(); gh.webFails = 0; }
+        if (gh.web) {
+          gh.webMotor.yaw = gh.yawS;
+          try { gh.web.step(game.t, dt, gh.webMotor, gh.act); gh.webFails = 0; }
+          catch {
+            if (++gh.webFails >= 2) {
+              const w = gh.web;
+              gh.web = null;
+              gh.webHold = 0;
+              gh.webBench = now + 800;
+              if (w) { try { w.reset(); } catch {} } // dropped, not pooled
+              console.warn("[mp] ghost web renderer benched:", gh.name);
+            }
+          }
+        }
+      } else if (gh.web) {
+        releaseWeb(gh); // flourish done — recycle the ink instance
       }
       // billboard the nametag against the yawed root
       if (gh.tag && engine.camera) billboardInto(gh.tag.quaternion, gh.yawS, engine.camera.quaternion);
@@ -1102,6 +1040,33 @@ export default async function run({ engine, game, three }) {
         }
       }
     }
+    // probe hook (test harness only): a tiny flat snapshot per frame, written
+    // only when the harness set window.__mpProbeOn — zero cost in real play.
+    // __mpProbeLog samples every ~2 s with WALL-CLOCK stamps (Date.now is
+    // shared across pages; performance.now is not) so a harness can compare
+    // two clients' world clocks at a common moment despite slow evaluates.
+    if (window.__mpProbeOn) {
+      try {
+        window.__mpProbe = {
+          at: Date.now(),
+          simT: game.t,
+          out: wrapDbg.lastOut, age: roomAge, rc: roomClock(), off: clockOff,
+          ping: Math.round(pingMs),
+          ghosts: [...ghosts.values()].map((g) => {
+            const im = g.web && g.web.ink && g.web.ink.inkMesh;
+            return {
+              m: g.sa.mode, a: !!(g.sa.anchor && g.sa.anchor.x != null),
+              web: !!g.web, ink: im ? { v: !!im.visible, d: im.geometry.drawRange.count } : null,
+            };
+          }),
+        };
+        const log = (window.__mpProbeLog ||= []);
+        if (!log.length || Date.now() - log[log.length - 1].at > 2000) {
+          log.push(window.__mpProbe);
+          if (log.length > 240) log.shift();
+        }
+      } catch {}
+    }
     netTick(now);
   }
   requestAnimationFrame(frame);
@@ -1133,6 +1098,12 @@ export default async function run({ engine, game, three }) {
     get ping() { return Math.round(pingMs); },
     get renderDelay() { return Math.round(RENDER_DELAY); },
     get actors() { return [...ghosts.values()].filter((g) => g.act).length; },
+    // shared world clock (debug): room age seconds, applied offset, sampled value
+    get roomAge() { return roomAge; },
+    get clockOffset() { return clockOff == null ? null : Math.round(clockOff * 1000) / 1000; },
+    get roomClock() { const a = roomClock(); return a == null ? null : Math.round(a * 1000) / 1000; },
+    get webs() { return [...ghosts.values()].filter((g) => g.web).length; },
+    get wrapDbg() { return wrapDbg; },
     // debug/probe hook: force every ghost's action mode at runtime
     pose(m) { poseOverride = typeof m === "string" && m ? m : null; },
   };
