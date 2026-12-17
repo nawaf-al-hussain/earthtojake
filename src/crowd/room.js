@@ -13,18 +13,24 @@
 // from the tick, and a name it refuses, fails on or does not answer for in
 // time is no name at all. Names go out once: to everyone when one is
 // approved or withdrawn, and to a newcomer those already in the room.
-import {RATE,REACH,LINE,MOST,UP_NAME,RENAMES,RENAME,readUp,readName,nameBytes,readState,writeState,blank,encodeFrame,encodeNames,
-  encodeWelcome} from './wire.js'
+import {RATE,REACH,LINE,MOST,UP_NAME,UP_CHAT,RENAMES,RENAME,readUp,readName,nameBytes,readState,writeState,blank,encodeFrame,encodeNames,
+  encodeWelcome,encodeChats,chatBytes,CHAT as CHAT_MAX} from './wire.js'
 
 // Real players in one room. Each sends RATE updates a second, and a
-// Durable Object is good for about a thousand a second: 200 at 5 a second.
-export const CAP=200
+// Durable Object is good for about a thousand a second. The fork runs the
+// room at twenty updates a second (wire.js), so the same budget holds
+// sixty: 60 x 20 = 1200, the size a room fills to before the next opens.
+export const CAP=60
 export const NEAR=50          // others sent every tick
 export const FAR=RATE         // everyone else: once in this many ticks
 export const STALE=4000       // ms without an update: sent only once a second
 export const BURST=12         // updates a member may send at once...
-export const REFILL=8         // ...and a second, sustained
+export const REFILL=RATE*1.2  // ...and this many a second, sustained: above
+                              // the wire's RATE (the fork runs twenty), so a
+                              // member sending steadily never runs dry
 export const PATIENCE=5000    // ms a name's check may take before it is given up
+export const CHAT_EVERY=1500  // ms between one member's chat lines
+export const CHAT_HOLD=40     // lines waiting to be told, at most
 
 // The city each room is for, with the box a player can be in. Anything
 // outside it is pulled back in.
@@ -62,6 +68,16 @@ export function freshId(taken,random=Math.random){
 // `verify(name, key)` checks a name a member asks to show: the name and the
 // leaderboard key as sent, in; a promise of the name to show, or null, out.
 // Without one the room shows no names.
+function nameAt2(bytes,at,n){
+  let text=''
+  for(let i=0;i<n;i++){
+    const c=bytes[at+i]
+    if(c<32||c>126)return null
+    text+=String.fromCharCode(c)
+  }
+  return text
+}
+
 export function createRoom({city='manhattan',index=0,cap=CAP,random=Math.random,verify=null}={}){
   let bots=null
   const box=cities[city]||cities.manhattan
@@ -72,6 +88,7 @@ export function createRoom({city='manhattan',index=0,cap=CAP,random=Math.random,
   // The approved names, as sent, by id; the checks under way; and the
   // changes not yet told to the room.
   const names=new Map(),asking=new Map(),told=[]
+  const chats=[]  // lines not yet told to the room, as [id, text]
   let turns=0
   const scratch=blank(),bytes=new Uint8Array(32),view=new DataView(bytes.buffer)
   let tick=0
@@ -153,11 +170,26 @@ export function createRoom({city='manhattan',index=0,cap=CAP,random=Math.random,
     return true
   }
 
+  // A member's chat line, on its own budget: one every CHAT_EVERY, held to
+  // CHAT bytes of printable ASCII (wire.js checks both), the room holding at
+  // most CHAT_HOLD lines. Everyone hears it, however far they are.
+  function chat(m,bytes,now){
+    const since=now-(m.spoke||0)
+    if(since<CHAT_EVERY)return false
+    if(!(bytes.length>=2&&bytes.length<=1+CHAT_MAX))return false
+    const line=nameAt2(bytes,1,bytes.length-1)
+    if(line===null||!chatBytes(line))return false
+    m.spoke=now
+    if(chats.length<CHAT_HOLD)chats.push([m.id,line])
+    return true
+  }
+
   // A member's message: its state, or its name. Returns false for anything
   // that was refused: a malformed message, or one past the member's rate.
   function receive(m,message,now){
     if(!(message instanceof Uint8Array))message=new Uint8Array(message)
     if(message[0]===UP_NAME)return rename(m,message,now)
+    if(message[0]===UP_CHAT)return chat(m,message,now)
     m.tokens=Math.min(BURST,m.tokens+(now-m.filled)*REFILL/1000)
     m.filled=now
     if(m.tokens<1)return false
@@ -221,6 +253,13 @@ export function createRoom({city='manhattan',index=0,cap=CAP,random=Math.random,
       for(let i=0;i<told.length;i+=MOST)news.push(encodeNames(told,i,MOST))
       told.length=0
     }
+    // The chat lines said since the last tick, the same bytes for all.
+    let chatNews=null
+    if(chats.length){
+      chatNews=[]
+      for(let i=0;i<chats.length;i+=MOST)chatNews.push(encodeChats(chats,i,MOST))
+      chats.length=0
+    }
     for(const m of members){
       // A member who has not said where it is yet still hears the room,
       // centred on the start.
@@ -248,6 +287,11 @@ export function createRoom({city='manhattan',index=0,cap=CAP,random=Math.random,
       // After the frame, which says who left: whoever held an id before
       // is forgotten before anyone is named under it.
       if(news)for(const message of news){
+        m.bytes+=message.length
+        m.sink.send(message)
+      }
+      // The room's chat lines, told once to everyone.
+      if(chatNews)for(const message of chatNews){
         m.bytes+=message.length
         m.sink.send(message)
       }

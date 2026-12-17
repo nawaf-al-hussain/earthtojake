@@ -35,7 +35,7 @@
 // which no step sheds (budget.js). The names have a smaller canvas, with
 // room for those in sight (LOW_NAMES).
 import {Frustum,Matrix4,Scene,Sphere,Vector3,WebGLRenderTarget} from 'three'
-import {encodeUp,encodeName,readDown,blank,modeOf,moveOf,since,aloft,modes,moves,RATE,RENAMES,RENAME,OFF,AIR,SWING,WALL,
+import {encodeUp,encodeName,encodeChatUp,readDown,blank,modeOf,moveOf,since,aloft,modes,moves,RATE,RENAMES,RENAME,OFF,AIR,SWING,WALL,
   VAULT,SWIM,JUMP,LAND,WALLRUN,HOIST} from './wire.js'
 import {trace,clear,push,read} from './trace.js'
 import {mirrored} from './retarget.js'
@@ -48,9 +48,13 @@ import {choose} from './choose.js'
 import {budget} from './budget.js'
 import {settled} from './calm.js'
 import {sighted} from './sight.js'
+import {overlays as makeOverlays} from './overlays.js'
 
 // Drawn this far behind the newest news, in ms: one update and its jitter.
-const DELAY=225
+// The fork runs the room at twenty updates a second (wire.js), so one
+// update is 50 ms and its jitter is small; 130 leaves room for a lost
+// frame or two where 225 reserved for five-updates-a-second silence.
+const DELAY=130
 // Most others held at once.
 const ROOM=320
 // Most others drawn at once, as characters and light figures together:
@@ -220,7 +224,10 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
     renderer.setRenderTarget(target)
     compiled=renderer.compileAsync(pass,camera,scene)
   }finally{renderer.setRenderTarget(active)}
-  try{await compiled}catch{}
+  // A driver that never reports the compile (some software renderers, and
+  // one was seen in the wild) would hold the whole crowd here for good:
+  // bound the wait and let the shaders compile on their first drawn frame.
+  try{await Promise.race([compiled,new Promise(done=>setTimeout(done,10000))])}catch{}
   target.dispose()
   if(!wanted()){
     ropesDrawn.dispose();labels.dispose()
@@ -338,8 +345,25 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
   // A phone's canvas has cells only for those in sight (sight.js).
   const names=new Map()
   const sight=low?sighted(labels,names,LOW_NAMED):null
+
+  // The fork's overlays over the room: locator chips, link chip, roster,
+  // chat bubbles and the emote bar (overlays.js). `say` sends a line on
+  // this page's socket and says whether it went; the room relays it to
+  // everyone under its own budget (room.js chat()).
+  const link={me:0,ping:null,ok:null,asked:0}
+  const ui=makeOverlays({names,
+    player:()=>game.motor.position,
+    say(text){
+      if(!socket||socket.readyState!==1)return false
+      const bytes=encodeChatUp(text)
+      if(!bytes)return false
+      socket.send(bytes)
+      return true
+    },
+    stat:link})
   const named=(id,text)=>sight?sight.named(id,text):labels.name(id,text)
   function hear(id,s){
+    try{globalThis.__mpTake=(globalThis.__mpTake||0)+1;globalThis.__mpLive=live.length}catch{}
     const fresh=!byId.has(id)
     take(id,s)
     // Somewhere to be on the map before their first frame is drawn.
@@ -349,8 +373,9 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
   function unname(id){
     if(names.delete(id))named(id,null)
   }
-  const handlers={onWelcome(id){me=id},onState:hear,
-    onGone(id){drop(id);unname(id)},
+  const handlers={onWelcome(id){me=id;link.me=id},onState:hear,
+    onGone(id){drop(id);unname(id);ui.gone(id)},
+    onChat(id,text){if(id!==me)ui.bubble(id,text)},
     onName(id,text){
       // This player's own: only whether the room shows it.
       if(id===me){shown=!!text;return}
@@ -397,6 +422,9 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
     if(stopped)return
     const scheme=location.protocol==='https:'?'wss:':'ws:'
     let address=scheme+'//'+location.host+'/crowd?city='+encodeURIComponent(city)
+    // The room a link shared between friends pins (?room=N), asked first.
+    const pinnedRoom=new URLSearchParams(location.search).get('room')
+    if(pinnedRoom)address+='&room='+encodeURIComponent(pinnedRoom)
     if(bots!==null)address+='&bots='+bots
     try{socket=new WebSocket(address)}catch{return retry()}
     socket.binaryType='arraybuffer'
@@ -717,6 +745,9 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
     stats.full=fulls
     stats.figures=figs;stats.lit=figs;stats.shapes=0;stats.lines=ropeCount
     stats.farthest=farthest
+    // The fork's overlays read the same room the game just drew.
+    try{ui.frame(t0,live,cam,socket!==null&&socket.readyState===1)}
+    catch(err){console.error('mp overlays',err)}
     const work=performance.now()-t0
     stats.work+=work;stats.frames++
     if(perf)perf.frame.crowd=work
@@ -742,6 +773,7 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
   function stop(all=false){
     stopped=true;clearTimeout(timer);clearTimeout(teller);clearTimeout(asker);socket?.close()
     removeEventListener('pagehide',hide)
+    ui.stop()
     moment('left',{all})
     if(!all||ended)return
     ended=true

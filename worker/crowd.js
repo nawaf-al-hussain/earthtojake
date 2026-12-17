@@ -40,7 +40,12 @@ export async function crowd(request,env,url){
   if(off(env))return shut(OFF,'off')
   const asked=url.searchParams.get('city')
   const city=Object.hasOwn(cities,asked)?asked:'manhattan'
-  for(let i=0;i<ROOMS;i++){
+  // A page may pin its room (?room=N, as a link shared between friends does):
+  // that room first, and the usual fill-in-turn if it is full or out of range.
+  const pin=/^\d{1,2}$/.test(url.searchParams.get('room')??'')?Number(url.searchParams.get('room')):null
+  const order=pin!==null&&pin<ROOMS?[pin,...Array.from({length:ROOMS},(_,i)=>i).filter(i=>i!==pin)]
+    :Array.from({length:ROOMS},(_,i)=>i)
+  for(const i of order){
     const room=env.CROWD_ROOM.get(env.CROWD_ROOM.idFromName(city+'-'+i))
     const response=await room.fetch(new Request('https://room/'+city+'/'+i,{headers:{Upgrade:'websocket'}}))
     if(response.status!==503)return response
