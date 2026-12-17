@@ -24,7 +24,7 @@ def main():
     seen = None
     while time.time() - t0 < 900:
         try:
-            deps = get(f"https://api.vercel.com/v13/deployments?projectId={PROJECT}"
+            deps = get(f"https://api.vercel.com/v6/deployments?projectId={PROJECT}"
                        f"&teamId={TEAM}&limit=8")["deployments"]
             mine = None
             for d in deps:
