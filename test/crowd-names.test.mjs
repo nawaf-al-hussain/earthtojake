@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {blank,encodeUp,encodeName,readName,nameBytes,encodeNames,encodeFrame,readDown,readUp,
   UP_NAME,UP_STATE,NAMES,FRAME,NAME,KEY,MOST,RENAMES,RENAME} from '../src/crowd/wire.js'
-import {createRoom,NEAR,FAR,PATIENCE} from '../src/crowd/room.js'
+import {createRoom,NEAR,FAR,PATIENCE,CAP} from '../src/crowd/room.js'
 import {createBots,NAMED} from '../tools/crowd/bots.mjs'
 import {check,longest} from '../src/game/routes/names.js'
 
@@ -299,8 +299,10 @@ test('everyone near is heard every tick, up to NEAR, and the rest once a second'
   const a=listener()
   const me=room.join(a.sink,0)
   room.receive(me,encodeUp(state({x:0,z:0})),0)
+  // A roomful: as many others as the room holds (the fork's CAP), minus
+  // this player. NEAR of them are nearest, the rest ride the FAR slots.
   const others=[]
-  for(let i=0;i<120;i++){
+  for(let i=0;i<CAP-1;i++){
     const m=room.join({send(){}},0)
     room.receive(m,encodeUp(state({x:5+i*4,z:0})),0)
     others.push(m)

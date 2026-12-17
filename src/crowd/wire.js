@@ -57,15 +57,21 @@
 //                 states x (u16 id, state), gone x u16 id
 //   down  NAMES   u8 type, u8 names, names x (u16 id, u8 length, name);
 //                 a length of 0: that player shows no name now
+//   up    CHAT    u8 type, one to CHAT bytes of printable ASCII
+//   down  CHATS   u8 type, u8 lines, lines x (u16 id, u8 length, text)
 
-export const UP_STATE=2, UP_NAME=3, WELCOME=16, FRAME=18, NAMES=20
-export const RATE=5            // updates a second, both ways
+export const UP_STATE=2, UP_NAME=3, UP_CHAT=4, WELCOME=16, FRAME=18, NAMES=20, CHATS=21
+export const RATE=20           // updates a second, both ways — the fork's
+                               // latency push: five was a quarter of a second
+                               // of news behind at best; twenty lets the render
+                               // sit under 150 ms without guessing
 export const SPEED=128         // m/s at the end of the velocity scale
 export const REACH=131000      // |x|, |y|, |z| the format can hold, in m
 export const LINE=2000         // longest line the format can hold, in m
 export const BASE=21, LONGEST=29  // bytes of a state: the least and the most
 export const MOST=255          // states, ids or names in one message
 export const NAME=12           // bytes of the longest name, as names.js allows
+export const CHAT=64           // bytes of the longest chat line or emote
 export const KEY=16            // bytes of the key sent with a name
 export const RENAMES=3        // names one connection may send at once...
 export const RENAME=20000     // ...and one more every this many ms
@@ -307,11 +313,54 @@ export function encodeNames(entries,from=0,count=entries.length-from){
   return bytes
 }
 
+// A chat line or emote as the bytes sent, or null for anything the format
+// does not hold: one to CHAT bytes of printable ASCII.
+export function chatBytes(text){
+  if(typeof text!=='string'||text.length<1||text.length>CHAT)return null
+  const bytes=new Uint8Array(text.length)
+  for(let i=0;i<text.length;i++){
+    const c=text.charCodeAt(i)
+    if(c<32||c>126)return null
+    bytes[i]=c
+  }
+  return bytes
+}
+
+// The page's chat line: a fresh ArrayBuffer, or null for anything malformed.
+export function encodeChatUp(text){
+  const bytes=chatBytes(text)
+  if(!bytes)return null
+  const out=new Uint8Array(1+bytes.length)
+  out[0]=UP_CHAT
+  out.set(bytes,1)
+  return out.buffer
+}
+
+// Chats from the room: entries of [id, text|null] (null: never, the room
+// sends only checked text). Cut at MOST, like the names.
+export function encodeChats(entries,from=0,count=entries.length-from){
+  count=Math.max(0,Math.min(count,MOST,entries.length-from))
+  let size=2
+  for(let i=0;i<count;i++)size+=3+(entries[from+i][1]?.length||0)
+  const bytes=new Uint8Array(size),view=new DataView(bytes.buffer)
+  view.setUint8(0,CHATS);view.setUint8(1,count)
+  let at=2
+  for(let i=0;i<count;i++){
+    const [id,text]=entries[from+i]
+    view.setUint16(at,id,true)
+    const line=chatBytes(text)
+    view.setUint8(at+2,line?.length||0)
+    if(line)bytes.set(line,at+3)
+    at+=3+(line?.length||0)
+  }
+  return bytes
+}
+
 // Read a message from the room. `onState(id,state)` gets each state, in a
 // reused object; `onGone(id)` each id that left; `onName(id,name)` each
 // name, null for none. Returns the message's type, or 0 for anything
 // malformed, in which case nothing after the fault is read.
-export function readDown(buffer,{onWelcome,onState,onGone,onTime,onName}={},out=blank()){
+export function readDown(buffer,{onWelcome,onState,onGone,onTime,onName,onChat}={},out=blank()){
   const view=buffer instanceof DataView?buffer:new DataView(buffer)
   if(view.byteLength<1)return 0
   const type=view.getUint8(0)
@@ -331,6 +380,21 @@ export function readDown(buffer,{onWelcome,onState,onGone,onTime,onName}={},out=
       const name=n?nameAt(view,at+3,n):null
       if(n&&name===null)return 0
       if(id)onName?.(id,name)
+      at+=3+n
+    }
+    return at===view.byteLength?type:0
+  }
+  if(type===CHATS){
+    if(view.byteLength<2)return 0
+    const count=view.getUint8(1)
+    let at=2
+    for(let i=0;i<count;i++){
+      if(at+3>view.byteLength)return 0
+      const id=view.getUint16(at,true),n=view.getUint8(at+2)
+      if(n>CHAT||at+3+n>view.byteLength)return 0
+      const line=n?nameAt(view,at+3,n):null
+      if(n&&line===null)return 0
+      if(id&&n)onChat?.(id,line)
       at+=3+n
     }
     return at===view.byteLength?type:0
