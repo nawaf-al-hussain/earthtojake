@@ -569,9 +569,13 @@ export default async function run({ engine, game, three }) {
         sx = ty * azr - tz * ayr; sy = tz * axr - tx * azr; sz = tx * ayr - ty * axr;
         sl = Math.hypot(sx, sy, sz) || 1;
       }
-      // constant-screen-width: world width grows with camera distance
+      // constant-screen-width: world width grows with camera distance.
+      // Screen px = 0.11·wS / (2·viewD·tan(fov/2)) · viewportH — with
+      // fov 44° that is 0.11·480/(k·0.808) px: k=26 gave ~2.5px (still
+      // hairline past 60u), k=16 gives a true ~4px nib at any distance
+      // (cap 10 keeps the far ribbon from growing absurd in world units).
       const viewD = Math.hypot(vx, vy, vz) || 0.001;
-      const wS = Math.min(4.5, Math.max(1, viewD / 26));
+      const wS = Math.min(10, Math.max(1, viewD / 16));
       const hw = (hw0 + (hw1 - hw0) * t) * wS;
       sx = sx / sl * hw; sy = sy / sl * hw; sz = sz / sl * hw;
       const el = Math.hypot(vx, vy, vz) || 1;
