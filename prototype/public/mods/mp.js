@@ -88,7 +88,13 @@
 const TAU = Math.PI * 2;
 const TICK_MS = 120;       // netcode send cadence when the link allows it
 const RENDER_FACTOR = 1.6; // render buffer ≈ 1.6 × observed snapshot interval
-let RENDER_DELAY = 200;    // adaptive, clamped 110–320 ms
+const JITTER_K = 1.9;      // + 1.9 × interval deviation — headroom for RTT spikes
+const DELAY_MIN = 130;     // render-buffer floor (ms)
+const DELAY_MAX = 460;     // render-buffer ceiling (ms)
+const SLEW_GROW = 110;     // render-delay FILL rate (ms/s) — grows invisibly
+const SLEW_SHRINK = 45;    // render-delay DRAIN rate (ms/s) — never snaps forward
+const RT_WARP = 0.16;      // ±16% ghost render-time warp — reads as momentum
+let RENDER_DELAY = 200;    // SLEWED render delay; delayTarget is what it chases
 const GHOST_TTL = 12000;   // kept for parity with the server TTL
 const MISS_TTL = 4000;     // peer absent from the roster this long -> shrink out
                            // (absent already means their row expired server-side:
@@ -942,6 +948,11 @@ export default async function run({ engine, game, three }) {
   let inFlight = false;      // one request at a time — see netTick
   let lastRecv = 0;          // arrival time of the previous response
   let pingMs = 0;            // EMA of request round trip
+  let ivEma = TICK_MS;       // EMA of snapshot interval (ms) — buffer size follows it
+  let ivDev = 25;            // EMA of |interval − mean| (ms) — jitter σ proxy
+  let delayTarget = 200;     // render-delay target; RENDER_DELAY slews toward it
+  let rtClock = null;        // ghost render timeline (ms) — advanced per frame,
+                             // never jumped (see frame())
   const stats = { interp: 0, extrap: 0, snaps: 0, sjumps: 0, spawns: 0, leaves: 0, fulls: 0, bumps: 0, bubbles: 0, sent: 0 };
   const bubbleLog = []; // last few bubbles — debug/probe window into what was said
   const angleLerp = (a, b, t) => {
@@ -1010,14 +1021,23 @@ export default async function run({ engine, game, three }) {
       }
       if (!full) {
         if (lastRecv) {
-          // adaptive buffer: follow the observed snapshot interval so the render
-          // time stays bracketed between two fresh snapshots. Ignore outliers
-          // (GC pauses, tab sleeps) — they inflate the buffer and make ghosts
-          // visibly trail reality.
+          // JITTER-AWARE buffer target. The old buffer tracked the interval
+          // MEAN only — every snapshot that arrived late (a routine p95 spike
+          // on serverless: median 90 ms, p95 340 ms measured) landed BEYOND
+          // the newest snapshot and the ghost spent that gap in pendulum
+          // extrapolation, snapping back on arrival — the residual chop.
+          // The target is now mean × 1.6 PLUS ≈ 1.9 σ of the interval
+          // distribution, so a spiky link automatically gets a deeper buffer
+          // while a clean link stays tight. σ rides an EMA of |interval −
+          // mean| (cheap, outlier-robust). Outliers beyond 2.5 s still don't
+          // count — a tab sleep must not inflate the buffer.
           const iv = tRecv - lastRecv;
           if (iv > 30 && iv < 2500) {
-            const ema = RENDER_DELAY / RENDER_FACTOR;
-            RENDER_DELAY = Math.max(110, Math.min(320, RENDER_FACTOR * (ema * 0.7 + iv * 0.3)));
+            const d = iv - ivEma;
+            ivEma += d * 0.25;
+            ivDev = ivDev * 0.8 + Math.abs(d) * 0.2;
+            delayTarget = Math.max(DELAY_MIN, Math.min(DELAY_MAX,
+              RENDER_FACTOR * ivEma + JITTER_K * ivDev));
           }
         }
         lastRecv = tRecv;
@@ -1090,7 +1110,9 @@ export default async function run({ engine, game, three }) {
       // link quality at a glance: the dot that used to mean only "online"
       dot.style.background = full ? "#e8a37c"
         : pms < 150 ? "#6fd08c" : pms < 350 ? "#ffb547" : "#e8a37c";
-      setStatus(full ? "room is full — you're watching from the roof" : (joined() ? "live" : "enter a name to introduce yourself"),
+      const smN = stats.interp + stats.extrap;
+      const smooth = smN ? Math.round((100 * stats.interp) / smN) : 100;
+      setStatus(full ? "room is full — you're watching from the roof" : (joined() ? `live · ${smooth}% smooth` : "enter a name to introduce yourself"),
         full ? "#e8a37c" : "#8a8494");
     } catch (e) {
       backoff = Math.min(5000, backoff * 2 + 600);
@@ -1110,6 +1132,23 @@ export default async function run({ engine, game, three }) {
     const now = performance.now();
     const dt = Math.min(0.1, (now - prevT) / 1000);
     prevT = now;
+
+    // RENDER CLOCK — the fix for the residual chop. rt (the ghost render
+    // time) used to be recomputed every frame as now − RENDER_DELAY, and
+    // RENDER_DELAY itself could move tens of ms at every snapshot: the
+    // bracket search jumped forward/backward, kinking the swing at every
+    // snapshot edge. Now the delay SLEWS toward its target (fill 110 ms/s,
+    // drain 45 ms/s — both read as momentum, never a jump) and the render
+    // timeline advances at exactly 1 ms/ms, warping ≤ ±16% to close any
+    // residual gap — a swing running 16% fast/slow for a moment reads as
+    // the pendulum hanging or surging, never as a stutter. Big desyncs
+    // (fresh join, tab resume) still snap (>400 ms off).
+    const td2 = delayTarget - RENDER_DELAY;
+    const slew = (td2 > 0 ? SLEW_GROW : SLEW_SHRINK) * dt;
+    RENDER_DELAY += Math.max(-slew, Math.min(slew, td2));
+    const rtT = now - RENDER_DELAY;
+    if (rtClock == null || Math.abs(rtT - rtClock) > 400) rtClock = rtT;
+    else rtClock += dt * 1000 * (1 + Math.max(-RT_WARP, Math.min(RT_WARP, (rtT - rtClock) / 500)));
 
     // staggered actor builds: one body per beat — the factory paints two
     // 1024² canvases per character, a whole crowd at once would hitch
@@ -1144,7 +1183,7 @@ export default async function run({ engine, game, three }) {
       }
       const buf = gh.buf;
       if (!buf.length) continue;
-      const rt = now - RENDER_DELAY;
+      const rt = rtClock;
       // find bracketing snapshots
       let a = buf[0], b = buf[buf.length - 1];
       for (let i = 0; i < buf.length - 1; i++) {
@@ -1160,7 +1199,7 @@ export default async function run({ engine, game, three }) {
       if (ex > 0) stats.extrap++; else stats.interp++;
       // decaying-velocity extrapolation: integrates v·(1−t/τ) so a starved
       // ghost glides to a stop instead of overshooting and snapping back
-      const exT = Math.min(ex, Math.max(150, RENDER_DELAY)) / 1000;
+      const exT = Math.min(ex, Math.max(150, RENDER_DELAY * 1.3)) / 1000;
       const exs = exT < EX_TAU ? exT - (exT * exT) / (2 * EX_TAU) : EX_TAU / 2;
       // cubic Hermite between snapshots with the reported velocities as
       // tangents: arcs (swings, jumps, falls) stay arcs instead of being cut

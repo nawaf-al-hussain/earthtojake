@@ -5,15 +5,24 @@
 // on serverless). Room + pid are the key; rows older than PRESENCE_TTL are
 // dead players and are garbage-collected opportunistically.
 //
+// LATENCY — why the whole tick is one SQL call: the client transports with a
+// strict ping-pong (one request in flight), so every millisecond of handler
+// time IS snapshot-cadence time for both players. The tick used to be 4
+// sequential Neon round trips (count, upsert, epoch, roster) ≈ 55 ms of
+// server cost; the single plpgsql mp_tick() call is 1 round trip ≈ 20 ms —
+// a direct ~35 ms cut from every snapshot interval on every client. The SQL
+// lives in ./mp_sql.js, which is also imported by the PGlite differential
+// test, so the tested SQL is byte-identical to the deployed SQL.
+//
 // Env: DATABASE_URL (Neon Postgres, pooled connection string).
-// Table is created on first use, so no migration step.
+// Tables + function are created on first use, so no migration step.
 
 import pg from "pg";
+import {
+  TABLES_SQL, INDEX_SQL, ROOMS_SQL, TICK_FN_SQL,
+} from "./mp_sql.js";
 
-const PRESENCE_TTL = "12 seconds"; // absent this long == gone
-const GC_TTL = "90 seconds";       // actually delete rows this old
 const MAX_BODY = 4096;
-const MAX_PLAYERS = 12;
 
 let pool = null;
 let schemaReady = false; // one cold-start migration per lambda instance
@@ -24,45 +33,22 @@ function db() {
       max: 3,
       idleTimeoutMillis: 15000,
       connectionTimeoutMillis: 8000,
-      ssl: { rejectUnauthorized: false }, // Neon requires TLS; verify CA not needed here
+      ssl: /localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL || "")
+        ? false                              // local wire-protocol test servers have no TLS
+        : { rejectUnauthorized: false },     // Neon requires TLS; verify CA not needed here
     });
   }
   return pool;
 }
 
 async function ensureSchema(client) {
-  if (schemaReady) return; // cuts 2 round trips off every presence tick
-  await client.query(`
-    create table if not exists mp_presence (
-      room  text not null,
-      pid   text not null,
-      name  text not null default '',
-      color text not null default 'e85d4a',
-      s     jsonb not null default '{}'::jsonb,
-      ts    timestamptz not null default now(),
-      primary key (room, pid)
-    )`);
-  await client.query(
-    `create index if not exists mp_presence_room_ts on mp_presence (room, ts desc)`);
-  // per-room world clock: every client simulates the ambient city (traffic,
-  // pedestrians, sky, water) at (server now - t0) so two players that booted
-  // minutes apart still see the SAME cars at the SAME places
-  await client.query(`
-    create table if not exists mp_rooms (
-      room text primary key,
-      t0   timestamptz not null default now()
-    )`);
+  if (schemaReady) return; // cuts the migration off every presence tick
+  await client.query(TABLES_SQL);
+  await client.query(INDEX_SQL);
+  await client.query(ROOMS_SQL);
+  await client.query(TICK_FN_SQL);
   schemaReady = true;
 }
-
-// Room age in one round trip: upsert-if-absent + always RETURN the stored
-// row (do update + least() keeps the original t0 while forcing a return).
-// extract() returns NUMERIC on Postgres 14+ (pg delivers it as a string) —
-// cast to double precision so node-pg gives a real JS number.
-const ROOM_EPOCH_SQL = `
-  insert into mp_rooms (room, t0) values ($1, now())
-  on conflict (room) do update set t0 = least(mp_rooms.t0, excluded.t0)
-  returning extract(epoch from (now() - t0))::float8 as age_s`;
 
 function clean(v, max) {
   return typeof v === "string" ? v.replace(/[^\x20-\x7e]/g, "").slice(0, max) : "";
@@ -130,49 +116,27 @@ export default async function handler(req, res) {
       const client = await db().connect();
       try {
         await ensureSchema(client);
-        // room cap: 12 players max. An overflowing joiner is told `full` and
-        // does NOT take a row — waiters can never flicker into the incumbents'
-        // rosters as phantom ghosts. They still receive the incumbents (they
-        // spectate the room) and slow-poll until a spot frees (TTL expiry).
-        const cnt = await client.query(
-          `select count(*)::int as n from mp_presence
-            where room = $1 and pid <> $2 and ts > now() - interval '${PRESENCE_TTL}'`,
-          [room, pid]);
-        if (cnt.rows[0].n >= MAX_PLAYERS) {
-          const roomies = await client.query(
-            `select pid, name, color, s, ts from mp_presence
-              where room = $1 and pid <> $2 and ts > now() - interval '${PRESENCE_TTL}'
-              order by ts desc limit ${MAX_PLAYERS}`,
-            [room, pid]);
-          return res.status(200).json({ now: Date.now(), full: true, players: roomies.rows.map(rowOf) });
-        }
-        await client.query(
-          `insert into mp_presence (room, pid, name, color, s, ts)
-           values ($1,$2,$3,$4,$5, now())
-           on conflict (room, pid) do update
-             set name = excluded.name, color = excluded.color, s = excluded.s, ts = now()`,
+        // the whole tick in one DB round trip: room-clock anchor, cap check
+        // (an overflowing joiner takes NO row — waiters can't flicker into the
+        // incumbents' rosters), self upsert, roster read, 2%-sampled GC.
+        const r = await client.query(
+          `select mp_tick($1, $2, $3, $4, $5) as t`,
           [room, pid, name, color, JSON.stringify(state)]);
-        // garbage-collect opportunistically — sampling keeps the hot path
-        // lean now that clients tick every 150 ms. Rooms die with their last
-        // player: a room that goes quiet resets its world clock on next join.
-        if (Math.random() < 0.02) {
-          await client.query(`delete from mp_presence where ts < now() - interval '${GC_TTL}'`);
-          await client.query(
-            `delete from mp_rooms r where not exists (
-               select 1 from mp_presence p
-                where p.room = r.room and p.ts > now() - interval '${PRESENCE_TTL}')`);
-        }
-        const epoch = await client.query(ROOM_EPOCH_SQL, [room]);
-        const ageS = Number(epoch.rows[0]?.age_s);
+        // node-pg parses jsonb into objects; a driver that returns text just
+        // gets parsed here — the tick payload must be an object either way
+        const t = typeof r.rows[0].t === "string" ? JSON.parse(r.rows[0].t) : r.rows[0].t;
+        const ageS = Number(t.age);
         const age = Number.isFinite(ageS) && ageS >= 0 ? Math.round(ageS * 1000) / 1000 : null;
-        const others = await client.query(
-          `select pid, name, color, s, ts from mp_presence
-            where room = $1 and pid <> $2 and ts > now() - interval '${PRESENCE_TTL}'
-            order by ts desc limit ${MAX_PLAYERS}`,
-          [room, pid]);
+        const players = (t.players || []).map((pr) => ({
+          pid: pr.pid, name: pr.name, color: pr.color,
+          s: typeof pr.s === "string" ? JSON.parse(pr.s) : pr.s,
+          age: Math.max(0, Math.round(Number(pr.age) || 0)),
+        }));
         // age: seconds since the room's world clock started. Clients render
         // the ambient city at this clock so everyone sees the same traffic.
-        return res.status(200).json({ now: Date.now(), age, players: others.rows.map(rowOf) });
+        // (also present on room-full responses now — a spectator's ambient
+        // city gets the room clock too)
+        return res.status(200).json({ now: Date.now(), full: !!t.full, age, players });
       } finally {
         client.release();
       }
@@ -186,8 +150,8 @@ export default async function handler(req, res) {
         await ensureSchema(client);
         const rows = await client.query(
           `select pid, name, color, s, ts from mp_presence
-            where room = $1 and ts > now() - interval '${PRESENCE_TTL}'
-            order by ts desc limit ${MAX_PLAYERS}`, [room]);
+            where room = $1 and ts > now() - interval '12 seconds'
+            order by ts desc limit 12`, [room]);
         return res.status(200).json({ now: Date.now(), players: rows.rows.map(rowOf) });
       } finally {
         client.release();
