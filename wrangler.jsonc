@@ -13,9 +13,9 @@
   // worker/history.sql, then uncomment this block with your database ID.
   // Without it, /play answers 404 and the race keeps best times on the
   // device.
-  // "d1_databases": [
-  //   {"binding": "PLAY", "database_name": "swing-play", "database_id": "<your-database-id>"}
-  // ],
+  "d1_databases": [
+    {"binding": "PLAY", "database_name": "swing-play", "database_id": "40f76603-842c-491c-888e-2754a88227eb"}
+  ],
   // Optional, with the play counts: a bucket that raw play records older
   // than 60 days move to, one gzip file of JSON lines per table and day,
   // checked before they leave the database (worker/history.js). Create it
@@ -43,9 +43,9 @@
   // Uncomment these to have it; set the variable CROWD to "off" to stop it at
   // once without a new release of the game. Players' names show over them
   // only with the leaderboard's database (PLAY, above), which checks each.
-  // "durable_objects": {"bindings": [{"name": "CROWD_ROOM", "class_name": "CrowdRoom"}]},
-  // "migrations": [{"tag": "crowd-1", "new_sqlite_classes": ["CrowdRoom"]}],
-  // "vars": {"CROWD": "on"},
+  "durable_objects": {"bindings": [{"name": "CROWD_ROOM", "class_name": "CrowdRoom"}]},
+  "migrations": [{"tag": "crowd-1", "new_sqlite_classes": ["CrowdRoom"]}],
+  "vars": {"CROWD": "on"},
   // A config has one of each block. With the play records' Durable Object
   // above in use too, both bindings go in one list, and this migration
   // after that one:

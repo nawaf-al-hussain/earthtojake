@@ -8,7 +8,7 @@ import { framed, fullGame, newTab, plainClick, tabKey, guardLink } from './src/c
 // HTML and need absolute URLs, so the page head is written for one address:
 // change `origin` in a fork.
 const site={
-  origin:'https://swingverse.app',
+  origin:'https://swing.ghostcity-mp.workers.dev',
   title:'swingverse',
   description:'Swing between towers through a painted city at sunset. Free in your browser: explore, or race the clock.',
   image:'share/card.jpg',
