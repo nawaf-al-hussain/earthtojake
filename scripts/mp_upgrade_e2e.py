@@ -13,7 +13,8 @@ SWING_PID), then verifies the four upgrade pillars:
 import asyncio, json, os, signal, subprocess, sys, threading, time, urllib.request
 
 PORT = 8795
-BASE = f"http://localhost:{PORT}"
+BASE = os.environ.get("MP_BASE", f"http://localhost:{PORT}").rstrip("/")
+LOCAL = BASE.startswith("http://localhost")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT + "/scripts")
 from mp_web_pixel_proof import INIT, ev, wait_web, SHOT_DIR  # shared boot helpers
@@ -26,12 +27,19 @@ POS = {"p": GHOST_P}  # shared: the poster keeps whatever position is current
 
 def post_row():
     """Keep the fake peer's presence row alive — the local server's SWING_PID
-    hook rewrites mode/anchor/hand/tension whenever that pid posts."""
+    hook rewrites mode/anchor/hand/tension whenever that pid posts; against
+    the REAL /api/mp the swing state rides the row verbatim."""
+    full = {
+        "m": "swing", "a": ANCHOR, "h": 1, "tn": 0.94, "dv": 0, "cl": 20, "td": 99,
+    }
     while True:
         try:
+            s = {"p": POS["p"], "v": [0, 0, 0], "yaw": 3.14, "run": 0, "td": 99}
+            if not LOCAL:
+                s.update(full)
             body = json.dumps({
                 "room": ROOM, "pid": "upg-probe-1", "name": "Probe", "color": "6fd08c",
-                "s": {"p": POS["p"], "v": [0, 0, 0], "yaw": 3.14, "run": 0, "td": 99},
+                "s": s,
             }).encode()
             urllib.request.urlopen(urllib.request.Request(
                 f"{BASE}/api/mp", data=body,
@@ -44,10 +52,12 @@ def post_row():
 async def main():
     env = dict(os.environ, PORT=str(PORT), SWING_PID="upg-probe-1",
                SWING_ANCHOR=",".join(str(x) for x in ANCHOR))
-    srv = subprocess.Popen(["node", f"{ROOT}/scripts/local_api_server.mjs"], env=env,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    srv = None
+    if LOCAL:
+        srv = subprocess.Popen(["node", f"{ROOT}/scripts/local_api_server.mjs"], env=env,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        time.sleep(1.0)
+        time.sleep(1.0 if LOCAL else 0.0)
         threading.Thread(target=post_row, daemon=True).start()
         from playwright.async_api import async_playwright
         async with async_playwright() as p:
@@ -82,6 +92,22 @@ async def main():
             probe = await ev(page, "() => window.__mpProbe", timeout=25, tries=1)
             if probe and probe.get("locs", 0) >= 1 and probe.get("ghosts"):
                 out["loc"] = True
+
+            # visual proof of the locator UI: full-page shot (canvas shots miss
+            # the DOM overlay — that's exactly why the locator is DOM).
+            # Screenshot can hang on a saturated page — bounded retry.
+            try:
+                os.makedirs(SHOT_DIR, exist_ok=True)
+                for _ in range(2):
+                    try:
+                        await asyncio.wait_for(
+                            page.screenshot(path=os.path.join(SHOT_DIR, "locator_ui.png")),
+                            timeout=60)
+                        break
+                    except Exception:
+                        await page.wait_for_timeout(3000)
+            except Exception:
+                pass
 
             # locator chip DOM + position tracking: teleport the ghost source
             # (fake peer position) — the chip must follow (transform or the
@@ -149,7 +175,8 @@ async def main():
                 print("console errors (first 4):", [e[:120] for e in errors[:4]])
             await br.close()
     finally:
-        srv.send_signal(signal.SIGTERM)
+        if srv is not None:
+            srv.send_signal(signal.SIGTERM)
     ok = out["web"] and out["loc"] and out["locTracks"] and out["step"] and out["ping"]
     print("UPG", "PASS" if ok else "FAIL")
     return 0 if ok else 1
