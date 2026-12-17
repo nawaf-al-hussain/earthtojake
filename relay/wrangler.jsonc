@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mp-relay",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-01-15",
+  "account_id": "f432cd3b550668a684e619a2930a4161",
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "Room" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

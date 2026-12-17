@@ -87,6 +87,11 @@
 
 const TAU = Math.PI * 2;
 const TICK_MS = 120;       // netcode send cadence when the link allows it
+const TICK_WS_MS = 50;     // edge-relay send cadence (20 Hz) — snapshots are PUSHED ~33×/s,
+                           // so cadence no longer equals round-trip time
+const WS_DELAY_MIN = 90;   // jitter-buffer floor on the edge link — the pushed stream is
+                           // steady (~30 ms intervals, tiny σ), so the ghost can render
+                           // closer to now than the HTTP floor below
 const RENDER_FACTOR = 1.6; // render buffer ≈ 1.6 × observed snapshot interval
 const JITTER_K = 1.9;      // + 1.9 × interval deviation — headroom for RTT spikes
 const DELAY_MIN = 130;     // render-buffer floor (ms)
@@ -162,6 +167,9 @@ export default async function run({ engine, game, three }) {
   // ---------- identity & room ----------
   const qs = new URLSearchParams(location.search);
   const room = (qs.get("room") || "plaza").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) || "plaza";
+  // edge relay (Cloudflare Worker + Durable Object): the low-latency transport.
+  // ?mpws=<url> points it elsewhere, ?mpnows forces the HTTP ping-pong path.
+  const MP_WS_URL = qs.get("mpws") || "wss://mp-relay.ghostcity-mp.workers.dev/ws";
   const store = (k) => {
     try { return window.localStorage.getItem(k); } catch { return null; }
   };
@@ -247,6 +255,7 @@ export default async function run({ engine, game, three }) {
     for (const el of panel.querySelectorAll("[data-c]"))
       el.style.border = `2px solid ${el.dataset.c.toLowerCase() === me.color.toLowerCase() ? "#fff" : "transparent"}`;
     save("mp-color", me.color);
+    wsReconnect(); // the WS handshake carries the accent color too
   });
   const joinBtn = panel.querySelector("#mp-join");
   joinBtn.addEventListener("pointerdown", (e) => e.preventDefault());
@@ -327,9 +336,12 @@ export default async function run({ engine, game, three }) {
   setTimeout(() => { bar.style.opacity = "1"; }, 800);
 
   function joinFromPanel() {
+    const prevName = me.name;
     me.name = nameEl.value.replace(/[^\x20-\x7e]/g, "").trim().slice(0, 16) || "Runner";
     save("mp-name", me.name);
     panel.style.display = "none";
+    // the WS handshake carries the display name — rehandshake on a rename
+    if (me.name !== prevName) wsReconnect();
   }
   setTimeout(() => { chip.style.opacity = "1"; }, 800);
   if (!joined()) setTimeout(() => { panel.style.display = "block"; }, 1200);
@@ -950,6 +962,10 @@ export default async function run({ engine, game, three }) {
   let pingMs = 0;            // EMA of request round trip
   let ivEma = TICK_MS;       // EMA of snapshot interval (ms) — buffer size follows it
   let ivDev = 25;            // EMA of |interval − mean| (ms) — jitter σ proxy
+  let lastSrvNow = null;     // relay/HTTP `now` stamp of the previous snapshot —
+                             // the interval rides the SERVER clock, not local
+                             // processing time (a janked main thread that
+                             // ingests in bursts must not inflate the buffer)
   let delayTarget = 200;     // render-delay target; RENDER_DELAY slews toward it
   let rtClock = null;        // ghost render timeline (ms) — advanced per frame,
                              // never jumped (see frame())
@@ -984,14 +1000,107 @@ export default async function run({ engine, game, three }) {
     };
   }
 
+  // ---------- edge relay — the WS fast path ----------
+  // One persistent WebSocket to the Cloudflare relay (a Durable Object per
+  // room). Snapshots are PUSHED ~33×/s and own state goes out every
+  // TICK_WS_MS — cadence stops being "one HTTP round trip", which is what
+  // bound the whole netcode before (median 90 ms / p95 340 ms between
+  // snapshots, every spike kinking the swing). The HTTP ping-pong below
+  // stays as the automatic fallback: relay unreachable → old transport,
+  // zero behavior change, same endpoint, same snapshot shape.
+  let ws = null, wsOk = false, wsNaSent = false, wsLastPing = 0;
+  let wsTimer = null, wsRetry = 600;
+
+  function wsConnect() {
+    if (!MP_WS_URL) return;
+    if (ws) { try { ws.onclose = null; ws.onerror = null; ws.close(); } catch {} ws = null; }
+    wsOk = false;
+    wsNaSent = false;
+    let sock = null;
+    try {
+      sock = new WebSocket(MP_WS_URL +
+        "?room=" + encodeURIComponent(room) +
+        "&pid=" + encodeURIComponent(pid) +
+        "&name=" + encodeURIComponent(me.name || "ghost") +
+        "&color=" + encodeURIComponent(me.color));
+    } catch { sock = null; }
+    if (!sock) { wsDown(); return; }
+    ws = sock;
+    sock.onopen = () => {
+      wsOk = true;
+      wsRetry = 600;
+      lastNet = 0; // the edge tick starts immediately
+      dot.style.background = "#6fd08c";
+    };
+    sock.onmessage = (ev) => {
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (!m || typeof m !== "object") return;
+      if (m.t === "pong") {
+        // pure-link RTT: the relay pongs inline, never through the flush —
+        // the chip's ms readout stays a link measurement on both transports
+        const rtt = performance.now() - m.ts;
+        pingMs = pingMs ? pingMs * 0.8 + rtt * 0.2 : rtt;
+        return;
+      }
+      if (m.t === "hello") {
+        // join receipt: carries the room clock (and fullness), no roster yet
+        ingest({ players: [], full: !!m.full, age: m.age }, performance.now());
+        return;
+      }
+      if (m.t === "s") ingest(m, performance.now());
+    };
+    sock.onclose = () => { if (ws === sock) wsDown(); };
+    sock.onerror = () => {}; // onclose always follows — one retry path
+  }
+
+  function wsDown() {
+    wsOk = false;
+    wsNaSent = false;
+    if (wsTimer != null) return; // a retry is already queued
+    wsTimer = setTimeout(() => { wsTimer = null; wsConnect(); }, wsRetry);
+    wsRetry = Math.min(15000, wsRetry * 2 + 250);
+  }
+
+  function wsReconnect() { // identity changed (name/color) — fresh handshake
+    if (!MP_WS_URL) return;
+    if (wsTimer != null) { clearTimeout(wsTimer); wsTimer = null; }
+    wsRetry = 600;
+    wsConnect();
+  }
+
   async function netTick(now) {
-    // strictly one request in flight: overlapping ticks make responses land
-    // out of order and scramble the snapshot buffers (visible rubber-banding).
-    // Cadence becomes ping-pong: max(TICK_MS, round-trip time).
+    // EDGE fast path: state frames out at a fixed cadence, snapshots arrive
+    // pushed — strictly one frame per send, nothing queued, nothing awaited.
+    if (wsOk) {
+      if (now - lastNet < TICK_WS_MS + backoff) return;
+      lastNet = now;
+      const first = !wsNaSent;
+      wsNaSent = true;
+      try {
+        ws.send(JSON.stringify({
+          t: "s", s: sampleSelf(),
+          em: outgoing.em && now - outgoing.em.at < OUTGOING_MS ? { i: outgoing.em.i, q: outgoing.em.q } : null,
+          chat: outgoing.chat && now - outgoing.chat.at < OUTGOING_MS ? { t: outgoing.chat.t, q: outgoing.chat.q } : null,
+          // the FIRST frame carries the HTTP room-clock age observed at
+          // handoff: the relay anchors its epoch to it, so a WS player and an
+          // HTTP-fallback peer in one room keep sharing the SAME ambient
+          // world (the traffic/npc desync must never come back)
+          na: first && roomAge != null ? Math.max(0, roomAge) : undefined,
+        }));
+        if (now - wsLastPing > 2000) {
+          wsLastPing = now;
+          ws.send(JSON.stringify({ t: "p", ts: now }));
+        }
+      } catch {}
+      return;
+    }
+    // HTTP ping-pong fallback. strictly one request in flight: overlapping
+    // ticks make responses land out of order and scramble the snapshot
+    // buffers (visible rubber-banding). Cadence becomes ping-pong:
+    // max(TICK_MS, round-trip time).
     if (inFlight || now - lastNet < TICK_MS + backoff) return;
     lastNet = now;
     inFlight = true;
-    const self = sampleSelf();
     try {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 5000); // a hung request must never stall presence —
@@ -1002,7 +1111,7 @@ export default async function run({ engine, game, three }) {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          room, pid, name: me.name, color: me.color, s: self,
+          room, pid, name: me.name, color: me.color, s: sampleSelf(),
           em: outgoing.em && now - outgoing.em.at < OUTGOING_MS ? { i: outgoing.em.i, q: outgoing.em.q } : null,
           chat: outgoing.chat && now - outgoing.chat.at < OUTGOING_MS ? { t: outgoing.chat.t, q: outgoing.chat.q } : null,
         }),
@@ -1011,8 +1120,23 @@ export default async function run({ engine, game, three }) {
       if (!r.ok) throw new Error("http " + r.status);
       const data = await r.json();
       pingMs = pingMs ? pingMs * 0.8 + (performance.now() - tSend) * 0.2 : performance.now() - tSend;
-      const tRecv = performance.now();
-      const full = !!data.full;
+      ingest(data, performance.now());
+    } catch (e) {
+      backoff = Math.min(5000, backoff * 2 + 600);
+      dot.style.background = "#e8a37c";
+      chiptext.textContent = `ROOM ${room.toUpperCase()} · SOLO (offline)`;
+      setStatus("reaching the rooftops…", "#8a8494");
+    } finally {
+      inFlight = false;
+    }
+  }
+
+  // ONE ingestion path for both transports: the relay's snapshot shape
+  // mirrors the /api/mp response field-for-field (players[], age, full) plus
+  // gone[] — pids whose socket closed, despawned instantly instead of
+  // waiting out MISS_TTL.
+  function ingest(data, tRecv) {
+    const full = !!data.full;
       // the room's world clock (seconds since the room was created): re-anchors
       // the ambient-city phase every tick, in BOTH the live and spectate paths
       if (typeof data.age === "number" && Number.isFinite(data.age) && data.age >= 0) {
@@ -1030,17 +1154,24 @@ export default async function run({ engine, game, three }) {
           // distribution, so a spiky link automatically gets a deeper buffer
           // while a clean link stays tight. σ rides an EMA of |interval −
           // mean| (cheap, outlier-robust). Outliers beyond 2.5 s still don't
-          // count — a tab sleep must not inflate the buffer.
-          const iv = tRecv - lastRecv;
-          if (iv > 30 && iv < 2500) {
+          // count — a tab sleep must not inflate the buffer. On the EDGE link
+          // (pushed ~33×/s, low jitter) the floor itself drops to WS_DELAY_MIN.
+          // The interval rides the relay's own `now` stamps whenever they
+          // exist: the buffer follows the STREAM, never the renderer's
+          // frame pile-ups.
+          const iv = (typeof data.now === "number" && lastSrvNow != null)
+            ? data.now - lastSrvNow
+            : tRecv - lastRecv;
+          if (iv > 8 && iv < 2500) {
             const d = iv - ivEma;
             ivEma += d * 0.25;
             ivDev = ivDev * 0.8 + Math.abs(d) * 0.2;
-            delayTarget = Math.max(DELAY_MIN, Math.min(DELAY_MAX,
+            delayTarget = Math.max(wsOk ? WS_DELAY_MIN : DELAY_MIN, Math.min(DELAY_MAX,
               RENDER_FACTOR * ivEma + JITTER_K * ivDev));
           }
         }
         lastRecv = tRecv;
+        lastSrvNow = typeof data.now === "number" ? data.now : null;
         backoff = Math.max(0, backoff / 2);
         dot.style.background = "#6fd08c";
       } else {
@@ -1050,7 +1181,7 @@ export default async function run({ engine, game, three }) {
         dot.style.background = "#e8a37c";
       }
       const seen = new Set();
-      for (const p of data.players.slice(0, MAX_GHOSTS)) {
+      for (const p of (data.players || []).slice(0, MAX_GHOSTS)) {
         if (p.pid === pid || !p.s || !Array.isArray(p.s.p)) continue;
         seen.add(p.pid);
         let gh = ghosts.get(p.pid);
@@ -1091,6 +1222,8 @@ export default async function run({ engine, game, three }) {
         if (gh.buf.length > 10) gh.buf.shift();
         if (gh.tag && gh.name !== p.name) { gh.name = p.name; }
       }
+      // relay instant-departures: their socket closed — shrink out NOW
+      for (const gp of data.gone || []) leaveGhost(gp);
       for (const other of ghosts.keys()) if (!seen.has(other)) {
         const og = ghosts.get(other);
         if (!og.leaving && performance.now() - og.lastSeen > MISS_TTL) leaveGhost(other);
@@ -1100,13 +1233,14 @@ export default async function run({ engine, game, three }) {
       // spectator isn't in the room, so they only list the incumbents
       const list = [];
       if (!full) list.push({ name: me.name, color: me.color, you: true });
-      for (const p of data.players) if (p.pid !== pid && p.s) list.push({ name: p.name, color: p.color, you: false });
+      for (const p of (data.players || [])) if (p.pid !== pid && p.s) list.push({ name: p.name, color: p.color, you: false });
       renderRoster(list);
       const mates = seen.size;
       const pms = Math.round(pingMs);
+      const edgeTag = wsOk ? " · EDGE" : "";
       chiptext.textContent = full
         ? `ROOM ${room.toUpperCase()} · FULL (12/12) — watching`
-        : `ROOM ${room.toUpperCase()} · ${mates} ROOFMATE${mates === 1 ? "" : "S"} · ${pms}ms`;
+        : `ROOM ${room.toUpperCase()} · ${mates} ROOFMATE${mates === 1 ? "" : "S"} · ${pms}ms${edgeTag}`;
       // link quality at a glance: the dot that used to mean only "online"
       dot.style.background = full ? "#e8a37c"
         : pms < 150 ? "#6fd08c" : pms < 350 ? "#ffb547" : "#e8a37c";
@@ -1114,17 +1248,10 @@ export default async function run({ engine, game, three }) {
       const smooth = smN ? Math.round((100 * stats.interp) / smN) : 100;
       setStatus(full ? "room is full — you're watching from the roof" : (joined() ? `live · ${smooth}% smooth` : "enter a name to introduce yourself"),
         full ? "#e8a37c" : "#8a8494");
-    } catch (e) {
-      backoff = Math.min(5000, backoff * 2 + 600);
-      dot.style.background = "#e8a37c";
-      chiptext.textContent = `ROOM ${room.toUpperCase()} · SOLO (offline)`;
-      setStatus("reaching the rooftops…", "#8a8494");
-    } finally {
-      inFlight = false;
-    }
   }
 
   // ---------- per-frame update ----------
+  // (ingest lives above — shared by the edge relay and the HTTP fallback)
   let prevT = performance.now();
   function frame() {
     requestAnimationFrame(frame);
@@ -1460,6 +1587,7 @@ export default async function run({ engine, game, three }) {
           simT: game.t,
           out: wrapDbg.lastOut, age: roomAge, rc: roomClock(), off: clockOff,
           ping: Math.round(pingMs),
+          edge: wsOk,
           locs: locChips.size,
           ghosts: [...ghosts.values()].map((g) => {
             const im = g.web && g.web.ink && g.web.ink.inkMesh;
@@ -1480,6 +1608,7 @@ export default async function run({ engine, game, three }) {
     }
     netTick(now);
   }
+  wsConnect(); // edge relay first; HTTP ping-pong runs until the socket opens
   requestAnimationFrame(frame);
 
   // background-tab heartbeat: a hidden tab's rAF stops entirely, so the
@@ -1510,6 +1639,8 @@ export default async function run({ engine, game, three }) {
       return l;
     },
     get ping() { return Math.round(pingMs); },
+    get edge() { return wsOk; },   // true while the WS fast path is live
+    wsReconnect,
     get renderDelay() { return Math.round(RENDER_DELAY); },
     get actors() { return [...ghosts.values()].filter((g) => g.act).length; },
     // shared world clock (debug): room age seconds, applied offset, sampled value
