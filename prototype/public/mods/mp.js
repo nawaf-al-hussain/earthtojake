@@ -40,6 +40,20 @@
 //     instead of a straight line — a swinging ghost never drifts off its arc
 //     and snaps back when a snapshot lands), light render dampers on
 //     position AND yaw;
+//   • swing state interpolation: the anchor/hand/tension/touchdown/clearance
+//     channel rides the presence row; while interpolating, the continuous
+//     fields lerp across the snapshot bracket (an anchor that teleported
+//     between quantized points made the ghost web's sag pop at snapshot
+//     edges), and FIXED-STEP ANIMATION marches every ghost pose on the game's
+//     own 1/60 sim clock via an accumulator — ghosts used to take one pose
+//     step per RENDERED frame, so a 120 Hz display played them 2× fast and a
+//     throttled laptop half speed (the residual "choppy swing-away");
+//   • friend locator: a screen-space chip over every ghost (accent diamond +
+//     name + live distance), projected each frame and NEVER depth-tested — it
+//     reads through the whole city; off-screen or behind the camera it clamps
+//     to the viewport edge as a chevron pointing their way. A swing game loses
+//     people fast; now nobody stays lost;
+//   • the room chip shows live ping and colors its dot by link quality;
 //   • syncs through POST /api/mp (one round trip per tick: send self,
 //     receive the room); strictly ONE request in flight (ping-pong cadence —
 //     out-of-order responses can't scramble the snapshot buffers), adaptive
@@ -100,7 +114,7 @@ const SPAWN_STAGGER = 260; // ms between actor builds — see header
 const ROPE_SEGS = 10;      // fallback-rope ribbon segments, wrist -> anchor
 
 export default async function run({ engine, game, three }) {
-  const { V3 } = three;
+  const { V3, V4, M4 } = three;
 
   // ---------- shared room world clock ----------
   // Traffic, pedestrians, traffic lights, sky drift and water are all PURE
@@ -471,6 +485,15 @@ export default async function run({ engine, game, three }) {
     try { if (b.mesh.material && b.mesh.material.map && b.mesh.material.map.dispose) b.mesh.material.map.dispose(); } catch {}
     if (b.mesh.parent) b.mesh.parent.remove(b.mesh);
   }
+  // bubble life curve: pop in over 140 ms, hold, shrink out over the last
+  // 320 ms — a hard disappear read as a glitch when you were mid-read
+  const BUBBLE_OUT = 320;
+  function bubbleScale(born, now) {
+    const life = now - born;
+    const pop = Math.min(1, life / 140);
+    const out = Math.max(0, Math.min(1, (BUBBLE_MS - life) / BUBBLE_OUT));
+    return (0.55 + 0.45 * pop) * (0.62 + 0.38 * out);
+  }
   function bubbleFor(parent, colorHex, text, isEmote, old) {
     dropBubbleMesh(old);
     const t = String(text || "…").slice(0, 24);
@@ -487,6 +510,126 @@ export default async function run({ engine, game, three }) {
   const localAnchor = new (srcRoot.constructor)();
   engine.scene.add(localAnchor);
   let localBubble = null;
+
+  // ---------- friend locator: everyone is findable, through everything ----------
+  // A swing game loses people FAST: one divergent swing and your friend is a
+  // needle in a skyline of look-alike rooftops. The 3D nametag is depth-tested
+  // (vanishes behind buildings) and tiny at distance, so mp also draws a
+  // screen-space locator per ghost: on-screen it pins a name+distance chip
+  // over their head — projected every frame, NEVER depth-tested, so it reads
+  // through the whole city; off-screen or behind the camera it clamps to the
+  // viewport edge as an accent chevron pointing their way, with the distance
+  // beside it. Pure DOM driven from the same frame loop (translate3d, text
+  // only rewritten when the rounded distance changes): no renderer changes,
+  // no material/depth hacks, zero per-frame allocations.
+  const hasLocMath = !!(three.V4 && three.M4);
+  const locLayer = hasLocMath ? document.createElement("div") : null;
+  if (locLayer) {
+    locLayer.id = "mp-locs";
+    locLayer.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:55;overflow:hidden";
+    document.body.appendChild(locLayer);
+  }
+  const locChips = new Map(); // pid -> {root, card, diamond, nm, dist, tri, adist, key}
+  function locChipFor(pid, gh) {
+    let c = locChips.get(pid);
+    if (c) return c;
+    const root = document.createElement("div");
+    root.style.cssText = "position:absolute;left:0;top:0;will-change:transform;display:none";
+    const card = document.createElement("div");
+    card.style.cssText = "position:absolute;left:0;top:0;transform:translate(-50%,-130%);display:flex;align-items:center;gap:6px;\n      padding:3px 9px;border-radius:3px;background:rgba(16,13,28,.72);border:1px solid rgba(255,255,255,.13);\n      color:#ffe6b8;font:600 11px/1 'Barlow',sans-serif;letter-spacing:.04em;white-space:nowrap";
+    const diamond = document.createElement("span");
+    diamond.style.cssText = `width:7px;height:7px;background:#${gh.color};transform:rotate(45deg);display:inline-block;flex:0 0 auto`;
+    const nm = document.createElement("span");
+    const dist = document.createElement("span");
+    dist.style.cssText = "color:#a89fba;font-weight:500";
+    card.append(diamond, nm, dist);
+    const tri = document.createElement("span");
+    tri.style.cssText = `position:absolute;left:0;top:0;width:0;height:0;border-left:7px solid transparent;\n      border-right:7px solid transparent;border-bottom:11px solid #${gh.color};display:none`;
+    const adist = document.createElement("span");
+    adist.style.cssText = "position:absolute;left:12px;top:-6px;color:#ffe6b8;font:600 10px/1 'Barlow',sans-serif;\n      text-shadow:0 1px 3px rgba(0,0,0,.8);white-space:nowrap";
+    root.append(card, tri, adist);
+    locLayer.appendChild(root);
+    c = { root, card, diamond, nm, dist, tri, adist, key: "" };
+    locChips.set(pid, c);
+    return c;
+  }
+  function locDrop(pid) {
+    const c = locChips.get(pid);
+    if (!c) return;
+    c.root.remove();
+    locChips.delete(pid);
+  }
+  // frame scratch (nothing allocated per frame)
+  const _locView = hasLocMath ? new M4() : null;
+  const _locClip = hasLocMath ? new V4() : null;
+  let locReady = false;
+  function locBegin() {
+    const cam = engine.camera;
+    locReady = !!(locLayer && cam && cam.projectionMatrix && cam.matrixWorldInverse);
+    if (locLayer) locLayer.style.display = locReady ? "" : "none";
+    if (locReady) _locView.copy(cam.matrixWorldInverse);
+  }
+  function locUpdate(pid, gh, selfPos) {
+    if (!locReady) return;
+    locLayer.style.display = "";
+    const c = locChipFor(pid, gh);
+    const gp = gh.group.position;
+    const cam = engine.camera;
+    // view space, then clip space (V4 keeps w — the divide is ours)
+    _locClip.set(gp.x, gp.y + 2.62, gp.z, 1).applyMatrix4(_locView);
+    const vz = _locClip.z;
+    _locClip.applyMatrix4(cam.projectionMatrix);
+    const W = locLayer.clientWidth || window.innerWidth;
+    const H = locLayer.clientHeight || window.innerHeight;
+    const behind = _locClip.w <= 0 || vz >= 0;
+    let sx = 0, sy = 0, onScreen = false;
+    if (!behind) {
+      sx = (_locClip.x / _locClip.w * 0.5 + 0.5) * W;
+      sy = (-_locClip.y / _locClip.w * 0.5 + 0.5) * H;
+      onScreen = sx > 56 && sx < W - 56 && sy > 76 && sy < H - 60;
+    }
+    // view-space direction toward the ghost -> screen direction (y is down);
+    // behind the camera the projection flips, so flip the direction back
+    const flip = vz >= 0 ? -1 : 1;
+    const d = Math.hypot(selfPos.x - gp.x, selfPos.y - gp.y, selfPos.z - gp.z);
+    const dm = Math.round(d);
+    if (onScreen) {
+      c.card.style.display = "flex";
+      c.tri.style.display = "none";
+      c.adist.style.display = "none";
+      c.root.style.transform = `translate3d(${sx.toFixed(1)}px,${sy.toFixed(1)}px,0)`;
+    } else {
+      // clamp to the viewport edge along the true screen-space direction:
+      // re-transform to VIEW space (clip coords were consumed above), flip
+      // when behind, negate y (screen y grows downward)
+      _locClip.set(gp.x, gp.y + 2.62, gp.z, 1).applyMatrix4(_locView);
+      let vx = _locClip.x, vy = _locClip.y;
+      if (flip < 0) { vx = -vx; vy = -vy; }
+      let ux = vx, uy = -vy;
+      const l = Math.hypot(ux, uy) || 1;
+      ux /= l; uy /= l;
+      const mX = 52, mY = 64;
+      const hw = W / 2 - mX, hh = H / 2 - mY;
+      const s = Math.min(hw / Math.max(Math.abs(ux), 1e-4), hh / Math.max(Math.abs(uy), 1e-4));
+      const ax = W / 2 + ux * s, ay = H / 2 + uy * s;
+      const ang = Math.atan2(uy, ux) + Math.PI / 2; // the CSS triangle points up — rotate it onto the direction
+      c.card.style.display = "none";
+      c.tri.style.display = "block";
+      c.adist.style.display = "block";
+      c.tri.style.transform = `translate(${(ax - 7).toFixed(1)}px,${(ay - 5.5).toFixed(1)}px) rotate(${ang.toFixed(2)}rad)`;
+      c.adist.style.transform = `translate(${(ax + 10).toFixed(1)}px,${(ay - 8).toFixed(1)}px)`;
+    }
+    const key = `${dm}|${gh.name}`;
+    if (key !== c.key) {
+      c.key = key;
+      c.nm.textContent = gh.name || "Runner";
+      c.dist.textContent = `${dm}m`;
+      c.adist.textContent = `${dm}m`;
+      c.diamond.style.background = `#${gh.color}`;
+      c.tri.style.borderBottomColor = `#${gh.color}`;
+    }
+    c.root.style.display = gh.leaving ? "none" : "";
+  }
 
   // ---------- ghost webs: the game's OWN renderer, plus a guaranteed rope ----------
   // PRIMARY: window.__2d5.makeWeb (additive bundle hook right next to the
@@ -711,7 +854,7 @@ export default async function run({ engine, game, three }) {
     const gh = {
       act, group, bones: tpl.bones, tag, web: null, webHold: 0, // web: acquired on first swing
       buf: [], lastSeen: performance.now(), mode: "ground", modeSince: performance.now(),
-      color: rec.color, name: rec.name, yawS: null,
+      color: rec.color, name: rec.name, yawS: null, acc: 0, steps: 0,
       spawnT: performance.now(), leaving: false, leaveT: 0, emQ: 0, chatQ: 0, bubble: null,
       // the ghost's ACTION object — every field the pose math reads from the
       // local player's action, synthesized from the synced state
@@ -743,6 +886,7 @@ export default async function run({ engine, game, three }) {
     const gh = ghosts.get(pid);
     if (!gh) return;
     pendingSpawns.delete(pid);
+    locDrop(pid);
     engine.scene.remove(gh.group);
     dropBubbleMesh(gh.bubble);
     releaseWeb(gh);
@@ -939,9 +1083,13 @@ export default async function run({ engine, game, three }) {
       for (const p of data.players) if (p.pid !== pid && p.s) list.push({ name: p.name, color: p.color, you: false });
       renderRoster(list);
       const mates = seen.size;
+      const pms = Math.round(pingMs);
       chiptext.textContent = full
         ? `ROOM ${room.toUpperCase()} · FULL (12/12) — watching`
-        : `ROOM ${room.toUpperCase()} · ${mates} ROOFMATE${mates === 1 ? "" : "S"}`;
+        : `ROOM ${room.toUpperCase()} · ${mates} ROOFMATE${mates === 1 ? "" : "S"} · ${pms}ms`;
+      // link quality at a glance: the dot that used to mean only "online"
+      dot.style.background = full ? "#e8a37c"
+        : pms < 150 ? "#6fd08c" : pms < 350 ? "#ffb547" : "#e8a37c";
       setStatus(full ? "room is full — you're watching from the roof" : (joined() ? "live" : "enter a name to introduce yourself"),
         full ? "#e8a37c" : "#8a8494");
     } catch (e) {
@@ -975,6 +1123,8 @@ export default async function run({ engine, game, three }) {
       }
     }
 
+    const mpSelf = game.motor.position;
+    locBegin();
     for (const [pidOther, gh] of ghosts) {
       // spawn pop / leave shrink — SCALE only (the body materials are per
       // actor but pop/scale reads better than an opacity dance)
@@ -982,6 +1132,7 @@ export default async function run({ engine, game, three }) {
         const k = Math.min(1, (now - gh.leaveT) / LEAVE_MS);
         gh.group.scale.setScalar(Math.max(0.001, 1 - k * k * k));
         releaseWeb(gh);
+        locUpdate(pidOther, gh, mpSelf); // keeps the chip hidden while shrinking out
         if (k >= 1) { stats.leaves++; removeGhost(pidOther); }
         continue; // frozen while shrinking out
       }
@@ -1095,6 +1246,7 @@ export default async function run({ engine, game, three }) {
       if (!gh.act) {
         // factory unavailable: static bind-pose body — position/yaw/tag only
         if (gh.tag && engine.camera) billboardInto(gh.tag.quaternion, gh.yawS, engine.camera.quaternion);
+        locUpdate(pidOther, gh, mpSelf);
         continue;
       }
 
@@ -1111,13 +1263,31 @@ export default async function run({ engine, game, three }) {
           }
         }
       } else {
-        if (Array.isArray(b.a) && b.a.length >= 3) (sa.anchor ||= new V3()).set(+b.a[0] || 0, +b.a[1] || 0, +b.a[2] || 0);
-        else sa.anchor = null;
+        // SWING CHANNEL — interpolated, not stepped: the anchor/tension/
+        // clearance/touchdown arrive quantized every ~150 ms and used to be
+        // copied from the newest snapshot verbatim. While interpolating, the
+        // WRIST moved smoothly (hermite position) but the ANCHOR teleported
+        // between quantized points — the ghost web's sag and length visibly
+        // popped at every snapshot edge. Lerp the continuous fields across the
+        // same bracket the position uses; discrete fields (hand/dive) stay.
+        const aa = Array.isArray(a.a) && a.a.length >= 3 ? a.a : null;
+        const ba = Array.isArray(b.a) && b.a.length >= 3 ? b.a : null;
+        if (ba) {
+          (sa.anchor ||= new V3()).set(+ba[0] || 0, +ba[1] || 0, +ba[2] || 0);
+          if (aa && ex <= 0) {
+            sa.anchor.x += ((+aa[0] || 0) - sa.anchor.x) * alpha;
+            sa.anchor.y += ((+aa[1] || 0) - sa.anchor.y) * alpha;
+            sa.anchor.z += ((+aa[2] || 0) - sa.anchor.z) * alpha;
+          }
+        } else sa.anchor = null;
         sa.hand = b.h || 0;
-        sa.tension = typeof b.tn === "number" ? b.tn : 1;
+        sa.tension = typeof b.tn === "number"
+          ? (ex <= 0 && typeof a.tn === "number" ? a.tn + (b.tn - a.tn) * alpha : b.tn)
+          : 1;
         sa.dive = !!b.dv;
-        sa.clearance = b.cl || 0;
-        sa.touchdown = b.td >= 99 ? Infinity : b.td;
+        sa.clearance = ex <= 0 ? (a.cl || 0) + ((b.cl || 0) - (a.cl || 0)) * alpha : (b.cl || 0);
+        sa.touchdown = b.td >= 99 || a.td >= 99 || ex > 0 ? (b.td >= 99 ? Infinity : b.td)
+          : (a.td || 0) + ((b.td || 0) - (a.td || 0)) * alpha;
       }
       if (m !== sa.mode) {
         // landing absorb scales with the impact we were falling at
@@ -1132,8 +1302,6 @@ export default async function run({ engine, game, three }) {
         gh.mode = m;
         gh.modeSince = now;
       }
-      sa.age += ACTOR_DT;      // the game ages its action by the same fixed step
-      sa.catchAge += ACTOR_DT;
       // velocity at render time: interpolated between snapshots, newest once
       // we're extrapolating — the pose leans/glides on the real vector
       const vx = ex > 0 ? bv[0] : av[0] + (bv[0] - av[0]) * alpha;
@@ -1141,7 +1309,6 @@ export default async function run({ engine, game, three }) {
       const vz = ex > 0 ? bv[2] : av[2] + (bv[2] - av[2]) * alpha;
       sa.velocity.set(vx, vyy, vz);
       const runI = ex > 0 ? (b.run || 0) : (a.run || 0) + ((b.run || 0) - (a.run || 0)) * alpha;
-      if (!poseOff) gh.act.update(game.t, ACTOR_DT, runI, false, sa);
 
       // web: the game's own renderer, driven by the synced swing state, with
       // a mod-owned rope behind it. The instance is acquired on the first
@@ -1152,7 +1319,9 @@ export default async function run({ engine, game, three }) {
       // are the same synced fields the pose math consumed.
       const swinging = sa.mode === "swing" && !!sa.anchor && !poseOff;
       if (swinging) gh.webHold = now + 700;
-      if (gh.webHold > now) {
+      const webLive = gh.webHold > now;
+      if (!webLive && gh.web) releaseWeb(gh); // flourish done — recycle ink / dispose rope
+      else if (webLive) {
         const benched = gh.webBench && now < gh.webBench;
         if (!gh.web && swinging) {
           gh.web = benched ? ropeInstance(gh.group) : acquireWeb();
@@ -1162,10 +1331,26 @@ export default async function run({ engine, game, three }) {
           dropWeb(gh); // ink benched mid-swing — the plain rope finishes it
           gh.web = ropeInstance(gh.group);
         }
-        if (gh.web) {
-          gh.webMotor.yaw = gh.yawS;
+        gh.webMotor.yaw = gh.yawS;
+      }
+
+      // FIXED-STEP GHOST ANIMATION — and why it matters: the game advances its
+      // own sim on an accumulator of fixed 1/60 steps (up to 12 per frame), so
+      // the LOCAL player's poses march at exactly 60 Hz on any display. Ghosts
+      // used to take one 1/60 step PER RENDERED FRAME instead — on a 120 Hz
+      // monitor ghost poses ran 2× fast, on a throttled laptop half speed: the
+      // residual "choppy swing-away". Accumulate real time and step the actor
+      // (and the web renderer, which the game also steps once per fixed step,
+      // c.step(p,h8,i,a)) in the same 1/60 quanta — display rate stops mattering.
+      gh.acc = Math.min((gh.acc || 0) + dt, 8 * ACTOR_DT); // clamp: no spiral after stalls
+      while (gh.acc >= ACTOR_DT - 1e-6) {
+        gh.steps++;
+        sa.age += ACTOR_DT;      // the game ages its action by the same fixed step
+        sa.catchAge += ACTOR_DT;
+        if (!poseOff) gh.act.update(game.t, ACTOR_DT, runI, false, sa);
+        if (webLive && gh.web) {
           if (swinging || !gh.web.__mpRope) {
-            try { gh.web.step(game.t, dt, gh.webMotor, gh.act); gh.webFails = 0; }
+            try { gh.web.step(game.t, ACTOR_DT, gh.webMotor, gh.act); gh.webFails = 0; }
             catch {
               // two strikes bench the ink instance for the REST of this swing
               // (the hold keeps refreshing while swinging but the bench is
@@ -1180,26 +1365,24 @@ export default async function run({ engine, game, three }) {
             }
           } else gh.web.reset(); // rope done — hide (disposed at hold expiry)
         }
-      } else if (gh.web) {
-        releaseWeb(gh); // flourish done — recycle ink / dispose rope
+        gh.acc -= ACTOR_DT;
       }
       // billboard the nametag against the yawed root
       if (gh.tag && engine.camera) billboardInto(gh.tag.quaternion, gh.yawS, engine.camera.quaternion);
-      // chat/emote bubble: billboard, pop in, drop off after BUBBLE_MS
+      // chat/emote bubble: billboard, pop in, ease out, drop off after BUBBLE_MS
       if (gh.bubble) {
         billboardInto(gh.bubble.mesh.quaternion, gh.yawS, engine.camera.quaternion);
-        const pop = Math.min(1, (now - gh.bubble.born) / 140);
-        gh.bubble.mesh.scale.setScalar(0.55 + 0.45 * pop);
+        gh.bubble.mesh.scale.setScalar(bubbleScale(gh.bubble.born, now));
         if (now - gh.bubble.born > BUBBLE_MS) { dropBubbleMesh(gh.bubble); gh.bubble = null; }
       }
+      // screen-space friend locator (on-screen chip / off-screen edge chevron)
+      locUpdate(pidOther, gh, mpSelf);
     }
     // the local player's bubble shadows the motor (same offsets as ghosts')
-    const mpSelf = game.motor.position;
     localAnchor.position.set(mpSelf.x, mpSelf.y, mpSelf.z);
     if (localBubble) {
       localBubble.mesh.quaternion.copy(engine.camera.quaternion);
-      const pop = Math.min(1, (now - localBubble.born) / 140);
-      localBubble.mesh.scale.setScalar(0.55 + 0.45 * pop);
+      localBubble.mesh.scale.setScalar(bubbleScale(localBubble.born, now));
       if (now - localBubble.born > BUBBLE_MS) { dropBubbleMesh(localBubble); localBubble = null; }
     }
     // ghost bodies are solid to the local player: push OUT along the horizontal
@@ -1238,11 +1421,13 @@ export default async function run({ engine, game, three }) {
           simT: game.t,
           out: wrapDbg.lastOut, age: roomAge, rc: roomClock(), off: clockOff,
           ping: Math.round(pingMs),
+          locs: locChips.size,
           ghosts: [...ghosts.values()].map((g) => {
             const im = g.web && g.web.ink && g.web.ink.inkMesh;
             return {
               m: g.sa.mode, a: !!(g.sa.anchor && g.sa.anchor.x != null),
-              web: !!g.web, fb: !!(g.web && g.web.__mpRope),
+              web: !!g.web, fb: !!(g.web && g.web.__mpRope), steps: g.steps,
+              acc: Math.round((g.acc || 0) * 1000) / 1000,
               ink: im ? { v: !!im.visible, d: im.geometry.drawRange.count } : null,
             };
           }),
@@ -1293,6 +1478,7 @@ export default async function run({ engine, game, three }) {
     get clockOffset() { return clockOff == null ? null : Math.round(clockOff * 1000) / 1000; },
     get roomClock() { const a = roomClock(); return a == null ? null : Math.round(a * 1000) / 1000; },
     get webs() { return [...ghosts.values()].filter((g) => g.web).length; },
+    get locators() { return locChips.size; },
     get wrapDbg() { return wrapDbg; },
     // debug/probe hook: force every ghost's action mode at runtime
     pose(m) { poseOverride = typeof m === "string" && m ? m : null; },
