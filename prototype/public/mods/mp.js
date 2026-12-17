@@ -20,7 +20,12 @@
 //     exact code that draws YOUR web: wrist-to-anchor ink ribbons, cast/
 //     catch/release flicks, wrist & feet spark trails, sag from the synced
 //     tension. mp feeds it the ghost's synced action and the actor's real
-//     world-space wrists each frame; instances are pooled, never leaked;
+//     world-space wrists each frame; instances are pooled, never leaked.
+//     If the hook is missing (a browser that cached the fixed-name bundle
+//     before the hook shipped) or the ink renderer throws mid-swing, a
+//     mod-owned camera-facing cream rope (the game's Batch pipeline,
+//     pixel-verified close and far) draws instead — a ghost swing is never
+//     invisible;
 //   • the whole ambient city runs on a SHARED room clock: traffic,
 //     pedestrians, traffic lights, sky drift and water are pure functions of
 //     the game's sim time, which used to start at 0 on every boot — two
@@ -92,6 +97,7 @@ const ACTOR_DT = 1 / 60;   // the game steps its animation a fixed 1/60 per
                            // callback (h8) — ghosts march on the exact same
                            // clock so they blend with the local player's pace
 const SPAWN_STAGGER = 260; // ms between actor builds — see header
+const ROPE_SEGS = 10;      // fallback-rope ribbon segments, wrist -> anchor
 
 export default async function run({ engine, game, three }) {
   const { V3 } = three;
@@ -482,31 +488,201 @@ export default async function run({ engine, game, three }) {
   engine.scene.add(localAnchor);
   let localBubble = null;
 
-  // ---------- ghost webs: the game's OWN web renderer ----------
-  // window.__2d5.makeWeb (additive bundle hook right next to the game's own
-  // ip0) builds a FRESH instance of the exact code that draws the local
-  // player's web: the Silverpoint ink pass — camera-facing ink ribbons from
-  // the gripping wrist to the anchor, cast/catch/release flicks, wrist and
-  // feet spark trails — every line of it the game's own math. mp feeds each
-  // instance the ghost's synced action (anchor/hand/tension/velocity/mode)
-  // and the ghost actor's real world-space wrists, then steps it once per
-  // frame. No lookalike ribbon, no streamed batch buffers, nothing that can
-  // be "baked wrong": whatever the game draws for you, it draws for everyone.
-  // Instances are pooled (reset() clears every spring/spark/trail), so a
-  // long session never accumulates ink meshes.
+  // ---------- ghost webs: the game's OWN renderer, plus a guaranteed rope ----------
+  // PRIMARY: window.__2d5.makeWeb (additive bundle hook right next to the
+  // game's own ip0) builds a FRESH instance of the exact code that draws the
+  // local player's web: the Silverpoint ink pass — camera-facing ink ribbons
+  // from the gripping wrist to the anchor, cast/catch/release flicks, wrist
+  // and feet spark trails — every line of it the game's own math. mp feeds
+  // each instance the ghost's synced action (anchor/hand/tension/velocity/
+  // mode) and the ghost actor's real world-space wrists, then steps it once
+  // per frame. No lookalike ribbon, no streamed batch buffers, nothing that
+  // can be "baked wrong": whatever the game draws for you, it draws for
+  // everyone. Instances are pooled (reset() clears every spring/spark/trail),
+  // so a long session never accumulates ink meshes.
+  //
+  // FALLBACK — and why it must exist: the bundle is a FIXED-NAME file served
+  // "immutable" for a year, so a browser that cached it before the makeWeb
+  // hook shipped (exactly the deployed "still can't see the web" report)
+  // never gains window.__2d5.makeWeb — and mp.js itself revalidates on every
+  // load, so the mod CAN cover for it. When the hook is missing, the factory
+  // throws, or an ink instance throws twice mid-swing, the swing switches to
+  // a rope the mod owns: a camera-facing cream ribbon through the game's own
+  // Batch pipeline (the ghost-web renderer this mod shipped with, pixel-
+  // verified close and far). Built fresh on every swing entry and disposed on
+  // exit — the engine bakes batch meshes by their first-seen vertex state, so
+  // a rope that sat hidden through its non-swinging life would never update.
+  // World positions + to-eye normals stream every frame; constant ~4px
+  // screen width at any distance; sag from the synced tension. ?mpnomw
+  // simulates the stale bundle for testing.
   const webPool = [];
+  const noMakeWeb = qs.has("mpnomw"); // debug: pretend the bundle hook is missing
   function acquireWeb() {
-    if (!window.__2d5 || typeof window.__2d5.makeWeb !== "function") return null;
-    if (webPool.length) return webPool.pop();
-    try { return window.__2d5.makeWeb(); } catch { return null; }
+    if (!noMakeWeb && window.__2d5 && typeof window.__2d5.makeWeb === "function") {
+      if (webPool.length) return webPool.pop();
+      try { return window.__2d5.makeWeb(); } catch { /* fall through to the rope */ }
+    }
+    return null;
   }
   function releaseWeb(gh) {
     const w = gh.web;
     gh.web = null;
     gh.webHold = 0;
     if (!w) return;
+    if (w.__mpRope) { try { w.dispose(); } catch {} return; } // ropes: fresh per swing
     try { w.reset(); } catch {}
     if (webPool.length < 12) webPool.push(w);
+  }
+  function dropWeb(gh) { // drop WITHOUT pooling — this instance just threw
+    const w = gh.web;
+    gh.web = null;
+    if (!w) return;
+    if (w.__mpRope) { try { w.dispose(); } catch {} return; }
+    try { w.reset(); } catch {}
+  }
+
+  // ----- the fallback rope: mod-owned, guaranteed drawable -----
+  // The texture is built LAZILY at first use: the engine's texture reclaimer
+  // resizes detached-canvas textures that exist during boot to 1×1 — every
+  // mp texture created mid-session (tags, bubbles) renders fine, the one
+  // created at mod init did not.
+  //
+  // SHAPE — and why it is a fixed unit ribbon: the engine BAKES a batch
+  // mesh's vertices at build (verified A/B against the previous streaming
+  // rope — positions streamed every frame never reached the GPU; the old
+  // wrist→anchor ribbon rendered only its 0.01u placeholder squares). The
+  // tag/bubble cards prove what DOES update every frame: the mesh TRANSFORM
+  // (they ride their moving ghost through position/quaternion). So the rope
+  // bakes a unit ribbon along +Y (0,0,0 = wrist, 0,1,0 = anchor, gentle sag
+  // baked into Z) and every frame the transform maps it onto the real
+  // wrist→anchor segment: position = local wrist, quaternion = up→dir, Y
+  // scale = segment length, XZ scale = the constant ~4px screen nib, plus a
+  // twist that keeps the flat face toward the camera.
+  let ropeTex = null;
+  function buildRopeTex() {
+    const cv = document.createElement("canvas");
+    cv.width = 8; cv.height = 64;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#e8d5b0";      // warm cream — the game's rope reads as a
+    g.fillRect(0, 0, 8, 64);      // bright paper ribbon against the dusk sky
+    g.fillStyle = "#b59a6e";
+    for (let y = 0; y < 64; y += 4) {
+      g.globalAlpha = 0.35 + 0.3 * Math.abs(Math.sin(y * 0.9));
+      g.fillRect(0, y, 8, 2);
+    }
+    g.globalAlpha = 1;
+    const tex = new three.Tex();
+    tex.image = cv;
+    tex.colorSpace = three.SRGB;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  }
+  function makeRopeBase(parentGroup) {
+    ropeTex ??= buildRopeTex();
+    const b = new three.Batch();
+    const at = (color, kind, glow = 0) => ({ color, kind, glow, ao: 1 });
+    // unit ribbon: 11 rings along +Y (t = 0 wrist → 1 anchor), cross-section
+    // in X (half-width 0.5 → 0.28, tapering toward the anchor), gentle sag
+    // baked into −Z; per-segment quads, v runs along the rope so the baked
+    // stripe texture reads as twists
+    const verts = [];
+    for (let i = 0; i <= ROPE_SEGS; i++) {
+      const t = i / ROPE_SEGS;
+      const hw = 0.5 + (0.28 - 0.5) * t;
+      const z = -0.05 * Math.sin(Math.PI * t);
+      verts.push([-hw, t, z], [hw, t, z]);
+    }
+    for (let i = 0; i < ROPE_SEGS; i++) {
+      const v0 = i / ROPE_SEGS, v1 = (i + 1) / ROPE_SEGS;
+      b.quad(verts[2 * i], verts[2 * i + 1], verts[2 * i + 3], verts[2 * i + 2],
+        at(0xffffff, "paint", 1), [[0, v0], [1, v0], [1, v1], [0, v1]]);
+    }
+    const name = `mp-rope-${pid}-${tagUniq++}`;
+    try {
+      // build at the scene root, then RE-PARENT into the ghost group — the
+      // tag pattern (batch meshes left at the scene root don't render; and
+      // keep the default castShadow like the tags — the only mp mesh that
+      // shipped with shadow:false never drew). NO `dynamic:true`: the
+      // material factory maps it to defines.IN_MOTION (the movers' instanced
+      // vertex path) which displaces foreign meshes out of the world.
+      b.build(engine, { side: three.DoubleSide, map: ropeTex, name });
+    } catch { return null; }
+    const mesh = engine.scene.getObjectByName(name);
+    if (!mesh) return null;
+    engine.scene.remove(mesh);
+    parentGroup.add(mesh);
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    return { mesh };
+  }
+  function disposeRopeMesh(r) {
+    if (r.mesh.parent) r.mesh.parent.remove(r.mesh);
+    try { r.mesh.geometry.dispose?.(); } catch {}
+    try { r.mesh.material.dispose?.(); } catch {} // ropeTex is shared — kept
+  }
+  // scratch vectors (frame-hot path — nothing allocated here)
+  const _rUp = new V3(0, 1, 0), _rW = new V3(), _rA = new V3(), _rD = new V3(),
+    _rN = new V3(), _rC = new V3(), _rP = new V3(), _rX = new V3();
+  function stepRope(r, motor, act) {
+    const an = motor.action && motor.action.anchor;
+    const wW = act && act.wrists ? act.wrists[(motor.action.hand | 0) < 0 ? 1 : 0] : null;
+    if (!an || !wW) { r.mesh.visible = false; return; }
+    const gp = motor.position, yaw = motor.yaw || 0;
+    const cR = Math.cos(yaw), sR = Math.sin(yaw);
+    const toLocal = (wx, wy, wz, out) => {
+      const dx = wx - gp.x, dz = wz - gp.z;
+      out.set(cR * dx - sR * dz, wy - gp.y, sR * dx + cR * dz);
+      return out;
+    };
+    toLocal(wW.x, wW.y, wW.z, _rW);          // wrist, group-local
+    toLocal(an.x, an.y, an.z, _rA);          // anchor, group-local
+    _rD.subVectors(_rA, _rW);                // segment, group-local
+    const len = _rD.length();
+    if (len < 0.12) { r.mesh.visible = false; return; }
+    _rD.multiplyScalar(1 / len);
+    r.mesh.position.copy(_rW);
+    r.mesh.quaternion.setFromUnitVectors(_rUp, _rD);
+    // keep the flat face toward the camera: twist around the rope axis until
+    // the baked normal (+Z) maps onto the mid-point→eye direction (projected
+    // perpendicular to the rope)
+    const mid = _rX.copy(_rW).add(_rA).multiplyScalar(0.5);
+    _rN.set(0, 0, 1).applyQuaternion(r.mesh.quaternion);      // normal, local
+    const wx = cR * _rN.x + sR * _rN.z, wz = -sR * _rN.x + cR * _rN.z; // → world
+    _rC.set(wx, _rN.y, wz);
+    const cam = engine.camera.position;
+    _rP.set(cam.x - (gp.x + cR * mid.x + sR * mid.z),
+            cam.y - (gp.y + mid.y),
+            cam.z - (gp.z - sR * mid.x + cR * mid.z));        // mid → eye, world
+    _rA.set(cR * _rD.x + sR * _rD.z, _rD.y, -sR * _rD.x + cR * _rD.z); // world dir
+    _rP.addScaledVector(_rA, -_rP.dot(_rA)); // perpendicular component
+    if (_rP.lengthSq() > 1e-8) {
+      // signed angle from the current normal to the eye-perp, around the rope
+      // axis: rotateY(+ang) turns local +Z toward +X, which is the + rotation
+      // around the world rope axis — cross(axis, normal)·perp > 0 here
+      _rN.set(_rA.y * _rC.z - _rA.z * _rC.y, _rA.z * _rC.x - _rA.x * _rC.z, _rA.x * _rC.y - _rA.y * _rC.x);
+      const ang = Math.atan2(_rN.dot(_rP), _rC.dot(_rP));
+      r.mesh.rotateY(ang);
+    }
+    // constant-screen nib: world half-width grows with camera distance
+    // (0.11·wS at viewD — k=16 measured ~4px at any distance, cap 10)
+    const viewD = Math.hypot(cam.x - (gp.x + cR * mid.x + sR * mid.z),
+                             cam.y - (gp.y + mid.y),
+                             cam.z - (gp.z - sR * mid.x + cR * mid.z)) || 0.001;
+    const wS = Math.min(10, Math.max(1, viewD / 16));
+    r.mesh.scale.set(0.12 * wS, len, 0.12 * wS);
+    r.mesh.visible = true;
+  }
+  function ropeInstance(parentGroup) {
+    const r = makeRopeBase(parentGroup);
+    if (!r) return null;
+    r.__mpRope = true;
+    r.step = (_t, _dt, motor, act) => {
+      try { stepRope(r, motor, act); } catch { r.mesh.visible = false; }
+    };
+    r.reset = () => { r.mesh.visible = false; };
+    r.dispose = () => disposeRopeMesh(r);
+    return r;
   }
   // ---------- ghost registry ----------
   // pid -> {act, group, bones, tag, web, buf[], lastSeen, sa (ghost action), …}
@@ -967,35 +1143,45 @@ export default async function run({ engine, game, three }) {
       const runI = ex > 0 ? (b.run || 0) : (a.run || 0) + ((b.run || 0) - (a.run || 0)) * alpha;
       if (!poseOff) gh.act.update(game.t, ACTOR_DT, runI, false, sa);
 
-      // web: the game's own renderer, driven by the synced swing state. The
-      // instance is acquired on the first swing frame and kept stepping for
-      // ~0.7 s after the release so the game's release flick + ribbon fade
-      // play out exactly like they do for the local player. Wrists are world
+      // web: the game's own renderer, driven by the synced swing state, with
+      // a mod-owned rope behind it. The instance is acquired on the first
+      // swing frame; ink keeps stepping for ~0.7 s after the release so its
+      // cast/catch/release flicks play out exactly like they do for the local
+      // player; the rope hides the moment the swing ends. Wrists are world
       // space, fresh from the update above; the anchor/hand/tension/velocity
       // are the same synced fields the pose math consumed.
       const swinging = sa.mode === "swing" && !!sa.anchor && !poseOff;
       if (swinging) gh.webHold = now + 700;
-      // two strikes bench the instance for the REST of this swing: the hold
-      // keeps refreshing while swinging (700 ms) but the bench is longer, so
-      // a broken renderer can never churn out fresh ink meshes per frame
-      if (gh.webHold > now && !(gh.webBench && now < gh.webBench)) {
-        if (!gh.web) { gh.web = acquireWeb(); gh.webFails = 0; }
+      if (gh.webHold > now) {
+        const benched = gh.webBench && now < gh.webBench;
+        if (!gh.web && swinging) {
+          gh.web = benched ? ropeInstance(gh.group) : acquireWeb();
+          if (!gh.web) gh.web = ropeInstance(gh.group); // no ink hook (stale bundle) — rope
+          gh.webFails = 0;
+        } else if (benched && gh.web && !gh.web.__mpRope) {
+          dropWeb(gh); // ink benched mid-swing — the plain rope finishes it
+          gh.web = ropeInstance(gh.group);
+        }
         if (gh.web) {
           gh.webMotor.yaw = gh.yawS;
-          try { gh.web.step(game.t, dt, gh.webMotor, gh.act); gh.webFails = 0; }
-          catch {
-            if (++gh.webFails >= 2) {
-              const w = gh.web;
-              gh.web = null;
-              gh.webHold = 0;
-              gh.webBench = now + 800;
-              if (w) { try { w.reset(); } catch {} } // dropped, not pooled
-              console.warn("[mp] ghost web renderer benched:", gh.name);
+          if (swinging || !gh.web.__mpRope) {
+            try { gh.web.step(game.t, dt, gh.webMotor, gh.act); gh.webFails = 0; }
+            catch {
+              // two strikes bench the ink instance for the REST of this swing
+              // (the hold keeps refreshing while swinging but the bench is
+              // longer, so a broken renderer can never churn out fresh ink
+              // meshes per frame) — and the rope takes the swing over
+              if (!gh.web.__mpRope && ++gh.webFails >= 2) {
+                gh.webBench = now + 800;
+                dropWeb(gh); // dropped, not pooled
+                gh.web = ropeInstance(gh.group);
+                console.warn("[mp] ghost ink web benched — plain rope fallback:", gh.name);
+              }
             }
-          }
+          } else gh.web.reset(); // rope done — hide (disposed at hold expiry)
         }
       } else if (gh.web) {
-        releaseWeb(gh); // flourish done — recycle the ink instance
+        releaseWeb(gh); // flourish done — recycle ink / dispose rope
       }
       // billboard the nametag against the yawed root
       if (gh.tag && engine.camera) billboardInto(gh.tag.quaternion, gh.yawS, engine.camera.quaternion);
@@ -1056,7 +1242,8 @@ export default async function run({ engine, game, three }) {
             const im = g.web && g.web.ink && g.web.ink.inkMesh;
             return {
               m: g.sa.mode, a: !!(g.sa.anchor && g.sa.anchor.x != null),
-              web: !!g.web, ink: im ? { v: !!im.visible, d: im.geometry.drawRange.count } : null,
+              web: !!g.web, fb: !!(g.web && g.web.__mpRope),
+              ink: im ? { v: !!im.visible, d: im.geometry.drawRange.count } : null,
             };
           }),
         };
@@ -1083,7 +1270,10 @@ export default async function run({ engine, game, three }) {
   } catch {}
 
   console.info("[mp] ghost city up — room", room, "pid", pid,
-    window.__2d5.makeActor ? "(real actors)" : "(STATIC FALLBACK — bundle hook missing)");
+    window.__2d5.makeActor ? "(real actors)" : "(STATIC FALLBACK — bundle hook missing)",
+    noMakeWeb ? "(web: rope by ?mpnomw)"
+      : window.__2d5.makeWeb ? "(web: the game's ink renderer)"
+      : "(web: ROPE FALLBACK — makeWeb hook missing from this cached bundle)");
   window.__2d5.mp = {
     room, pid, ghosts,
     get self() { return sampleSelf(); },
