@@ -63,6 +63,13 @@ const online=multiplayer()
 // joined when the crowd is: the link leaves the address at once, so a
 // reload or a link copied from here is the page's own.
 let invite=invited(location.hash,cities.map(c=>c.name))
+// The fork's older invite, still honoured: a room by its number in the
+// query (?room=2), the form the fork's links used before #room=. Only
+// where the hash names no room, so the panel's links win.
+if(!invite){
+  const asked=new URLSearchParams(location.search).get('room')
+  if(/^[0-7]$/.test(asked??''))invite={city:mapName,index:Number(asked)}
+}
 if(invite?.city!==mapName)invite=null
 if(invite)history.replaceState(history.state,'',location.pathname+location.search)
 // Whether a page in this tab lost its graphics, or died, with the crowd on
