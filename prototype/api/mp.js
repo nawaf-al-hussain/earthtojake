@@ -57,10 +57,12 @@ async function ensureSchema(client) {
 
 // Room age in one round trip: upsert-if-absent + always RETURN the stored
 // row (do update + least() keeps the original t0 while forcing a return).
+// extract() returns NUMERIC on Postgres 14+ (pg delivers it as a string) —
+// cast to double precision so node-pg gives a real JS number.
 const ROOM_EPOCH_SQL = `
   insert into mp_rooms (room, t0) values ($1, now())
   on conflict (room) do update set t0 = least(mp_rooms.t0, excluded.t0)
-  returning extract(epoch from (now() - t0)) as age_s`;
+  returning extract(epoch from (now() - t0))::float8 as age_s`;
 
 function clean(v, max) {
   return typeof v === "string" ? v.replace(/[^\x20-\x7e]/g, "").slice(0, max) : "";
@@ -161,8 +163,8 @@ export default async function handler(req, res) {
                 where p.room = r.room and p.ts > now() - interval '${PRESENCE_TTL}')`);
         }
         const epoch = await client.query(ROOM_EPOCH_SQL, [room]);
-        const ageS = epoch.rows[0]?.age_s;
-        const age = typeof ageS === "number" ? Math.max(0, Math.round(ageS * 1000) / 1000) : null;
+        const ageS = Number(epoch.rows[0]?.age_s);
+        const age = Number.isFinite(ageS) && ageS >= 0 ? Math.round(ageS * 1000) / 1000 : null;
         const others = await client.query(
           `select pid, name, color, s, ts from mp_presence
             where room = $1 and pid <> $2 and ts > now() - interval '${PRESENCE_TTL}'
