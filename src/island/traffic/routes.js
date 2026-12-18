@@ -380,36 +380,60 @@ const MODELS = ['sedan','sedan','wagon','sedan','van','wagon','sedan']
 const ALONG = [-2.3,-1.15,0,1.15,2.3]
 const cellKey = (i,j) => (i+16384)*32768+j+16384
 const CABS = [.14,.12,.12,.12,.22,.12,.06,.06]
-export function kerbside(plan,{list,units,loops},{seed = 914} = {}) {
-  const r = rng(seed), out = [], z2 = rng(seed+1), zones = plan.zones?.length > 0
-  // The circuits' lines, by 10 m cells, to keep a parked car out of the
-  // way of every car that passes: round the bends as along the lanes.
-  const cells = new Map(), CELL = 10
-  for (const {points:p} of loops) for (let k = 0; k < p.length; k += 2) {
-    const q = (k+2)%p.length, x0 = p[k], z0 = p[k+1], x1 = p[q], z1 = p[q+1]
-    for (let i = Math.floor(Math.min(x0,x1)/CELL); i <= Math.floor(Math.max(x0,x1)/CELL); i++)
-      for (let j = Math.floor(Math.min(z0,z1)/CELL); j <= Math.floor(Math.max(z0,z1)/CELL); j++) {
-        const key = cellKey(i,j)
-        if (!cells.has(key)) cells.set(key,[])
-        cells.get(key).push(x0,z0,x1,z1)
-      }
+// The circuits' lines, by 10 m cells, to keep a parked car out of the
+// way of every car that passes, round the bends as on the straights.
+// A line's two ends are kept once (ends), and a cell is the numbers of its
+// lines, every cell's in one list (held, a cell's own from its start): a
+// list of ends to each cell took 34 MB more while the kerbs are filled.
+export function crossed(loops) {
+  const CELL = 10, cells = new Map(), counts = []
+  let lines = 0
+  for (const {points:p} of loops) lines += p.length/2
+  const ends = new Float64Array(4*lines)
+  let line = 0
+  for (const {points:p} of loops) for (let k = 0; k < p.length; k += 2, line += 4) {
+    const q = (k+2)%p.length
+    ends[line] = p[k]; ends[line+1] = p[k+1]; ends[line+2] = p[q]; ends[line+3] = p[q+1]
   }
+  // Every cell a line lies over, with the line's number: gone through
+  // twice, to count each cell's lines and then to file them.
+  const each = visit => {
+    for (let g = 0; g < lines; g++) {
+      const x0 = ends[4*g], z0 = ends[4*g+1], x1 = ends[4*g+2], z1 = ends[4*g+3]
+      for (let i = Math.floor(Math.min(x0,x1)/CELL); i <= Math.floor(Math.max(x0,x1)/CELL); i++)
+        for (let j = Math.floor(Math.min(z0,z1)/CELL); j <= Math.floor(Math.max(z0,z1)/CELL); j++) visit(cellKey(i,j),g)
+    }
+  }
+  each(key => {
+    const n = cells.get(key)
+    if (n === undefined) { cells.set(key,counts.length); counts.push(1) } else counts[n]++
+  })
+  const start = new Uint32Array(counts.length+1)
+  for (let n = 0; n < counts.length; n++) start[n+1] = start[n]+counts[n]
+  // free: where in held each cell's line goes, as they are filed.
+  const held = new Uint32Array(start[counts.length]), free = start.slice(0,counts.length)
+  each((key,g) => { held[free[cells.get(key)]++] = g })
   // Whether a car passing runs within reach of a point of a parked car
   // heading (hx, hz): beside it a car's width, more as it turns across.
-  const passing = (x,z,hx,hz) => {
+  return (x,z,hx,hz) => {
     for (let i = Math.floor(x/CELL)-1; i <= Math.floor(x/CELL)+1; i++)
       for (let j = Math.floor(z/CELL)-1; j <= Math.floor(z/CELL)+1; j++) {
-        const c = cells.get(cellKey(i,j))
-        if (c) for (let k = 0; k < c.length; k += 4) {
-          const dx = c[k+2]-c[k], dz = c[k+3]-c[k+1], l2 = dx*dx+dz*dz || 1
-          const t = Math.max(0,Math.min(1,((x-c[k])*dx+(z-c[k+1])*dz)/l2))
+        const n = cells.get(cellKey(i,j))
+        if (n !== undefined) for (let e = start[n]; e < start[n+1]; e++) {
+          const k = 4*held[e]
+          const dx = ends[k+2]-ends[k], dz = ends[k+3]-ends[k+1], l2 = dx*dx+dz*dz || 1
+          const t = Math.max(0,Math.min(1,((x-ends[k])*dx+(z-ends[k+1])*dz)/l2))
           // Half a width each (a van's), and the turn of a bus's length across.
           const across = Math.abs(dx*hz-dz*hx)/Math.sqrt(l2)
-          if (Math.hypot(c[k]+dx*t-x,c[k+1]+dz*t-z) < 2.15+5*across) return true
+          if (Math.hypot(ends[k]+dx*t-x,ends[k+1]+dz*t-z) < 2.15+5*across) return true
         }
       }
     return false
   }
+}
+// A test may give a lookup of its own (passing), to set this one against.
+export function kerbside(plan,{list,units,loops},{seed = 914,passing = crossed(loops)} = {}) {
+  const r = rng(seed), out = [], z2 = rng(seed+1), zones = plan.zones?.length > 0
   // How far out each side of a street the lanes in use reach.
   const reach = plan.streets.map(() => [0,0])
   for (const u of units) {

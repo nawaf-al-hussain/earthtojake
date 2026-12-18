@@ -1355,28 +1355,24 @@ export async function island(ctx,progress) {
     }
   }
   // Colliders the streets bring (the parked cars), by tile: each tile takes
-  // its own as it comes and lets them go with it.
-  const kerb = new Map()
+  // its own as it comes and lets them go with it. None is kept for a tile
+  // that is not here: whoever lends them makes a tile's again when asked.
+  const lent = []
   function curb(tile) {
-    for (const c of kerb.get(tile.key) ?? []) admit(tile,c)
+    for (const at of lent) for (const c of at(tile.key)) admit(tile,c)
     tile.curbed = true
   }
   const over = []
   ctx.streamed = {
-    // Add colliders ([x,y,z,w,h,d,yaw] with a tag and grip) that come and
-    // go with the tile under each.
-    add(colliders) {
-      const fresh = new Map()
-      for (const c of colliders) {
-        const key = Math.floor(c[0]/TILE)+','+Math.floor(c[2]/TILE)
-        if (!kerb.has(key)) kerb.set(key,[])
-        kerb.get(key).push(c)
-        if (!fresh.has(key)) fresh.set(key,[])
-        fresh.get(key).push(c)
-      }
-      for (const [key,list] of fresh) {
+    // Lend colliders ([x,y,z,w,h,d,yaw] with a tag and grip) that come and
+    // go with the tile under each: at(key) makes a tile's, the same every
+    // time, and keys are the tiles that have any. A tile already here takes
+    // its own now, in the order of keys.
+    lend(keys,at) {
+      lent.push(at)
+      for (const key of keys) {
         const tile = tiles.get(key)
-        if (tile?.curbed) for (const c of list) admit(tile,c)
+        if (tile?.curbed) for (const c of at(key)) admit(tile,c)
       }
       version++
     },

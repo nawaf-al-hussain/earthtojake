@@ -5,6 +5,7 @@ import {setFlagsFromString} from 'node:v8'
 import {runInNewContext} from 'node:vm'
 import {readPlan} from '../src/island/plan.js'
 import {traffic,circuits,fitted,roads,LANE} from '../src/island/traffic/routes.js'
+import {crossed,kerbside} from '../src/island/traffic/routes.js'
 import {sides} from '../src/island/road/page.js'
 import {blocks,walkway} from '../src/island/traffic/people.js'
 import {inPlaza} from '../src/island/dress/plaza.js'
@@ -82,6 +83,74 @@ test('the parked cars line the kerbs, clear of the crossings, the plaza and ever
     }
   }
   assert.equal(hits,0,'a moving car through a parked one')
+})
+
+// Whether a passing car reaches a point of a parked one, looked up the plain
+// way: every line of the circuits a record of its own, by 16 m squares
+// under a key of text.
+function plainly(loops) {
+  const squares = new Map(), SQUARE = 16
+  for (const {points:p} of loops) for (let k = 0; k < p.length; k += 2) {
+    const q = (k+2)%p.length, line = {x0:p[k],z0:p[k+1],x1:p[q],z1:p[q+1]}
+    for (let i = Math.floor(Math.min(line.x0,line.x1)/SQUARE); i <= Math.floor(Math.max(line.x0,line.x1)/SQUARE); i++)
+      for (let j = Math.floor(Math.min(line.z0,line.z1)/SQUARE); j <= Math.floor(Math.max(line.z0,line.z1)/SQUARE); j++) {
+        if (!squares.has(i+','+j)) squares.set(i+','+j,[])
+        squares.get(i+','+j).push(line)
+      }
+  }
+  return (x,z,hx,hz) => {
+    for (let i = Math.floor(x/SQUARE)-1; i <= Math.floor(x/SQUARE)+1; i++)
+      for (let j = Math.floor(z/SQUARE)-1; j <= Math.floor(z/SQUARE)+1; j++)
+        for (const {x0,z0,x1,z1} of squares.get(i+','+j) ?? []) {
+          const dx = x1-x0, dz = z1-z0, l2 = dx*dx+dz*dz || 1
+          const t = Math.max(0,Math.min(1,((x-x0)*dx+(z-z0)*dz)/l2))
+          if (Math.hypot(x0+dx*t-x,z0+dz*t-z) < 2.15+5*Math.abs(dx*hz-dz*hx)/Math.sqrt(l2)) return true
+        }
+    return false
+  }
+}
+
+test('the kerbs take the same cars whichever way the passing lines are looked up', () => {
+  const made = circuits(plan), plain = plainly(made.loops)
+  let asked = 0, turned = 0
+  const passing = (x,z,hx,hz) => {
+    const hit = plain(x,z,hx,hz)
+    asked++
+    if (hit) turned++
+    return hit
+  }
+  const want = kerbside(plan,made,{passing}), cars = kerbside(plan,made)
+  assert.ok(cars.length > 50000 && turned > 1000 && asked > 5*cars.length,cars.length+' cars, '+turned+' of '+asked+' turned away')
+  assert.equal(cars.length,want.length)
+  for (let i = 0; i < cars.length; i++) {
+    const a = cars[i], b = want[i]
+    assert.equal(Object.keys(a).join(),'x,z,dx,dz,type,paint')
+    assert.equal(Object.keys(b).join(),'x,z,dx,dz,type,paint')
+    for (const k of Object.keys(a)) if (!Object.is(a[k],b[k])) assert.fail('car '+i+' '+k+': '+a[k]+', '+b[k])
+  }
+})
+
+test('every line of the circuits is found where a car on it is in the way, and about it the lookup answers as a plain one', () => {
+  const {loops} = circuits(plan), own = crossed(loops), plain = plainly(loops)
+  let u = 7
+  const r = () => (u = (u*1103515245+12345) & 0x7fffffff)/0x80000000
+  let lines = 0, reached = 0, clear = 0
+  for (const {points:p} of loops) for (let k = 0; k < p.length; k += 2, lines++) {
+    const q = (k+2)%p.length, dx = p[q]-p[k], dz = p[q+1]-p[k+1], l = Math.hypot(dx,dz) || 1
+    // On the line, a car heading along it is in the way.
+    for (const t of [0,.5,1]) assert.ok(own(p[k]+dx*t,p[k+1]+dz*t,dx/l,dz/l),'line '+lines+' at '+t)
+    // Up to 9 m to either side, heading any way: as the plain lookup says.
+    for (let n = 0; n < 3; n++) {
+      const t = r(), side = 18*r()-9, yaw = 2*Math.PI*r()
+      const x = p[k]+dx*t-dz/l*side, z = p[k+1]+dz*t+dx/l*side, hx = Math.sin(yaw), hz = Math.cos(yaw)
+      const hit = plain(x,z,hx,hz)
+      if (own(x,z,hx,hz) !== hit) assert.fail('line '+lines+' at '+x+', '+z+' heading '+yaw)
+      if (hit) reached++; else clear++
+    }
+  }
+  assert.ok(lines > 100000 && reached > 50000 && clear > 50000,lines+' lines, '+reached+' reached, '+clear+' clear')
+  // With no circuits, nothing passes.
+  assert.equal(crossed([])(3,4,0,1),false)
 })
 
 test('the island traffic moves every car smoothly, never jumping or vanishing', () => {

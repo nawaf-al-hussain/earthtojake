@@ -75,6 +75,13 @@ function parkedBody(ctx,x,z,yaw,size,profile) {
   }
 }
 
+// A parked car's bodies from the car alone ({x, z, dx, dz, type}), the same
+// each time they are asked for: a map that brings its ground a part at a
+// time makes them as the ground under the car comes.
+export function kerbBody(ctx,car,sizes=envelope,profiles=cabins) {
+  parkedBody(ctx,car.x,car.z,Math.atan2(car.dx,car.dz),sizes[car.type],profiles[car.type])
+}
+
 function parked(ctx,edges,cars,r=rng(914),areas=nearby(338,28)) {
   for (const e of edges) {
     if (e.z === -110) continue
@@ -458,39 +465,50 @@ function grow(mesh) {
 
 function colliders(cars,positions,sizes=dimensions,profiles=cabins) {
   const moving=cars.length, current=new Float32Array(moving*4),speed=new Float32Array(moving)
-  const ids=[], nearby=[], boxes=[],top=[]
+  const ids=[], nearby=[]
   function body(id,y,w,h,d){
     return {id,x:0,y:asphalt+y,z:0,w,h,d,vx:0,vz:0,omega:0,camera:true,player:true,
       roof:true,grip:false,r:0,yaw:0,tag:'car'}
   }
-  for(let i=0;i<moving;i++) {
+  // A car's bodies are made when it first comes near, and kept from then
+  // on: few of a large map's cars ever do. They are numbered as if all
+  // were made at the start: a hood as its car, the cabins after every
+  // hood, in the cars' order.
+  const hoods=new Array(moving), tops=new Array(moving), topId=new Int32Array(moving)
+  let numbered=moving
+  for(let i=0;i<moving;i++) topId[i]=profiles[cars[i].type]?numbered++:-1
+  function hoodOf(i) {
     const type=cars[i].type,[w,h,d]=sizes[type], hood=profiles[type]?.[0]??h
-    boxes.push(body(i,hood/2,w,hood,d))
+    return hoods[i]=body(i,hood/2,w,hood,d)
   }
-  for(let i=0;i<moving;i++){
-    const type=cars[i].type
-    if(!profiles[type]) continue
-    const [hood,w,d]=profiles[type],h=sizes[type][1]
-    top[i]=body(boxes.length,(h+hood)/2,w,h-hood,d)
-    boxes.push(top[i])
+  function topOf(i) {
+    const type=cars[i].type,[hood,w,d]=profiles[type],h=sizes[type][1]
+    return tops[i]=body(topId[i],(h+hood)/2,w,h-hood,d)
+  }
+  // Every body by its number, for a search of the whole map.
+  const boxes=[]
+  function every() {
+    for(let i=0;i<moving;i++) boxes[i]=hoods[i]??hoodOf(i)
+    for(let i=0;i<moving;i++) if(topId[i]>=0) boxes[topId[i]]=tops[i]??topOf(i)
   }
   const near=positions.narrow?.()
   return function at(t,position,radius=120) {
+    if(!position && boxes.length<numbered) every()
     positions(current,t,null,speed,null,position,radius,position?ids:null,near)
     const count=position?ids.length:moving
     nearby.length=0
     for (let k=0;k<count;k++) {
       const i=position?ids[k]:k
       const j=4*i,x=current[j],z=current[j+1]
-      const box=boxes[i],type=cars[i].type,[w,,d]=sizes[type]
+      const box=hoods[i]??hoodOf(i),type=cars[i].type,[w,,d]=sizes[type]
       const dx=current[j+2], dz=current[j+3], onX=dz===0, turning=!onX&&dx!==0
       box.x=x;box.z=z;box.w=onX?d:w;box.d=onX?w:d
       box.yaw=turning?Math.atan2(dx,dz):0
       box.vx=speed[i]*dx;box.vz=speed[i]*dz
       box.omega=turning?speed[i]*(cars[i].curve??0):0
       if(position) nearby.push(box)
-      const cab=top[i]
-      if(!cab) continue
+      if(topId[i]<0) continue
+      const cab=tops[i]??topOf(i)
       const [,width,length,offset]=profiles[type]
       cab.x=x+dx*offset;cab.z=z+dz*offset
       cab.w=onX?length:width;cab.d=onX?width:length;cab.yaw=box.yaw
@@ -553,11 +571,13 @@ export function fleet(ctx,edges,lights) {
   // loading-dock trucks included, so every other car keeps its number.
   const kerbs=rng(914)
   const areas=parked(ctx,edges.filter(e=>!e.mills),cars,kerbs)
+  // A map may make its kerbside cars' bodies itself (kerbBody), and says so.
+  const lent=!!ctx.mapTraffic?.lent
+  // A kerbside car stands alone, and is filed for drawing as its number.
   for(const car of island?.parked??kerbside??[]) {
-    const {x,z,dx,dz,type}=car,start=cars.length
+    areas.add(cars.length,car.x,car.z)
     cars.push(car)
-    areas.add({x,z,start,end:start+1})
-    parkedBody(ctx,x,z,Math.atan2(dx,dz),sizes[type],profiles[type])
+    if(!lent) kerbBody(ctx,car,sizes,profiles)
   }
   // Other road users may reserve a few loading-dock vehicles during setup.
   // Fill their transforms once, after the adjoining blocks have loaded.
@@ -630,8 +650,11 @@ export function fleet(ctx,edges,lights) {
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(clip)
     for(const group of areas.visible(viewer,frustum)) for(const area of group){
-      if((area.x-viewer.x)**2+(area.z-viewer.z)**2>(reach+21)**2) continue
-      for(let i=area.start;i<area.end;i++) active.push(i)
+      // A run of cars from start to end about one place, or one car's number.
+      const one=typeof area==='number', at=one?cars[area]:area
+      if((at.x-viewer.x)**2+(at.z-viewer.z)**2>(reach+21)**2) continue
+      if(one) active.push(area)
+      else for(let i=area.start;i<area.end;i++) active.push(i)
     }
     for (const m of all) m.count=0
     let contacts=0
