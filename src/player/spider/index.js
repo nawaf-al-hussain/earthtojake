@@ -53,6 +53,15 @@ void main(){
   vec3 V=normalize(vToEye);
   if(dot(V,N)<0.) N=-N;
   vec3 dye=texture2D(map,vUv).rgb;
+  #ifdef DEBUG_UV
+  gl_FragColor=vec4(vUv,0.,1.);return;
+  #endif
+  #ifdef DEBUG_DYE
+  gl_FragColor=vec4(dye,1.);return;
+  #endif
+  #ifdef DEBUG_NORMAL
+  gl_FragColor=vec4(N*.5+.5,1.);return;
+  #endif
   // The game's own palette for a figure at dusk (player/layers.js): a warm
   // key on the sun side, a cool sky above, the street's bounce below.
   float diffuse=dot(sun,N);
@@ -75,6 +84,20 @@ void main(){
   gl_FragColor=vec4(c,1.);
 }`
 
+// The suit's material: the game's lighting palette on the suit's own diffuse
+// map. `shared` carries the stage's uniforms so the suit sees the same sun,
+// dusk and night the city does; the preview hands plain stand-ins in. The
+// map is read as the game reads its own: raw colours, no decode — the
+// palette constants below are matched to that.
+export function spiderSkin({sun,night,lit},map,debug=null){
+  if(map)map.colorSpace=T.NoColorSpace
+  const defines=debug==='dye'?{DEBUG_DYE:1}:debug==='normal'?{DEBUG_NORMAL:1}
+    :debug==='uv'?{DEBUG_UV:1}:undefined
+  return new T.ShaderMaterial({name:'Spider suit',
+    uniforms:{sun,night,lit,map:{value:map}},
+    vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,defines})
+}
+
 // A person's height above the ground, for the sound's step weight.
 const topSpeed=17.4
 
@@ -84,12 +107,15 @@ export function makeSpiderPlayer(asset,shared={}){
   const root=new T.Group()
   root.name='Spider-Man'
   root.add(asset.scene)
-  const mesh=asset.scene.getObjectByProperty('isSkinnedMesh',true)
-  const suit=mesh.material.map
-  const pick=name=>shared[name]??{value:0}
-  mesh.material=new T.ShaderMaterial({name:'Spider suit',
-    uniforms:{sun:pick('sun'),night:pick('night'),lit:pick('lit'),map:{value:suit}},
-    vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
+  // Every skinned part takes the suit — the pack ships one mesh, but a
+  // multi-primitive loader split stays dressed either way. The figure is
+  // the largest of them: it owns the skeleton the game reads.
+  const parts=[]
+  asset.scene.traverse(o=>{if(o.isSkinnedMesh)parts.push(o)})
+  if(!parts.length)throw Error('Spider pack has no skinned mesh')
+  const mesh=parts.reduce((a,b)=>b.geometry.getAttribute('position').count>
+    a.geometry.getAttribute('position').count?b:a)
+  for(const part of parts)part.material=spiderSkin(shared,part.material.map)
   mesh.name='Spider-Man'
   mesh.frustumCulled=false
   mesh.castShadow=true

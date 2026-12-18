@@ -1,0 +1,207 @@
+// The preview's page logic: the pack, the game's own animator and state
+// machine (src/player/spider/), and the probes — a clip selector, state
+// buttons that feed the machine the way the motor and the wire do, a full
+// transition chain, and a root-drift guard.
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'meshoptimizer/meshopt_decoder.mjs'
+import {spiderAnimator} from '/src/player/spider/animator.js'
+import {spiderSkin} from '/src/player/spider/index.js'
+
+const stage=document.getElementById('stage')
+const probe=document.getElementById('probe')
+const drift=document.getElementById('drift')
+
+// The pack rides the person-pack container: u32 json length, JSON, block.
+async function loadPack(url){
+  const file=await (await fetch(url)).arrayBuffer()
+  const size=new DataView(file).getUint32(0,true)
+  const {descriptor}=JSON.parse(new TextDecoder().decode(new Uint8Array(file,4,size)))
+  const block=file.slice(4+size)
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  loader.register(parser=>({name:'scene-buffer',
+    beforeRoot(){parser.cache.add('buffer:0',Promise.resolve(block))}}))
+  return loader.parseAsync(descriptor,'')
+}
+
+// Synthetic actions, shaped as the motor's and the trace's views are.
+const act=(mode,move=null,vy=0,speed=0,extra={})=>({mode,move,
+  velocity:new T.Vector3(0,vy,0),windup:false,dive:false,impact:0,paused:false,...extra})
+
+// The states the panel offers: the machine reads exactly what the game feeds
+// it, with the pace the gait anchors would give it.
+const scenarios={
+  idle:{action:()=>act('ground'),speed:0},
+  walk:{action:()=>act('ground'),speed:2.2},
+  run:{action:()=>act('ground'),speed:8},
+  stop:{action:()=>act('ground','skid'),speed:8.5},
+  crouch:{action:()=>act('ground',null,0,0,{windup:true}),speed:0},
+  jump:{action:()=>act('jump',null,7),speed:8},
+  crest:{action:()=>act('air',null,3),speed:0},
+  fall:{action:()=>act('air',null,-6),speed:0},
+  dive:{action:()=>act('air',null,-9,0,{dive:true}),speed:0},
+  landSmall:{action:()=>act('land',null,0,0,{impact:4}),speed:0},
+  landBig:{action:()=>act('land',null,0,0,{impact:12}),speed:0},
+  vault:{action:()=>act('vault'),speed:2},
+  swing:{action:()=>act('swing',null,0,5,{hand:2}),speed:5},
+  swingOut:{action:()=>act('air',null,-5,6),speed:6},
+  wall:{action:()=>act('wall'),speed:0},
+  wallRun:{action:()=>act('air','wallrun',0,9),speed:9},
+  wallDown:{action:()=>act('ground'),speed:0},
+  zip:{action:()=>act('air','zip',4,10),speed:10},
+}
+// The chain the task asks to watch: every transition that matters, in order.
+const chain=['idle','walk','run','stop','idle','walk','run','jump','crest','fall',
+  'landBig','run','crouch','idle','swing','swingOut','fall','landSmall','idle',
+  'vault','wall','wallRun','wallDown','zip','fall','dive','landSmall','idle']
+
+const sun=new T.Vector3(.26,.225,-.94).normalize()
+const renderer=new T.WebGLRenderer({antialias:true})
+renderer.setSize(innerWidth,innerHeight)
+renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+stage.appendChild(renderer.domElement)
+const scene=new T.Scene()
+scene.background=new T.Color(.16,.19,.26)
+const camera=new T.PerspectiveCamera(42,innerWidth/innerHeight,.1,60)
+// ?cam=z|x|-x|-z puts the eye on one axis, to check which way the model
+// faces (the game's characters face +Z).
+const camAx=new URLSearchParams(location.search).get('cam')??'z'
+const camAt={z:[0,1.5,4.6],x:[4.6,1.5,0],'-x':[-4.6,1.5,0],'-z':[0,1.5,-4.6]}[camAx]??[3.4,1.5,4.6]
+camera.position.set(...camAt)
+camera.lookAt(0,1,0)
+// ?bare=1 hides the panel, for clean shots.
+if(new URLSearchParams(location.search).has('bare'))
+  document.getElementById('panel').style.display='none'
+// A floor to read the feet and the drift against.
+const floor=new T.Mesh(new T.CircleGeometry(3,48),
+  new T.MeshBasicMaterial({color:new T.Color(.18,.21,.28)}))
+floor.rotation.x=-Math.PI/2
+scene.add(floor)
+const grid=new T.GridHelper(6,30,.33,.22)
+scene.add(grid)
+
+let asset,mixer,actions,animator,current=null,manual=null
+let rate=1,paused=false
+let driftMax=0,driftHome=null,driftState=null
+const clock=new T.Clock()
+const statesBox=document.getElementById('states')
+for(const [name] of Object.entries(scenarios)){
+  const b=document.createElement('button')
+  b.textContent=name
+  b.dataset.state=name
+  b.onclick=()=>{
+    manual=null
+    document.querySelectorAll('#states button').forEach(x=>x.classList.toggle('on',x===b))
+    feed(name)
+  }
+  statesBox.appendChild(b)
+}
+const clipPick=document.getElementById('clip')
+let clipNames=[]
+function feed(name,reset=false){
+  const s=scenarios[name]
+  current=name
+  animator.update(0,s.action(),s.speed,reset)
+}
+function playClip(name,loop){
+  manual=name
+  const next=actions.get(name)
+  if(!next)return
+  next.enabled=true
+  next.setLoop(loop?T.LoopRepeat:T.LoopOnce)
+  next.clampWhenFinished=!loop
+  next.timeScale=rate
+  if(currentAction&&currentAction!==next){
+    next.reset().play()
+    next.crossFadeFrom(currentAction,.2,false)
+  }else next.reset().play()
+  currentAction=next
+}
+let currentAction=null
+document.getElementById('sequence').onclick=async()=>{
+  manual=null
+  for(const name of chain){
+    if(manual!==null)break
+    document.querySelectorAll('#states button').forEach(x=>x.classList.toggle('on',x.dataset.state===name))
+    feed(name)
+    await new Promise(go=>setTimeout(go,name==='idle'?900:1100))
+  }
+}
+const hold=document.getElementById('hold')
+hold.onclick=()=>{
+  paused=!paused
+  hold.textContent=paused?'Resume':'Hold (pause)'
+}
+clipPick.onchange=()=>{if(clipPick.value)playClip(clipPick.value,document.getElementById('loop').checked)}
+document.getElementById('rate').oninput=e=>{rate=Number(e.target.value)}
+
+loadPack('/spider.bin').then(loaded=>{
+  asset=loaded
+  const mesh=asset.scene.getObjectByProperty('isSkinnedMesh',true)
+  // The game's own suit shader, with the stage uniforms the page will hand
+  // it — the same compile the game runs.
+  const suit=mesh.material.map
+  mesh.material=spiderSkin({sun:{value:sun},night:{value:0},lit:{value:1}},suit,
+    new URLSearchParams(location.search).get('debug'))
+  scene.add(asset.scene)
+  mixer=new T.AnimationMixer(asset.scene)
+  actions=new Map(asset.animations.map(c=>[c.name,mixer.clipAction(c)]))
+  clipNames=asset.animations.map(c=>c.name).sort()
+  for(const name of clipNames){
+    const o=document.createElement('option')
+    o.value=o.textContent=name
+    clipPick.appendChild(o)
+  }
+  animator=spiderAnimator({mixer,actions,available:new Set(clipNames)})
+  const hips=asset.scene.getObjectByName('Bip001')??mesh.skeleton.bones[0]
+  driftHome=new T.Vector3().setFromMatrixPosition(hips.matrixWorld)
+  feed('idle',true)
+  probe.innerHTML='pack loaded · '+clipNames.length+' clips · '+
+    mesh.skeleton.bones.length+' joints · texture '+(suit?.image?.width??'?')+'px'+
+    ' · skeleton '+(mesh.skeleton.bones[0].name)
+  window.__ready={clips:clipNames,texture:!!suit,bones:mesh.skeleton.bones.length}
+  window.asset=asset
+  renderer.setAnimationLoop(tick)
+}).catch(error=>{
+  probe.innerHTML='<span class="bad">'+error+'</span>'
+  window.__ready={error:String(error)}
+})
+
+function tick(){
+  const dt=Math.min(.1,clock.getDelta())*rate
+  if(!paused&&current&&!manual){
+    const s=scenarios[current]
+    animator.update(dt,s.action(),s.speed)
+  }else if(!paused){
+    mixer.update(dt)
+  }
+  mixer.timeScale=rate
+  // The drift guard: the root bone's horizontal wander against where the
+  // state began. Vertical motion is the pose itself (a crouch drops, a
+  // swing lifts); horizontal wander would be the animation steering.
+  const hips=asset.scene.getObjectByName('Bip001')
+  if(hips){
+    const at=new T.Vector3().setFromMatrixPosition(hips.matrixWorld)
+    if(!driftHome||animator.state!==driftState){
+      driftHome=at.clone();driftState=animator.state;driftMax=0
+    }
+    driftMax=Math.max(driftMax,Math.hypot(at.x-driftHome.x,at.z-driftHome.z))
+    drift.textContent='root drift ('+driftState+') '+driftMax.toFixed(3)+' m'+
+      (driftMax>.3?'  — too far':'')
+    drift.className=driftMax>.3?'bad':''
+    window.__probe={drift:driftMax,state:animator.state,clip:animator.clip,
+      playing:animator.playing?.getClip().name??null}
+  }
+  renderer.render(scene,camera)
+}
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(innerWidth,innerHeight)
+})
+// A state a test or a curious tab can jump straight to.
+window.__state=name=>{
+  if(scenarios[name]){manual=null;feed(name,true);return name}
+  if(actions.has(name)){playClip(name,true);return name}
+  return null
+}

@@ -18,6 +18,7 @@ import {readFile,writeFile,mkdir,access} from 'node:fs/promises'
 import {NodeIO,Logger} from '@gltf-transform/core'
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions'
 import {dedup,meshopt,prune,resample} from '@gltf-transform/functions'
+import {joinPrimitives} from '@gltf-transform/functions'
 import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer'
 import sharp from 'sharp'
 
@@ -58,6 +59,19 @@ async function pack(){
   const names=new Set(joints.map(j=>j.getName()))
   if(!names.has('Bip001_Pelvis'))throw Error('Unexpected spider skeleton: no Bip001_Pelvis')
 
+  // The exporter ships the mesh as two primitives (the body and the eye
+  // lenses) over shared vertices; the game wants one figure, as the scan is.
+  // The primitives join into one, so every page that draws this mesh — the
+  // player and the crowd's copies of it — draws the whole figure at once.
+  const spiderMesh=root.listMeshes()[0]
+  const primitives=spiderMesh.listPrimitives()
+  if(primitives.length>1){
+    const joined=joinPrimitives(primitives)
+    for(const prim of primitives)spiderMesh.removePrimitive(prim)
+    spiderMesh.addPrimitive(joined)
+  }
+  if(spiderMesh.listPrimitives().length!==1)
+    throw Error('Unexpected spider mesh after join')
   // One diffuse texture, resized and embedded; no other maps are referenced.
   const material=root.listMaterials()[0]
   const color=material.getBaseColorTexture()
@@ -86,12 +100,14 @@ async function pack(){
       if(!jointsAndRoot.has(channel.getTargetNode())){channel.dispose();dropped++}
   if(dropped===0)throw Error('No helper channels found: unexpected channel layout')
 
-  // Root-motion guard: the character must stay put. Bip001's translation may
-  // carry the body's own rise and fall within a pose, but any net drift —
-  // swing_quit's baked 113 cm release drop, say — would double-apply under
-  // the motor's authority. Where a clip drifts, its root translation is
-  // frozen at the clip's first sample: the crossfade lands on the pose it
-  // started from, and the world movement stays the motor's.
+  // Root-motion guard: the character must stay put. Bip001's translation
+  // carries the body's own motion — the rise and fall of a crouch, the
+  // forward lean of a run, the lunge of a takeoff — all kept, because they
+  // are the pose and the motor's motion dominates them. What is frozen,
+  // whole, at the clip's first sample, is the net drift a clip was baked
+  // with: swing_quit's metre of release drop and its like, which would
+  // double-apply under the motor's authority. The crossfade lands on the
+  // pose the clip started from either way.
   const frozen=[]
   for(const animation of kept){
     for(const channel of animation.listChannels()){
@@ -103,9 +119,7 @@ async function pack(){
       const last=samples.slice(samples.length-3)
       const net=Math.hypot(last[0]-first[0],last[1]-first[1],last[2]-first[2])
       if(net>35){
-        const fixed=new Float32Array(samples.length)
-        for(let i=0;i<samples.length;i+=3){fixed[i]=first[0];fixed[i+1]=first[1];fixed[i+2]=first[2]}
-        output.setArray(fixed)
+        for(let i=0;i<samples.length;i+=3){samples[i]=first[0];samples[i+1]=first[1];samples[i+2]=first[2]}
         frozen.push(animation.getName())
       }
     }
@@ -114,8 +128,13 @@ async function pack(){
 
   const {descriptor,bytes}=split(Buffer.from(await (async()=>{
     doc.setLogger(new Logger(Logger.Verbosity.ERROR))
-    await doc.transform(prune(),dedup(),resample(),
-      meshopt({encoder:MeshoptEncoder,level:'high',quantizePosition:16,quantizeNormal:12,quantizeTexcoord:15}))
+    // SPIDER_TRANSFORM=none skips packing transforms (a bisect aid for the
+    // attribute pipeline); the default matches the scene pack's.
+    const mode=process.env.SPIDER_TRANSFORM??'full'
+    if(mode==='none')return io.writeBinary(doc)
+    const steps=[prune(),...(mode==='nodup'?[]:[dedup()]),resample(),
+      meshopt({encoder:MeshoptEncoder,level:'high',quantizePosition:16,quantizeNormal:12,quantizeTexcoord:15})]
+    await doc.transform(...steps)
     return io.writeBinary(doc)
   })()))
   if(descriptor.meshes.length!==1||descriptor.skins?.length!==1||
