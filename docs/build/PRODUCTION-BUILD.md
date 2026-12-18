@@ -46,6 +46,15 @@ README's "Build it yourself".
   1050/1050 after upstream sync #1, 1058/1058 with the friend locator.
 - **Multiplayer wire:** `node scripts/mp_wire_test.mjs` passes; the wire
   round-trip suites are part of the Node suite.
+- **Audio pipeline: validated for real (2026-12-18, Phase 3.1)** —
+  `npm run sound` produces all 17 files with FFmpeg 7.1.5 + libmp3lame
+  (`out/sound/crossings.mp3`, `out/sound/rooftops-0..15.mp3`). The audio
+  half of the vite gate now passes in this environment; `out/pack.bin`
+  remains the wall.
+- **Live room smoke (2026-12-18):** `node tools/crowd/server.mjs --build
+  smoke --bots 3` boots the real worker module + `room.js` and answers
+  `/crowd` with 3 bots driving the room (stub index.html in the scratch
+  `out/smoke/` only; no source or gate touched).
 - **Worker build: validated for real** — `npx wrangler@4.173.1 deploy
   --dry-run --outdir <tmp> --config <temp-config>` where the temp config
   is a copy of `wrangler.jsonc` with the `assets` block removed (repo
@@ -62,7 +71,11 @@ README's "Build it yourself".
   no wrangler dry-run against the real asset directory.
 - Any browser rendering at all — including the friend locator's DOM path
   (its decisions are unit-tested; its drawing mirrors the proven chip code
-  in the same file).
+  in the same file). The 13-point browser checklist and what currently
+  covers it: `docs/plans/FRIEND-LOCATOR.md` §Validation status.
+- Why the `Vercel – prototype` / `Vercel – output` commit checks are red
+  on this branch (legacy pipelines, not a foundation defect), and how the
+  foundation actually ships: `docs/build/DEPLOYMENTS.md`.
 
 ## Owner steps to complete the gate locally
 

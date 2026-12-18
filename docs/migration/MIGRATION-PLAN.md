@@ -21,15 +21,20 @@ brief; each task runs under a scope contract (`docs/agents/WORKFLOW.md`).
 - [x] Diagnostics preserved on `main` untouched; per-task porting policy
 - [x] Ordered backlog (this file)
 
-## Phase 3 — Selective feature integration (not started)
+## Phase 3 — Selective feature integration (in progress)
 
 Ordered tasks. Each: scope contract → implementation → tests (recorded) →
-registry row → integration review.
+registry row → integration review. **Done so far:** upstream sync #1
+(`46c8521`, `105fe33`) and task 1, the friend locator (`4c67a71`) — all
+pushed (`foundation/agent-onboarding` @ `416c782`). **Phase 3.1 browser
+validation attempted 2026-12-18:** every asset-less-validatable check
+green; the browser E2E (task 0) stays blocked on the licensed-asset chain
+(`docs/build/PRODUCTION-BUILD.md`).
 
 | # | Task | Why now | Risk | Effort |
 | --- | --- | --- | --- | --- |
-| 0 | **Baseline gate on an asset-equipped machine**: `npm run pack`, `npm run build`, `npm test` (browser suite incl. crowd E2E). Unblocks release credibility. | Asset-blocked environments cannot verify rendering claims | Low | Low (if assets at hand) |
-| 1 | **Friend locator** (through-wall chips + edge chevron) | Highest user-visible legacy gap; UI-only, no contract changes | Medium (projection math, budget interplay) | M |
+| 0 | **Baseline gate on an asset-equipped machine**: `npm run pack`, `npm run build`, `npm test` (browser suite incl. crowd E2E). Unblocks release credibility. | Asset-blocked environments cannot verify rendering claims | Low | Low (if assets at hand). Progress: `npm run sound` green 2026-12-18; pack → build → browser remain blocked on `out/scans/Carla.glb` |
+| 1 | **Friend locator** (through-wall chips + edge chevron) — **done**: `4c67a71`, 8 tests, validation map in `docs/plans/FRIEND-LOCATOR.md` §Validation status; browser pass still pending task 0 | Highest user-visible legacy gap; UI-only, no contract changes | Medium (projection math, budget interplay) | M |
 | 2 | **Swing-sphere extrapolation** in `trace.js` | Removes arc drift under latency; bounded pure-function change | Medium (shared interpolation path; golden tests first) | M |
 | 3 | **Shared ambient room clock** (design first, then wire addition) | Signature legacy feature (synchronized city); needs contract-level care | High (wire + timing consumers) | L |
 | 4 | **Fake WS peer probe** ported from legacy (`fake_swing_ws_peer.mjs` idea) as a Node test harness for crowd streams | Makes 2–4 testable deterministically | Low | S |
@@ -53,9 +58,12 @@ Checklist (validate in production order, never blind-edit):
 - [ ] Worker configuration: `wrangler.jsonc` D1 `database_id` is
       account-specific — confirm it is the intended EarthToJake database
       before cutover; document the create/apply steps for a fresh deploy.
-- [ ] Secrets: none in source (verified by inspection this session);
+- [ ] Secrets: none in the foundation source (verified by inspection);
       keep it that way — deployment env vars stay in the Cloudflare
-      dashboard, never in the repo.
+      dashboard, never in the repo. **Exception found 2026-12-18:** the
+      LEGACY `main` tree embeds a plaintext Vercel API token in
+      `scripts/wait_vercel.py` (foundation has no such file; value
+      withheld) — owner should revoke it; see `docs/build/DEPLOYMENTS.md`.
 - [ ] Build/deploy pipeline: `npm run deploy` (pack → edge → wrangler)
       exercised end-to-end once on a staging Worker before touching
       production settings.
