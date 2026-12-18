@@ -30,9 +30,17 @@ floating-point order of operations.
   curve samples.
 
 ### Phase 1 — character
-- Skinned SpiderFuser GLB (mesh + armature + suit texture + clips):
-  recover skin weights from the decrypted character bundle. Owner action may
-  be needed (APK re-acquire or the decrypted `.user` files).
+- DONE: APK re-acquired (hashes match the v2.05 inventory), 3 encrypted
+  bundles decrypted, skinned character exported:
+  `tools/spidey/export_fuser_glb.py` -> spider-fuser.glb (2,998 verts,
+  4,916 tris, 49-joint Mixamo rig, true T-pose rest derived from bind
+  matrices, AdvancedSuit texture embedded) + the 32 suit textures as PNGs
+  for runtime suit switching.
+- Scale findings: mesh vertices are stored at 1/10 scale; the renderer node
+  carried a uniform x10 (Unity applies it post-skinning). The export keeps
+  vertices raw, derives the skeleton from the bind matrices (with the 0.1
+  root scale), and puts x10 on the outermost ancestor node - matrix-exact.
+  Verified: full skinned rest bbox 1.84 units, feet at 0, hands at T-pose.
 - Clip conversion: Unity muscle/bone curves → Three.js `AnimationClip` on the
   Fuser rig (converter in `tools/spidey/convert_clips.py`).
 - Loader: SpiderFuser as a mode-local character (not a closet person) —
