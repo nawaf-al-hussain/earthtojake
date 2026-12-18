@@ -1,0 +1,155 @@
+// The Spider-Man player: the supplied character on its own Biped rig, played
+// by the clip animator (animator.js) instead of the procedural solvers, with
+// the same player surface play.js, the crowd, the sound and the web lines
+// already consume. The procedural character (player/index.js) stays the
+// fallback whenever this pack is absent — see docs/plans/SPIDER-ANIMATION.md.
+//
+// The suit is shaded by a small companion of the game's own character
+// shader: the same sun, sky, bounce and dusk/night palette (player/layers.js),
+// sampled from the suit's diffuse map instead of sewn cloth.
+import * as T from 'three'
+import {spiderAnimator} from './animator.js'
+import {figureShadows} from '../shade.js'
+
+// The Spider-Man pack is the only asset whose skeleton is a Biped: the
+// discriminator play.js builds on, so the procedural character never meets
+// these clips.
+export function isSpider(asset){
+  const mesh=asset?.scene?.getObjectByProperty('isSkinnedMesh',true)
+  return !!mesh?.skeleton?.bones.some(b=>b.name==='Bip001_Pelvis')
+}
+
+const vertex = /* glsl */`
+#include <common>
+#include <skinning_pars_vertex>
+varying vec3 vNormal, vToEye;
+varying vec2 vUv;
+void main(){
+  vUv=uv;
+  #include <beginnormal_vertex>
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <begin_vertex>
+  #include <skinning_vertex>
+  vec4 world=modelMatrix*vec4(transformed,1.);
+  vNormal=normalize(mat3(modelMatrix)*objectNormal);
+  vToEye=world.xyz-cameraPosition;
+  gl_Position=projectionMatrix*viewMatrix*world;
+}`
+
+const fragment = /* glsl */`
+uniform vec3 sun;
+uniform float night, lit;
+uniform sampler2D map;
+varying vec3 vNormal, vToEye;
+varying vec2 vUv;
+float sat(float a){return clamp(a,0.,1.);}
+float ss(float a,float b,float v){
+  float w=sat((v-a)/(b-a));
+  return w*w*(3.-2.*w);
+}
+void main(){
+  vec3 N=normalize(vNormal);
+  vec3 V=normalize(vToEye);
+  if(dot(V,N)<0.) N=-N;
+  vec3 dye=texture2D(map,vUv).rgb;
+  // The game's own palette for a figure at dusk (player/layers.js): a warm
+  // key on the sun side, a cool sky above, the street's bounce below.
+  float diffuse=dot(sun,N);
+  float sky=ss(-.63,.85,N.y);
+  float cool=sat(dot(N,vec3(-.834,.503,.212)));
+  float below=ss(-.23,-.81,N.y);
+  float available=lit*(1.-night);
+  float key=available*sat(.04+.96*diffuse);
+  float lamp=(.47*sat(diffuse)+.25*ss(.57,.76,diffuse))*available;
+  float soft=ss(-.42,.71,N.y)+.1*ss(.45,.78,cool);
+  vec3 bounce=vec3(.048,.063,.159)*(.28*ss(.24,.31,cool+.29*N.y)+.72*cool)*(.54+.38*sky);
+  vec3 duskAmbient=vec3(.006,.001,.02)+.028*soft+below*vec3(.009,.019,.052);
+  vec3 low=vec3(.42,.39,.58)+vec3(.17,.14,.15)*soft;
+  vec3 c=dye*(low*.94+key*.42+vec3(.43,.327,.14)*lamp)+duskAmbient+bounce;
+  // The suit's edge against the painted sky, and a whisper of the city's
+  // light once the sun is gone.
+  float edge=1.-sat(dot(N,V));
+  c+=dye*edge*.16*available;
+  c+=dye*vec3(.05,.07,.12)*night*.6;
+  gl_FragColor=vec4(c,1.);
+}`
+
+// A person's height above the ground, for the sound's step weight.
+const topSpeed=17.4
+
+// The player. `shared` carries the stage's own uniforms (render/index.js), so
+// the suit sees the same sun, dusk and night the city does.
+export function makeSpiderPlayer(asset,shared={}){
+  const root=new T.Group()
+  root.name='Spider-Man'
+  root.add(asset.scene)
+  const mesh=asset.scene.getObjectByProperty('isSkinnedMesh',true)
+  const suit=mesh.material.map
+  const pick=name=>shared[name]??{value:0}
+  mesh.material=new T.ShaderMaterial({name:'Spider suit',
+    uniforms:{sun:pick('sun'),night:pick('night'),lit:pick('lit'),map:{value:suit}},
+    vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
+  mesh.name='Spider-Man'
+  mesh.frustumCulled=false
+  mesh.castShadow=true
+  figureShadows.add(mesh)
+
+  const bones=mesh.skeleton.bones
+  const named=name=>bones.find(b=>b.name===name)
+  const hands=[named('Bip001_L_Hand'),named('Bip001_R_Hand')]
+  const feetBones=[named('Bip001_L_Foot'),named('Bip001_R_Foot')]
+  // The web lines' sockets: each hand's own origin, as the spool reads it.
+  const exits=hands.map(bone=>[{point:new T.Vector3(),bone,weight:1}])
+  const uniforms=mesh.material.uniforms
+
+  const mixer=new T.AnimationMixer(asset.scene)
+  const clips=asset.animations??[]
+  const available=new Set(clips.map(c=>c.name))
+  const actions=new Map(clips.map(c=>[c.name,mixer.clipAction(c)]))
+  const animator=spiderAnimator({mixer,actions,available})
+
+  const feet=[new T.Vector3(),new T.Vector3()]
+  const eyes=new T.Vector3()
+  const wrists=[new T.Vector3(),new T.Vector3()]
+  const pace={peak:0}
+  let state=null
+
+  function update(t,dt,speed,reset,action){
+    state=animator.update(dt,action,speed,reset).state
+    // The mixer has turned the bones; the sockets and the feet read after.
+    root.updateMatrixWorld(true)
+    for(let i=0;i<2;i++){
+      feet[i].setFromMatrixPosition(feetBones[i].matrixWorld)
+      wrists[i].setFromMatrixPosition(hands[i].matrixWorld)
+    }
+    eyes.setFromMatrixPosition(named('Bip001_Head').matrixWorld)
+    // A foot is planted through half of a gait loop, left then right; the
+    // sound asks which, and how hard the step lands.
+    const playing=animator.playing
+    const gait=playing&&(state==='walk'||state==='run')
+    feet.contact=gait?(playing.time/playing.getClip().duration)%1<.5?1:-1:0
+    feet.act=state==='stop'?'skid':null
+    feet.stroke=0
+    pace.peak+=(Math.min(1,speed/topSpeed)-pace.peak)*(1-Math.exp(-(dt||.016)*9))
+  }
+
+  // What others drawn as Spider-Man share (crowd/actors.js): the suited
+  // mesh, its rig, the hand sockets, the stage uniforms and the frame the
+  // bones hang in.
+  function pattern(){
+    root.updateMatrixWorld(true)
+    const top=bones.find(b=>!b.parent?.isBone)
+    const hang=root.matrixWorld.clone().invert().multiply(top.parent.matrixWorld)
+    return {mesh,bones,bind:mesh.skeleton.boneInverses,exits,uniforms,hang,
+      cut:null,parts:null,accent:null,kind:'spider',clips}
+  }
+
+  // One suit: the wardrobe's colours have nothing to repaint. Dancing waits
+  // for clips of its own.
+  return {root,update,pattern,feet,eyes,wrists,action:null,limits:null,wallContacts:null,
+    pace,cadence:null,
+    get outfit(){return null},wear(){},
+    toggleDance(){},playDance(){},flipDance(){return 0},
+    get danceName(){return null},get dancing(){return false},get travel(){return 0}}
+}

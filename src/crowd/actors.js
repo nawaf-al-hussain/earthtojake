@@ -51,7 +51,7 @@
 // is thinned, each outfit's colours are kept for the figure's own vertices
 // and the rest let go, and no denim is painted at all: the figures wear
 // the outfit's own colour there.
-import {Bone,BufferAttribute,BufferGeometry,Float32BufferAttribute,Group,Matrix4,Quaternion,Scene,ShaderMaterial,Skeleton,SkinnedMesh,Sphere,
+import {AnimationMixer,Bone,BufferAttribute,BufferGeometry,Float32BufferAttribute,Group,Matrix4,Quaternion,Scene,ShaderMaterial,Skeleton,SkinnedMesh,Sphere,
   Vector2,Vector3,Vector4,WebGLRenderTarget} from 'three'
 import {looks} from '../game/look.js'
 import {outfit as outfitOf,dress} from '../player/wardrobe.js'
@@ -60,6 +60,7 @@ import {movement} from '../player/movement.js'
 import {hairSpring} from '../player/hair.js'
 import {poseHold} from '../player/cadence.js'
 import {director} from '../player/phases.js'
+import {spiderAnimator} from '../player/spider/animator.js'
 import {figures,lightest,worn} from './figure.js'
 
 // How much of a character is drawn by how tall it stands on screen, in
@@ -211,8 +212,10 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
     const P=timed(()=>prepare(p))
     P.levels=await levels(P)
     // The figure's own vertices, and each outfit's colours of only those.
+    // Spider-Man records no stances yet (his rig is not the one they were
+    // cut from), so his crowd is drawn full or not at all, nearer in.
     let cut=null,tones=null
-    if(!size&&stances){
+    if(!size&&stances&&P.kind!=='spider'){
       await wait()
       try{cut=timed(()=>lightest(P.mesh.geometry,P.levels.index.array,P.levels.ranges.at(-1)))}catch{}
       tones=[]
@@ -224,10 +227,10 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
         plain(o)
         continue
       }
-      timed(()=>pigment(P,o))
+      timed(()=>{if(P.kind!=='spider')pigment(P,o)})
       if(!twills.has(keyOf(o))){await wait();await twill(o)}
     }
-    if(stances&&(size||cut)){
+    if(stances&&(size||cut)&&P.kind!=='spider'){
       await wait()
       let made=null
       try{
@@ -432,9 +435,12 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
     // pose's serve.
     mesh.boundingSphere=source.boundingSphere?.clone()??new Sphere()
     // The animation sets the bones at rest (movement.js) before they are
-    // bound.
+    // bound. Spider-Man's clips set them whole instead — translation tracks
+    // and all — so his characters start wherever their first pose lands.
     const feet=[new Vector3(),new Vector3()],eyes=new Vector3(),table={bones,bind:P.bind}
-    const animate=movement({table,root:group,uniforms,feet,eyes})
+    const spider=P.kind==='spider'
+    const mixer=spider?new AnimationMixer(group):null
+    const actions=spider?new Map(P.clips.map(c=>[c.name,mixer.clipAction(c)])):null
     group.updateMatrixWorld(true)
     const joints=new Joints(bones,P.mesh.skeleton.boneInverses)
     mesh.bind(joints,new Matrix4())
@@ -442,7 +448,14 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
     const a={group,mesh,bones,joints,uniforms,P,outfit:-1,level:-1,slot:null,fresh:true,
       // Each a little out of step with the others.
       shift:all.length*7.3%22.8,
-      animate,follow:hairSpring(table,group),hold:poseHold(bones),direct:director(),
+      // Spider-Man: the pack's clips on these bones, by the state machine the
+      // player runs (player/spider/). Everyone else: the procedural solvers.
+      spider:spider?spiderAnimator({mixer,actions}):null,
+      spiderFeet:spider?[bones.find(b=>b.name==='Bip001_L_Foot'),bones.find(b=>b.name==='Bip001_R_Foot')]:null,
+      animate:spider?null:movement({table,root:group,uniforms,feet,eyes}),
+      follow:spider?null:hairSpring(table,group),
+      hold:spider?{pace:{peak:0},restore(){},apply(){return false}}:poseHold(bones),
+      direct:spider?null:director(),
       feet,eyes,draft:new Vector3(),web:webs?.make()??null,
       // Since the last pose: the time owed to the animation, the ticks
       // the next waits beyond its pace, and what was being done.
@@ -458,7 +471,8 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
     return a
   }
   function wear(a,o){
-    if(a.outfit===o)return
+    // One suit: the wardrobe has nothing to repaint on Spider-Man.
+    if(a.P.kind==='spider'||a.outfit===o)return
     a.mesh.geometry.setAttribute('pigment',pigment(a.P,o))
     a.uniforms.twill.value=twillNow(o)
     a.outfit=o
@@ -563,6 +577,15 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
   // The player's own frame (player/index.js), over `dt`.
   function solve(a,s,t,dt,reset){
     const {group,uniforms,feet}=a
+    if(a.spider){
+      // The same state machine the player runs, fed by the trace's action;
+      // the feet come out of the pose for the lines and the level of detail.
+      a.spider.update(dt,s.action,s.pace,reset)
+      group.updateMatrixWorld(true)
+      for(let i=0;i<2;i++)a.feet[i].setFromMatrixPosition(a.spiderFeet[i].matrixWorld)
+      a.hold.pace.peak=Math.min(1,(s.pace||0)/17.4)
+      return
+    }
     const action=a.direct(s.action,dt,reset)
     a.hold.restore()
     a.animate(t,dt,s.pace,reset,action)
@@ -595,6 +618,7 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
       a.mesh.removeFromParent()
       a.mesh.material.dispose()
       a.joints.dispose()
+      a.spider?.dispose()
       // Only what is the crowd's own: the rest of the buffers are the
       // person's as the game built them (player/index.js), which the
       // player may be drawn with.
