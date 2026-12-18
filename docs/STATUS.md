@@ -1,7 +1,7 @@
 # STATUS — current development state
 
-**Updated:** 2026-12-18 · **Branch:** `foundation/agent-onboarding` @ `416c782`
-(== origin, pushed) ·
+**Updated:** 2026-12-18 · **Branch:** `foundation/agent-onboarding` @
+`6b272b8` + the Phase 3.1 closing docs commit (pushed together) ·
 **Phase 1 (audit + onboarding) complete · Phase 2 (parity audit) complete ·
 Phase 3 (selective integration) in progress: upstream sync #1 and the friend
 locator implemented and PUSHED. Phase 3.1 (browser validation) attempted
@@ -41,7 +41,9 @@ Blockers and Next tasks, and note it in the session's commit message.
 - Build chain advanced one step in the asset-less environment:
   `npm run sound` is green (FFmpeg 7.1.5 + libmp3lame, 17 MP3s) — the audio
   half of the vite gate now passes; `npm run pack` remains the wall
-  (`Missing out/scans/Carla.glb`).
+  (`Missing out/scans/Carla.glb`). The dev/serve path is gated too:
+  `npm run dev` runs a full gated build first (demonstrated 2026-12-18) —
+  no un-gated browser path exists by design.
 - Live room smoke green: `tools/crowd/server.mjs` (real worker module +
   `room.js`) with 3 bots answers `/crowd`; wire round-trip pass.
 - Vercel status checks investigated: `Vercel – prototype` and

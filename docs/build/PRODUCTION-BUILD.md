@@ -63,6 +63,13 @@ README's "Build it yourself".
 - FFmpeg 7.1.5 **with** `libmp3lame` and Playwright `chromium-1200` ARE
   present here — they are blocked only by the pack gate, not by their own
   absence.
+- **Dev/preview path also gated (demonstrated 2026-12-18 on `6b272b8`):**
+  `npm run dev` is `npm run build && npm run preview --` — a full gated
+  build first — and the vite config throws on any non-build command
+  (`Use npm run dev or npm run preview to serve through the Worker.`).
+  Verbatim gate error: `Error: Run npm run pack to prepare the scene.`
+  So every serve path — build, dev, preview, test, capture, edge — sits
+  behind `out/pack.bin`; there is no un-gated browser path by design.
 
 ## What is NOT validated here — say so in any report
 
