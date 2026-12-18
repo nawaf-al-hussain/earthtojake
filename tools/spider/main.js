@@ -6,7 +6,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'meshoptimizer/meshopt_decoder.mjs'
 import {spiderAnimator} from '/src/player/spider/animator.js'
-import {spiderSkin} from '/src/player/spider/index.js'
+import {spiderSkin,figureFragmentOf} from '/src/player/spider/index.js'
 
 const stage=document.getElementById('stage')
 const probe=document.getElementById('probe')
@@ -135,7 +135,7 @@ hold.onclick=()=>{
 clipPick.onchange=()=>{if(clipPick.value)playClip(clipPick.value,document.getElementById('loop').checked)}
 document.getElementById('rate').oninput=e=>{rate=Number(e.target.value)}
 
-loadPack('/spider.bin').then(loaded=>{
+loadPack('/spider.bin').then(async loaded=>{
   asset=loaded
   const mesh=asset.scene.getObjectByProperty('isSkinnedMesh',true)
   // The game's own suit shader, with the stage uniforms the page will hand
@@ -161,11 +161,72 @@ loadPack('/spider.bin').then(loaded=>{
     ' · skeleton '+(mesh.skeleton.bones[0].name)
   window.__ready={clips:clipNames,texture:!!suit,bones:mesh.skeleton.bones.length}
   window.asset=asset
+  if(new URLSearchParams(location.search).has('figures'))await showFigures(mesh)
   renderer.setAnimationLoop(tick)
 }).catch(error=>{
   probe.innerHTML='<span class="bad">'+error+'</span>'
   window.__ready={error:String(error)}
 })
+
+// ?figures=1: the crowd's own light figures, on the spider's pattern and
+// his recorded stances — the low-tier LOD the phones see. Three figures:
+// standing, mid-stride, and hanging from a line in the right hand.
+async function showFigures(mesh){
+  const {figures}=await import('/src/crowd/figure.js')
+  const {mirrored}=await import('/src/crowd/retarget.js')
+  const {stances:spiderPose}=await import('/src/player/spider/stances.js')
+  const {suitPigment}=await import('/src/player/spider/pigment.js')
+  const bytes=Uint8Array.from(atob(suitPigment),c=>c.charCodeAt(0))
+  const colours=new Float32Array(bytes.length)
+  for(let i=0;i<bytes.length;i++)colours[i]=bytes[i]/255
+  const raw=new Int16Array(Uint8Array.from(atob(spiderPose.data),c=>c.charCodeAt(0)).buffer)
+  const J=spiderPose.names.length,frames=raw.length/(J*3),swing=spiderPose.clips.swing
+  const joints=new Float32Array((frames+(swing?.n??0))*J*3)
+  for(let i=0;i<raw.length;i++)joints[i]=raw[i]/1000
+  for(let k=0;k<(swing?.n??0);k++)mirrored(joints,spiderPose.names,swing.at+k,joints,frames+k)
+  const decoded={joints,names:spiderPose.names,frames:frames+(swing?.n??0),
+    other:swing?frames-swing.at:0,recorded:frames}
+  const geometry=mesh.geometry,index=geometry.index
+  const P={mesh,bones:mesh.skeleton.bones,
+    bind:mesh.skeleton.boneInverses.map(i=>i.clone().invert()),
+    base:mesh.skeleton.boneInverses,
+    parents:mesh.skeleton.bones.map(b=>mesh.skeleton.bones.indexOf(b.parent?.isBone?b.parent:null)),
+    hang:new T.Matrix4(),seat:new T.Matrix4(),
+    exits:[[{point:new T.Vector3(),index:mesh.skeleton.bones.findIndex(b=>b.name==='Bip001_L_Hand'),weight:1}],
+           [{point:new T.Vector3(),index:mesh.skeleton.bones.findIndex(b=>b.name==='Bip001_R_Hand'),weight:1}]],
+    levels:{index,ranges:[{start:0,count:index.count}]},kind:'spider',
+    figureFragment:figureFragmentOf}
+  asset.scene.visible=false // the full figure waits offstage; the crowd only
+  let f
+  try{
+    f=figures({u:{mist:{value:new T.Vector2()}}},P,
+      {pigments:[new T.Float32BufferAttribute(colours,4)],denim:new Float32Array(6),
+       stances:decoded,limit:8})
+  }catch(error){
+    window.__figuresError='figures: '+error.message
+    throw error
+  }
+  // Each instance: where, which way, the two frames it is between and how
+  // far, how large it draws, its outfit and how far it has faded.
+  // The Biped's bone-local space is centimetres, so the posed figure comes
+  // out a hundred times the metre-sized crowd: the instance scale carries
+  // the conversion (0.01), as the crowd's own pose.w does per figure.
+  const SCALE=.01
+  const data=f.data,put=(slot,x,z,yaw,a,b,mix,face)=>{
+    const o=slot*f.stride
+    data[o]=x;data[o+1]=0;data[o+2]=z;data[o+3]=yaw
+    data[o+4]=a;data[o+5]=b;data[o+6]=mix;data[o+7]=SCALE
+    data[o+8]=0;data[o+9]=face
+  }
+  put(0,-2.2,0,-.5,0,1,.5,1)                       // idle, between its frames
+  put(1,0,1.2,0,4,5,.3,1)                          // mid-stride of the walk
+  put(2,2.2,0,.4,14,15,.5,1)                   // run, outer right
+  f.count=3;f.commit()
+  scene.add(f.mesh)
+  camera.position.set(0,1.1,5.4);camera.lookAt(0,1,0)
+  window.__figures={instances:f.count,triangles:f.triangles,frames:decoded.frames,data:Array.from(f.data.slice(0,36))}
+  window.__fig=f;window.__renderer=renderer;window.__cam=camera
+}
 
 function tick(){
   const dt=Math.min(.1,clock.getDelta())*rate

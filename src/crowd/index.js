@@ -849,7 +849,7 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
       const fd=light.data,o=light.count++*light.stride
       fd[o]=s.x;fd[o+1]=s.y;fd[o+2]=s.z;fd[o+3]=s.yaw
       fd[o+4]=pick[0];fd[o+5]=pick[1];fd[o+6]=pick[2];fd[o+7]=size
-      fd[o+8]=Math.min(s.outfit,looks.outfit.length-1);fd[o+9]=a
+      fd[o+8]=Math.min(s.outfit,(light.outfits??looks.outfit.length)-1);fd[o+9]=a
       figs++;farthest=d
       // Their name, over the figure as drawn, faded by how far they are.
       if(sight&&legible(tall)>0)sight.shown(s.id,t0)

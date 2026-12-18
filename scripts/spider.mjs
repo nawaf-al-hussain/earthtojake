@@ -126,6 +126,11 @@ async function pack(){
   }
   if(frozen.length)console.log('Root drift frozen at first sample:',frozen.join(', '))
 
+  // ---- The crowd's recorded stances and the figure's colours: emitted as
+  // source modules (src/player/spider/stances.js, pigment.js), committed
+  // like crowd/poses.js is, rebuilt whenever the pack is.
+  await emitModules(doc)
+
   const {descriptor,bytes}=split(Buffer.from(await (async()=>{
     doc.setLogger(new Logger(Logger.Verbosity.ERROR))
     // SPIDER_TRANSFORM=none skips packing transforms (a bisect aid for the
@@ -159,5 +164,213 @@ async function pack(){
     jointsInPack,'joints,',list.length,'clips,',dropped,'helper channels dropped')
   for(const a of list)console.log(' ',a.name.padEnd(24),a.seconds+'s',a.channels+'ch')
 }
+
+// ---- The crowd's recorded stances (docs/plans/SPIDER-ANIMATION.md §4).
+//
+// Light figures are posed from recorded frames (crowd/retarget.js): a few
+// joints' positions a frame, in the figure's own frame (+Y up, facing +Z),
+// millimetres, in the exact clip layout the crowd's picker reads
+// (crowd/poses.js). Spider-Man's frames are sampled from his own clips
+// here, so his distant crowd is drawn by the same instanced figures every
+// other person has, at the same cost — including on phones, where no full
+// character is built at all.
+import {Matrix4,Quaternion,Vector3} from 'three'
+
+// The recorded names (crowd/poses.js) and the spider joints that answer
+// them; head_end has no bone of its own and is carried past the head below.
+const STANCE_JOINTS=[
+  ['hip','Bip001_Pelvis'],['spine_02','Bip001_Spine1'],['spine_03','Bip001_Spine2'],
+  ['neck','Bip001_Neck'],['head','Bip001_Head'],['head_end',null],
+  ['upperarm_l','Bip001_L_UpperArm'],['lowerarm_l','Bip001_L_Forearm'],
+  ['hand_l','Bip001_L_Hand'],['middle_01_l','Bip001_L_Finger2'],
+  ['upperarm_r','Bip001_R_UpperArm'],['lowerarm_r','Bip001_R_Forearm'],
+  ['hand_r','Bip001_R_Hand'],['middle_01_r','Bip001_R_Finger2'],
+  ['upperleg_l','Bip001_L_Thigh'],['lowerleg_l','Bip001_L_Calf'],
+  ['foot_l','Bip001_L_Foot'],['ball_l','Bip001_L_Toe0'],
+  ['upperleg_r','Bip001_R_Thigh'],['lowerleg_r','Bip001_R_Calf'],
+  ['foot_r','Bip001_R_Foot'],['ball_r','Bip001_R_Toe0'],
+]
+// The clips the crowd's picker reads, and where each one's frames come
+// from: [clip, source clip, frames, stride metres a loop or keys]. The
+// strides carry the controller's native paces (spider/clips.js); the keys
+// spread the pose evenly where the source clip has no key of its own.
+const STANCE_CLIPS=[
+  ['idle','idle',4,null],
+  ['walk','walk',10,2.134],
+  ['run','run',12,4.08],
+  ['swing','swing_basic_idle',9,[-1.2,-.9,-.6,-.3,0,.3,.6,.9,1.2]],
+  ['air','jump_from_idle_high',6,[-20,-8,0,10,25,45]],
+  ['dive','swing_dive',3,[10,40,70]],
+  ['wall','wall_idle',8,null,'upright'],
+  ['land','parkour_land_small',1,[0]],
+  ['swim','idle',6,null],
+]
+
+// Per-node animation tracks, read once per animation.
+function trackOf(animation,tracks){
+  let byNode=tracks.get(animation)
+  if(!byNode){
+    byNode=new Map()
+    tracks.set(animation,byNode)
+    for(const channel of animation.listChannels()){
+      const node=channel.getTargetNode(),path=channel.getTargetPath()
+      if(path!=='translation'&&path!=='rotation')continue
+      const sampler=channel.getSampler()
+      byNode.set(node,{...(byNode.get(node)??{}),[path]:{
+        times:sampler.getInput().getArray(),values:sampler.getOutput().getArray()}})
+    }
+  }
+  return byNode
+}
+
+const lerp3=(track,t)=>{
+  const {times,values}=track,n=times.length
+  if(t<=times[0])return values.slice(0,3)
+  if(t>=times[n-1])return values.slice((n-1)*3,(n-1)*3+3)
+  let i=1;while(times[i]<t)i++
+  const u=(t-times[i-1])/(times[i]-times[i-1]),a=(i-1)*3,b=i*3
+  return [values[a]+(values[b]-values[a])*u,
+    values[a+1]+(values[b+1]-values[a+1])*u,values[a+2]+(values[b+2]-values[a+2])*u]
+}
+const slerp4=(track,t)=>{
+  const {times,values}=track,n=times.length
+  const at=i=>values.slice(i*4,i*4+4)
+  if(t<=times[0])return at(0)
+  if(t>=times[n-1])return at(n-1)
+  let i=1;while(times[i]<t)i++
+  const u=(t-times[i-1])/(times[i]-times[i-1]),a=at(i-1),b=at(i)
+  const dot=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3],s=dot<0?-1:1
+  return [a[0]+(s*b[0]-a[0])*u,a[1]+(s*b[1]-a[1])*u,a[2]+(s*b[2]-a[2])*u,a[3]+(s*b[3]-a[3])*u]
+}
+
+function recordStances(doc){
+  const root=doc.getRoot()
+  const byName=new Map(root.listNodes().map(n=>[n.getName(),n]))
+  const animations=new Map(root.listAnimations().map(a=>[a.getName(),a]))
+  const missing=STANCE_CLIPS.filter(([,s])=>!animations.get(s)).map(([,s])=>s)
+  if(missing.length)throw Error('Missing stance source clips: '+missing.join(', '))
+  const trackSets=new Map()
+  const tracksOf=name=>trackOf(animations.get(name),trackSets)
+  // The world position of one node at time t of the clip's tracks: rest
+  // TRS under the animated ancestors, composed from the scene root.
+  const world=(node,t,memo,depth=0)=>{
+    const hit=memo.get(node)
+    if(hit)return hit
+    if(depth>32)throw Error('node cycle')
+    const track=trackCache.get(node)??{}
+    const tr=track.translation,ro=track.rotation
+    const p=tr?lerp3(tr,t):(node.getTranslation()??[0,0,0])
+    const q=ro?slerp4(ro,t):(node.getRotation()??[0,0,0,1])
+    const s=node.getScale()??[1,1,1]
+    const local=new Matrix4().compose(new Vector3(...p),new Quaternion(...q),new Vector3(...s))
+    const parent=node.getParentNode()
+    const m=parent?world(parent,t,memo,depth+1).clone().multiply(local):local
+    memo.set(node,m)
+    return m
+  }
+  // Some source clips were captured with the character pitched onto a wall
+  // (the wall crawl lies ~87° from vertical, measured with
+  // scripts/spider_root_orientation.mjs). The game's motor keeps the root
+  // upright, and the figure's frame has no wall to lie against, so a marked
+  // clip's frames are rotated back upright about the character's origin,
+  // leaving a crouched, wall-ready pose.
+  const chain=[]
+  {
+    let n=byName.get('Bip001'),seen=new Set()
+    while(n&&!seen.has(n)){seen.add(n);chain.unshift(n);n=n.getParentNode()}
+  }
+  const uprighted=[]
+  let trackCache=new Map()
+  const frames=[],clips={}
+  for(const [name,source,count,extra,flags] of STANCE_CLIPS){
+    trackCache=tracksOf(source)
+    const animation=animations.get(source)
+    const input=animation.listChannels()[0].getSampler().getInput().getArray()
+    const start=input[0],duration=(input[input.length-1]-start)||1
+    const upright=flags==='upright'
+    clips[name]={at:frames.length,n:count,...(typeof extra==='number'?{stride:extra}:{keys:extra})}
+    for(let k=0;k<count;k++){
+      const t=start+(count===1?duration/2:k/count*duration)
+      const memo=new Map(),J=STANCE_JOINTS.length,frame=new Float32Array(J*3)
+      const spots={}
+      for(const [joint,bone] of STANCE_JOINTS){
+        if(!bone){spots[joint]=null;continue}
+        const node=byName.get(bone)
+        if(!node)throw Error('Missing stance joint bone: '+bone)
+        spots[joint]=new Vector3().setFromMatrixPosition(world(node,t,memo)).multiplyScalar(1000)
+      }
+      if(upright){
+        // The body's up, as the clip holds it: the root chain's world
+        // rotation applied to the biped's up axis, at this frame.
+        const worldQ=new Quaternion()
+        for(const node of chain){
+          const ro=trackCache.get(node)?.rotation
+          worldQ.multiply(new Quaternion(...(ro?slerp4(ro,t):(node.getRotation()??[0,0,0,1]))))
+        }
+        const up=new Vector3(0,0,1).applyQuaternion(worldQ)
+        if(up.y<.5){
+          const fix=new Quaternion().setFromUnitVectors(up,new Vector3(0,1,0))
+          for(const key of Object.keys(spots))if(spots[key])spots[key].applyQuaternion(fix)
+          // The turn was about the origin, so the feet — pointed along the
+          // wall before — may sit under it now. Re-anchor the lowest foot
+          // on the ground line.
+          const low=Math.min(spots.foot_l.y,spots.foot_r.y,spots.ball_l.y,spots.ball_r.y)
+          for(const key of Object.keys(spots))if(spots[key])spots[key].y-=low
+          if(!uprighted.includes(name))uprighted.push(name)
+        }
+      }
+      // The head's end, where the rig has no bone for it: the neck-to-head
+      // line carried past the head, so the head still turns whole.
+      const head=spots.head,neck=spots.neck
+      spots.head_end=head.clone().addScaledVector(head.clone().sub(neck),.2)
+      for(let j=0;j<J;j++){
+        const p=spots[STANCE_JOINTS[j][0]]
+        frame[j*3]=Math.max(-32767,Math.min(32767,Math.round(p.x)))
+        frame[j*3+1]=Math.max(-32767,Math.min(32767,Math.round(p.y)))
+        frame[j*3+2]=Math.max(-32767,Math.min(32767,Math.round(p.z)))
+      }
+      frames.push(frame)
+    }
+  }
+  if(uprighted.length)console.log('Stance frames uprighted:',uprighted.join(', '))
+  const ints=new Int16Array(frames.length*STANCE_JOINTS.length*3)
+  frames.forEach((f,i)=>ints.set(f,i*f.length))
+  return {names:STANCE_JOINTS.map(([n])=>n),clips,
+    data:Buffer.from(ints.buffer).toString('base64'),frames:frames.length}
+}
+
+// ---- The figure's colours: the suit's own map, sampled at each vertex.
+async function samplePigment(doc){
+  const prim=doc.getRoot().listMeshes()[0].listPrimitives()[0]
+  const uv=prim.getAttribute('TEXCOORD_0')
+  const color=doc.getRoot().listMaterials()[0].getBaseColorTexture()
+  const {data,info}=await sharp(color.getImage()).raw().toBuffer({resolveWithObject:true})
+  const channels=info.channels,count=uv.getCount(),out=new Float32Array(count*4)
+  for(let i=0;i<count;i++){
+    const e=uv.getElement(i,[0,0])
+    const u=Math.min(info.width-1,Math.max(0,Math.round(e[0]*(info.width-1))))
+    const v=Math.min(info.height-1,Math.max(0,Math.round(e[1]*(info.height-1))))
+    const o=(v*info.width+u)*channels
+    out[i*4]=data[o]/255;out[i*4+1]=data[o+1]/255;out[i*4+2]=data[o+2]/255;out[i*4+3]=1
+  }
+  return out
+}
+
+const GENERATOR_NOTE=`// Generated by scripts/spider.mjs from the owner's Spider-Man archive
+// (out/scans/spiderman/, never committed). Do not edit by hand: rebuild with
+// node scripts/spider.mjs. See docs/plans/SPIDER-ANIMATION.md.`
+
+async function emitModules(doc){
+  const stances=recordStances(doc)
+  await writeFile('src/player/spider/stances.js',
+    `${GENERATOR_NOTE}\n// The crowd's light-figure frames: the same names, clip layout and units\n// as crowd/poses.js, sampled from Spider-Man's own clips, so the crowd's\n// picker and retargeting read him like any other person.\nexport const stances=${JSON.stringify(stances)}\n`)
+  const pigment=await samplePigment(doc)
+  const bytes=new Uint8Array(pigment.length)
+  for(let i=0;i<pigment.length;i++)bytes[i]=Math.max(0,Math.min(255,Math.round(pigment[i]*255)))
+  await writeFile('src/player/spider/pigment.js',
+    `${GENERATOR_NOTE}\n// One vertex of the suit's colour each, sampled from the diffuse map at\n// the vertex's UV: the light figures' colours (one suit, one row).\nexport const suitPigment='${Buffer.from(bytes.buffer).toString('base64')}'\n`)
+  console.log('stances',stances.frames,'frames; pigment',pigment.length/4,'vertices')
+}
+
 
 await pack()

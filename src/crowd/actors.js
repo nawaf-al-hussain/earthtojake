@@ -61,6 +61,9 @@ import {hairSpring} from '../player/hair.js'
 import {poseHold} from '../player/cadence.js'
 import {director} from '../player/phases.js'
 import {spiderAnimator} from '../player/spider/animator.js'
+import {stances as spiderPose} from '../player/spider/stances.js'
+import {suitPigment} from '../player/spider/pigment.js'
+import {mirrored} from './retarget.js'
 import {figures,lightest,worn} from './figure.js'
 
 // How much of a character is drawn by how tall it stands on screen, in
@@ -152,12 +155,39 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
   const now=()=>typeof performance==='undefined'?Date.now():performance.now()
 
   // A person once their pattern has come.
+  // Spider-Man's light-figure frames: his own recorded stances
+  // (player/spider/stances.js), decoded like the crowd's — metres, with the
+  // swing's right-handed frames mirrored for the left, as the page reads
+  // them.
+  const spiderStances=()=>{
+    const bytes=Uint8Array.from(atob(spiderPose.data),c=>c.charCodeAt(0))
+    const raw=new Int16Array(bytes.buffer,bytes.byteOffset)
+    const J=spiderPose.names.length,frames=raw.length/(J*3),swing=spiderPose.clips.swing
+    const joints=new Float32Array((frames+(swing?.n??0))*J*3)
+    for(let i=0;i<raw.length;i++)joints[i]=raw[i]/1000
+    for(let k=0;k<(swing?.n??0);k++)mirrored(joints,spiderPose.names,swing.at+k,joints,frames+k)
+    return {joints,names:spiderPose.names,frames:frames+(swing?.n??0),
+      other:swing?frames-swing.at:0,recorded:frames}
+  }
+  // The suit's own colours, a vertex each (player/spider/pigment.js), as
+  // the light figures' one outfit.
+  const spiderColours=()=>{
+    const bytes=Uint8Array.from(atob(suitPigment),c=>c.charCodeAt(0))
+    const out=new Float32Array(bytes.length)
+    for(let i=0;i<bytes.length;i++)out[i]=bytes[i]/255
+    return out
+  }
+
   function prepare(p){
     const parents=p.bones.map(b=>p.bones.indexOf(b.parent))
     const hang={position:new Vector3(),quaternion:new Quaternion(),scale:new Vector3()}
     p.hang.decompose(hang.position,hang.quaternion,hang.scale)
     const exits=p.exits.map(side=>side.map(({point,bone,weight})=>({point,index:p.bones.indexOf(bone),weight})))
-    return {...p,parents,hang,seat:p.hang,exits,pigments:new Map(),free:[],levels:null}
+    // Spider-Man's bind already sits in the character's own frame (+Y up,
+    // facing +Z, feet at the origin): the figures' retargeting reads it
+    // directly, not through the bones' hang.
+    return {...p,parents,hang,seat:p.kind==='spider'?new Matrix4():p.hang,
+      exits,pigments:new Map(),free:[],levels:null}
   }
 
   // Each person in turn, the first time they are wanted.
@@ -212,10 +242,11 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
     const P=timed(()=>prepare(p))
     P.levels=await levels(P)
     // The figure's own vertices, and each outfit's colours of only those.
-    // Spider-Man records no stances yet (his rig is not the one they were
-    // cut from), so his crowd is drawn full or not at all, nearer in.
+    // Spider-Man's figures read his own recorded stances and the suit's own
+    // colours (player/spider/stances.js, pigment.js); everyone else's read
+    // the recorded flights and the outfit's painting.
     let cut=null,tones=null
-    if(!size&&stances&&P.kind!=='spider'){
+    if(!size&&stances){
       await wait()
       try{cut=timed(()=>lightest(P.mesh.geometry,P.levels.index.array,P.levels.ranges.at(-1)))}catch{}
       tones=[]
@@ -223,18 +254,21 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
     for(let o=0;o<looks.outfit.length;o++){
       await wait()
       if(!size){
-        if(cut)tones.push(timed(()=>worn(cut.kept,colours(P,o))))
+        if(cut)tones.push(timed(()=>P.kind==='spider'?worn(cut.kept,spiderColours())
+          :worn(cut.kept,colours(P,o))))
         plain(o)
         continue
       }
       timed(()=>{if(P.kind!=='spider')pigment(P,o)})
       if(!twills.has(keyOf(o))){await wait();await twill(o)}
     }
-    if(stances&&(size||cut)&&P.kind!=='spider'){
+    if(stances&&(size||cut)){
       await wait()
       let made=null
       try{
-        made=timed(()=>figures(light.ctx??{},P,{pigments:tones??looks.outfit.map((_,o)=>pigment(P,o)),denim,stances,
+        made=timed(()=>figures(light.ctx??{},P,{pigments:tones??(P.kind==='spider'
+          ?[new Float32BufferAttribute(spiderColours(),4)]:looks.outfit.map((_,o)=>pigment(P,o))),
+          denim,stances:P.kind==='spider'?spiderStances():stances,
           limit:light.most??50,cut}))
       }catch{}
       if(made){

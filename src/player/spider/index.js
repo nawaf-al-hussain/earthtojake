@@ -10,6 +10,7 @@
 import * as T from 'three'
 import {spiderAnimator} from './animator.js'
 import {figureShadows} from '../shade.js'
+import {aerial} from '../../render/aerial.js'
 
 // The Spider-Man pack is the only asset whose skeleton is a Biped: the
 // discriminator play.js builds on, so the procedural character never meets
@@ -22,6 +23,7 @@ export function isSpider(asset){
 const vertex = /* glsl */`
 #include <common>
 #include <skinning_pars_vertex>
+attribute vec4 pigment;
 varying vec3 vNormal, vToEye;
 varying vec2 vUv;
 void main(){
@@ -98,6 +100,21 @@ export function spiderSkin({sun,night,lit},map,debug=null){
     vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,defines})
 }
 
+// The light figures' fragment: the suit's own, with the crowd's fade —
+// a screen of dots, so a far figure never blends over the player — and
+// the city's aerial haze, as figure.js gives every other person's. The
+// haze reads the suit's own eye vector (vToEye), not the character
+// shader's.
+export function figureFragmentOf(source){
+  source=source.replace('void main(){',`${aerial}
+varying float crowdFade;
+void main(){
+  vec2 crowdCell=mod(floor(gl_FragCoord.xy),4.);
+  if(crowdFade<mod(crowdCell.x*4.+crowdCell.y*7.,16.)/16.+1./32.)discard;`)
+  return source.replace('gl_FragColor=vec4(c,1.);',
+    'c=air(c,cameraPosition-vToEye*.3);\n  gl_FragColor=vec4(max(c,vec3(.005)),0.);')
+}
+
 // A person's height above the ground, for the sound's step weight.
 const topSpeed=17.4
 
@@ -162,13 +179,16 @@ export function makeSpiderPlayer(asset,shared={}){
 
   // What others drawn as Spider-Man share (crowd/actors.js): the suited
   // mesh, its rig, the hand sockets, the stage uniforms and the frame the
-  // bones hang in.
+  // bones hang in. `bind` is each bone at rest in the character's own frame
+  // — the mesh's bind world, which the light figures' retargeting reads —
+  // and `figureFragment` adapts the suit's shader for those figures.
   function pattern(){
     root.updateMatrixWorld(true)
     const top=bones.find(b=>!b.parent?.isBone)
     const hang=root.matrixWorld.clone().invert().multiply(top.parent.matrixWorld)
-    return {mesh,bones,bind:mesh.skeleton.boneInverses,exits,uniforms,hang,
-      cut:null,parts:null,accent:null,kind:'spider',clips}
+    return {mesh,bones,bind:mesh.skeleton.boneInverses.map(i=>i.clone().invert()),
+      base:mesh.skeleton.boneInverses,exits,uniforms,hang,
+      cut:null,parts:null,accent:null,kind:'spider',clips,figureFragment:figureFragmentOf}
   }
 
   // One suit: the wardrobe's colours have nothing to repaint. Dancing waits
