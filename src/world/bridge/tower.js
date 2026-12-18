@@ -297,7 +297,7 @@ export function tower(b, wire, s, skew, random, ctx, frame) {
   crown(b,h,layout,detail)
   masonryDetail(h,plan,detail)
   gallery(b,h,wire,layout,near)
-  const mesh = h.pop().build(ctx,{name:'East River · tide walk and crown galleries'})
+  const mesh = h.pop().build(ctx,{name:'East River · tide walk and crown galleries'},true)
   const middle = new Vector3(0,18,-s).applyMatrix4(frame)
   ctx.tick((t,dt,camera) => {
     mesh.visible = middle.distanceToSquared(camera.position) < 128*128

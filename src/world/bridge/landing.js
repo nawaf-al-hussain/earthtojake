@@ -34,7 +34,7 @@ function site(ctx,path,structure,origin) {
   }
   function finish(name,q,range) {
     b.pop()
-    const mesh=d.pop().pop().build(ctx,{name})
+    const mesh=d.pop().pop().build(ctx,{name},true)
     const center=point(0,-5,q)
     ctx.tick((t,dt,camera)=>{
       mesh.visible=center.distanceToSquared(camera.position)<range*range
@@ -59,6 +59,6 @@ export function landing(ctx,path) {
     plaza(station,rng(1117))
   }
   station.finish('East River · lanterns and flight mosaics',22,176)
-  const approach=structure.pop().build(ctx,{name:'East River · island approach and civic steps',aerial:landmarkAir})
+  const approach=structure.pop().build(ctx,{name:'East River · island approach and civic steps',aerial:landmarkAir},true)
   watch(ctx,approach)
 }

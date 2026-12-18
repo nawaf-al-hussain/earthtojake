@@ -126,8 +126,8 @@ export function keepsakes(ctx,path) {
     draw()
     return {s,iron:b.indexCount,ink:a.indexCount}
   })
-  const iron=b.pop().build(ctx,{name:'East River · viewing galleries and handrail fittings'})
-  const ink=a.pop().build(ctx,{name:'East River · enamel, engraving and paint',map:enamel(ctx.low),shadow:false})
+  const iron=b.pop().build(ctx,{name:'East River · viewing galleries and handrail fittings'},true)
+  const ink=a.pop().build(ctx,{name:'East River · enamel, engraving and paint',map:enamel(ctx.low),shadow:false},true)
   showNearby(ctx,frame,slices,iron,ink)
 }
 

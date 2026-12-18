@@ -322,7 +322,7 @@ export function bridge(ctx,options={}) {
   const structure=b.build(ctx,{
     name:'East River · masonry, roadway and arched approaches',
     aerial:open ? landmarkAir : crossingAir
-  })
+  },true)
   if (open) {
     watch(ctx,structure)
     if (options.reaches!==false) horizons(ctx,wire,frame)

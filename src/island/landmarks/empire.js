@@ -156,14 +156,14 @@ export function build() {
   top.push(-CX,-floor,-CZ)
   dress(top,shapes)
   top.pop()
-  const detail = top.geometry()
+  const detail = top.geometry(true)
   detail.translate(CX,floor,CZ)
   detail.computeBoundingBox()
   detail.computeBoundingSphere()
 
   far(F)
   const r = finish({walls:W,trim:T,detail,far:F,shapes})
-  r.near.plate = face.geometry()
+  r.near.plate = face.geometry(true)
   r.triangles.near += r.near.plate.index.count/3
   return r
 }

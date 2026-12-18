@@ -225,7 +225,7 @@ export function build() {
   seward(b,shapes)
   flagstaff(b,shapes)
   kiosk(b,shapes)
-  const detail = b.geometry()
+  const detail = b.geometry(true)
   detail.computeBoundingBox()
   detail.computeBoundingSphere()
   // Far: nothing worth a silhouette but the flagstaff.

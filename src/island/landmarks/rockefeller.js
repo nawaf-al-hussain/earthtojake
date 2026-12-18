@@ -146,7 +146,7 @@ export function build() {
   far(F)
   const b = new Batch()
   piers(b)
-  const detail = b.geometry()
+  const detail = b.geometry(true)
   detail.computeBoundingBox()
   detail.computeBoundingSphere()
   return finish({walls:W,trim:T,detail,far:F,shapes})

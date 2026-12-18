@@ -129,7 +129,7 @@ export function addProp(ctx, source) {
 }
 ```
 
-The batch copies positions, normals and UVs and adds vertex color, surface kind, glow and occlusion. Use one batch per `map`, as in the [studio](src/world/studio.js). Set `dynamic: true` on moving batches and register collisions with `ctx.solid` or `ctx.box`.
+The batch copies positions, normals and UVs and adds vertex color, surface kind, glow and occlusion. Use one batch per `map`, as in the [studio](src/world/studio.js). Set `dynamic: true` on moving batches and register collisions with `ctx.solid` or `ctx.box`. A batch that is not drawn on again can be built for the last time, `batch.build(ctx, options, true)` or `batch.geometry(true)`: the arrays it drew into are then given back as they are copied, not left beside the geometry for the collector, and using it again throws.
 
 ## Test
 

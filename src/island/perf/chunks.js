@@ -5,7 +5,7 @@
 // is behind the camera. What is drawn is the same, triangle for triangle.
 import {BufferAttribute,BufferGeometry,Matrix4,Mesh,MeshBasicMaterial,StaticDrawUsage} from 'three'
 import {bufferOf,pad} from '../../render/pad.js'
-import {free} from '../../render/free.js'
+import {free,sent,isAlone} from '../../render/free.js'
 import {isKept} from '../../render/keep.js'
 
 // Meshes with fewer triangles, or narrower than two squares, stay whole.
@@ -223,6 +223,8 @@ export function cells(geometry,size,least = CELLS.triangles) {
 
 const unseen = new MeshBasicMaterial({visible:false}), still = new Matrix4()
 function discard() { this.array = null }
+// An array nothing reads again (chunk's own option is named free).
+const spent = array => { free(array) }
 
 // Cut every wide, heavy mesh under `root` into squares. The mesh itself
 // stays where it is, drawing nothing, with the squares as its children:
@@ -239,10 +241,17 @@ function discard() { this.array = null }
 // in view, each square its own ground.
 export function chunk(root,{size = CHUNK.size,triangles = CHUNK.triangles,each = 0,margin = 0,only = null,free = false,pads = false,runs = null} = {}) {
   const wide = [], padded = new Map()
-  // Never read again: their arrays go once they are on the card.
-  const letGo = g => {
-    if (pads) pad(g,padded)
-    for (const a of [g.index,...Object.values(g.attributes)]) bufferOf(a).onUpload(discard)
+  // Never read again: their arrays go once they are on the card. A padded
+  // copy is made here and nothing else holds it (a field that came padded
+  // is left alone): its bytes go back at that moment (render/free.js). So
+  // do all the arrays of a geometry that nothing else holds (own: a square
+  // made here, or one its builder says is alone), and those a padded copy
+  // replaces go back at once. Any other array may be read by whoever made
+  // it, and is the collector's.
+  const letGo = (g,own = isAlone(g)) => {
+    const came = new Set(Object.values(g.attributes))
+    if (pads) pad(g,padded,null,own ? spent : null)
+    for (const a of [g.index,...Object.values(g.attributes)]) bufferOf(a).onUpload(own || a.isInterleavedBufferAttribute && !came.has(a) ? sent : discard)
   }
   root.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || Array.isArray(o.material) || o.children.length) return
@@ -282,9 +291,12 @@ export function chunk(root,{size = CHUNK.size,triangles = CHUNK.triangles,each =
     if (each > 0) for (const n = o.geometry.index.count/3; spread(o.geometry,square) > Math.max(1,n/each);) square *= 2
     const parts = split(o.geometry,square)
     if (!parts) continue
+    // Cut from a geometry that nothing else holds: its arrays are copied
+    // from and not drawn, and go back now.
+    if (isAlone(o.geometry)) for (const a of [o.geometry.index,...Object.values(o.geometry.attributes)]) spent(bufferOf(a).array)
     for (const g of parts) {
       g.boundingSphere.radius += margin
-      if (free) letGo(g)
+      if (free) letGo(g,true)
       const m = new Mesh(g,o.material)
       m.name = o.name
       m.castShadow = o.castShadow

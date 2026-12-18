@@ -147,7 +147,7 @@ export function build() {
   far(F,crest)
   const b = new Batch()
   ornament(b,y61,crest)
-  const detail = b.geometry()
+  const detail = b.geometry(true)
   detail.computeBoundingBox()
   detail.computeBoundingSphere()
   return finish({walls:W,trim:T,detail,far:F,shapes})

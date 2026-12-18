@@ -295,7 +295,7 @@ export function approach(ctx,b,wire,frame,grade,s,end,borough=ctx.borough===true
       b.quad([x,u,-a],[x,roof,-q],[x,roof-1.31,-q],[x,u-1.31,-a],block)
     }
   }
-  const mesh=d.pop().build(ctx,{name:'East River · anchorage shutters and vault ribs',aerial:crossingAir})
+  const mesh=d.pop().build(ctx,{name:'East River · anchorage shutters and vault ribs',aerial:crossingAir},true)
   const center=new Vector3(0,-4,296).applyMatrix4(frame)
   ctx.tick((t,dt,camera)=>{mesh.visible=center.distanceToSquared(camera.position)<221*221})
 }

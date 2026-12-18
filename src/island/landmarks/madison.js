@@ -141,7 +141,7 @@ export function build() {
   const shapes = []
   flatiron(W,T,b,F,shapes)
   campanile(W,T,b,F,shapes)
-  const detail = b.geometry()
+  const detail = b.geometry(true)
   detail.computeBoundingBox()
   detail.computeBoundingSphere()
   return finish({walls:W,trim:T,detail,far:F,shapes})

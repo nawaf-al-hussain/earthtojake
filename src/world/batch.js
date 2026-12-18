@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Matrix3, Matrix4, Mesh, Vector3 } from 'three'
+import { free } from '../render/free.js'
 
 const kinds = Object.fromEntries(
   'plain brick stone paint iron zinc wood tar glass cloth leaf paper asphalt sand ceramic light'
@@ -335,7 +336,11 @@ export class Batch {
     return this
   }
 
-  geometry() {
+  // last: the batch is not drawn on again. Each chunk's arrays are then
+  // given back as they are copied (render/free.js), not held, dead, beside
+  // the geometry's until the batch itself is collected. The batch is spent:
+  // drawing on it or asking for its geometry again throws.
+  geometry(last = false) {
     const geo = new BufferGeometry(), n = this._count
     // WebGL2 reserves the all-ones index for primitive restart.
     const { pos, normal, uv, color, surface, index } = makeChunk(n, this._size, n <= 65535 ? Uint16Array : Uint32Array)
@@ -350,7 +355,9 @@ export class Batch {
       index.set(c.index.subarray(0, c.size), at)
       base += c.count
       at += c.size
+      if (last) for (const a of [c.pos, c.normal, c.uv, c.color, c.surface, c.index]) free(a)
     }
+    if (last) this._chunks = this._chunk = null
     geo.setAttribute('position', new BufferAttribute(pos, 3))
     geo.setAttribute('normal', new BufferAttribute(normal, 3, true))
     geo.setAttribute('color', new BufferAttribute(color, 3))
@@ -360,7 +367,8 @@ export class Batch {
     return geo
   }
 
-  build(ctx, options = {}) {
+  // last: as for geometry.
+  build(ctx, options = {}, last = false) {
     const { transparent = false, dynamic = false } = options
     const material = options.material ?? ctx.material({
       ...options,
@@ -370,7 +378,7 @@ export class Batch {
       depthWrite: options.depthWrite ?? !transparent,
       alphaTest: options.alphaTest ?? .42
     })
-    const mesh = new Mesh(this.geometry(), material)
+    const mesh = new Mesh(this.geometry(last), material)
     mesh.name = options.name ?? ''
     mesh.castShadow = options.shadow !== false && !dynamic
     mesh.userData.dynamic = dynamic

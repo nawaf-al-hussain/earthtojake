@@ -7,7 +7,7 @@ import { whiteUV } from './paint.js'
 import { spill } from './light.js'
 
 function metal(batch) {
-  const g=batch.geometry(), uv=g.getAttribute('uv')
+  const g=batch.geometry(true), uv=g.getAttribute('uv')
   for(let i=0;i<uv.count;i++)uv.setXY(i,whiteUV[0],whiteUV[1])
   return g
 }
@@ -79,13 +79,13 @@ export function model(line,stops,y=railY) {
     for(const batch of parts)batch.pop()
     cuts.push([bare.indexCount,print.indexCount,detail.indexCount])
   }
-  const body=mergeGeometries([metal(bare),print.geometry(),metal(detail)])
+  const body=mergeGeometries([metal(bare),print.geometry(true),metal(detail)])
   for(const cut of cuts) {
     cut[1]+=bare.indexCount
     cut[2]+=bare.indexCount+print.indexCount
   }
   return {
     select:()=>selector(body,cuts,direction,y),
-    glass:glass.geometry(),far:far.geometry(),spill:spill(cars.length,direction)
+    glass:glass.geometry(true),far:far.geometry(true),spill:spill(cars.length,direction)
   }
 }

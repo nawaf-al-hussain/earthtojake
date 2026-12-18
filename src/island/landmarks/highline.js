@@ -203,7 +203,7 @@ function makeBuild(pts,k,last) {
     }
     // The spur over 30th Street, off the bend.
     if (pts.some(p => p[3] === 13)) piece(b,F,shapes,SPUR[0],SPUR[1],r,{end:true})
-    const detail = b.geometry(), far = F.geometry()
+    const detail = b.geometry(true), far = F.geometry(true)
     detail.computeBoundingBox()
     detail.computeBoundingSphere()
     far.computeBoundingBox()

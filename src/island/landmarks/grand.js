@@ -130,7 +130,7 @@ export function build() {
   prism(F,oct,slab(SLAB.top-8),slab(SLAB.top),paint(0xdfe4f0,'stone'),{glow:[1.6,1]})
   const b = new Batch()
   relief(b,oct)
-  const detail = b.geometry()
+  const detail = b.geometry(true)
   detail.computeBoundingBox()
   detail.computeBoundingSphere()
   return finish({walls:W,trim:T,detail,far:F,shapes})

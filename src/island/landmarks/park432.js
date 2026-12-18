@@ -83,7 +83,7 @@ export function build() {
   box(F,CX,at(OPEN[3]),CZ,13,GAP,13,paint(0xfff0d8,'light',.5))
   const b = new Batch()
   grid(b)
-  const detail = b.geometry()
+  const detail = b.geometry(true)
   detail.computeBoundingBox()
   detail.computeBoundingSphere()
   return finish({walls:W,trim:T,detail,far:F,shapes})

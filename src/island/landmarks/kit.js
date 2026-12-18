@@ -444,7 +444,7 @@ export const every = (y0,y1,step) => {
 
 // A finished batch geometry with its bounds.
 export function done(b) {
-  const g = b.geometry()
+  const g = b.geometry(true)
   g.computeBoundingBox()
   g.computeBoundingSphere()
   return g

@@ -28,8 +28,8 @@ function tower(ctx,cord,{s,y},index,terminal,{world,yaw}){
     ctx.light(...local(0,-15.1,1.854),3.44,0xffbb7c,1.18)
   }
   const name='Air tram · '+(terminal?(index?'Exchange':'Pier 04'):'pier '+(index+1))
-  shell.pop().build(ctx,{name,aerial:crossingAir})
-  const trim=detail.pop().build(ctx,{name:name+' • ironwork',aerial:crossingAir})
+  shell.pop().build(ctx,{name,aerial:crossingAir},true)
+  const trim=detail.pop().build(ctx,{name:name+' • ironwork',aerial:crossingAir},true)
   trim.userData.noReflect=true
   const radius=terminal?237:186
   ctx.tick((t,dt,camera)=>{

@@ -203,7 +203,7 @@ export function build() {
   stepped(W,T,b,F,shapes,TOWERS.north)
   spiral(W,T,b,F,shapes,TOWERS.spiral)
   sloped(W,T,b,F,shapes,TOWERS.south)
-  const detail = b.geometry()
+  const detail = b.geometry(true)
   detail.computeBoundingBox()
   detail.computeBoundingSphere()
   return finish({walls:W,trim:T,detail,far:F,shapes})

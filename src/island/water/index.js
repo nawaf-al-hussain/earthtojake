@@ -80,7 +80,7 @@ export function harbour(ctx,{air=crossingAir,list=[...pieces(),isles(),liberty()
   const material = ctx.material({name:'Island crossings',aerial:air})
   const shown = []
   for (const p of list) {
-    const near = new Mesh(p.near.geometry(),material), far = new Mesh(p.far._count ? p.far.geometry() : undefined,material)
+    const near = new Mesh(p.near.geometry(true),material), far = new Mesh(p.far._count ? p.far.geometry(true) : undefined,material)
     near.name = p.name+' · near'
     far.name = p.name+' · far'
     for (const m of [near,far]) {

@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {free,resized,sent} from '../src/render/free.js'
+import {free,resized,sent,alone} from '../src/render/free.js'
 import {pad,bufferOf} from '../src/render/pad.js'
 import {packer,unpacker} from '../src/world/parcel.js'
 import {release} from '../src/render/release.js'
 import {shed} from '../src/render/trickle.js'
 import {Layer} from '../src/island/build.js'
+import {Batch} from '../src/world/batch.js'
+import {chunk} from '../src/island/perf/chunks.js'
 
 const MB = 1<<20
 const held = () => process.memoryUsage().arrayBuffers
@@ -98,6 +100,59 @@ test('a layer made for the last time is the same geometry, and keeps none of its
   }
 })
 
+// Some ironwork, as a landmark's builder draws it: enough for several chunks.
+function ironwork(boxes = 2000) {
+  const b = new Batch()
+  for (let k = 0; k < boxes; k++) {
+    b.box(k%40,k%7,k*.5,1+k%3,2,1,{color:[k%5/5,.4,.8],kind:k%3},k*.01)
+    if (k%9 === 0) b.rod([k,0,0],[k,4,1],.2,'#8a6',6)
+    if (k%50 === 0) b.push(k,1,2,.3).quad([0,0,0],[1,0,0],[1,1,0],[0,1,0],0x334455).pop()
+  }
+  return b
+}
+const chunks = b => b._chunks.flatMap(c => [c.pos,c.normal,c.uv,c.color,c.surface,c.index])
+
+test('a batch made for the last time is the same geometry, and keeps none of its chunks',() => {
+  const kept = ironwork(), last = ironwork()
+  const scratch = chunks(last), bytes = scratch.reduce((sum,x) => sum+x.byteLength,0)
+  assert(last._chunks.length > 8,'More than one chunk is copied')
+  const a = kept.geometry(), b = last.geometry(true)
+  assert.deepEqual(fields(b),fields(a))
+  assert.equal(b.index.array.constructor,Uint16Array)
+  assert.equal(last.indexCount,kept.indexCount,'How much was drawn is still answered')
+  assert.equal(last.indexCount,b.index.count)
+  assert.throws(() => last.box(0,0,0,1,1,1),TypeError,'A spent batch is not drawn on')
+  assert.throws(() => last.geometry(),TypeError,'nor made again')
+  assert.deepEqual(fields(kept.geometry()),fields(a),'One made without the word can be made again')
+  assert.deepEqual(fields(kept.box(0,0,0,1,1,1).geometry(true)),fields(ironwork().box(0,0,0,1,1,1).geometry()),'and drawn on, and then made for the last time')
+  if (moves) {
+    const out = [b.index,...Object.values(b.attributes)].reduce((sum,x) => sum+x.array.byteLength,0)
+    assert(scratch.every(x => x.length === 0),'Every chunk went back as it was copied')
+    assert(bytes > out)
+    assert(b.index.array.length > 0 && Object.values(b.attributes).every(x => x.array.length > 0),'The geometry is its own arrays')
+  }
+})
+
+test('a large batch made for the last time has a wide index, to the same values',() => {
+  const kept = ironwork(4000), last = ironwork(4000)
+  const a = kept.geometry(), b = last.geometry(true)
+  assert(a.attributes.position.count > 65535)
+  assert.equal(b.index.array.constructor,Uint32Array)
+  for (const k of ['position','normal','color','surface','uv']) assert.deepEqual(b.attributes[k].array,a.attributes[k].array,k)
+  assert.deepEqual(b.index.array,a.index.array)
+})
+
+test('the bytes of a batch made for the last time go back at once',{skip:!moves},() => {
+  const last = ironwork(4000)
+  const bytes = chunks(last).reduce((sum,x) => sum+x.byteLength,0)
+  const before = held()
+  const b = last.geometry(true)
+  const out = [b.index,...Object.values(b.attributes)].reduce((sum,x) => sum+x.array.byteLength,0)
+  assert(bytes > 2*MB)
+  // The geometry was made since and the chunks given back: without the word the chunks would still be held beside it.
+  assert(held()-before <= out-bytes+1024,`${held()-before} bytes more are held for ${out} of geometry made from ${bytes} of chunks`)
+})
+
 test('a padded field\'s first array is handed to whoever lets it go',() => {
   const g = new T.BufferGeometry(), normal = Int16Array.from([1,2,3,4,5,6]), position = new Float32Array(6)
   g.setAttribute('position',new T.BufferAttribute(position,3))
@@ -171,5 +226,89 @@ test('letting a scene go frees the padded copies made for it, and no array of th
     assert.deepEqual([...own.surface],new Array(3*n).fill(7))
     assert.deepEqual([...own.uv],new Array(2*n).fill(1))
     assert.deepEqual([...own.index],[0,1,2,3,4,5])
+  }
+})
+
+// Four quads three kilometres apart, as scenery wide enough to be cut.
+function wide() {
+  const g = new T.BufferGeometry(), n = 16
+  const own = {
+    position:Float32Array.from({length:3*n},(_,k) => k%3 === 0 ? 3000*Math.floor(k/12)+(k%12 === 3 || k%12 === 6 ? 10 : 0) : k%3 === 1 && k%12 >= 6 ? 5 : 0),
+    normal:Int16Array.from({length:3*n},(_,k) => 100+k),color:Uint8Array.from({length:3*n},(_,k) => k),
+    surface:Uint16Array.from({length:3*n},(_,k) => 7+k),uv:Float32Array.from({length:2*n},(_,k) => k/8),
+    index:Uint16Array.from([0,1,2,0,2,3,4,5,6,4,6,7,8,9,10,8,10,11,12,13,14,12,14,15])
+  }
+  g.setAttribute('position',new T.BufferAttribute(own.position,3))
+  g.setAttribute('normal',new T.BufferAttribute(own.normal,3,true))
+  g.setAttribute('color',new T.BufferAttribute(own.color,3,true))
+  g.setAttribute('surface',new T.Float16BufferAttribute(own.surface,3))
+  g.setAttribute('uv',new T.BufferAttribute(own.uv,2))
+  g.setIndex(new T.BufferAttribute(own.index,1))
+  // A field of half floats holds a copy of what it is given.
+  own.surface = g.attributes.surface.array
+  return {mesh:new T.Mesh(g,new T.MeshBasicMaterial()),own,was:Object.fromEntries(Object.entries(own).map(([k,a]) => [k,[...a]]))}
+}
+// Each buffer goes to the card: what it held then, and what its array is after.
+function upload(g) {
+  const out = {}
+  for (const [k,a] of [['index',g.index],...Object.entries(g.attributes)]) {
+    const b = bufferOf(a), array = b.array
+    out[k] = {sent:[...array],array}
+    b.onUploadCallback()
+    assert.equal(b.array,null,k+' is let go')
+  }
+  return out
+}
+
+test('cut scenery sends the same bytes, and gives back the arrays nothing else holds',() => {
+  const runs = {multi:true,attach() {}}
+  const parts = m => m.children.length ? m.children.map(c => c.geometry) : [m.geometry]
+  const drawn = ['position','uv','index'], fields = ['normal','color','surface']
+  // Sorted by square and drawn from its own buffers, then cut into squares of their own.
+  for (const [cut,options] of [[false,{triangles:8,runs}],[true,{size:2500,triangles:8}]]) {
+    const plain = wide()
+    assert.equal(chunk(new T.Group().add(plain.mesh),{...options,free:true}),4)
+    const a = parts(plain.mesh).map(upload)
+    assert.equal(a.length,cut ? 4 : 1)
+    // Its builder's, or (lone) a geometry that nothing else holds, as a worker's is.
+    for (const pads of [false,true]) for (const lone of [false,true]) {
+      const made = wide(), {own,was} = made
+      if (lone) alone(made.mesh.geometry)
+      assert.equal(chunk(new T.Group().add(made.mesh),{...options,free:true,pads}),4)
+      // What it was built from, before anything is sent.
+      for (const [name,array] of Object.entries(own)) {
+        const gone = moves && lone && (cut || pads && fields.includes(name))
+        if (gone) assert.equal(array.length,0,name+': copied from and not drawn, given back at once')
+        else if (name === 'index') assert.deepEqual([...array].sort((x,y) => x-y),[...was.index].sort((x,y) => x-y))
+        else assert.deepEqual([...array],was[name],name)
+      }
+      const b = parts(made.mesh).map(upload)
+      assert.equal(b.length,a.length)
+      for (const [k,part] of a.entries()) for (const name of [...drawn,...fields]) {
+        const one = part[name], other = b[k][name], padded = pads && fields.includes(name)
+        assert.deepEqual(padded ? other.sent.filter((_,i) => i%4 < 3) : other.sent,one.sent,name+': the same numbers are sent')
+        if (padded) assert.equal(other.sent.length,one.sent.length/3*4,name+': a fourth number after every three')
+        // A square's arrays and a padded copy are made by the cutter; the rest is its builder's unless it is alone.
+        if (cut || lone || padded) { if (moves) assert.equal(other.array.length,0,name+': given back as it is sent') }
+        else assert.equal(other.array.length,one.sent.length,name+': its builder\'s, the collector\'s')
+      }
+      // What its builder may still read, once everything is on the card.
+      if (!lone) for (const [name,array] of Object.entries(own)) {
+        if (name === 'index') assert.deepEqual([...array].sort((x,y) => x-y),[...was.index].sort((x,y) => x-y))
+        else assert.deepEqual([...array],was[name],name)
+      }
+    }
+  }
+})
+
+test('scenery that came padded is not cut, and its copies are not given back',() => {
+  const {mesh} = wide(), g = mesh.geometry
+  pad(g)
+  const came = ['normal','color','surface'].map(k => g.attributes[k].data)
+  for (const options of [{triangles:8,runs:{multi:true,attach() {}}},{size:2500,triangles:8}])
+    assert.equal(chunk(new T.Group().add(mesh),{...options,free:true,pads:true}),0)
+  for (const b of came) {
+    assert.equal(Object.hasOwn(b,'onUploadCallback'),false)
+    assert.equal(b.array.length,64,'Made elsewhere: whoever made it may read it')
   }
 })

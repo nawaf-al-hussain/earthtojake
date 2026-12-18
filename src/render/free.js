@@ -38,3 +38,11 @@ export function sent() {
   this.array = null
   free(array)
 }
+
+// A geometry every array of which is the whole of a store nothing else
+// holds, as one a worker sent is: whoever builds it says so here, and
+// whoever lets its arrays go later (perf/chunks.js) gives them back then.
+// Said of nothing whose arrays its builder, or another geometry, reads.
+const lone = new WeakSet()
+export const alone = geometry => { if (geometry) lone.add(geometry); return geometry }
+export const isAlone = geometry => lone.has(geometry)

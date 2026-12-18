@@ -116,7 +116,7 @@ function canopy(chunks,y,material) {
     c.run = [from,b.indexCount]
     c.shown = c.wanted = -1
   }
-  const geometry = b.geometry()
+  const geometry = b.geometry(true)
   const all = geometry.index.array.slice()
   keep(geometry.index)
   geometry.setDrawRange(0,0)
@@ -260,7 +260,7 @@ export const ground = {
     const colliders = []
     setPieces(surface,stone,STREET,colliders)
     for (const [b,name,shadow] of [[lawns,'lawns',false],[surface,'paths and banks',false],[stone,'walls and arch',true]]) {
-      const geometry = b.geometry()
+      const geometry = b.geometry(true)
       if (!geometry.attributes.position?.count) continue
       const m = new Mesh(geometry,api.materials.trim)
       m.name = 'Island parks · '+name

@@ -508,11 +508,11 @@ export function build() {
   }
   F.tri([sx0,STREET,sz],[sx1,STREET,sz],[sx1,STREET+rise,sz],[0,0,1],paint(0xe0162b,'light',2))
 
-  const detail = b.geometry()
+  const detail = b.geometry(true)
   detail.computeBoundingBox()
   detail.computeBoundingSphere()
   const r2 = finish({walls:W,trim:T,detail,far:F,shapes})
-  r2.near.screens = S.geometry()
+  r2.near.screens = S.geometry(true)
   track.place(r2.near.screens)
   // The wet street's mirror and spill, and the stair's sitters (times-content.js):
   // ready-made items, kept out of the list of plain geometries.

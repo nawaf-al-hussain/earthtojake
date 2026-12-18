@@ -548,7 +548,7 @@ export function terminal(ctx,b,wire,frame,grade,start) {
     ctx.light?.(p.x,p.y,p.z,8.44,0xff9247,1.47-z*.036)
   }
   b.pop()
-  const mesh=d.pop().pop().build(ctx,{name:'Old ferry approach · lamps and stair rails',aerial:crossingAir})
+  const mesh=d.pop().pop().build(ctx,{name:'Old ferry approach · lamps and stair rails',aerial:crossingAir},true)
   const center=new Vector3(0,-3,20-start).applyMatrix4(frame)
   ctx.tick((t,dt,camera)=>{mesh.visible=center.distanceToSquared(camera.position)<173*173})
 }

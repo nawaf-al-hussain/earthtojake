@@ -34,6 +34,7 @@ import {lodsOf,reachOf} from './perf/lods.js'
 import {chunk,CHUNK,SQUARE,CELL as SIDE,bounds,written} from './perf/chunks.js'
 import {runner} from './perf/runs.js'
 import {sure,settled} from './perf/sure.js'
+import {cell,hold} from './perf/cell.js'
 import {fading,FADE} from './perf/fade.js'
 import {REACH as TIER,LOW as TIER_LOW} from './facade/kit.js'
 import {merged} from './perf/merged.js'
@@ -1261,25 +1262,10 @@ export async function island(ctx,progress) {
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const key = cellKey(i,j)
       let bucket = cells.get(key)
-      if (!bucket) cells.set(key,bucket = {shapes:[],at:new Float32Array(6*8)})
+      if (!bucket) cells.set(key,bucket = cell())
       hold(bucket,shape)
       owner.cells.push(key)
     }
-  }
-  // A cell keeps its shapes' bounds side by side (a touch wide, for the
-  // rounding), so a query reads a few numbers a shape and hands on only
-  // the shapes in the box it asks about.
-  function hold(bucket,shape) {
-    const n = bucket.shapes.push(shape)-1
-    if (6*n+6 > bucket.at.length) {
-      const wider = new Float32Array(bucket.at.length*2)
-      wider.set(bucket.at)
-      bucket.at = wider
-    }
-    const at = bucket.at, k = 6*n
-    at[k] = shape.minX-.01; at[k+1] = shape.maxX+.01
-    at[k+2] = shape.minZ-.01; at[k+3] = shape.maxZ+.01
-    at[k+4] = shape.minY-.01; at[k+5] = shape.maxY+.01
   }
   function evict(tile) {
     tiles.delete(tile.key)

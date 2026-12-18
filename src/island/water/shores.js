@@ -15,6 +15,7 @@ import {Batch,Strokes,STREET,WATER,rng,amber,warm,red} from './kit.js'
 import {strips} from './isles.js'
 import {onParkPier} from './parks.js'
 import {LAND,SITES,JERSEY,RIM,TOWERS} from './shores-data.js'
+import {alone} from '../../render/free.js'
 
 const FOOT = STREET-.35
 const ground = {color:0x4a4557,kind:'asphalt'}, quay = {color:0x6d5a62,kind:'stone'}
@@ -189,7 +190,8 @@ export function shores() {
         if (r.shapes) collide?.(r.shapes)
         for (const [g,m,name,sorted] of [[r.walls,tier.walls,'Far shores · walls',r.wallCells],[r.decks,tier.decks,'Far shores · roofs',r.deckCells]]) {
           if (!g) continue
-          const mesh = new Mesh(g,m)
+          // A worker's: nothing else holds its arrays, and nothing here reads them.
+          const mesh = new Mesh(alone(g),m)
           mesh.name = name
           mesh.matrixAutoUpdate = false
           mesh.userData.dynamic = false
