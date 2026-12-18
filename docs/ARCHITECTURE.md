@@ -47,6 +47,38 @@ Gravity `G` from `motor.js` is consumed by the multiplayer extrapolator, so
 movement changes can silently change remote rendering. The player's visual
 rig is `src/player/` (procedural animation, wardrobe, hair, shade workers).
 
+## Spider-Man animation (`src/player/spider/`)
+
+The rook slot plays the supplied TASM2 Spider-Man character when his pack
+exists (`out/people/spider.bin`, built by `scripts/spider.mjs` from the
+owner's archive files — never committed); otherwise the procedural
+character below plays as before. The two systems never mix: an asset whose
+skeleton is a Biped (`isSpider`) is built by `makeSpiderPlayer`, which
+exposes the same player surface (`root`, `update`, `feet`, `wrists`,
+`pace`, `pattern`) the solvers did.
+
+- `clips.js` — the table: 20 states over 23 verified clips, with loops,
+  native paces, crossfades, by-speed picks (takeoff, landing weight) and
+  fallback chains for missing clips.
+- `controller.js` — the state machine, pure Node-testable logic over the
+  motor's action shape (mode, move, moveAge, velocity, dive, windup,
+  touchdown, impact): the same shape `trace.js` rebuilds for remote
+  players, so local and remote behavior share one code path with no
+  protocol change. Hysteresis on the gait; held one-shots (a finished rise
+  holds the crest); release clips when a swing or a wall is left.
+- `animator.js` + `index.js` — the three.js binding: one AnimationMixer per
+  figure, crossfaded clip actions, stride pacing by ground speed, finished
+  events reported back to the machine. The suit is a compact companion of
+  the character shader (same sun/dusk/night palette) over the suit's own
+  diffuse map, read raw (NoColorSpace) like the game's other textures.
+
+Remote rooks draw from the playing player's `pattern()`, so the crowd's
+full characters run the same controller fed by the trace; pooled per
+person, throttled by on-screen size as before. Light figures keep the
+recorded procedural poses (Spider-Man's rig is not the one they were cut
+from) — a documented gap until spider stances are recorded. Animation
+never moves the character: `play.js` still owns position and yaw.
+
 ## Multiplayer snapshot flow (the fork's core)
 
 ```text
