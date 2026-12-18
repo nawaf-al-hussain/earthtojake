@@ -49,3 +49,10 @@ refresh rates where practical, and resource cleanup/disposal.
 | 2026-12-18 | `deea976` | `node scripts/mp_wire_test.mjs` | same | Pass | Chat up/down round-trip; >64-char and control-char lines rejected. |
 | 2026-12-18 | `deea976` | `npm run pack` | same | **Fail (environment)** | `Missing out/scans/Carla.glb` — licensed assets absent; not a code regression. |
 | 2026-12-18 | `deea976` | `npm run build`, `npm test` | same | **Blocked** | Downstream of `pack`. Must run on an asset-equipped machine before any release decision. |
+| 2026-12-18 | `f1730e1` (`foundation/agent-onboarding`) | `npm run test:activity` | Debian 13, Node v24.23.0 | **Pass — 1031/1031** (75.3 s) | Baseline re-verified on the session's starting HEAD before any change. |
+| 2026-12-18 | `46c8521` + `105fe33` (upstream sync #1) | `npm run test:activity` | same | **Pass — 1050/1050** | Upstream's own tests came with the patches (island-cell, island-landmarks-last, fleet-kerbside, island-kerb-bodies; extended free/fleet/island-traffic). |
+| 2026-12-18 | `105fe33` | `node --check` over all 1328 tracked `*.js`/`*.mjs` sources | same | Pass — 0 failures | Parse-only syntax/module-surface check; no execution. |
+| 2026-12-18 | `105fe33` | `node scripts/mp_wire_test.mjs` | same | Pass | Chat up/down round-trip, long/control-char rejection still clean after sync #1. |
+| 2026-12-18 | `105fe33` | `npx wrangler@4.173.1 deploy --dry-run` with a worker-only temp config (assets block stripped; repo untouched) | same | **Pass** | Worker bundles: 121.81 KiB / 35.67 KiB gzip; CROWD_ROOM, PLAY, CROWD bindings resolve. Real Worker-build validation without `out/edge`. |
+| 2026-12-18 | `105fe33` | `npm run pack` → `vite build` (all modes) → `npm test` | same | **Fail (environment)** | `out/pack.bin` gate — needs `out/scans/Carla.glb` (licensed). Now precisely documented: `docs/build/PRODUCTION-BUILD.md`. |
+| 2026-12-18 | `4c67a71` (friend locator) | `npm run test:activity` | same | **Pass — 1058/1058** | Includes the 8 new `test/crowd-locator.test.mjs` behaviours. Browser DOM path unverified here (asset-blocked) — mirrors the proven chip code. |

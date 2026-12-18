@@ -20,16 +20,16 @@ investigation). Decisions live in `docs/upstream/FEATURE-ADOPTION.md`.
 | # | Legacy capability | Legacy where | Foundation where | Status | Priority |
 | --- | --- | --- | --- | --- | --- |
 | 1 | WebSocket relay transport (DO, pushed snapshots) | `relay/src/worker.js` | `worker/crowd.js` + `src/crowd/room.js` | Implemented (differently) | — |
-| 2 | HTTP fallback transport (ping-pong POST) | `prototype/api/mp.js`, `?mpnows` | — (solo fallback via `/crowd` probe) | Missing (by design) | Reject unless evidence |
+| 2 | HTTP fallback transport (ping-pong POST) | `prototype/api/mp.js`, `?mpnows` | — (solo fallback via `/crowd` probe) | Missing (by design) | **Deferred** on field evidence (revisited 2026-12-18) |
 | 3 | Snapshot cadence & latency behavior | `TICK_MS=120`/`TICK_WS_MS=50`, buffer 90–460 ms | `RATE=20`, delay 130–1400 ms | Implemented (better) | — |
 | 4 | Jitter-aware interpolation | `RENDER_FACTOR=1.6`, `JITTER_K=1.9/1.0`, slew 110/45 | `behind`/`ease`, `DELAY=130`, `EASE=.7` | Implemented (better) | — |
 | 5 | Swing-aware extrapolation (rope-sphere rotation) | `mp.js` motion section | `trace.js` linear carry, `FLY=1.2` | Partial | **P2** |
 | 6 | Rope anchor & tension interpolation | anchor lerp across bracket | line serials hold anchor; tension lerps | Implemented (differently, stronger) | — |
 | 7 | Remote-player web rendering (real game actors) | `makeActor`/`makeWeb` hooks | `actors.js`, `figure.js`, `strands.js` | Implemented (better) | — |
-| 8 | Rope fallback rendering | 10-segment cream ribbon | n/a (no injected hooks to fail) | Missing (n/a) | Reject |
+| 8 | Rope fallback rendering | 10-segment cream ribbon | n/a (no injected hooks to fail) | Missing (n/a) | Rejected — validated 2026-12-18 |
 | 9 | Fixed-step remote animation | `ACTOR_DT=1/60` accumulator | size-paced solvers + GPU frame blend | Implemented (differently) | — |
 | 10 | Shared room clock (ambient city sync) | DO epoch + render-time rewrite | — | **Missing** | **P3** (design needed) |
-| 11 | Friend locator (through-wall chips, edge chevron) | `mp.js` locator section | nametags only (`tags.js`) | **Missing** | **P1** |
+| 11 | Friend locator (through-wall chips, edge chevron) | `mp.js` locator section | `locator.js` + `overlays.js` friend chip, roster pick | Implemented (differently) | — |
 | 12 | Spectator behavior on full room | `full` flag + 2800 ms slow-poll | refused 1013 → seek other room | Different | P4 |
 | 13 | Room capacity & lifecycle | 12 players, TTL 8 s, hibernation | 60/room, multi-room, burst/refill | Implemented (better) | — |
 | 14 | Ghost overlap avoidance (solid ghosts) | push-out r=0.62, dy=1.9 | — ("do nothing to the game") | Missing (deliberate) | P4 product decision |
@@ -55,7 +55,7 @@ investigation). Decisions live in `docs/upstream/FEATURE-ADOPTION.md`.
   is unnecessary at `CAP=60` traffic patterns but worth remembering if
   room sizes grow. **No adoption needed.**
 
-### 2. HTTP fallback transport — Missing (by design), propose Rejected
+### 2. HTTP fallback transport — Missing (by design), Deferred
 - **Legacy:** POST `/api/mp` (Vercel + Neon, one plpgsql `mp_tick()` call),
   one request in flight; forced via `?mpnows`. Existed because the legacy
   backend predated the relay and the client needed a path when WS was
@@ -63,10 +63,22 @@ investigation). Decisions live in `docs/upstream/FEATURE-ADOPTION.md`.
 - **Foundation:** no HTTP transport. When `/crowd` answers "off" or the
   socket fails, the page plays solo — the crowd is a social layer, not
   required gameplay.
-- **Assessment:** an HTTP fallback would duplicate the entire wire path
-  for a scenario (WS-blocked network) the Cloudflare deployment makes
-  rare. **Reject** unless real-world evidence shows WS-blocked users.
-  Tests if ever adopted: full protocol parity suite over both transports.
+- **Assessment (validated 2026-12-18):** the legacy constraint is real and
+  verified in the legacy tree (`wt-main/prototype/vercel.json`,
+  `wt-main/prototype/api/mp.js`, the separate `wt-main/relay/` Worker):
+  serverless Vercel could not hold a socket, so the HTTP path was
+  load-bearing there. The foundation has no such constraint — `/crowd`
+  upgrades straight into a Durable Object WebSocket (101) and the client
+  reconnects with jittered backoff. What does **not** go away is the
+  generic WS-blocked network (corporate proxies, some school and cafe
+  networks); the foundation collects no telemetry on socket failures yet,
+  so there is no field evidence either way. The architecture would accept
+  a fallback cleanly — `room.js` is pure and transport-agnostic — but it
+  duplicates the whole wire path and doubles DO traffic for an unproven
+  scenario. **Deferred, not Rejected.** Revisit trigger: evidence of
+  WS-blocked users — surface socket-failure counts through the vitals
+  reporting first. Tests if ever adopted: full protocol parity suite over
+  both transports.
 
 ### 3. Snapshot cadence & latency — Implemented (better)
 - **Legacy:** HTTP tick 120 ms; WS send 50 ms; render buffer 90–460 ms.
@@ -127,17 +139,23 @@ investigation). Decisions live in `docs/upstream/FEATURE-ADOPTION.md`.
   before frames suffer (`budget.js`), including a phone tier.
 - **Assessment:** superset. No adoption.
 
-### 8. Rope fallback rendering — Missing (n/a), propose Rejected
+### 8. Rope fallback rendering — Missing (n/a), Rejected (validated)
 - **Legacy:** if the ink hook was missing (stale cached bundle) or threw
   mid-swing, a mod-owned 10-segment camera-facing rope drew instead —
   "a ghost swing is never invisible."
 - **Foundation:** there is no injected hook to go missing; ropes render
   through the same code path as the player's always. A thrown exception in
   `strands.js` is a bug to fix, not a fallback to add.
-- **Assessment:** the guarded failure mode does not exist here. **Reject**
-  with the note that error containment for the shared rope surface could
-  be revisited if field errors ever appear (Unknown today: no telemetry on
-  strand failures exists).
+- **Assessment (validated 2026-12-18):** the guarded failure mode is
+  genuinely a different problem: the legacy hook was injected into a
+  cached bundle (`wt-main/scripts/patch_bundle_makeactor.py`,
+  `patch_bundle_makeweb.py`) and could go missing or throw on its own;
+  the source build has no injected hook at all. The equivalent protection
+  here is content-level — the budget sheds cost before frames suffer
+  (`budget.js`, phone tier) and ropes use the player's own pipeline. A
+  whole-context failure (WebGL loss) takes every renderer down alike, not
+  ropes specially. **Rejected stands**, re-open only if field telemetry
+  ever shows strand-surface errors (no such telemetry exists today).
 
 ### 9. Fixed-step remote animation — Implemented (differently)
 - **Legacy:** the bundled engine posed ghosts once per rendered frame →
@@ -173,22 +191,26 @@ investigation). Decisions live in `docs/upstream/FEATURE-ADOPTION.md`.
   two-client deterministic test via `tools/crowd/server.mjs`; the full
   crowd suite.
 
-### 11. Friend locator — **Missing**, P1 port candidate
+### 11. Friend locator — Implemented (differently), 2026-12-18
 - **Legacy:** a screen-space chip over every ghost (accent diamond + name
   + live distance), projected each frame, never depth-tested, clamps to
   the viewport edge as a chevron when off-screen/behind — "nobody stays
   lost."
-- **Foundation:** nametags over heads (`tags.js`, canvas cells, distance-
-  faded) and the room panel; nothing tracks a person through walls or
-  when off-screen. In a swing game at 60/room across a city, people get
-  lost.
-- **Port sketch:** reuse the tag canvas pipeline (or a second overlay
-  canvas) driven from crowd slots' rendered positions; render only for
-  slots beyond tag legibility or off-screen; chevron clamp at viewport
-  edges. UI ownership: crowd UI (panel/tags), no game-sim coupling.
-- **Tests:** projection math unit tests (on-screen, behind camera,
-  off-screen clamping), a browser smoke check, budget interaction (chips
-  shed with the tier list), `test/crowd-tags.test.mjs` extension.
+- **Foundation (2026-12-18):** the general chips stay, and a picked friend
+  now rides apart: the roster's rows are tappable (`overlays.js`), the
+  picked player gets a green chip with name and live distance, clamped to
+  the viewport edge as a chevron off-screen, found past the chips' 800 m
+  reach. Dropped the frame they leave, never resurrected after a
+  reconnect (session ids are fresh), metres go quiet to `'…'` past the
+  crowd's own SILENT clock, chip hidden when a position is not filled
+  yet. Client-side only — wire, room, worker untouched, zero added
+  traffic. Decisions pure in `src/crowd/locator.js`; plan and test map:
+  `docs/plans/FRIEND-LOCATOR.md`.
+- **Tests:** the eight required behaviours in
+  `test/crowd-locator.test.mjs` (selection, moving target, leave,
+  reconnect, invalid/stale, missing data, many players, no selection);
+  suite 1058/1058. Browser smoke check still owed on an asset-equipped
+  machine (the DOM path mirrors the proven chip code in the same file).
 
 ### 12. Spectator behavior — Different
 - **Legacy:** at room cap, the joiner spectates (receives `full:true`
