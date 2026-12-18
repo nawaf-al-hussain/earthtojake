@@ -1,0 +1,51 @@
+# Testing — strategy, commands, recorded results
+
+Historical commit messages are **not** test results. Every claim of a
+passing test must come with: command, environment, date, pass/fail, and
+limitations. Append to the results table at the bottom; never edit old
+rows (add a correcting row instead).
+
+## What to run, by change type
+
+| Change | Required commands |
+| --- | --- |
+| Anything at all | `npm run test:activity` (the gate) |
+| Wire/protocol (`src/crowd/wire.js`) | `test:activity` + `node scripts/mp_wire_test.mjs` + a room-level suite review (`test/crowd-*.test.mjs`) |
+| Room logic / backend (`src/crowd/room.js`, `worker/crowd.js`, `worker/live.js`) | `test:activity` (crowd-rooms, crowd-wire, live, leaving suites) + local multiplayer smoke via `tools/crowd/server.mjs` |
+| Client join/render (`src/crowd/index.js`, actors/figure/strands) | `test:activity` + browser run of `npm test` where assets allow; check remote players visible, swinging animates, ropes visible, join/leave, budget steps |
+| Movement (`src/game/motion/`, `motor.js`) | `test:activity` + `npm run test:footing` |
+| Race/courses | `test:race`, `test:course` |
+| Rendering lifecycle | `test:context`, plus `npm test` browser suite |
+| Worker offload / districts | `test:offload` |
+| Upstream adoption | the change's own covering tests + full `test:activity` |
+
+Networking changes additionally deserve (adapted from the legacy test
+program, port a probe from `main`'s `scripts/` when needed): packet
+compatibility (both directions), snapshot cadence under latency,
+interpolation/extrapolation behavior on lossy streams, disconnect and
+reconnect, joins/leaves mid-swing, room capacity, malformed input
+(`room.js` clamps; `wire.js` rejects), and fallback behavior (crowd off →
+solo).
+
+Rendering changes additionally deserve: normal gameplay, remote-player
+visibility, swinging animations, rope/web visibility, different display
+refresh rates where practical, and resource cleanup/disposal.
+
+## Environment notes (verified 2026-12-18)
+
+- Node v24.23.0 / npm 11.21.3 / git 2.47.3 / Debian 13 sandbox.
+- FFmpeg 7.1.5 present. Playwright `chromium-1200` present in
+  `~/.cache/ms-playwright`.
+- Blender 5.2, ImageMagick, and the licensed Renderpeople archives are NOT
+  available → `npm run pack` → `vite build` → browser suites are
+  **environment-blocked** there. Run release-gating tests on an
+  asset-equipped machine.
+
+## Recorded results
+
+| Date | Commit / branch | Command | Environment | Result | Notes |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-18 | `deea976` (`foundation/agent-onboarding`) | `npm run test:activity` | Debian 13, Node v24.23.0 | **Pass — 1031/1031** (74.7 s) | Confirms the historical "1,031 passing tests" claim on this exact commit. |
+| 2026-12-18 | `deea976` | `node scripts/mp_wire_test.mjs` | same | Pass | Chat up/down round-trip; >64-char and control-char lines rejected. |
+| 2026-12-18 | `deea976` | `npm run pack` | same | **Fail (environment)** | `Missing out/scans/Carla.glb` — licensed assets absent; not a code regression. |
+| 2026-12-18 | `deea976` | `npm run build`, `npm test` | same | **Blocked** | Downstream of `pack`. Must run on an asset-equipped machine before any release decision. |
