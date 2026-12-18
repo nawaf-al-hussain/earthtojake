@@ -295,7 +295,7 @@ test('an id rests until the room has been told its holder left', async () => {
 
 test('everyone near is heard every tick, up to NEAR, and the rest once a second', () => {
   assert.equal(NEAR,50)
-  const room=createRoom({city:'sunset'})
+  const room=createRoom({city:'sunset',cap:200})
   const a=listener()
   const me=room.join(a.sink,0)
   room.receive(me,encodeUp(state({x:0,z:0})),0)

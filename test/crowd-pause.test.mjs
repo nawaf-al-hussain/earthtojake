@@ -59,7 +59,9 @@ const drawn=()=>({need:0,want:DELAY,delay:DELAY})
 
 test('someone sent every update is drawn one update behind', () => {
   const s=drawn()
-  for(let i=0;i<50;i++){behind(s,190+(i%3)*10);ease(s,200)}
+  // The fork's room updates twenty times a second (wire.js RATE): one
+  // update is 50 ms and a little jitter.
+  for(let i=0;i<50;i++){behind(s,50+(i%3)*10);ease(s,1000/60)}
   assert.ok(s.delay>=DELAY&&s.delay<=DELAY+15,String(s.delay))
 })
 
@@ -79,9 +81,9 @@ test('someone come near is caught up with over a moment, not leapt to', () => {
   for(let i=0;i<5;i++)behind(s,1000)
   const from=s.delay
   let t=0,last=s.delay
-  // Updates every 200 ms now, frames at 60 a second.
+  // Updates every 50 ms now, frames at 60 a second.
   while(s.delay>DELAY+1&&t<5000){
-    if(t%200<1000/60)behind(s,200)
+    if(t%50<1000/60)behind(s,50)
     ease(s,1000/60);t+=1000/60
     // Never more than a frame's worth closer in a frame: no leap ahead.
     assert.ok(last-s.delay<=1000/60*.71)

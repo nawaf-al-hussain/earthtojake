@@ -1,9 +1,11 @@
 // What the Multiplayer panel shows (panel.js), as markup from plain facts,
 // so it can be read and tested without a page. Top to bottom: how many are
 // online, the room this player is in and the names in it, the city's rooms
-// with a way into each that has space, an invite to this room, and Single
-// player. In single player it says so, with Play multiplayer.
+// with a way into each that has space, an invite to this room, the fork's
+// own settings for how the others show and play, and Single player. In
+// single player it says so, with Play multiplayer.
 import {roomsOf,totals} from './rooms.js'
+import {MP_LABELS} from './prefs.js'
 
 const glyph = path=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+path+'</svg>'
 export const marks = {
@@ -25,7 +27,8 @@ const players = n=>count(n)+(n === 1 ? ' player' : ' players')
 // names, me}), or null; `city`, this page's city, and `cities`, [{name,
 // label}]; `cap`, the most in a room; `joining`, the room asked for and
 // not yet in; `say`, a line for the player; `share`, whether the page can
-// share a link (else it copies one).
+// share a link (else it copies one); `prefs`, the fork's own switches
+// ({near, solid, webs}, crowd/prefs.js), or none to show none.
 export function card(f) {
   const label = name=>f.cities.find(c=>c.name === name)?.label ?? name
   const head = '<header><h2 id="crowd-title">Multiplayer</h2>'+(f.from === 'play'
@@ -37,7 +40,7 @@ export function card(f) {
     'and no one sees you.</p><button type="button" class="go" data-act="multi">Play multiplayer</button></section>'+say
   if (f.answer === 'off') return head+online(f,null,label)+
     '<section><p>Multiplayer is resting for now. Try again in a while.</p></section>'+say+solo
-  return head+online(f,f.answer,label)+room(f,label)+list(f,label)+invite(f)+say+solo
+  return head+online(f,f.answer,label)+room(f,label)+list(f,label)+invite(f)+settings(f)+say+solo
 }
 
 function online(f,answer,label) {
@@ -80,4 +83,18 @@ function invite(f) {
   if (!f.here) return ''
   return '<section class="invite"><button type="button" class="go" data-act="invite">'+marks.share+
     '<span>'+(f.share ? 'Invite a friend' : 'Copy invite link')+'</span></button></section>'
+}
+
+// The fork's own switches (crowd/prefs.js): how everyone else shows and
+// plays with the player. Each a button of its own, on and off in place.
+function settings(f) {
+  if (!f.prefs) return ''
+  const row = k=>{
+    const on = !!f.prefs[k], said = MP_LABELS[k]
+    return '<li><button type="button" class="pref'+(on ? ' on' : '')+'" data-act="pref" data-pref="'+k+'"'+
+      ' aria-pressed="'+on+'" aria-label="'+said.label+(on ? ': on' : ': off')+'">'+
+      '<span class="name">'+said.label+'</span><span class="hint">'+said.hint+'</span>'+
+      '<span class="state" aria-hidden="true">'+(on ? 'On' : 'Off')+'</span></button></li>'
+  }
+  return '<section class="settings"><h3>How the others show</h3><ul>'+row('near')+row('solid')+row('webs')+'</ul></section>'
 }

@@ -50,6 +50,7 @@ import {settled} from './calm.js'
 import {sighted} from './sight.js'
 import {seeker} from './rooms.js'
 import {overlays as makeOverlays} from './overlays.js'
+import {prefs} from './prefs.js'
 
 // Each other player is drawn far enough behind their news to be drawn
 // between two updates, not guessed past the newest: just over the longest
@@ -124,7 +125,14 @@ const FAR=400, FAR_LINE=800, SHAPE=24
 // Nearer than this to the camera, or to the player, a light figure fades
 // out. A full character does not: it is someone standing there, as solid
 // as the player, until the camera is all but inside it (INSIDE metres).
+// The fork's own (prefs.js `near`) keeps the player's side of it off by
+// default: someone standing next to the player is someone standing there,
+// not a shape to fade away — the camera's side stays either way.
 const CLEAR_CAMERA=[1.6,4.5], CLEAR_PLAYER=[1.2,3.2], INSIDE=.7
+// Most light figures holding a line drawn as a full character's is (the
+// fork's own, prefs.js `webs`): the nearest first, one surface of their
+// own (strands.js), the rest as the room's straight stroke.
+const LIGHT_LINES=24
 // A name is drawn from this far above someone's feet, in metres.
 const HEAD=1.9
 // Someone unheard for SILENT ms, or paused for as long as anyone is shown
@@ -222,6 +230,8 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
   if(!await present()||!wanted())return null
   const {scene,camera,renderer}=ctx
   const low=!!ctx.low
+  // The fork's own switches (prefs.js): how the others show and play.
+  const set=prefs()
   // The fullest step this device draws, and so the most of anything made.
   const {pinned,pinnedFull,floor,top,pool}=most(low)
   // On a phone, not before the city has settled: nothing below is made,
@@ -278,15 +288,20 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
   // With no full characters on a phone, everyone is drawn as one person:
   // the one this player plays as the others begin.
   const one=low&&!pool?Math.max(0,looks.person.indexOf(look().person)):-1
-  let characters=null,webs=null
+  let characters=null,webs=null,lightWeb=null,lightFree=[]
   if(cast){
-    const loading=[import('./actors.js'),pool>0?import('./strands.js'):null]
+    const loading=[import('./actors.js'),import('./strands.js')]
     const [{actors},lined]=await Promise.all(loading)
     if(!wanted()){
       scene.remove(ropesDrawn.mesh,labels.mesh);ropesDrawn.dispose();labels.dispose()
       return quit()
     }
-    if(lined)webs=lined.strands(ctx,pool)
+    // The fork's own: light figures hold their lines on a surface of their
+    // own (strands.js), the nearest LIGHT_LINES of them, so everyone's web
+    // is drawn as the player's own is — not the room's straight stroke —
+    // while the pref and the budget say so (prefs.js `webs`). Full
+    // characters share the player's own surface, where there are any.
+    if(lined){webs=pool>0?lined.strands(ctx,pool):null;lightWeb=lined.strands(ctx,LIGHT_LINES)}
     characters=actors({scene,cast,size:pool,renderer,camera,webs,stances,light:{ctx,most:low?top.figures:SHOWN},stand:ctx.stand})
     // On a phone, everyone's figures are made, compiled and first drawn
     // before anyone is heard, a piece a frame, rather than with the room
@@ -294,7 +309,7 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
     if(one>=0)await characters.made(one)
     if(!wanted()){
       characters.dispose()
-      scene.remove(ropesDrawn.mesh,labels.mesh);ropesDrawn.dispose();labels.dispose()
+      scene.remove(ropesDrawn.mesh,labels.mesh);ropesDrawn.dispose();labels.dispose();lightWeb.dispose()
       return quit()
     }
   }
@@ -311,7 +326,7 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
       need:0,want:DELAY,delay:DELAY,
       move:0,moveAge:0,wall:0,paused:false,still:false,until:0,fading:0,frozen:false,heldT:0,heldClock:0,
       line:false,hold:0,phase:0,clip:-1,from:0,to:0,blend:1,mirror:1,frame:0,d2:0,fade:0,seen:false,
-      full:false,actor:null,pace:0,rise:0,caught:-Infinity,catchSpeed:0,flip:0,
+      full:false,actor:null,lweb:null,lbody:null,pace:0,rise:0,caught:-Infinity,catchSpeed:0,flip:0,
       anchors:[new Vector3(),new Vector3()],runWall:new Vector3(),facing:new Vector3(),
       action:{mode:'ground',age:0,velocity:new Vector3(),speed:0,hand:0,anchor:null,tension:0,catchAge:Infinity,catchSpeed:0,
         impact:0,touchdown:Infinity,clearance:0,dive:false,windup:false,wetTouch:false,move:null,moveAge:0,hoist:null,
@@ -387,10 +402,20 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
     if(!slot)return
     byId.delete(id)
     sight?.gone(id)
+    if(slot.lweb){slot.lweb.reset();lightFree.push(slot.lweb);slot.lweb=null}
+    slot.lbody=null
     characters?.free(slot);slot.full=false
     slot.id=0
     live.splice(live.indexOf(slot),1)
     free.push(slot)
+  }
+
+  // A line for a light figure (strands.js), kept for its slot: made once,
+  // reset when its holder goes, the next holder takes it as it was.
+  function heldWeb(s){
+    if(!lightWeb)return null
+    s.lbody??={wrists:[new Vector3(),new Vector3()],feet:[new Vector3(),new Vector3()],at:new Vector3()}
+    return s.lweb=lightFree.pop()??lightWeb.make()
   }
 
   // ---- The room -----------------------------------------------------
@@ -694,11 +719,11 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
   }
 
   const player=game.motor.position
-  // How far faded in, at distance d: near the camera or the player, and at
-  // the edge of the reach.
+  // How far faded in, at distance d: near the camera — and, where the pref
+  // says so, near the player — and at the edge of the reach.
   function fadeOf(s,d,far,farLine){
-    const toPlayer=Math.hypot(s.x-player.x,s.y+.9-player.y,s.z-player.z)
-    return smooth(CLEAR_CAMERA[0],CLEAR_CAMERA[1],d)*smooth(CLEAR_PLAYER[0],CLEAR_PLAYER[1],toPlayer)*
+    const near=set.near?1:smooth(CLEAR_PLAYER[0],CLEAR_PLAYER[1],Math.hypot(s.x-player.x,s.y+.9-player.y,s.z-player.z))
+    return smooth(CLEAR_CAMERA[0],CLEAR_CAMERA[1],d)*near*
       (1-smooth(far*.85,far,d)+s.hold*(smooth(far*.85,far,d)-smooth(farLine*.85,farLine,d)))
   }
   // The nearest, as choose() reads them; and those drawn full now.
@@ -772,11 +797,31 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
       s.seen=frustum.intersectsSphere(ball)
       if(s.seen){dist[i]=s.d2;order[n++]=i}
     }
+    // The fork's own (prefs.js `solid`): the others are solid to the
+    // player, as the fork's city played before the upstream room arrived —
+    // walk into someone and you are pushed out, a little at most each
+    // frame, and never while the player holds a line, so the rope is not
+    // fought. Those leaving, and those on another floor, are not.
+    if(set.solid&&!game.motor.action?.anchor){
+      for(const s of live){
+        if(s.fading)continue
+        const dy=player.y-s.y
+        if(dy>1.9||dy<-1.9)continue
+        const dx=player.x-s.x,dz=player.z-s.z,d=Math.hypot(dx,dz)
+        if(d>=.62)continue
+        const side=d<.05||!isFinite(dx/d),nx=side?1:dx/d,nz=side?0:dz/d
+        const push=Math.min(.62-d,.45)
+        player.x+=nx*push;player.z+=nz*push
+      }
+    }
     stats.others=live.length
     // Nearest first.
     const nearest=order.subarray(0,n)
     nearest.sort((a,b)=>dist[a]-dist[b])
-    let figs=0,ropeCount=0,farthest=0,fulls=0
+    let figs=0,ropeCount=0,farthest=0,fulls=0,strands=0
+    // How many of the nearest light figures may hold a real line this
+    // frame: the fork's own budget, shed as the room's lines are.
+    const lightCap=Math.max(0,Math.min(LIGHT_LINES,mostLines))
     const far=Math.min(reach,FAR),farLine=Math.min(swing,FAR_LINE)
     // Screen pixels a metre makes one metre away. A figure is never drawn
     // under SHAPE pixels tall.
@@ -800,6 +845,7 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
     }
     for(let i=holders.length-1;i>=0;i--)if(!holders[i].full){characters.free(holders[i]);holders.splice(i,1)}
     webs?.begin(cam)
+    lightWeb?.begin(cam)
     const lights=characters?.lights??none
     for(const f of lights){f.count=0;f.uniforms.time.value=clock}
     sight?.sweep(t0)
@@ -822,6 +868,8 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
         const actor=characters.place(s,s.paused?s.heldClock:clock,s.paused?0:step,tall,ropes[s.dye%6])
         if(actor){
           if(holders.indexOf(s)<0)holders.push(s)
+          // Their own line now: the light figure's is let go.
+          if(s.lweb){s.lweb.reset();lightFree.push(s.lweb);s.lweb=null}
           fulls++
           if(sight&&legible(tall)>0)sight.shown(s.id,t0)
           labels.put(s.id,s.x,s.y+HEAD,s.z,tall,1,s.paused)
@@ -846,26 +894,48 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
       // Their name, over the figure as drawn, faded by how far they are.
       if(sight&&legible(tall)>0)sight.shown(s.id,t0)
       labels.put(s.id,s.x,s.y+HEAD*size,s.z,tall,a,s.paused)
-      if(s.line&&ropeCount<mostLines){
-        // From the hand that holds it, as posed.
-        const frame=pick[2]<.5?pick[0]:pick[1]
-        const j=(frame*J+hands[frame<stances.recorded?0:1])*3
-        const hx=joints[j]*size,hy=joints[j+1]*size,hz=joints[j+2]*size
-        const cy=Math.cos(s.yaw),sy=Math.sin(s.yaw)
-        const q=ropeCount*ls,rope=ropes[s.dye%6]
-        ld[q]=s.x+cy*hx+sy*hz;ld[q+1]=s.y+hy;ld[q+2]=s.z-sy*hx+cy*hz
-        ld[q+3]=s.ax;ld[q+4]=s.ay;ld[q+5]=s.az
-        ld[q+6]=rope[0];ld[q+7]=rope[1];ld[q+8]=rope[2];ld[q+9]=a
-        ropeCount++
+      if(s.line){
+        // Their line, from the hand that holds it, as posed. The fork's
+        // own (prefs.js `webs`): the nearest, on a surface of their own,
+        // drawn as a full character's is — the player's own rendering.
+        // The rest: the room's straight stroke (lines.js).
+        const web=set.webs&&lightWeb&&strands<lightCap?(s.lweb??heldWeb(s)):null
+        if(web){
+          act(s,t0)
+          const frame=pick[2]<.5?pick[0]:pick[1]
+          const cy=Math.cos(s.yaw),sy=Math.sin(s.yaw)
+          for(let i=0;i<2;i++){
+            const j=(frame*J+hands[i])*3
+            s.lbody.wrists[i].set(s.x+cy*joints[j]*size,s.y+joints[j+1]*size,s.z-sy*joints[j]*size+cy*joints[j+2]*size)
+            s.lbody.feet[i].set(s.x,s.y,s.z)
+          }
+          web.step(s.paused?s.heldClock:clock,s.paused?0:step,s.lbody,
+            s.lbody.at.set(s.x,s.y,s.z),s.action,s.yaw,ropes[s.dye%6],0,
+            d<25?lightWeb.fine[1]:d<far*.5?lightWeb.fine[2]:lightWeb.fine[3])
+          strands++
+        }else if(ropeCount<mostLines){
+          // From the hand that holds it, as posed.
+          const frame=pick[2]<.5?pick[0]:pick[1]
+          const j=(frame*J+hands[frame<stances.recorded?0:1])*3
+          const hx=joints[j]*size,hy=joints[j+1]*size,hz=joints[j+2]*size
+          const cy=Math.cos(s.yaw),sy=Math.sin(s.yaw)
+          const q=ropeCount*ls,rope=ropes[s.dye%6]
+          ld[q]=s.x+cy*hx+sy*hz;ld[q+1]=s.y+hy;ld[q+2]=s.z-sy*hx+cy*hz
+          ld[q+3]=s.ax;ld[q+4]=s.ay;ld[q+5]=s.az
+          ld[q+6]=rope[0];ld[q+7]=rope[1];ld[q+8]=rope[2];ld[q+9]=a
+          ropeCount++
+        }
       }
     }
     webs?.flush()
+    lightWeb?.flush()
     for(const f of lights)f.commit()
     labels.flush()
     stats.tags=labels.count
     ropesDrawn.commit(ropeCount)
     stats.full=fulls
     stats.figures=figs;stats.lit=figs;stats.shapes=0;stats.lines=ropeCount
+    stats.webs=strands
     stats.farthest=farthest
     // The fork's overlays read the same room the game just drew.
     try{ui.frame(t0,live,cam,socket!==null&&socket.readyState===1)}
@@ -905,7 +975,7 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
     for(const s of live.slice())drop(s.id)
     for(const id of [...names.keys()])unname(id)
     scene.remove(ropesDrawn.mesh,labels.mesh)
-    ropesDrawn.dispose();labels.dispose();webs?.dispose();characters?.dispose()
+    ropesDrawn.dispose();labels.dispose();webs?.dispose();lightWeb?.dispose();characters?.dispose()
     if(globalThis.crowdStats===stats)delete globalThis.crowdStats
   }
   let ended=false

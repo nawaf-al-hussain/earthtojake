@@ -8,6 +8,7 @@
 import './panel.css'
 import {card} from './card.js'
 import {inviteLink} from './rooms.js'
+import {prefs} from './prefs.js'
 
 export const EVERY = 10000   // ms between asking how full the rooms are
 
@@ -24,6 +25,8 @@ export function multiplayerPanel({online,toggle,people,live = ()=>null,city,citi
   // while or when the crowd says why it is elsewhere.
   let back = ()=>{}, from = 'menu', answer = null, cap = null, joining = null, joinedAt = 0, said = '', sayUntil = 0
   let ticker = 0, asker = 0, asked = 0, last = ''
+  // The fork's own switches (crowd/prefs.js): how the others show and play.
+  const set = prefs()
 
   async function ask() {
     clearTimeout(asker)
@@ -58,7 +61,7 @@ export function multiplayerPanel({online,toggle,people,live = ()=>null,city,citi
     if (here && joining === here.index || performance.now()-joinedAt > 8000) joining = null
     if (said && performance.now() > sayUntil) said = ''
     const html = card({on:online.on,from,live:live(),answer,here,city,cities,cap,joining,say:said,
-      share:typeof navigator.share === 'function'})
+      share:typeof navigator.share === 'function',prefs:set.all()})
     if (html === last) return
     last = html
     // The same button keeps the focus as the card is drawn again.
@@ -71,6 +74,7 @@ export function multiplayerPanel({online,toggle,people,live = ()=>null,city,citi
       ?.focus({preventScroll:true})
   }
   const key = b=>b.dataset?.room !== undefined ? '[data-room="'+b.dataset.room+'"]'
+    : b.dataset?.pref ? '[data-pref="'+b.dataset.pref+'"]'
     : b.dataset?.act ? '[data-act="'+b.dataset.act+'"]' : null
 
   async function share() {
@@ -107,6 +111,10 @@ export function multiplayerPanel({online,toggle,people,live = ()=>null,city,citi
       return paint()
     }
     if (act === 'invite') return share()
+    if (act === 'pref') {
+      set.set(hit.dataset.pref, !set[hit.dataset.pref])
+      return paint()
+    }
     if (act === 'join') {
       const index = Number(hit.dataset.room)
       const crowd = people()
