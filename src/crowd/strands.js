@@ -8,12 +8,16 @@ import {spool} from '../game/fiber.js'
 import {createNib} from '../game/fiber/nib.js'
 import {createMarks} from '../game/fiber/marks.js'
 
-// Points a frame one character can ask for at most: two lines seen from a
-// little way off, the marks and the trails.
-const EACH=280
+// Points a frame one character can ask for at most: two lines at their
+// fullest, the marks and the trails. The fork drew every ghost's line at
+// the player's own count, and that is what made them read as webs; the
+// room's own quarters (FINE, below) are what left the others' lines thin.
+const EACH=340
 // The share of a line's samples drawn, by how much of the character is
-// (actors.js): all of them up close, as the player's own.
-const FINE=[1,.4,.25,.2]
+// (actors.js). The nearest draw all of them, as the player's own does, and
+// those well on their way still draw most: a web thins with its holder far
+// more slowly than the room once drew it.
+const FINE=[1,.75,.45,.3]
 // A line this many seconds into what its holder is doing was cast before.
 const HELD=.25
 

@@ -52,10 +52,28 @@ test('invite: shared where the page can, else copied, and only from a room',()=>
   assert(!card(facts({here:null})).includes('data-act="invite"'))
 })
 
+test('the others: two flips, at the state the views stand at, and gone when no views are given',()=>{
+  const html=card(facts({views:{solid:true,ghost:false}}))
+  assert.match(text(html),/The others Bump into others You and they hold their ground — no walking through On Fade up close They thin away as you step to them \(the room’s way\) Off/)
+  const acts=[...html.matchAll(/data-act="(solid|ghost)" aria-pressed="(true|false)"/g)].map(m=>[m[1],m[2]])
+  assert.deepEqual(acts,[['solid','true'],['ghost','false']])
+  // The other way round says so.
+  const flipped=card(facts({views:{solid:false,ghost:true}}))
+  assert(flipped.includes('data-act="solid" aria-pressed="false"'))
+  assert(flipped.includes('data-act="ghost" aria-pressed="true"'))
+  // Off reads as Off.
+  assert.match(text(flipped),/Bump into others You and they hold their ground — no walking through Off/)
+  // Without views — an older caller of the card — the section changes nothing.
+  const old=card(facts())
+  assert(!old.includes('class="others"'))
+  assert(!old.includes('data-act="solid"'))
+})
+
 test('single player: a plain button at the foot, and in single player the panel offers multiplayer alone',()=>{
   const on=card(facts())
   assert.match(on,/<button type="button" class="solo" data-act="solo">Single player<\/button>$/)
-  assert(!/aria-pressed|class="switch"|data-act="toggle"/.test(on))
+  // The solo button is a plain button, not a flip of its own.
+  assert(!/class="solo"[^>]*aria-pressed/.test(on))
   const off=card(facts({on:false}))
   assert.match(text(off),/You’re playing single player: no one else is shown in the city, and no one sees you\./)
   assert.match(off,/class="go" data-act="multi">Play multiplayer</)

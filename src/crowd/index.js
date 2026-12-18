@@ -50,6 +50,8 @@ import {settled} from './calm.js'
 import {sighted} from './sight.js'
 import {seeker} from './rooms.js'
 import {overlays as makeOverlays} from './overlays.js'
+import {views} from './views.js'
+import {pushOut,fadeOf as fadeShown,WINDOW,INSIDE} from './solid.js'
 
 // Each other player is drawn far enough behind their news to be drawn
 // between two updates, not guessed past the newest: just over the longest
@@ -123,10 +125,12 @@ export const FULL_ENTER=2
 // metres: from afar, a line and a small shape are what show that the city
 // is full of people. Figures stand at least SHAPE pixels tall on screen.
 const FAR=400, FAR_LINE=800, SHAPE=24
-// Nearer than this to the camera, or to the player, a light figure fades
-// out. A full character does not: it is someone standing there, as solid
-// as the player, until the camera is all but inside it (INSIDE metres).
-const CLEAR_CAMERA=[1.6,4.5], CLEAR_PLAYER=[1.2,3.2], INSIDE=.7
+// How near a light figure thins away is the crowd's own or the fork's, by
+// views.ghost (solid.js): the room's way thins one from the camera and the
+// player as they draw near; the fork's way keeps everyone standing where
+// they are, whatever the distance, and the camera alone clears its view.
+// Either way a full character is never thinned for coming near: it is
+// someone standing there, as solid as the player.
 // A name is drawn from this far above someone's feet, in metres.
 const HEAD=1.9
 // Someone unheard for SILENT ms, or paused for as long as anyone is shown
@@ -146,8 +150,6 @@ export function going(slot,now){
 }
 
 const ropes=ropeKinds.map(w=>w.tint)
-
-const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 
 // The recorded poses, as frames x joints x 3, in metres. A swing is
 // recorded with the line in the left hand: its frames follow again at the
@@ -322,8 +324,10 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
   }
   const live=[]
   const stats={down:0,up:0,messages:0,decode:0,frames:0,work:0,figures:0,lit:0,shapes:0,lines:0,farthest:0,tier:0,others:0,full:0,connected:false,
-    long:0,tags:0,steps:[],since:performance.now()}
+    long:0,tags:0,webs:0,bumps:0,near:-1,solidNow:false,ghostNow:false,steps:[],since:performance.now()}
   if(report)globalThis.crowdStats=stats
+  // How the others are seen here (views.js), read live by probes and tests.
+  stats.views=views
   if(report&&characters)stats.characters=characters.stats
 
   // Where a slot is at local time r, as heard, into `was`.
@@ -702,12 +706,12 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
   }
 
   const player=game.motor.position
-  // How far faded in, at distance d: near the camera or the player, and at
-  // the edge of the reach.
+  // How far shown, at `d` from the camera and as near as they stand to the
+  // player: by views.ghost (solid.js), the room's thinning near look or the
+  // fork's, where no one thins for coming close.
   function fadeOf(s,d,far,farLine){
     const toPlayer=Math.hypot(s.x-player.x,s.y+.9-player.y,s.z-player.z)
-    return smooth(CLEAR_CAMERA[0],CLEAR_CAMERA[1],d)*smooth(CLEAR_PLAYER[0],CLEAR_PLAYER[1],toPlayer)*
-      (1-smooth(far*.85,far,d)+s.hold*(smooth(far*.85,far,d)-smooth(farLine*.85,farLine,d)))
+    return fadeShown(d,toPlayer,far,farLine,s.hold,views.ghost)
   }
   // The nearest, as choose() reads them; and those drawn full now.
   const near=Array.from({length:40},()=>({d:0,a:0,full:false,ready:false,s:null}))
@@ -781,10 +785,32 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
       if(s.seen){dist[i]=s.d2;order[n++]=i}
     }
     stats.others=live.length
+    stats.bumps=0
+    stats.near=-1
+    {
+      // Solid others (views.solid, solid.js): the player is pushed out of
+      // every body they run into, as the fork's own ghosts stood their
+      // ground. The others are never pushed — they stand where the room
+      // says — and a swing of the player's own is exempt: the rope would
+      // fight the nudge. The height window keeps players on different
+      // floors apart. `near` is how close the closest body stands, and
+      // `solidNow`/`ghostNow` what this frame itself drew by, for whoever
+      // is measuring (probes, tests).
+      const p=player,shove=views.solid&&!game.state.paused&&!game.motor.action.anchor
+      stats.solidNow=shove;stats.ghostNow=views.ghost
+      for(const s of live){
+        if(s.fading)continue
+        const dy=p.y-s.y
+        if(dy>WINDOW||dy<-WINDOW)continue
+        const away=Math.hypot(p.x-s.x,p.z-s.z)
+        if(stats.near<0||away<stats.near)stats.near=away
+        if(shove&&pushOut(p,s.x,s.z))stats.bumps++
+      }
+    }
     // Nearest first.
     const nearest=order.subarray(0,n)
     nearest.sort((a,b)=>dist[a]-dist[b])
-    let figs=0,ropeCount=0,farthest=0,fulls=0
+    let figs=0,ropeCount=0,farthest=0,fulls=0,websNow=0
     const far=Math.min(reach,FAR),farLine=Math.min(swing,FAR_LINE)
     // Screen pixels a metre makes one metre away. A figure is never drawn
     // under SHAPE pixels tall.
@@ -831,6 +857,8 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
         if(actor){
           if(holders.indexOf(s)<0)holders.push(s)
           fulls++
+          // Their line, drawn as the player's own (strands.js), while they hold one.
+          if(s.line)websNow++
           if(sight&&legible(tall)>0)sight.shown(s.id,t0)
           labels.put(s.id,s.x,s.y+HEAD,s.z,tall,1,s.paused)
           // What a light figure shows next begins from nothing.
@@ -873,6 +901,7 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
     stats.tags=labels.count
     ropesDrawn.commit(ropeCount)
     stats.full=fulls
+    stats.webs=websNow
     stats.figures=figs;stats.lit=figs;stats.shapes=0;stats.lines=ropeCount
     stats.farthest=farthest
     // The fork's overlays read the same room the game just drew.
@@ -918,6 +947,9 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
   }
   let ended=false
   return {stats,stop,join,
+    // How the others are seen here (views.js): solid bodies, and whether
+    // they thin away up close. The Multiplayer panel flips these live.
+    views(){return{solid:views.solid,ghost:views.ghost}},
     // The room this page is in, for the Multiplayer panel: its city and
     // number, how many are in it, the names it has approved, and this
     // player's own if the room shows it. Null while it is in none.

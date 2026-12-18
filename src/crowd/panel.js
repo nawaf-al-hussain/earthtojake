@@ -8,6 +8,7 @@
 import './panel.css'
 import {card} from './card.js'
 import {inviteLink} from './rooms.js'
+import {views as seen,save as keepViews} from './views.js'
 
 export const EVERY = 10000   // ms between asking how full the rooms are
 
@@ -58,7 +59,7 @@ export function multiplayerPanel({online,toggle,people,live = ()=>null,city,citi
     if (here && joining === here.index || performance.now()-joinedAt > 8000) joining = null
     if (said && performance.now() > sayUntil) said = ''
     const html = card({on:online.on,from,live:live(),answer,here,city,cities,cap,joining,say:said,
-      share:typeof navigator.share === 'function'})
+      share:typeof navigator.share === 'function',views:{solid:seen.solid,ghost:seen.ghost}})
     if (html === last) return
     last = html
     // The same button keeps the focus as the card is drawn again.
@@ -107,6 +108,14 @@ export function multiplayerPanel({online,toggle,people,live = ()=>null,city,citi
       return paint()
     }
     if (act === 'invite') return share()
+    // The two flips (views.js): the crowd reads them the same moment, so
+    // the others change as the button does, and the page keeps them for
+    // the next visit.
+    if (act === 'solid' || act === 'ghost') {
+      seen[act] = !seen[act]
+      keepViews()
+      return paint()
+    }
     if (act === 'join') {
       const index = Number(hit.dataset.room)
       const crowd = people()

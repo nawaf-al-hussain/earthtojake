@@ -191,7 +191,10 @@ const arrivals=new Map()
 function join(who){
   if(!who.look)return Promise.resolve(null)
   if(!arrivals.has(who.id))arrivals.set(who.id,Promise.all([person(who.id),who.look()])
-    .then(([asset,look])=>({id:who.id,asset,look})).catch(()=>{
+    .then(([asset,look])=>({id:who.id,asset,look})).catch(err=>{
+      // Without them, for any reason, Rook plays — but say why, for whoever
+      // is watching a page where the others never come.
+      console.warn('crowd: the person',who.id,'did not come',err)
       arrivals.delete(who.id)
       return null
     }))

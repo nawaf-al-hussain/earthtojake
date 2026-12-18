@@ -25,7 +25,8 @@ const players = n=>count(n)+(n === 1 ? ' player' : ' players')
 // names, me}), or null; `city`, this page's city, and `cities`, [{name,
 // label}]; `cap`, the most in a room; `joining`, the room asked for and
 // not yet in; `say`, a line for the player; `share`, whether the page can
-// share a link (else it copies one).
+// share a link (else it copies one); `views`, how the others are seen
+// here ({solid, ghost}), for the two flips.
 export function card(f) {
   const label = name=>f.cities.find(c=>c.name === name)?.label ?? name
   const head = '<header><h2 id="crowd-title">Multiplayer</h2>'+(f.from === 'play'
@@ -37,7 +38,7 @@ export function card(f) {
     'and no one sees you.</p><button type="button" class="go" data-act="multi">Play multiplayer</button></section>'+say
   if (f.answer === 'off') return head+online(f,null,label)+
     '<section><p>Multiplayer is resting for now. Try again in a while.</p></section>'+say+solo
-  return head+online(f,f.answer,label)+room(f,label)+list(f,label)+invite(f)+say+solo
+  return head+online(f,f.answer,label)+room(f,label)+list(f,label)+invite(f)+others(f)+say+solo
 }
 
 function online(f,answer,label) {
@@ -80,4 +81,19 @@ function invite(f) {
   if (!f.here) return ''
   return '<section class="invite"><button type="button" class="go" data-act="invite">'+marks.share+
     '<span>'+(f.share ? 'Invite a friend' : 'Copy invite link')+'</span></button></section>'
+}
+
+// How the others are seen here (views.js): two flips, each saying which
+// way the crowd draws them. `views` may be absent (an older page calling
+// this card): then the section is left out, as it changes nothing.
+function others(f) {
+  const v = f.views
+  if (!v) return ''
+  const flip = (act,name,hint,on)=>'<li><button type="button" class="flip" data-act="'+act+'" aria-pressed="'+(on ? 'true' : 'false')+'">'+
+    '<span class="what"><span class="name">'+name+'</span><span class="hint">'+hint+'</span></span>'+
+    '<span class="state">'+(on ? 'On' : 'Off')+'</span></button></li>'
+  return '<section class="others"><h3>The others</h3><ul>'+
+    flip('solid','Bump into others','You and they hold their ground — no walking through',v.solid)+
+    flip('ghost','Fade up close','They thin away as you step to them (the room’s way)',v.ghost)+
+    '</ul></section>'
 }

@@ -178,7 +178,7 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
   async function run(){
     while(queue.length&&!ended){
       const e=queue[0]
-      try{await warm(e)}catch{e.state='failed'}
+      try{await warm(e)}catch(err){console.warn('crowd: the person',e.person,'could not be drawn',err);e.state='failed'}
       if(ended)break
       // Anyone whose model cannot come is drawn as Rook.
       if(e.state==='failed'&&e.person!==0)want(0)
@@ -206,7 +206,7 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
   async function warm(e){
     e.state='loading'
     const p=await cast(e.person)
-    if(!p||ended){e.state='failed';return}
+    if(!p||ended){if(!ended)console.warn('crowd: no one to draw for the person',e.person);e.state='failed';return}
     await wait()
     const P=timed(()=>prepare(p))
     P.levels=await levels(P)
