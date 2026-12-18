@@ -69,6 +69,15 @@ improvements to evaluate, never an authority to copy wholesale.
 
 ## Committing
 
+**Every commit carries the owner's identity.** Author and committer are
+always `nawaf-al-hussain <nawaf-al-hussain@users.noreply.github.com>` —
+never an agent persona, never a sandbox default, on every branch including
+worktrees. Global and repo-local `git config` are already set to this
+identity; before your first commit verify it with
+`git var GIT_AUTHOR_IDENT && git var GIT_COMMITTER_IDENT` and never
+override it with `-c user.name=...`, environment variables or per-worktree
+config without the owner's explicit instruction.
+
 Commit to your assigned branch in small, reviewable commits with messages
 that say what changed and why. Push only to `origin` branches you were
 assigned — never `main`. Leave the working tree clean and
