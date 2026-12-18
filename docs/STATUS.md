@@ -1,17 +1,16 @@
 # STATUS — current development state
 
 **Updated:** 2026-12-18 · **Foundation:** `foundation/agent-onboarding` @
-`79d560d` (Phase 3.1 closing docs, pushed) ·
-**Feature branch:** `feature/character-animation-system` — foundation
-merged in, Spider-Man clip animation system carried on top (report:
-`docs/plans/SPIDER-ANIMATION.md`) ·
-**Phase 3 (selective integration) in progress: upstream sync #1, friend
-locator, and the Spider-Man animation system (20 states, local + remote,
-pack builder + preview) implemented; the browser E2E remains asset-blocked
-with the exact blocker and owner steps recorded
-(`docs/build/PRODUCTION-BUILD.md`); the failing Vercel checks are the
-legacy prototype's pipelines, not foundation or feature defects
-(`docs/build/DEPLOYMENTS.md`).**
+`79d560d` (merged into the feature branch) ·
+**Feature branch:** `feature/character-animation-system` @ the
+stabilization head — foundation synced, Spider-Man animation system
+stabilized: light figures for phones/low tiers implemented (the size-0
+pool regression fixed and regression-tested), crouch documented as a
+contextual animation (the game has no crouch control), suite 1083/1083,
+the 18-state headless sweep green, the figure pose-scale calibration
+wanting the in-game pass (report: `docs/plans/SPIDER-ANIMATION.md`;
+Vercel check failures are the legacy prototype's pipelines,
+`docs/build/DEPLOYMENTS.md`).**
 
 Keep this file short and current — `npm run agent:context` reads it verbatim
 into its report. An agent finishing a session should update the phase line,
@@ -60,8 +59,15 @@ Blockers and Next tasks, and note it in the session's commit message.
   Pack built by `scripts/spider.mjs` from the owner's archive files
   (`out/scans/spiderman/`, never committed); procedural character remains
   the automatic fallback. Dev-only preview: `tools/spider/preview.mjs`.
-  Verified: suite 1078/1078 on the feature branch, headless-Chromium state
-  sweep, drift probes.
+  Stabilized: light figures from the spider's own recorded stances now
+  render on phones and at distance (the size-0 pool regression fixed),
+  the retarget gained a name-alias layer, `lightest()` copies quantized
+  attributes raw, crouch stays a contextual animation (windup/perch — no
+  crouch control exists), the wall stance's baked pitch stood upright.
+  Verified: suite **1083/1083**, 1505-file syntax sweep, wire pass, the
+  18-state headless sweep, figures rendered in headless Chromium
+  (`?figures=1`); the figure pose-scale calibration is the documented
+  in-game follow-up.
 - Parity revisit: HTTP fallback transport Rejected → **Deferred** (evidence
   recorded); rope fallback Rejection **re-validated**. All 16 audited
   legacy features carry explicit statuses.
