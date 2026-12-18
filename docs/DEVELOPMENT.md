@@ -35,6 +35,8 @@ scripts change, re-verify and update this page and `docs/STATUS.md`.
 | `npm run edge` | `pack` + `vite build --mode edge` (Worker bundle). |
 | `npm run deploy` | `edge` + `npx wrangler@4.173.1 deploy`. |
 | `node scripts/mp_wire_test.mjs` | Multiplayer chat/protocol round-trip in pure Node (no build needed). |
+| `node scripts/spider.mjs` | Builds `out/people/spider.bin` (the Spider-Man character pack) from the archive files placed in `out/scans/spiderman/` (owner-supplied, never committed). Validates the rig, keeps the 23 clips the state machine plays, drops non-skinned helper channels, freezes baked root drift, embeds the diffuse map. |
+| `node tools/spider/preview.mjs` | Dev-only preview of the Spider-Man animation system at `http://localhost:8123/` — state buttons feeding the real controller, a full transition chain, a clip picker and a root-drift probe; `scripts/spider_shot.mjs` verifies it in headless Chromium. |
 
 ## Verified baseline — 2026-12-18, deea976
 
