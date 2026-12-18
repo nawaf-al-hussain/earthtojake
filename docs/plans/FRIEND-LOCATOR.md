@@ -1,6 +1,8 @@
 # Plan — the friend locator (first scoped feature, Phase 3)
 
-**Status:** implemented this session · **Owner:** one (per `docs/agents/WORKFLOW.md`)
+**Status:** implemented, unit-verified, pushed (`4c67a71`, docs through
+`416c782`) · browser E2E pending an asset-equipped machine ·
+**Owner:** one (per `docs/agents/WORKFLOW.md`)
 **Basis:** `foundation/agent-onboarding` @ `105fe33` (after upstream sync #1)
 
 ## What it is
@@ -57,6 +59,34 @@ frame. Shared contracts (`wire.js`, `room.js`, `worker/crowd.js`,
 | Missing location data | `a position the room has not filled yet…` |
 | Multiple players | `many players: the pick follows the one clicked…` |
 | UI with no selection | `no pick, no chip: the locator rests…` |
+
+## Validation status — Phase 3.1 (2026-12-18)
+
+The 13-point browser checklist from the Phase 3.1 brief, mapped to what is
+actually verified. A real-browser pass needs the built client, which is
+asset-blocked (`docs/build/PRODUCTION-BUILD.md`); everything below that a
+current environment can reach is green.
+
+| # | Browser criterion | State |
+| --- | --- | --- |
+| 1 | Both players see each other | **Browser-blocked**; remote visibility itself is unit-covered by the crowd suites (actors, figure, shown) |
+| 2 | Roster click selects | **Unit-verified** — `pick` rejects self, ghosts, non-ids |
+| 3 | Selected player gets the locator indicator | **Code-verified** — one persistent green chip drawn in `overlays.frame()`, apart from the crowd chips |
+| 4 | Indicator shows the correct name | **Unit-verified** — `chipLabel` renders `names.get(id)` |
+| 5 | Distance changes as the player moves | **Unit-verified** — `chipLabel` recomputes `hypot` per frame from room state |
+| 6 | Visible behind buildings | **Code-verified** — chips are DOM over the scene (z-index 30), never depth-tested; visual confirm pending |
+| 7 | Clamps at viewport edge off-screen | **Code-verified** — `project`/`clampEdge` + chevron path shared with the proven crowd chips; visual confirm pending |
+| 8 | Selecting a different player works | **Unit-verified** — `the pick follows the one clicked` |
+| 9 | Re-click deselects | **Code-verified** — `friend = friend === id ? null : pick(…)` (`overlays.js`, roster click handler) |
+| 10 | Disappears when the player leaves | **Unit-verified** — `keep` drops it, `gone()` fires the same frame |
+| 11 | Reconnect never resurrects | **Unit-verified** — fresh session ids per reconnect; `keep` rejects foreign ids |
+| 12 | No console errors | **Browser-blocked** |
+| 13 | No disturbance to movement/swing/ropes/chat/roster | **Code + suite-verified** — zero wire/room/worker changes, no added frames or network; 1058/1058 incl. the budget suites; visual confirm pending |
+
+Supporting runs this session: `node scripts/mp_wire_test.mjs` pass; live
+room smoke (`tools/crowd/server.mjs --bots 3`, real worker module +
+`room.js`) answered `/crowd` with no errors. Multiple camera orientations
+and viewport sizes remain untested until a browser can run the build.
 
 ## Known limits
 
