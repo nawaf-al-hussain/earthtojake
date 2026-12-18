@@ -241,3 +241,66 @@ replacing the assets.
   small transform dataset derived from the commercial clips, committed so
   the crowd can run without the archive; the archive itself, the pack and
   the textures never enter the repository.
+
+## 8. The hybrid animation policy (2026-12-18)
+
+The second pass refines what plays, per state, instead of playing the whole
+library. The policy, decided with the owner:
+
+| State | Source |
+| --- | --- |
+| idle | the original clip, with the game's own hand layer over it |
+| walk, run, jump, takeoff | the original clips |
+| fall, dive (in the air) | the original clips |
+| swinging, the catch, the dive on the line, the release | the game's own procedural rig (bridge.js) |
+| landing | the original rolling landing, by the engine's own impact gate |
+| zip, wall, vault, crouch, swim | unchanged from the first pass |
+
+### Why the original idle could not be kept whole
+
+The idle deformation was diagnosed bone by bone, with the clip probed at
+forty samples over its loop (`scripts/spider_idle_probe.mjs`): the raw
+channels are kinematically sound — no stretch, no jumps, the pelvis breathes
+0.898..0.913 m — and the packed file decodes to the same numbers through the
+game's own meshopt decoder. The deformation is in the **finger channels**:
+the exporter baked them as two-key constants in a controller convention
+whose curl runs the wrong way about the phalanges' local axes, so the hands
+render inside-out (verified in the preview by posing the finger bones ±30°
+about local Z: the clip's own sign bends them backwards). The body of the
+idle is kept; `scripts/spider.mjs` drops the finger channels
+(2070 of them, every clip), and `src/player/spider/hands.js` poses the
+fingers — a relaxed hand off the web, a fist on it — since nothing else
+writes those bones any more.
+
+### The swing bridge
+
+`src/player/spider/bridge.js` shadows the game's own procedural rig — the
+scene character's skeleton, cloned, driven by `movement()` and `acrobat()`
+with the same action the clips read (the motor's locally, trace.js's rebuilt
+shape remotely) — and while a pose state holds Spider-Man his own Biped
+bones are retargeted onto it: each game-rig joint's turn carried to the
+Biped bone that answers it, corrected by the two rigs' rest frames
+(`restWorlds`), blended in with the state's fade and out through the
+release, so no clip and no pose ever fight for a bone. The wire's two-bit
+hand field is clamped to a side (±1) on Spider-Man's side of the wire; the
+shared action is never touched. Without the scene rig — a pack-only build —
+`spiderController({pose:false})` walks the original swing clips exactly as
+any missing asset would, and the controller tests cover both paths.
+
+Two orderings bit during the build, both recorded here because they will
+bite again: a skin lists its joints in any order, so both the shadow's
+clone and `restWorlds` walk parents-first recursively, and the controller's
+decision must read the state's entry *after* the pick, or a state that
+changed this frame plays the previous state's loop flag.
+
+### What is still approximated
+
+- The hips' place is not retargeted yet (rotations only): the swing's draw
+  under tension lives in the game rig's hip position, and the Biped pelvis
+  rides its bind. The pose reads right; the depth of the draw is the gap.
+- The low-tier figures still pose the swing from the stances sampled off
+  the original swing clip (the LOD the phones see); re-sampling them from
+  the bridge is the follow-up.
+- The `arm()` convention: the game rig's beats were authored for Carla's
+  rest frames; the correction carries the turns, and the preview reads the
+  pose right, but the in-game two-client pass is the next checkpoint.

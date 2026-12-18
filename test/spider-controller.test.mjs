@@ -110,28 +110,44 @@ test('landing picks its weight by the impact and plays out before the gait',() =
   assert.equal(d.clip,bySpeed.land.over,'a heavy touchdown')
 })
 
-test('swinging starts once, loops, and leaves through its release',() => {
+test('swinging is posed by the bridge: no clip on the web, the release hands back',() => {
   const c = spiderController()
-  let d = c.update(TICK,aloft('swing',0,{hand:2}),5)
-  assert.equal(d.state,'swingStart'); assert.equal(d.clip,'swing_start_basic')
-  c.finish()
-  d = c.update(TICK,aloft('swing',0,{hand:2}),5)
-  assert.equal(d.state,'swing'); assert.equal(d.clip,'swing_basic_idle'); assert(d.loop)
-  d = c.update(TICK,aloft('swing',0,{hand:2}),5)
-  assert(!d.changed)
-  // Off the line into the air: the release plays first, then the fall.
+  let d = c.update(TICK,aloft('swing',0,{hand:1}),5)
+  assert.equal(d.state,'swingStart'); assert.equal(d.clip,null)
+  assert(d.pose,"the catch is the game rig's, not a clip")
+  // The start is a pose with a span: it ages out, nothing replays it.
+  d = c.update(.6,aloft('swing',0,{hand:1}),5)
+  assert.equal(d.state,'swing'); assert.equal(d.clip,null); assert(d.pose); assert(d.loop)
+  d = c.update(TICK,aloft('swing',0,{hand:1}),5)
+  assert(!d.changed,'the loop does not restart itself')
+  // A dive on the line folds into the swing's own headdown, still posed.
+  d = c.update(TICK,aloft('swing',-3,{hand:1,dive:true}),5)
+  assert.equal(d.state,'swingHead'); assert.equal(d.clip,null); assert(d.pose)
+  // Off the line into the air: the release is a pose window, then the fall.
   d = c.update(TICK,aloft('air',-4),5)
-  assert.equal(d.state,'swingQuit'); assert.equal(d.clip,'swing_quit')
-  c.finish()
-  d = c.update(TICK,aloft('air',-4),5)
-  assert.equal(d.state,'fall')
+  assert.equal(d.state,'swingQuit'); assert.equal(d.clip,null); assert(d.pose)
+  d = c.update(.4,aloft('air',-4),5)
+  assert.equal(d.state,'fall'); assert.equal(d.clip,'jump_from_idle_high')
   // Straight into a landing cuts the release out.
   const landed = spiderController()
   landed.update(TICK,aloft('swing',0,{hand:1}),5)
   landed.update(TICK,aloft('swing',0,{hand:1}),5)
-  landed.finish()
   d = landed.update(TICK,aloft('land',0,{impact:4}),0)
   assert.equal(d.state,'land','a swing that meets the ground lands, no release')
+  assert.equal(d.clip,bySpeed.land.under,'and the landing keeps its own clip')
+})
+
+test('without the bridge the swing falls back to its original clips',() => {
+  const c = spiderController({pose:false})
+  let d = c.update(TICK,aloft('swing',0,{hand:1}),5)
+  assert.equal(d.state,'swingStart'); assert.equal(d.clip,'swing_start_basic')
+  assert(!d.pose,'the fallback plays clips, like any missing asset would')
+  c.finish()
+  d = c.update(TICK,aloft('swing',0,{hand:1}),5)
+  assert.equal(d.state,'swing'); assert.equal(d.clip,'swing_basic_idle')
+  c.finish()
+  d = c.update(TICK,aloft('air',-4),5)
+  assert.equal(d.state,'swingQuit'); assert.equal(d.clip,'swing_quit')
 })
 
 test('a wall is reached, hung on, run along, and left by the ground',() => {
@@ -200,7 +216,19 @@ test('every state resolves to a clip the table knows, and every chain lands',() 
     const names=[s.clip,...(s.alt?[s.alt]:[])]
     return names
   }))
+  // The pose states' fallback chains play when the bridge is absent: their
+  // clips are the pack's, exactly like any other state's.
+  for(const name of ['swingStart','swing','swingHead','swingQuit'])
+    for(const c of chains[name])pack.add(c)
   for(const name of Object.keys(states)){
+    if(states[name].pose){
+      // The bridge's states play no clip while it stands; their chains are
+      // the pack-only fallback, and those still land on real clips.
+      assert(!states[name].clip,name+' is posed, no clip')
+      assert(chains[name]?.length,name+' keeps a fallback chain for a pack-only build')
+      assert(pack.has(chains[name][0]),name+' chains to its own clip')
+      continue
+    }
     assert(chains[name]?.length,name+' has a fallback chain')
     assert(pack.has(chains[name][0]),name+' chains to its own clip')
   }
@@ -222,9 +250,9 @@ test('remote players derive their states from the wire format alone',() => {
   }
   const c = spiderController()
   let d = play(c,{mode:wire.SWING,move:0,hand:2,vx:0,vy:0,vz:0},5)
-  assert.equal(d.state,'swingStart','a remote swing starts its clip')
-  c.finish()
-  d = play(c,{mode:wire.SWING,move:0,hand:2,vx:0,vy:0,vz:0},5)
+  assert.equal(d.state,'swingStart','a remote swing starts on the bridge')
+  assert(d.pose)
+  for(let i=0;i<31;i++)d = play(c,{mode:wire.SWING,move:0,hand:2,vx:0,vy:0,vz:0},5)
   assert.equal(d.state,'swing')
   d = play(c,{mode:wire.GROUND,move:0,vx:0,vy:0,vz:0,impact:12},0)
   assert.equal(d.state,'land','a remote swing that meets the ground hard lands')

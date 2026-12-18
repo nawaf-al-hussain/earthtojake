@@ -9,6 +9,8 @@
 // sampled from the suit's diffuse map instead of sewn cloth.
 import * as T from 'three'
 import {spiderAnimator} from './animator.js'
+import {spiderHands} from './hands.js'
+import {swingBridge} from './bridge.js'
 import {figureShadows} from '../shade.js'
 import {aerial} from '../../render/aerial.js'
 
@@ -119,8 +121,10 @@ void main(){
 const topSpeed=17.4
 
 // The player. `shared` carries the stage's own uniforms (render/index.js), so
-// the suit sees the same sun, dusk and night the city does.
-export function makeSpiderPlayer(asset,shared={}){
+// the suit sees the same sun, dusk and night the city does. `rook` is the
+// game's own character (the scene pack's), whose skeleton the swing bridge
+// shadows: Spider-Man swings on the game's procedural rig through it.
+export function makeSpiderPlayer(asset,shared={},rook=null){
   const root=new T.Group()
   root.name='Spider-Man'
   root.add(asset.scene)
@@ -150,16 +154,60 @@ export function makeSpiderPlayer(asset,shared={}){
   const clips=asset.animations??[]
   const available=new Set(clips.map(c=>c.name))
   const actions=new Map(clips.map(c=>[c.name,mixer.clipAction(c)]))
-  const animator=spiderAnimator({mixer,actions,available})
-
+  // The pack ships no finger channels (scripts/spider.mjs drops them: the
+  // exporter's own curls render inside-out), so the game poses the hands:
+  // relaxed off the web, a fist on it. Nothing else writes these bones.
+  const handLayer=spiderHands(mesh.skeleton)
+  let bridge=null
   const feet=[new T.Vector3(),new T.Vector3()]
   const eyes=new T.Vector3()
+  // The swing bridge: the game's own procedural rig (a shadow of the scene
+  // character's skeleton, driven by movement()/acrobat() on the same action
+  // the clips read) retargeted onto the Biped bones while a web holds him.
+  // Without the scene rig — a pack-only build — swinging falls back to the
+  // clips, and the bridge is simply absent.
+  let bridgeWeight=0
+  if(rook){
+    const rookMesh=rook.scene.getObjectByProperty('isSkinnedMesh',true)
+    if(rookMesh){
+      // The Biped's own node subtree: the skin's joints plus the plain nodes
+      // the skin skips (the forearm hangs the hand off its own node).
+      const nodes=[]
+      asset.scene.traverse(o=>{if(/^Bip001/.test(o.name))nodes.push(o)})
+      bridge=swingBridge({
+        shadow:{bones:rookMesh.skeleton.bones,bind:rookMesh.skeleton.boneInverses},
+        spider:{nodes},
+        root,feet,eyes,
+      uniforms:{look:{value:new T.Vector4()},motion:{value:new T.Vector4()},
+        recognition:{value:new T.Vector3()},flow:{value:new T.Vector3()},
+        curlLag:{value:new T.Vector3()},damp:{value:new T.Vector2(-1e4,0)},
+        time:{value:0}},
+      })
+    }
+  }
+
   const wrists=[new T.Vector3(),new T.Vector3()]
+  const animator=spiderAnimator({mixer,actions,available,pose:!!bridge})
   const pace={peak:0}
   let state=null
 
   function update(t,dt,speed,reset,action){
-    state=animator.update(dt,action,speed,reset).state
+    const d=animator.update(dt,action,speed,reset)
+    state=d.state
+    // A web line is held by the swing family and the zip; the wall run hangs
+    // by the fingers, not a fist, and the fist would rub the wall.
+    const onWeb=state==='swing'||state==='swingStart'||state==='swingHead'
+      ||state==='zip'
+    handLayer.apply(dt,onWeb?'fist':'relaxed')
+    // The swing bridge takes the bones while the pose states hold him, and
+    // hands them back through the next state's fade (its weight eases at the
+    // decision's own rate, so the hand-off carries no snap).
+    if(bridge){
+      const target=d.pose?1:0
+      bridgeWeight+=(target-bridgeWeight)*(1-Math.exp(-(dt||.016)*4/(d.fade||.2)))
+      if(bridgeWeight>.002)bridge.apply(t,dt,speed,reset,action,Math.min(1,bridgeWeight))
+      else if(bridgeWeight>0){bridgeWeight=0;root.updateMatrixWorld(true)}
+    }
     // The mixer has turned the bones; the sockets and the feet read after.
     root.updateMatrixWorld(true)
     for(let i=0;i<2;i++){

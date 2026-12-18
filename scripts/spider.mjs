@@ -47,6 +47,9 @@ function split(bytes){
 }
 
 async function pack(){
+  // SPIDER_TRANSFORM=none skips packing transforms (a bisect aid for the
+  // attribute pipeline); the default matches the scene pack's.
+  const mode=process.env.SPIDER_TRANSFORM??'full'
   if(!await exists(SOURCE))throw Error('Missing '+SOURCE+' — put the archive files there (see docs/plans/SPIDER-ANIMATION.md).')
   const doc=await io.read(SOURCE)
   const root=doc.getRoot()
@@ -88,6 +91,21 @@ async function pack(){
   }
   const missing=CLIPS.filter(name=>!kept.some(a=>a.getName()===name))
   if(missing.length)throw Error('Missing clips: '+missing.join(', '))
+
+  // Drop the finger channels: the exporter baked them as two-key constants in
+  // a controller convention whose curl runs the wrong way about the phalanges'
+  // local axes — played back, the hands render inside-out (verified bone by
+  // bone in the preview, 2026-12-18). The fingers ride the bind instead, and
+  // the player's own hand layer (src/player/spider/hands.js) poses them
+  // relaxed, in the rig's real axes. The wrist keeps its clip: the arm pose
+  // itself reads correctly.
+  const fingerNodes=new Set(root.listNodes().filter(n=>/Bip001_[LR]_Finger[0-4]/.test(n.getName())))
+  let fingerDropped=0
+  for(const animation of kept)
+    for(const channel of animation.listChannels())
+      if(fingerNodes.has(channel.getTargetNode())){channel.dispose();fingerDropped++}
+  if(fingerDropped===0)throw Error('No finger channels found: unexpected channel layout')
+  console.log('Finger channels dropped (hand layer poses them):',fingerDropped)
 
   // Drop channels on nodes that are neither skin joints nor the Bip001 root:
   // they are exporter helpers (Footsteps, Forearm, camera/enemy points) whose
@@ -134,16 +152,20 @@ async function pack(){
   const {descriptor,bytes}=split(Buffer.from(await (async()=>{
     doc.setLogger(new Logger(Logger.Verbosity.ERROR))
     // SPIDER_TRANSFORM=none skips packing transforms (a bisect aid for the
-    // attribute pipeline); the default matches the scene pack's.
-    const mode=process.env.SPIDER_TRANSFORM??'full'
+    // attribute pipeline); 'resample' and 'meshopt' run one step each, for
+    // bisecting which of them breaks a track. The default matches the scene
+    // pack's.
+    const meshoptSteps=()=>[meshopt({encoder:MeshoptEncoder,level:'high',quantizePosition:16,quantizeNormal:12,quantizeTexcoord:15})]
     if(mode==='none')return io.writeBinary(doc)
-    const steps=[prune(),...(mode==='nodup'?[]:[dedup()]),resample(),
-      meshopt({encoder:MeshoptEncoder,level:'high',quantizePosition:16,quantizeNormal:12,quantizeTexcoord:15})]
+    const steps=mode==='resample'?[prune(),resample()]
+      :mode==='meshopt'?[prune(),...meshoptSteps()]
+      :[prune(),dedup(),resample(),...meshoptSteps()]
     await doc.transform(...steps)
     return io.writeBinary(doc)
   })()))
   if(descriptor.meshes.length!==1||descriptor.skins?.length!==1||
-    descriptor.images.length!==1||!descriptor.extensionsRequired.includes('EXT_meshopt_compression')||
+    descriptor.images.length!==1||
+    (!['none','resample'].includes(mode)&&!descriptor.extensionsRequired?.includes('EXT_meshopt_compression'))||
     !descriptor.animations.some(a=>a.name==='idle'))throw Error('Unexpected spider pack')
   const index=Buffer.from(JSON.stringify({paintings:[],descriptor}))
   const header=Buffer.alloc(4)

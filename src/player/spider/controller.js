@@ -30,16 +30,20 @@ const airStates = new Set(['jump','rise','fall','dive','zip',
 // else keeps it. `changed` says a new clip must start; `hold` says the state
 // wants the current pose kept (a rise whose clip ran out) and the driver
 // should leave the mixer alone.
-function decision(){return {state:null,clip:null,loop:false,fade:0,timeScale:1,changed:false,hold:false}}
+function decision(){return {state:null,clip:null,loop:false,fade:0,timeScale:1,changed:false,hold:false,pose:false}}
 
 // The controller. `available` lists the clip names the pack actually has
 // (null: they all do). The driver calls `finish()` when the playing one-shot
 // reaches its end, so the machine can hand the decision on.
-export function spiderController({available=null}={}){
+export function spiderController({available=null,pose=true}={}){
   const has = available ? name => available.has(name) : () => true
   // First clip of a state's chain that the pack holds; null when none, which
-  // leaves the last pose where it is.
+  // leaves the last pose where it is. A `pose` state answers null outright
+  // while the bridge stands (the swing is the game's own procedural rig);
+  // without one — a pack-only build — the state falls back down its chain
+  // to the original clips, exactly as any missing clip would.
   const resolve = state => {
+    if(pose&&states[state]?.pose)return null
     for(const candidate of chains[state] ?? [state])if(has(candidate))return candidate
     return null
   }
@@ -64,12 +68,14 @@ export function spiderController({available=null}={}){
     // A wall run is filed in the air by the motor (and the wire), whichever
     // way the snapshot carries it.
     if(move==='wallrun')return 'wallRun'
-    // Swinging: the start clip plays once, then the loop; a dive flag folds
-    // straight into the dive. Releases are applied by `update`.
+    // Swinging: the bridge carries him (pose states — no clip), the start
+    // holds while the catch lands, then the loop; a dive flag folds into
+    // the swing's own headdown (the game rig dives with him — the bridge
+    // reads the same flag). Releases are applied by `update`.
     if(mode==='swing'){
       if(!swingFamily.has(state))return 'swingStart'
       if((state==='swingStart'||state==='swingQuit')&&!done)return null
-      return action.dive?'dive':'swing'
+      return action.dive?'swingHead':'swing'
     }
     // On a wall: hanging to it. Entering plays the reach.
     if(mode==='wall'){
@@ -140,6 +146,9 @@ export function spiderController({available=null}={}){
   function update(dt,action,horizontal){
     age+=dt
     out.changed=false
+    // A pose state has no clip to finish: it ages out on its own span (a
+    // release holds while the bridge hands the body back to the air clips).
+    if(!done&&states[state]?.span&&age>=states[state].span)done=true
     if(action&&!action.paused){
       let next=pick(action,horizontal)
       // The releases: leaving the swing family for the air plays the way
@@ -159,12 +168,14 @@ export function spiderController({available=null}={}){
     lastMode=action?action.mode:null
     // The clip that plays: the state's chain, with the by-speed picks for
     // the takeoff and the landing.
+    // The entry read AFTER the pick: a state that changed this frame carries
+    // its own clip, loop and fade, not the one it came from.
+    const entry=state?states[state]:null
     let wanted=state?resolve(state):null
     if(state==='jump'&&has(bySpeed.jump.over)&&horizontal>bySpeed.jump.at)
       wanted=bySpeed.jump.over
     if(state==='land'&&has(bySpeed.land.over)&&(action?.impact??0)>bySpeed.land.at)
       wanted=bySpeed.land.over
-    const entry=state?states[state]:null
     const pace=entry?.pace||0
     const timeScale=pace>0?Math.min(1.9,Math.max(.7,horizontal/pace)):1
     const changed=wanted!==null&&wanted!==clip
@@ -175,6 +186,7 @@ export function spiderController({available=null}={}){
     out.fade=entry?.fade??.2
     out.timeScale=timeScale
     out.changed=changed
+    out.pose=!!entry?.pose&&pose
     out.hold=action?.paused||wanted===null&&state!==null
     return out
   }

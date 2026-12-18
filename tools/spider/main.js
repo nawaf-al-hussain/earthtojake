@@ -6,6 +6,9 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'meshoptimizer/meshopt_decoder.mjs'
 import {spiderAnimator} from '/src/player/spider/animator.js'
+import {spiderHands} from '/src/player/spider/hands.js'
+import {swingBridge} from '/src/player/spider/bridge.js'
+import {states} from '/src/player/spider/clips.js'
 import {spiderSkin,figureFragmentOf} from '/src/player/spider/index.js'
 
 const stage=document.getElementById('stage')
@@ -22,6 +25,21 @@ async function loadPack(url){
   loader.register(parser=>({name:'scene-buffer',
     beforeRoot(){parser.cache.add('buffer:0',Promise.resolve(block))}}))
   return loader.parseAsync(descriptor,'')
+}
+
+// The scene pack carries its paintings between the index and the block:
+// skip them, the descriptor's buffer starts after the last one.
+async function loadScenePack(url){
+  const file=await (await fetch(url)).arrayBuffer()
+  const size=new DataView(file).getUint32(0,true)
+  const index=JSON.parse(new TextDecoder().decode(new Uint8Array(file,4,size)))
+  let at=4+size
+  for(const [,length] of index.paintings)at+=length
+  const block=file.slice(at)
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  loader.register(parser=>({name:'scene-buffer',
+    beforeRoot(){parser.cache.add('buffer:0',Promise.resolve(block))}}))
+  return loader.parseAsync(index.descriptor,'')
 }
 
 // Synthetic actions, shaped as the motor's and the trace's views are.
@@ -43,7 +61,7 @@ const scenarios={
   landSmall:{action:()=>act('land',null,0,0,{impact:4}),speed:0},
   landBig:{action:()=>act('land',null,0,0,{impact:12}),speed:0},
   vault:{action:()=>act('vault'),speed:2},
-  swing:{action:()=>act('swing',null,0,5,{hand:2}),speed:5},
+  swing:{action:()=>act('swing',null,0,5,{hand:1}),speed:5},
   swingOut:{action:()=>act('air',null,-5,6),speed:6},
   wall:{action:()=>act('wall'),speed:0},
   wallRun:{action:()=>act('air','wallrun',0,9),speed:9},
@@ -81,6 +99,7 @@ const grid=new T.GridHelper(6,30,.33,.22)
 scene.add(grid)
 
 let asset,mixer,actions,animator,current=null,manual=null
+let handLayer=null,bridge=null,bridgeWeight=0
 let rate=1,paused=false
 let driftMax=0,driftHome=null,driftState=null
 const clock=new T.Clock()
@@ -153,6 +172,27 @@ loadPack('/spider.bin').then(async loaded=>{
     clipPick.appendChild(o)
   }
   animator=spiderAnimator({mixer,actions,available:new Set(clipNames)})
+  // The full player's own layers, on this rig too: the game poses the hands
+  // (the pack ships no finger channels), and — with the scene pack loaded —
+  // the swing bridge shadows the game's procedural rig and retargets it onto
+  // the Biped bones while a pose state holds him.
+  handLayer=spiderHands(mesh.skeleton)
+  loadScenePack('/out/pack.bin').then(rook=>{
+    const rookMesh=rook.scene.getObjectByProperty('isSkinnedMesh',true)
+    if(!rookMesh)return
+    const nodes=[]
+    asset.scene.traverse(o=>{if(/^Bip001/.test(o.name))nodes.push(o)})
+    bridge=swingBridge({
+      shadow:{bones:rookMesh.skeleton.bones,bind:rookMesh.skeleton.boneInverses},
+      spider:{nodes},
+      root:asset.scene,feet:[new T.Vector3(),new T.Vector3()],eyes:new T.Vector3(),
+      uniforms:{look:{value:new T.Vector4()},motion:{value:new T.Vector4()},
+        recognition:{value:new T.Vector3()},flow:{value:new T.Vector3()},
+        curlLag:{value:new T.Vector3()},damp:{value:new T.Vector2(-1e4,0)},
+        time:{value:0}},
+    })
+    probe.innerHTML+=' · swing bridge on (the game rig shadows)'
+  }).catch(error=>{probe.innerHTML+=' · swing bridge off ('+(error.stack||error.message).slice(0,220)+')'})
   const hips=asset.scene.getObjectByName('Bip001')??mesh.skeleton.bones[0]
   driftHome=new T.Vector3().setFromMatrixPosition(hips.matrixWorld)
   feed('idle',true)
@@ -226,13 +266,32 @@ async function showFigures(mesh){
 
 function tick(){
   const dt=Math.min(.1,clock.getDelta())*rate
+  let action=null
   if(!paused&&current&&!manual){
     const s=scenarios[current]
-    animator.update(dt,s.action(),s.speed)
+    action=s.action()
+    animator.update(dt,action,s.speed)
   }else if(!paused){
     mixer.update(dt)
   }
   mixer.timeScale=rate
+  // The player's own layers, exactly as the game runs them: hands posed by
+  // the state (a fist on the web), and the swing bridge taking the bones
+  // while a pose state holds him, easing out through a clip state's fade.
+  if(handLayer){
+    const st=animator.state
+    const onWeb=st==='swing'||st==='swingStart'||st==='swingHead'||st==='zip'
+    handLayer.apply(paused?0:dt,onWeb?'fist':'relaxed',manual?0:1)
+  }
+  if(bridge&&current){
+    const pose=!manual&&!!states[animator.state]?.pose
+    const fade=states[animator.state]?.fade??.2
+    const target=manual?0:pose?1:0
+    bridgeWeight+=(target-bridgeWeight)*(1-Math.exp(-(paused?0:dt||.016)*4/fade))
+    if(!paused&&bridgeWeight>.002)
+      bridge.apply(clock.elapsedTime,paused?0:dt,scenarios[current]?.speed??0,false,
+        action??scenarios[current]?.action(),Math.min(1,bridgeWeight))
+  }
   // The drift guard: the root bone's horizontal wander against where the
   // state began. Vertical motion is the pose itself (a crouch drops, a
   // swing lifts); horizontal wander would be the animation steering.

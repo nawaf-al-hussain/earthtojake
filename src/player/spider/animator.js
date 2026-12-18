@@ -12,14 +12,24 @@ import {spiderController} from './controller.js'
 
 const ease=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt))
 
-export function spiderAnimator({mixer,actions,available=null}){
-  const controller=spiderController({available})
+export function spiderAnimator({mixer,actions,available=null,pose=true}){
+  const controller=spiderController({available,pose})
   let current=null
   // The mixer reports a one-shot's end once; the machine takes it from there.
   mixer.addEventListener('finished',()=>controller.finish())
   // The live decision, applied: start and crossfade clips, ease the pace of
-  // the gait loops toward the ground speed.
+  // the gait loops toward the ground speed, and hand the bones to the swing
+  // bridge when the state is posed (a pose state starts no clip — the
+  // current one fades out through the state's fade, and the bridge, whose
+  // weight the player eases by the same fade, takes the bones over).
   function apply(d,dt){
+    if(d.pose){
+      if(d.changed&&current){
+        current.fadeOut(d.fade||.2)
+        current=null
+      }
+      return
+    }
     if(d.changed&&d.clip){
       const next=actions.get(d.clip)
       if(next){

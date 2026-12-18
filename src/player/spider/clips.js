@@ -8,6 +8,10 @@
 //   clip     the animation in the pack
 //   loop     loops until the state itself changes (fall, walk) — one-shots
 //            play out and hand the decision back to the controller
+//   pose     no clip: the state is posed by the swing bridge (the game's own
+//            procedural rig retargeted — see bridge.js), never the mixer
+//   span     seconds a clip-less state lasts on its own (a release holds
+//            while the bridge hands the body back to the air clips)
 //   pace     metres a second the clip's stride was calibrated for, so the
 //            driver can scale time with the ground speed and the feet track
 //            what moves under them; estimates, to be tuned against the game
@@ -33,17 +37,22 @@ export const states = {
   wall:        {clip:'wall_idle', loop:true, fade:.2},
   wallRun:     {clip:'wall_run', loop:true, pace:6.0, fade:.18},
   wallOut:     {clip:'wall_move_to_ground', fade:.15},
-  swingStart:  {clip:'swing_start_basic', fade:.18},
-  swing:       {clip:'swing_basic_idle', loop:true, fade:.2},
-  swingHead:   {clip:'swing_basic_headdown', loop:true, fade:.3},
-  swingQuit:   {clip:'swing_quit', fade:.16},
+  // Swinging is the game's own procedural system (bridge.js): no original
+  // clip plays on the web — the catch, the loop, the dive fold and the
+  // release all come from the same rig every other character swings with.
+  swingStart:  {pose:true, span:.5, fade:.24},
+  swing:       {pose:true, loop:true, fade:.2},
+  swingHead:   {pose:true, loop:true, fade:.3},
+  swingQuit:   {pose:true, span:.34, fade:.16},
   zip:         {clip:'grapple_to_run', fade:.12},
   swim:        {clip:'idle', loop:true, fade:.3},
 }
 
 // What plays instead, closest intent first, when a clip did not make the
 // pack. A missing run walks; a missing anything ends at idle; a pack with no
-// idle at all holds the last pose (the controller answers `hold`).
+// idle at all holds the last pose (the controller answers `hold`). The
+// swing family has no clip to fall back to — it is posed by the bridge or
+// not at all (`pose` states answer clip null and the bridge takes the bones).
 export const chains = {
   idle:['idle'], walk:['walk','run','idle'], run:['run','walk','idle'],
   stop:['run_stop','idle'], crouch:['crouch_basic','idle'],
@@ -57,6 +66,8 @@ export const chains = {
   wall:['wall_idle','crouch_basic','idle'],
   wallRun:['wall_run','wall_idle','run','idle'],
   wallOut:['wall_move_to_ground','crouch_basic','idle'],
+  // The bridge's absence (a pack-only build) walks these: the original
+  // swing clips, exactly as the release-era machine played them.
   swingStart:['swing_start_basic','swing_basic_idle','idle'],
   swing:['swing_basic_idle','swing_basic_headdown','idle'],
   swingHead:['swing_basic_headdown','swing_basic_idle','idle'],

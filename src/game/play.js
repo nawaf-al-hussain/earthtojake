@@ -19,7 +19,7 @@ export function play(ctx,asset,first){
   // Biped rig (player/spider/); the procedural character otherwise.
   const cast=new Map()
   const build=(id,model,look,sewn=null)=>{
-    if(!cast.has(id))cast.set(id,isSpider(model)?makeSpiderPlayer(model,u):makePlayer(model,u,look,sewn))
+    if(!cast.has(id))cast.set(id,isSpider(model)?makeSpiderPlayer(model,u,asset):makePlayer(model,u,look,sewn))
     return cast.get(id)
   }
   // The same, with the costly cutting done in a worker first (player/cut.js):
