@@ -175,10 +175,6 @@ async function showFigures(mesh){
   const {figures}=await import('/src/crowd/figure.js')
   const {mirrored}=await import('/src/crowd/retarget.js')
   const {stances:spiderPose}=await import('/src/player/spider/stances.js')
-  const {suitPigment}=await import('/src/player/spider/pigment.js')
-  const bytes=Uint8Array.from(atob(suitPigment),c=>c.charCodeAt(0))
-  const colours=new Float32Array(bytes.length)
-  for(let i=0;i<bytes.length;i++)colours[i]=bytes[i]/255
   const raw=new Int16Array(Uint8Array.from(atob(spiderPose.data),c=>c.charCodeAt(0)).buffer)
   const J=spiderPose.names.length,frames=raw.length/(J*3),swing=spiderPose.clips.swing
   const joints=new Float32Array((frames+(swing?.n??0))*J*3)
@@ -200,7 +196,7 @@ async function showFigures(mesh){
   let f
   try{
     f=figures({u:{mist:{value:new T.Vector2()}}},P,
-      {pigments:[new T.Float32BufferAttribute(colours,4)],denim:new Float32Array(6),
+      {pigments:[new T.Float32BufferAttribute(2370*4,4)],denim:new Float32Array(6),
        stances:decoded,limit:8})
   }catch(error){
     window.__figuresError='figures: '+error.message

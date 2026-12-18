@@ -62,7 +62,6 @@ import {poseHold} from '../player/cadence.js'
 import {director} from '../player/phases.js'
 import {spiderAnimator} from '../player/spider/animator.js'
 import {stances as spiderPose} from '../player/spider/stances.js'
-import {suitPigment} from '../player/spider/pigment.js'
 import {mirrored} from './retarget.js'
 import {figures,lightest,worn} from './figure.js'
 
@@ -169,14 +168,9 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
     return {joints,names:spiderPose.names,frames:frames+(swing?.n??0),
       other:swing?frames-swing.at:0,recorded:frames}
   }
-  // The suit's own colours, a vertex each (player/spider/pigment.js), as
-  // the light figures' one outfit.
-  const spiderColours=()=>{
-    const bytes=Uint8Array.from(atob(suitPigment),c=>c.charCodeAt(0))
-    const out=new Float32Array(bytes.length)
-    for(let i=0;i<bytes.length;i++)out[i]=bytes[i]/255
-    return out
-  }
+  // The figures' tones: white, and unused — the suit's fragment reads its
+  // own map, which rides the pack at runtime and is never committed.
+  const spiderTones=()=>new Float32BufferAttribute(2370*4,4)
 
   function prepare(p){
     const parents=p.bones.map(b=>p.bones.indexOf(b.parent))
@@ -243,7 +237,7 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
     P.levels=await levels(P)
     // The figure's own vertices, and each outfit's colours of only those.
     // Spider-Man's figures read his own recorded stances and the suit's own
-    // colours (player/spider/stances.js, pigment.js); everyone else's read
+    // colours (player/spider/stances.js); everyone else's read
     // the recorded flights and the outfit's painting.
     let cut=null,tones=null
     if(!size&&stances){
@@ -254,7 +248,7 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
     for(let o=0;o<looks.outfit.length;o++){
       await wait()
       if(!size){
-        if(cut)tones.push(timed(()=>P.kind==='spider'?worn(cut.kept,spiderColours())
+        if(cut)tones.push(timed(()=>P.kind==='spider'?worn(cut.kept,spiderTones().array)
           :worn(cut.kept,colours(P,o))))
         plain(o)
         continue
@@ -267,7 +261,7 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
       let made=null
       try{
         made=timed(()=>figures(light.ctx??{},P,{pigments:tones??(P.kind==='spider'
-          ?[new Float32BufferAttribute(spiderColours(),4)]:looks.outfit.map((_,o)=>pigment(P,o))),
+          ?[spiderTones()]:looks.outfit.map((_,o)=>pigment(P,o))),
           denim,stances:P.kind==='spider'?spiderStances():stances,
           limit:light.most??50,cut}))
       }catch{}

@@ -7,7 +7,7 @@ import {actors} from '../src/crowd/actors.js'
 import {decode,SHOWN} from '../src/crowd/index.js'
 import {poses} from '../src/crowd/poses.js'
 import {stances as spiderPose} from '../src/player/spider/stances.js'
-import {spiderPattern,spiderDecoded,spiderColours} from './spider-pattern.mjs'
+import {spiderPattern,spiderDecoded,spiderTones} from './spider-pattern.mjs'
 
 const settle=()=>new Promise(go=>setTimeout(go,0))
 
@@ -55,7 +55,7 @@ test('spider\'s figures read his own stances and suit, not the recorded rig\'s',
   const P={...p,parents:p.bones.map(b=>p.bones.indexOf(b.parent)),seat:new Matrix4(),
     levels:(()=>{const index=p.mesh.geometry.index
       return {index,ranges:[{start:0,count:index.count}]}})()}
-  const f=figures({},P,{pigments:[new Float32BufferAttribute(spiderColours(),4)],
+  const f=figures({},P,{pigments:[spiderTones()],
     denim:new Float32Array(6),stances:spiderDecoded(),limit:SHOWN})
   assert.equal(f.outfits,1,'one suit, one row of colours')
   const pose=f.uniforms.stances.value

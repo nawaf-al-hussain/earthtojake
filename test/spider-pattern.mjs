@@ -6,7 +6,6 @@ import {Bone,BufferGeometry,Float32BufferAttribute,Group,Matrix4,ShaderMaterial,
   Uint16BufferAttribute,Vector3} from 'three'
 import {mirrored} from '../src/crowd/retarget.js'
 import {stances as spiderPose} from '../src/player/spider/stances.js'
-import {suitPigment} from '../src/player/spider/pigment.js'
 import {figureFragmentOf} from '../src/player/spider/index.js'
 
 // A stand-in for Spider-Man's pattern (player/spider/index.js): the Biped's
@@ -94,11 +93,7 @@ export function spiderDecoded(){
     other:swing?frames-swing.at:0,recorded:frames}
 }
 
-// The suit's colours, a vertex each, as the figures' outfits read them.
-export const spiderColours=()=>{
-  const bytes=Uint8Array.from(atob(suitPigment),c=>c.charCodeAt(0))
-  const out=new Float32Array(bytes.length)
-  for(let i=0;i<bytes.length;i++)out[i]=bytes[i]/255
-  return out
-}
+// The figures' tones: white, and unused — the suit's fragment reads its
+// own map, which rides the pack at runtime and is never committed.
+export const spiderTones=()=>new Float32BufferAttribute(2370*4,4)
 
