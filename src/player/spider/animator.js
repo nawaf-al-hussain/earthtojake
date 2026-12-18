@@ -19,7 +19,7 @@ export function spiderAnimator({mixer,actions,available=null}){
   mixer.addEventListener('finished',()=>controller.finish())
   // The live decision, applied: start and crossfade clips, ease the pace of
   // the gait loops toward the ground speed.
-  function apply(d){
+  function apply(d,dt){
     if(d.changed&&d.clip){
       const next=actions.get(d.clip)
       if(next){
@@ -39,7 +39,7 @@ export function spiderAnimator({mixer,actions,available=null}){
       }
     }else if(current&&d.loop&&d.timeScale){
       // The stride follows the speed without snapping.
-      current.timeScale=ease(current.timeScale,d.timeScale,8,.016)
+      current.timeScale=ease(current.timeScale,d.timeScale,8,dt||.016)
     }
   }
   // One pose step. `reset` starts the machine over (a character taken from
@@ -51,7 +51,7 @@ export function spiderAnimator({mixer,actions,available=null}){
       current=null
     }
     const d=controller.update(dt,action,speed)
-    apply(d)
+    apply(d,dt)
     if(!action?.paused&&!d.hold)mixer.update(dt)
     return d
   }
@@ -59,5 +59,5 @@ export function spiderAnimator({mixer,actions,available=null}){
     get state(){return controller.state},
     get clip(){return controller.clip},
     get playing(){return current},
-    dispose(){mixer.stopAllAction();mixer.uncacheRoot(mixer.getRoot())}}
+    dispose(){mixer.stopAllAction();mixer.uncacheRoot(mixer.getRoot());current=null}}
 }
