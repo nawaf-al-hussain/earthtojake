@@ -134,9 +134,26 @@ its transition rules, and multiplayer state derivation.
   `castLater('rook')` path, so remotes get the spider pattern too; each
   pooled character runs its own controller fed by the same `trace.js` action
   the solvers get today. Identical derivation, no protocol change.
-- **Light figures (distant players)** keep the recorded Rook poses in v1 —
-  they are Carla-joint recordings; re-recording them from the Spider-Man
-  clips is future work (documented below).
+- **Light figures (distant players, and all figures on phones)** are
+  Spider-Man's own: the same recorded-stance pipeline every person uses,
+  fed by stances sampled from his clips (`scripts/spider.mjs` emits
+  `src/player/spider/stances.js` — the crowd picker's exact clip layout,
+  the wall's baked 87° wall pitch stood back upright), retargeted through
+  the alias layer `fit()` gained for the Biped's names, coloured by the
+  suit's own map (the figures' tones stay white and unused, so no
+  per-vertex derivative of the commercial texture is committed). Verified
+  rendering three figures in headless Chromium; the pose-scale calibration
+  against the Biped's centimetre bone-local space is the one piece that
+  still wants the in-game pass (asset-blocked) — the figures read
+  crouched-low rather than full height until then.
+- **Crouch is contextual, by decision.** The game has no crouch control:
+  the only crouch-like state is `action.windup` — a visual cue the motor
+  sets when the player holds sprint while standing on a roof, plus the
+  perched hold (`move: perch`). The controller maps exactly those to the
+  `crouch_basic` loop, which the wire already carries (`windup` bit,
+  `perch` move), so remote players reproduce it. No crouch input, mode or
+  protocol field was invented; a dedicated crouch mechanic is a gameplay
+  decision for later.
 - **Wire.** No fields, no messages, no sizes change. The 2-bit `person` field
   stays 4-wide; Spider-Man occupies the `rook` slot, so clients without the
   pack draw those players as the procedural character — the fallback is
@@ -202,8 +219,25 @@ replacing the assets.
   `out/scans/Carla.glb` (pre-existing; see `docs/build/PRODUCTION-BUILD.md`).
   The Spider-Man pack itself builds without Blender — the pipeline is pure
   glTF-transform. The preview runs standalone.
-- Facing direction of the supplied mesh (+Z vs −Z) is verified visually in
-  the preview; any correction is baked into the pack, not into gameplay code.
-- Light figures for Spider-Man players are deferred (see §4).
+- Facing direction of the supplied mesh is verified visually in the
+  preview: the model faces +Z, the game's own convention — no correction
+  baked, none needed.
+- Light figures render and place correctly, but their pose-scale
+  calibration against the Biped's centimetre bone-local space is the one
+  piece that wants the in-game pass: they read crouched-low rather than
+  full height until tuned where the game can be seen.
+- The wall clips bake the engine's wall pitch (~87°, measured with
+  `scripts/spider_root_orientation.mjs`). The figures' wall stance is stood
+  back upright; the full character plays the pitch as captured, which reads
+  right only when the motor's facing agrees with the wall — verify and, if
+  needed, steer with the wire's wall yaw during the in-game pass.
+- The takeoff clips carry a baked half-metre forward lunge (measured); the
+  motor's own motion dominates the half-second it plays, so it was left in.
 - Outfit switching is a no-op on Spider-Man (one suit); rope dye, name and
-  chat work as before.
+  chat work as before. The figures' rope hand is read from the shared
+  recorded poses (the procedural rig's), an approximation at figure
+  distance.
+- The generated `stances.js` (22 joints × 59 frames of positions) is a
+  small transform dataset derived from the commercial clips, committed so
+  the crowd can run without the archive; the archive itself, the pack and
+  the textures never enter the repository.
