@@ -99,11 +99,20 @@ export function lightest(geometry,index,{start,count}){
     if(place[v]<0){place[v]=kept.length;kept.push(v)}
     lean[i]=place[v]
   }
+  // The kept vertices' attributes, copied raw: a quantized attribute (the
+  // suit's skin weights are bytes) keeps its own scale, and an interleaved
+  // one is read through its buffer's stride. getComponent would hand back
+  // normalized floats, which a byte-sized copy truncates to nothing.
   const attributes={}
   for(const [name,source] of Object.entries(geometry.attributes)){
     if(name==='pigment')continue
     const size=source.itemSize,array=new source.array.constructor(kept.length*size)
-    for(let i=0;i<kept.length;i++)for(let k=0;k<size;k++)array[i*size+k]=source.getComponent(kept[i],k)
+    const interleaved=source.isInterleavedBufferAttribute===true
+    const stride=interleaved?source.data.stride:size
+    const values=interleaved?source.data.array:source.array
+    const offset=interleaved?source.offset:0
+    for(let i=0;i<kept.length;i++)for(let k=0;k<size;k++)
+      array[i*size+k]=values[offset+kept[i]*stride+k]
     attributes[name]=new T.BufferAttribute(array,size,source.normalized)
   }
   return {kept,index:lean,attributes}
@@ -155,7 +164,7 @@ export function figures(ctx,P,{pigments,denim,stances,limit,cut=null}){
   // Every frame's bones.
   const seat=P.seat??new T.Matrix4()
   const plan=fit({bones:P.bones,parents:P.parents,rest:P.bind.map(b=>new T.Matrix4().multiplyMatrices(seat,b)),
-    inverses:P.mesh.skeleton.boneInverses},stances.names)
+    inverses:P.mesh.skeleton.boneInverses,base:P.base??null},stances.names)
   const posed=library(plan,stances.joints,stances.names.length,stances.frames)
   const frames=nearest(new T.DataTexture(posed,plan.n*3,stances.frames,T.RGBAFormat,T.FloatType))
 
@@ -164,14 +173,19 @@ export function figures(ctx,P,{pigments,denim,stances,limit,cut=null}){
     flow:u(new T.Vector3()),curlLag:u(new T.Vector3()),damp:u(new T.Vector2(-1e4,0)),
     mist:ctx.u?.mist??u(new T.Vector2()),tones:u(tones),stances:u(frames),denim:u(denim)}
   delete uniforms.twill
+  // The recorded-poses shader adaptation (vertexOf/fragmentOf) anchors on
+  // the character's own shader source; a person with a different one — the
+  // Spider-Man suit — carries its adapters on the pattern.
+  const vertexAdapt=P.figureVertex??((source,o)=>vertexOf(source,o))
+  const fragmentAdapt=P.figureFragment??(source=>fragmentOf(source))
   const material=new T.ShaderMaterial({name:'Crowd',uniforms,side:m.side,defines:{...m.defines},
-    vertexShader:vertexOf(m.vertexShader,outfits),fragmentShader:fragmentOf(m.fragmentShader)})
+    vertexShader:vertexAdapt(m.vertexShader,outfits),fragmentShader:fragmentAdapt(m.fragmentShader)})
   const mesh=new T.Mesh(geometry,material)
   mesh.name='Crowd'
   mesh.frustumCulled=false
   mesh.castShadow=mesh.receiveShadow=false
   mesh.visible=false
-  const figure={mesh,data,stride,limit,triangles,count:0,uniforms,
+  const figure={mesh,data,stride,limit,triangles,count:0,outfits,uniforms,
     commit(){
       const n=figure.count
       geometry.instanceCount=n

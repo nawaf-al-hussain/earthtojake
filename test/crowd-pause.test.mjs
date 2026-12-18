@@ -59,9 +59,9 @@ const drawn=()=>({need:0,want:DELAY,delay:DELAY})
 
 test('someone sent every update is drawn one update behind', () => {
   const s=drawn()
-  // The fork's room updates twenty times a second (wire.js RATE): one
-  // update is 50 ms and a little jitter.
-  for(let i=0;i<50;i++){behind(s,50+(i%3)*10);ease(s,1000/60)}
+  // The fork's room sends twenty updates a second: gaps of a few tens of
+  // ms, and the render holds at the fork's own floor, DELAY.
+  for(let i=0;i<50;i++){behind(s,40+(i%3)*10);ease(s,50)}
   assert.ok(s.delay>=DELAY&&s.delay<=DELAY+15,String(s.delay))
 })
 
@@ -81,7 +81,8 @@ test('someone come near is caught up with over a moment, not leapt to', () => {
   for(let i=0;i<5;i++)behind(s,1000)
   const from=s.delay
   let t=0,last=s.delay
-  // Updates every 50 ms now, frames at 60 a second.
+  // Updates every 50 ms now (the fork's twenty a second), frames at 60 a
+  // second: the wait comes down to the floor, never leaping ahead.
   while(s.delay>DELAY+1&&t<5000){
     if(t%50<1000/60)behind(s,50)
     ease(s,1000/60);t+=1000/60

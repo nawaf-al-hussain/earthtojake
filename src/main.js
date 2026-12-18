@@ -213,17 +213,19 @@ function fastest(){
 }
 
 // Someone else's person, built as the player is, for the others in the
-// city (crowd/actors.js), by their place in looks.person.
-function castOf(game,wardrobe){
+// city (crowd/actors.js), by their place in looks.person. Rook's slot plays
+// Spider-Man when his pack is here (`spider`), so everyone else is drawn as
+// the same character this player is.
+function castOf(game,wardrobe,spider=null){
   return place=>{
     const who=wardrobe.people.find(p=>p.id===looks.person[place])
     if(!who)return null
-    if(!who.look)return game.castLater(who.id).then(made=>made.pattern())
+    if(!who.look)return game.castLater(who.id,spider?.asset).then(made=>made.pattern())
     return join(who).then(joined=>joined&&game.castLater(joined.id,joined.asset,joined.look).then(made=>made.pattern()))
   }
 }
 
-function realtime(ctx,game,wardrobe){
+function realtime(ctx,game,wardrobe,spider=null){
   const sound=createSound()
   const assist=cameraAssist(),pulse=haptics()
   // Sound and the radio are on by default. Browsers let them start on the first key or tap.
@@ -395,7 +397,7 @@ function realtime(ctx,game,wardrobe){
       const joined=who.look?await join(who):null
       if(who.look&&!joined)return wardrobe.cast(game.playing)
       if(wardrobe.person!==who)return wardrobe.person
-      const next=game.swap(who.id,joined?.asset,joined?.look)
+      const next=game.swap(who.id,joined?.asset??spider?.asset,joined?.look)
       // Their own outfit, unless the player has picked one.
       next.wear(wardrobe.worn)
       release(ctx,next.root)
@@ -742,7 +744,7 @@ function realtime(ctx,game,wardrobe){
       invite=null
       import('./crowd/index.js').then(m=>wanted()?m.crowd({ctx,game,city:mapName,who:player,
         bots:/^\d{1,3}$/.test(asked??'')?Number(asked):null,perf,report:params.has('crowdstats'),
-        look:looking,paused:()=>state.paused,cast:castOf(game,wardrobe),wanted,away:apart,
+        look:looking,paused:()=>state.paused,cast:castOf(game,wardrobe,spider),wanted,away:apart,
         room,told(text){
           if(!text)return
           crowdPanel.tell(text)
@@ -798,6 +800,12 @@ async function start(){
   // anyone but Rook brings a model of their own.
   const wardrobe=closet({best:fastest})
   const joining=join(wardrobe.person)
+  // Spider-Man: the game's own character on his own rig (player/spider/),
+  // fetched with everything else and played in the rook slot. Without the
+  // pack — or in a capture build, whose replay measures the procedural rig —
+  // the slot stays as before. Nobody waits on this twice.
+  const spider=!__CAPTURE__&&__PEOPLE__.spider?
+    person('spider').then(asset=>({asset})).catch(()=>null):null
   let downloaded=0,built=0,loadError
   const loading=load(n=>{
     downloaded=.2*n
@@ -905,7 +913,10 @@ async function start(){
   mark=perf.now()
   const first=await joining
   if(!first&&wardrobe.person.look)wardrobe.cast('rook')
-  const game=play(ctx,asset,first)
+  // The rook slot plays Spider-Man when his pack is here; the chosen person
+  // always wins over him.
+  const spiderPack=first?null:await spider
+  const game=play(ctx,asset,first??(spiderPack?{id:'rook',asset:spiderPack.asset,look:{}}:null))
   // The outfit and rope color this browser chose, on before the first frame.
   game.actor.wear(wardrobe.worn)
   game.web(wardrobe.web)
@@ -980,14 +991,14 @@ async function start(){
     window.study=study(ctx,game)
     if(live){
       game.summit()
-      realtime(ctx,game,wardrobe)
+      realtime(ctx,game,wardrobe,spiderPack)
     }
   }else{
     screen.classList.add('ready')
     // "Made with RenderBoy" reads in full through loading, then folds to
     // its logo as the count of players does (game/live.js).
     setTimeout(()=>document.getElementById('made-with')?.classList.add('folded'),hold)
-    realtime(ctx,game,wardrobe)
+    realtime(ctx,game,wardrobe,spiderPack)
     gfx.ready()
   }
 }

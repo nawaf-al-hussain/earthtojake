@@ -55,14 +55,16 @@ import {prefs} from './prefs.js'
 // Each other player is drawn far enough behind their news to be drawn
 // between two updates, not guessed past the newest: just over the longest
 // the newest has lately had to last before the next came. At least DELAY ms,
-// at most LATEST (those far off, sent once a second, and a little late). A
-// longer wait is taken at once; a shorter one is come down to over a moment,
-// EASE ms each ms, rather than leaping ahead.
+// at most LATEST (those far off, sent once a second, and a little late).
+// A longer wait is taken at once; a shorter one is come down to over a
+// moment, EASE ms each ms, rather than leaping ahead.
 //
-// The floor is the fork's own: the room runs at twenty updates a second
-// (wire.js), so one update is 50 ms and its jitter is small; 130 leaves
-// room for a lost frame or two where 225 reserved for
-// five-updates-a-second silence.
+// The fork runs the room at twenty updates a second (wire.js), so one
+// update is 50 ms and its jitter is small; the floor is 130, which leaves
+// room for a lost frame or two where upstream's 225 reserved for
+// five-updates-a-second silence. For anyone the room sends more slowly
+// (past the nearest NEAR, once a second), the measured gap lifts the wait
+// exactly as upstream's does, and eases back down when the news steadies.
 export const DELAY=130, LATEST=1400, EASE=.7
 // News came `need` ms after the moment of the newest before it.
 export function behind(slot,need){
@@ -448,6 +450,7 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
     stat:link})
   const named=(id,text)=>sight?sight.named(id,text):labels.name(id,text)
   function hear(id,s){
+    try{globalThis.__mpTake=(globalThis.__mpTake||0)+1;globalThis.__mpLive=live.length}catch{}
     const fresh=!byId.has(id)
     // Not someone paused for as long as anyone is shown paused.
     if(fresh&&s.paused&&s.pausedFor*1000>=PAUSE)return
@@ -514,6 +517,11 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
     if(stopped)return
     const scheme=location.protocol==='https:'?'wss:':'ws:'
     let address=scheme+'//'+location.host+'/crowd?city='+encodeURIComponent(city)
+    // The room this page asks for: an invite's room (rooms.js seeker), or
+    // none and the first with space. The fork once read ?room=N here, but
+    // upstream's own pages now spend that name on the city's memory budget
+    // (main.js ctx.room); an invite link from the Multiplayer panel, named
+    // in the fragment (#room=manhattan-2), is the way friends share a room.
     address+=seek.query()
     if(bots!==null)address+='&bots='+bots
     try{socket=new WebSocket(address)}catch{return retry()}
@@ -889,7 +897,7 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
       const fd=light.data,o=light.count++*light.stride
       fd[o]=s.x;fd[o+1]=s.y;fd[o+2]=s.z;fd[o+3]=s.yaw
       fd[o+4]=pick[0];fd[o+5]=pick[1];fd[o+6]=pick[2];fd[o+7]=size
-      fd[o+8]=Math.min(s.outfit,looks.outfit.length-1);fd[o+9]=a
+      fd[o+8]=Math.min(s.outfit,(light.outfits??looks.outfit.length)-1);fd[o+9]=a
       figs++;farthest=d
       // Their name, over the figure as drawn, faded by how far they are.
       if(sight&&legible(tall)>0)sight.shown(s.id,t0)

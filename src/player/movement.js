@@ -33,6 +33,8 @@ function skeleton({bones,bind}) {
     joint.local=b.quaternion.clone()
   }
   function pose(name,rotation) {
+    if(typeof window!=='undefined'&&!joints[name])
+      window.__poseMiss={name,keys:Object.keys(joints).length}
     const {b,parent,goal,q}=joints[name]
     goal.copy(rotation).multiply(q)
     b.quaternion.copy(parent.goal).invert().multiply(goal)

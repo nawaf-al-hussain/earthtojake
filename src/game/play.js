@@ -1,4 +1,5 @@
 import {makePlayer} from '../player/index.js'
+import {isSpider,makeSpiderPlayer} from '../player/spider/index.js'
 import {away} from '../player/cut.js'
 import {onSigns} from '../player/signs.js'
 import {createMotor} from './motor.js'
@@ -14,9 +15,11 @@ export const beat=1/60
 export function play(ctx,asset,first){
   const {scene,u,camera}=ctx
   // Each person is built once, when first chosen, and kept for a change back.
+  // The rook slot plays Spider-Man when the model handed in is his own
+  // Biped rig (player/spider/); the procedural character otherwise.
   const cast=new Map()
   const build=(id,model,look,sewn=null)=>{
-    if(!cast.has(id))cast.set(id,makePlayer(model,u,look,sewn))
+    if(!cast.has(id))cast.set(id,isSpider(model)?makeSpiderPlayer(model,u,asset):makePlayer(model,u,look,sewn))
     return cast.get(id)
   }
   // The same, with the costly cutting done in a worker first (player/cut.js):
@@ -25,6 +28,8 @@ export function play(ctx,asset,first){
   const others=new Set()
   const later=async(id,model,look)=>{
     if(!cast.has(id)){
+      // Spider-Man's rig is played, not cut: no worker patterns to sew.
+      if(isSpider(model))return build(id,model,look)
       const sewn=await away(model||asset,id)
       if(!cast.has(id))others.add(id)
       return build(id,model||asset,look,sewn)

@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ROOMS,requested,tally,inviteLink,invited,roomsOf,totals,note,seeker} from '../src/crowd/rooms.js'
 import {crowd,rooms,forget,FRESH,CrowdRoom} from '../worker/crowd.js'
+import {CAP} from '../src/crowd/room.js'
 
 const cities=['manhattan','sunset']
 const query=s=>new URLSearchParams(s)
@@ -147,7 +148,7 @@ test('the count answers every room in use, and is not kept by browsers',async()=
   const response=await count(env,1000,store())
   assert.equal(response.status,200)
   assert.equal(response.headers.get('Cache-Control'),'no-store')
-  assert.deepEqual(await response.json(),{cap:60,at:1000,cities:{manhattan:[60,35,12],sunset:[4]}})
+  assert.deepEqual(await response.json(),{cap:CAP,at:1000,cities:{manhattan:[60,35,12],sunset:[4]}})
   assert.deepEqual(env.calls.sort(),['manhattan-0 count','manhattan-1 count','manhattan-2 count','manhattan-3 count',
     'sunset-0 count','sunset-1 count'])
 })
@@ -218,13 +219,13 @@ test('when every room fails the count still answers, with no one in',async()=>{
   const env={CROWD_ROOM:{idFromName:n=>n,get:()=>({async fetch(){throw new Error('gone')}})}}
   const response=await count(env,1000,store())
   assert.equal(response.status,200)
-  assert.deepEqual(await response.json(),{cap:60,at:1000,cities:{manhattan:[],sunset:[]}})
+  assert.deepEqual(await response.json(),{cap:CAP,at:1000,cities:{manhattan:[],sunset:[]}})
 })
 
 test('a room asked how many are in it makes nothing and starts nothing',async()=>{
   const room=new CrowdRoom({},{CROWD_ROOM:{}})
   const response=await room.fetch(new Request('https://room/count'))
-  assert.deepEqual(await response.json(),{n:0,cap:60})
+  assert.deepEqual(await response.json(),{n:0,cap:CAP})
   assert.equal(room.room,null)
   const asked=await room.fetch(new Request('https://room/manhattan/3?asked',{headers:{Upgrade:'websocket'}}))
   assert.equal(asked.status,409)

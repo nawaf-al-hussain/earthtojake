@@ -13,6 +13,24 @@
 // hips sit where they were recorded, scaled by the person's legs.
 import {Matrix4,Quaternion,Vector3} from 'three'
 
+// The recorded joints carry the source rig's names (player/crowd poses.js).
+// A rig built on another skeleton answers through these aliases, looked up
+// only when the recorded name is not a bone of its own, so the poses
+// recorded on the game's original rig drive a different figure whole.
+const ALIAS={
+  hip:'Bip001_Pelvis',spine_02:'Bip001_Spine1',spine_03:'Bip001_Spine2',
+  neck:'Bip001_Neck',head:'Bip001_Head',
+  upperarm_l:'Bip001_L_UpperArm',lowerarm_l:'Bip001_L_Forearm',hand_l:'Bip001_L_Hand',
+  middle_01_l:'Bip001_L_Finger2',
+  upperarm_r:'Bip001_R_UpperArm',lowerarm_r:'Bip001_R_Forearm',hand_r:'Bip001_R_Hand',
+  middle_01_r:'Bip001_R_Finger2',
+  upperleg_l:'Bip001_L_Thigh',lowerleg_l:'Bip001_L_Calf',foot_l:'Bip001_L_Foot',ball_l:'Bip001_L_Toe0',
+  upperleg_r:'Bip001_R_Thigh',lowerleg_r:'Bip001_R_Calf',foot_r:'Bip001_R_Foot',ball_r:'Bip001_R_Toe0',
+}
+// The other way: the recorded name a rig's own bone answers to, so the
+// swing and frame rules — looked up by the bone's name — fire on it.
+const CANON=Object.fromEntries(Object.entries(ALIAS).map(([k,v])=>[v,k]))
+
 // A bone swung to point at this joint.
 const aimed={spine_02:'spine_03',neck:'head'}
 for(const s of ['_l','_r'])Object.assign(aimed,{['upperarm'+s]:'lowerarm'+s,['lowerarm'+s]:'hand'+s,['hand'+s]:'middle_01'+s,
@@ -61,41 +79,66 @@ function turnOf(across,along,upright,into){
 // What a rig needs to be posed: `bones` by name, `parents` as places in
 // `bones`, `rest` each bone at rest in the character's own frame (+Y up,
 // facing +Z, feet at the origin), and `inverses` each bone's inverse as
-// the mesh was bound. `names` are the recorded joints.
-export function fit({bones,parents,rest,inverses},names){
+// the mesh was bound. `names` are the recorded joints. `base`, where given,
+// is each bone's rest matrix from the mesh to its own frame directly — a
+// rig whose bind already sits in the character's frame passes its skin's
+// inverses, since `rest × inverses` would collapse to identity.
+export function fit({bones,parents,rest,inverses,base=null},names){
   const n=bones.length
   const at=rest.map(m=>new Vector3().setFromMatrixPosition(m))
-  const place=name=>bones.findIndex(b=>b.name===name)
+  const place=name=>{
+    const i=bones.findIndex(b=>b.name===name)
+    if(i>=0)return i
+    const alias=ALIAS[name]
+    return alias?bones.findIndex(b=>b.name===alias):-1
+  }
+  // Where a recorded end sits at rest: its bone's place, or, for a head_end
+  // the rig has no bone for, the neck-to-head line carried past the head.
+  const spot=name=>{
+    const i=place(name)
+    if(i>=0)return at[i]
+    if(name==='head_end'&&place('head')>=0&&place('neck')>=0){
+      const d=new Vector3().subVectors(at[place('head')],at[place('neck')])
+      return new Vector3().copy(at[place('head')]).addScaledVector(d,1.2)
+    }
+    return null
+  }
+  const has=name=>spot(name)!==null
   const joint=name=>names.indexOf(name)
   // Parents before their children.
   const order=[],placed=new Uint8Array(n)
   const visit=i=>{if(placed[i])return;placed[i]=1;if(parents[i]>=0)visit(parents[i]);order.push(i)}
   for(let i=0;i<n;i++)visit(i)
   const rules=bones.map((b,i)=>{
-    const aim=aimed[b.name],frame=framed[b.name]
-    if(aim&&place(aim)>=0&&joint(aim)>=0&&joint(b.name)>=0){
-      return {kind:1,from:joint(b.name),to:joint(aim),dir:new Vector3().subVectors(at[place(aim)],at[i]).normalize()}
+    // The recorded name this bone answers to (its own, or through the
+    // aliases), so the rules fire on a rig built on another skeleton.
+    const own=CANON[b.name]??b.name
+    const aim=aimed[own],frame=framed[own]
+    if(aim&&place(aim)>=0&&joint(aim)>=0&&place(own)>=0&&joint(own)>=0){
+      return {kind:1,from:joint(own),to:joint(aim),dir:new Vector3().subVectors(at[place(aim)],at[i]).normalize()}
     }
     if(frame){
       const ends=frame.slice(0,4),upright=frame[4]
-      if(ends.every(k=>place(k)>=0&&joint(k)>=0)){
-        const [a,b2,c,d]=ends.map(place),back=new Quaternion()
-        if(turnOf(new Vector3().subVectors(at[d],at[c]),new Vector3().subVectors(at[b2],at[a]),upright,back)){
+      if(ends.every(k=>has(k)&&joint(k)>=0)){
+        const spots=ends.map(spot),back=new Quaternion()
+        if(turnOf(new Vector3().subVectors(spots[3],spots[2]),new Vector3().subVectors(spots[1],spots[0]),upright,back)){
           return {kind:2,joints:ends.map(joint),upright,back:back.invert()}
         }
       }
     }
     return {kind:0}
   })
-  // Each bone's matrix at rest, mesh to character.
-  const base=rest.map((m,i)=>new Matrix4().multiplyMatrices(m,inverses[i]))
+  // Each bone's matrix at rest, mesh to character: `rest × inverses` where
+  // the two frames differ (the recorded rig's), or the skin's own inverses
+  // where the bind already sits in the character's frame.
+  const baseM=base??rest.map((m,i)=>new Matrix4().multiplyMatrices(m,inverses[i]))
   let leg=0
   for(const [a,b,c] of legs){
     const [i,j,k]=[a,b,c].map(place)
     if(i<0||j<0||k<0){leg=0;break}
     leg+=(at[i].distanceTo(at[j])+at[j].distanceTo(at[k]))/2
   }
-  return {n,order,parents,at,rules,base,hip:place('hip'),hipJoint:joint('hip'),leg,
+  return {n,order,parents,at,rules,base:baseM,hip:place('hip'),hipJoint:joint('hip'),leg,
     legJoints:legs.map(l=>l.map(joint)),turns:bones.map(()=>new Quaternion()),spots:bones.map(()=>new Vector3())}
 }
 
