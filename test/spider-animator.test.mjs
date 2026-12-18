@@ -3,9 +3,12 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {spiderAnimator} from '../src/player/spider/animator.js'
 
-// The mixer level of the animation system, with synthetic clips whose names
-// match the controller's table, on a three-bone rig: loops pace with speed,
-// one-shots complete and hold, changes crossfade, and disposal lets go.
+// The mixer level of the animation system — the pack-only fallback driver,
+// run here with `pose:false` — with synthetic clips whose names match the
+// controller's table, on a three-bone rig: loops pace with speed, one-shots
+// complete and hold, changes crossfade, and disposal lets go. With the
+// bridge standing (`pose:true`, the default) the same driver starts nothing:
+// the last test here pins that.
 const rig = () => {
   const root = new T.Group()
   const a = new T.Bone(), b = new T.Bone(), c = new T.Bone()
@@ -29,7 +32,7 @@ test('a looping state plays, paces and never restarts itself',() => {
   const {root, clips} = rig()
   const mixer = new T.AnimationMixer(root)
   const actions = new Map(clips.map(c => [c.name, mixer.clipAction(c)]))
-  const animator = spiderAnimator({mixer, actions})
+  const animator = spiderAnimator({mixer, actions, pose:false})
   let d = animator.update(1/60, action(), 0, true)
   assert.equal(d.state,'idle'); assert.equal(d.clip,'idle'); assert(d.changed)
   const before = animator.playing.time
@@ -52,7 +55,7 @@ test('a one-shot finishes, is reported and is not replayed',() => {
   const {root, clips} = rig()
   const mixer = new T.AnimationMixer(root)
   const actions = new Map(clips.map(c => [c.name, mixer.clipAction(c)]))
-  const animator = spiderAnimator({mixer, actions})
+  const animator = spiderAnimator({mixer, actions, pose:false})
   animator.update(1/60, action('ground'), 0, true)
   const heavy = {mode:'land', move:null, velocity:new T.Vector3(),
     dive:false, windup:false, paused:false, impact:12}
@@ -73,7 +76,7 @@ test('a state change crossfades from the playing clip, not from nothing',() => {
   const {root, clips} = rig()
   const mixer = new T.AnimationMixer(root)
   const actions = new Map(clips.map(c => [c.name, mixer.clipAction(c)]))
-  const animator = spiderAnimator({mixer, actions})
+  const animator = spiderAnimator({mixer, actions, pose:false})
   animator.update(1/60, action(), 0, true)
   animator.update(1/60, action(), 0)
   assert.equal(animator.playing.getClip().name,'idle')
@@ -95,7 +98,7 @@ test('a paused action is held: the mixer does not advance',() => {
   const {root, clips} = rig()
   const mixer = new T.AnimationMixer(root)
   const actions = new Map(clips.map(c => [c.name, mixer.clipAction(c)]))
-  const animator = spiderAnimator({mixer, actions})
+  const animator = spiderAnimator({mixer, actions, pose:false})
   animator.update(1/60, action(), 0, true)
   const t = animator.playing.time
   animator.update(1/60, {...action(), paused:true}, 0)
@@ -107,7 +110,7 @@ test('reset starts the machine over, and disposal lets the mixer go',() => {
   const {root, clips} = rig()
   const mixer = new T.AnimationMixer(root)
   const actions = new Map(clips.map(c => [c.name, mixer.clipAction(c)]))
-  const animator = spiderAnimator({mixer, actions})
+  const animator = spiderAnimator({mixer, actions, pose:false})
   animator.update(1/60, action('ground'), 8, true)
   assert.equal(animator.state,'run')
   animator.update(1/60, action(), 0, true)
@@ -116,4 +119,37 @@ test('reset starts the machine over, and disposal lets the mixer go',() => {
   animator.dispose()
   assert.equal(animator.playing,null,'nothing plays after disposal')
   assert.ok(mixer._actions.length === 0,'the mixer cached nothing')
+})
+
+test('with the bridge standing, the driver starts nothing: every state is posed',() => {
+  const {root, clips} = rig()
+  const mixer = new T.AnimationMixer(root)
+  const actions = new Map(clips.map(c => [c.name, mixer.clipAction(c)]))
+  const animator = spiderAnimator({mixer, actions})
+  // The whole round of modes the motor files: not one clip starts.
+  const round = [action(), action('ground'), {mode:'jump', move:null,
+      velocity:new T.Vector3(0,6,0), dive:false, windup:false, paused:false, impact:0},
+    {mode:'air', move:null, velocity:new T.Vector3(0,-4,0), dive:false,
+      windup:false, paused:false, impact:0},
+    {mode:'land', move:null, velocity:new T.Vector3(), dive:false,
+      windup:false, paused:false, impact:12},
+    {mode:'swing', move:null, velocity:new T.Vector3(), dive:false,
+      windup:false, paused:false, impact:0, hand:1},
+    {mode:'wall', move:null, velocity:new T.Vector3(), dive:false,
+      windup:false, paused:false, impact:0},
+    {mode:'vault', move:null, velocity:new T.Vector3(), dive:false,
+      windup:false, paused:false, impact:0},
+    {mode:'swim', move:null, velocity:new T.Vector3(), dive:false,
+      windup:false, paused:false, impact:0}]
+  let last=null
+  for(const a of round){
+    const d = animator.update(1/60, a, 4, last===null)
+    assert(d.pose,'every state is posed: '+a.mode)
+    assert.equal(d.clip,null,'no clip in '+a.mode)
+    assert.equal(animator.playing,null,'nothing plays in '+a.mode)
+    last=d
+  }
+  // And the mixer holds nothing afterwards.
+  animator.dispose()
+  assert.equal(animator.playing,null)
 })

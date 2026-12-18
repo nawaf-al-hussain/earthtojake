@@ -26,4 +26,4 @@ createServer(async(req,res)=>{
   }catch{
     res.writeHead(404);res.end('not found')
   }
-}).listen(8123,()=>console.log('Spider-Man preview on http://localhost:8123/'))
+}).listen(process.env.PORT||8123,()=>console.log('Spider-Man preview on http://localhost:'+(process.env.PORT||8123)+'/'))

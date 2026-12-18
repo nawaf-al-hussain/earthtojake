@@ -67,6 +67,13 @@
     <div id="drift"></div>
   </section>
 </div>
+<script>
+// Dev-only error tap: module-load failures land here, not the console.
+window.__errs=[];
+addEventListener('error',e=>__errs.push((e.message||'event')+' @ '+
+  (e.filename||'')+':'+(e.lineno||0)));
+addEventListener('unhandledrejection',e=>__errs.push('rejection: '+e.reason));
+</script>
 <script type="module" src="/main.js"></script>
 </body>
 </html>

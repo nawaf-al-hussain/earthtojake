@@ -99,7 +99,7 @@ const grid=new T.GridHelper(6,30,.33,.22)
 scene.add(grid)
 
 let asset,mixer,actions,animator,current=null,manual=null
-let handLayer=null,bridge=null,bridgeWeight=0
+let handLayer=null,bridge=null,bridgeWeight=0,hipPrev=null
 let rate=1,paused=false
 let driftMax=0,driftHome=null,driftState=null
 const clock=new T.Clock()
@@ -184,7 +184,8 @@ loadPack('/spider.bin').then(async loaded=>{
     asset.scene.traverse(o=>{if(/^Bip001/.test(o.name))nodes.push(o)})
     bridge=swingBridge({
       shadow:{bones:rookMesh.skeleton.bones,bind:rookMesh.skeleton.boneInverses},
-      spider:{nodes},
+      spider:{nodes,bind:mesh.skeleton.boneInverses,
+        bindNames:mesh.skeleton.bones.map(b=>b.name)},
       root:asset.scene,feet:[new T.Vector3(),new T.Vector3()],eyes:new T.Vector3(),
       uniforms:{look:{value:new T.Vector4()},motion:{value:new T.Vector4()},
         recognition:{value:new T.Vector3()},flow:{value:new T.Vector3()},
@@ -291,6 +292,18 @@ function tick(){
     if(!paused&&bridgeWeight>.002)
       bridge.apply(clock.elapsedTime,paused?0:dt,scenarios[current]?.speed??0,false,
         action??scenarios[current]?.action(),Math.min(1,bridgeWeight))
+    // The game's contract: the root carries the character's travel and the
+    // rig's hips only sway. The rig hands its hip place out; the root
+    // follows the horizontal part of how it moved, so a walk crosses the
+    // stage instead of drifting the rig away from its own root.
+    if(bridge&&!paused&&bridgeWeight>.5){
+      const hp=bridge.hipPlace
+      if(hipPrev){
+        asset.scene.position.x+=hp.x-hipPrev.x
+        asset.scene.position.z+=hp.z-hipPrev.z
+      }
+      ;(hipPrev??=new T.Vector3()).copy(hp)
+    }
   }
   // The drift guard: the root bone's horizontal wander against where the
   // state began. Vertical motion is the pose itself (a crouch drops, a

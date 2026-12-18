@@ -1,8 +1,13 @@
-// The Spider-Man player: the supplied character on its own Biped rig, played
-// by the clip animator (animator.js) instead of the procedural solvers, with
-// the same player surface play.js, the crowd, the sound and the web lines
-// already consume. The procedural character (player/index.js) stays the
-// fallback whenever this pack is absent — see docs/plans/SPIDER-ANIMATION.md.
+// The Spider-Man player: the supplied character on its own Biped rig, driven
+// by the game's own procedural rig (the swing bridge — bridge.js) in every
+// state: the same movement()/acrobat() that moves the scene character moves
+// him, so the walk, the run, the air, the wall, the vault, the zip and the
+// swing all carry the game's own feel, at the pace the motor asks. The pack's
+// clips stay as the fallback for a build without the scene rig (the animator
+// runs then with the bridge absent), and nothing else. The same player
+// surface play.js, the crowd, the sound and the web lines already consume.
+// The procedural character (player/index.js) stays the fallback whenever
+// this pack is absent — see docs/plans/SPIDER-ANIMATION.md.
 //
 // The suit is shaded by a small companion of the game's own character
 // shader: the same sun, sky, bounce and dusk/night palette (player/layers.js),
@@ -176,7 +181,8 @@ export function makeSpiderPlayer(asset,shared={},rook=null){
       asset.scene.traverse(o=>{if(/^Bip001/.test(o.name))nodes.push(o)})
       bridge=swingBridge({
         shadow:{bones:rookMesh.skeleton.bones,bind:rookMesh.skeleton.boneInverses},
-        spider:{nodes},
+        spider:{nodes,bind:mesh.skeleton.boneInverses,
+          bindNames:mesh.skeleton.bones.map(b=>b.name)},
         root,feet,eyes,
       uniforms:{look:{value:new T.Vector4()},motion:{value:new T.Vector4()},
         recognition:{value:new T.Vector3()},flow:{value:new T.Vector3()},
@@ -215,13 +221,23 @@ export function makeSpiderPlayer(asset,shared={},rook=null){
       wrists[i].setFromMatrixPosition(hands[i].matrixWorld)
     }
     eyes.setFromMatrixPosition(named('Bip001_Head').matrixWorld)
-    // A foot is planted through half of a gait loop, left then right; the
-    // sound asks which, and how hard the step lands.
-    const playing=animator.playing
-    const gait=playing&&(state==='walk'||state==='run')
-    feet.contact=gait?(playing.time/playing.getClip().duration)%1<.5?1:-1:0
-    feet.act=state==='stop'?'skid':null
-    feet.stroke=0
+    // The steps: with the bridge standing, the rig's own gait writes the
+    // contacts — the step side, a skid, a stunt — the same writes the sound
+    // reads for every other character, so his footsteps are the game's, not
+    // a clip timeline's. The pack-only fallback reads the playing loop's
+    // phase, as it always did.
+    if(bridge&&bridgeWeight>.5){
+      feet.contact=bridge.feet.contact??0
+      feet.act=bridge.feet.act??null
+      feet.stroke=bridge.feet.stroke??0
+      feet.stunt=bridge.feet.stunt
+    }else{
+      const playing=animator.playing
+      const gait=playing&&(state==='walk'||state==='run')
+      feet.contact=gait?(playing.time/playing.getClip().duration)%1<.5?1:-1:0
+      feet.act=state==='stop'?'skid':null
+      feet.stroke=0
+    }
     pace.peak+=(Math.min(1,speed/topSpeed)-pace.peak)*(1-Math.exp(-(dt||.016)*9))
   }
 
