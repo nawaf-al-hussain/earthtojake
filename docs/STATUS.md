@@ -46,8 +46,33 @@ Blockers and Next tasks, and note it in the session's commit message.
   (`Missing out/scans/Carla.glb`). The dev/serve path is gated too:
   `npm run dev` runs a full gated build first (demonstrated 2026-12-18) —
   no un-gated browser path exists by design.
+  **Update, later on 2026-12-18: the wall is down in this environment.**
+  The scan the pack wants is committed on legacy `main`
+  (`extracted/scene-uncompressed.glb`: node `Carla`, 88-joint skin, a
+  `Walk` clip) — copied to `out/scans/Carla.glb` unmodified, `npm run pack`
+  passed, and the **full `vite build --mode edge` passed for the first
+  time here**. Person bodies: Tam and Nia rebuilt with the repo's own
+  `scripts/person.py` from MPFB 2's CC0 data (sparse clone, src/mpfb/data),
+  giving real `out/scans/people/{tam,nia}.glb`; Kai stays unbuilt (his
+  `face` entry needs ICT FaceKit, whose GitHub repository no longer
+  exists). Local headless Chromium: Spider-Man plays on the summit; a
+  booted-as-Tam client renders Tam (beanie, hood) cleanly.
 - Live room smoke green: `tools/crowd/server.mjs` (real worker module +
   `room.js`) with 3 bots answers `/crowd`; wire round-trip pass.
+- **The game is deployed to the real Worker** (owner-supplied Cloudflare
+  API token, at the owner's request): `npm run edge` →
+  `npx wrangler@4.173.1 deploy` → **https://swing.ghostcity-mp.workers.dev**
+  with `CROWD_ROOM` DO, `PLAY` D1 (`swing-play`, the committed id),
+  `CROWD=on`; 22 assets + scene blocks served. Verified live: `/` 200,
+  `/crowd` "on", encrypted `/scene/*` POST delivery (400 on a bad
+  handshake, as designed). Headless Chromium on the URL: Spider-Man plays;
+  Tam boots and renders; the crowd wire was exercised from a script
+  (`scripts/fake_player.mjs`, outside the repo) — WELCOME/frames/room
+  census all correct, and a live Tam player was seen mid-city. The one
+  thing the sandbox cannot hold is two WebGL pages at once (context loss),
+  so the two-characters-in-one-view screenshot waits for a real GPU;
+  single-client views of both characters are captured. The wire is 1/64 m
+  fixed point — writeState scales metres.
 - Vercel status checks investigated: `Vercel – prototype` and
   `Vercel – output` are the legacy prototype's deployment pipelines firing
   on every branch push — green on `main`, red on foundation, irrelevant to
@@ -87,6 +112,12 @@ Blockers and Next tasks, and note it in the session's commit message.
   Any release gate must run on an asset-equipped machine. The Spider-Man
   pack itself is independent of that gate (`scripts/spider.mjs` + the
   dev-only preview run without Carla).
+  **Update, later on 2026-12-18: for builds in THIS environment the block
+  is lifted by legacy `main`'s committed `extracted/scene-uncompressed.glb`
+  (the owner's own artifact, already in the repository) used as
+  `out/scans/Carla.glb`, and Tam/Nia by `scripts/person.py` + MPFB's CC0
+  data. Regenerating the scan from the Renderpeople FBX sources still
+  needs the license; Kai needs ICT FaceKit, whose repository is gone.**
 - **Legacy `main` embeds a plaintext Vercel API token** in
   `scripts/wait_vercel.py` (foundation source verified clean; discovered
   2026-12-18 during the check investigation). The owner should revoke that
