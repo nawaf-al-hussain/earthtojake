@@ -9,6 +9,12 @@
 // behind the camera, the chip clamps to the viewport edge as a chevron
 // pointing their way.
 //
+// The friend: tap a name in the roster and that one player rides apart in
+// green — found past the chips' reach too, kept until they leave the room,
+// their metres going quiet to '…' when their states go quiet. What may be
+// picked and what the chip says lives in locator.js, pure and tested; the
+// wire carries nothing new.
+//
 // The link chip: a live round-trip to /crowd every few seconds (the room's
 // own plain answer, before any socket) and the colour of the dot by how
 // steady the room's frames arrive. Clicking it opens the roster.
@@ -19,6 +25,7 @@
 // own, too, from your own position. The input keeps the game's keys out
 // while it is open, and gives them back the moment it closes.
 import { Vector3 } from 'three'
+import { pick, keep, chipLabel } from './locator.js'
 
 const EMOTES = ['HI!', 'NICE!', 'HA HA', 'WOO!', 'FOLLOW ME', 'BYE!']
 const BUBBLE_MS = 4200     // how long a bubble hangs over a speaker
@@ -56,6 +63,7 @@ export function overlays({ names, mine, player, say, stat }) {
     fontSize: '13px', maxWidth: '220px', border: '1px solid rgba(245,239,228,.18)', backdropFilter: 'blur(4px)' })
   host.appendChild(roster)
   let rosterOpen = false, rosterBuilt = 0, built = 0
+  let friend = null       // the picked player's id, or null
   chip.addEventListener('click', () => {
     rosterOpen = !rosterOpen
     roster.style.display = rosterOpen ? 'flex' : 'none'
@@ -77,6 +85,21 @@ export function overlays({ names, mine, player, say, stat }) {
     host.appendChild(el)
     chips.push({ el, label, diamond })
   }
+
+  // ---- The friend chip ----------------------------------------------------
+  // The picked player rides apart from the crowd's chips: green, drawn every
+  // frame they are in the room, dropped the frame they are not. What may be
+  // picked and what the chip says is locator.js's to decide, tested there.
+  const friendChip = document.createElement('div')
+  css(friendChip, { position: 'absolute', display: 'none', transform: 'translate(-50%,-100%)', whiteSpace: 'nowrap',
+    padding: '4px 10px', borderRadius: '999px', background: 'rgba(16,13,34,.72)', color: '#f5efe4',
+    fontSize: '12px', fontWeight: '600', letterSpacing: '.03em', border: '1px solid rgba(123,224,138,.5)' })
+  const friendDiamond = document.createElement('span')
+  css(friendDiamond, { display: 'inline-block', width: '7px', height: '7px', marginRight: '6px', background: '#7be08a',
+    transform: 'rotate(45deg)', borderRadius: '1px', boxShadow: '0 0 6px rgba(123,224,138,.8)' })
+  const friendText = document.createElement('span')
+  friendChip.append(friendDiamond, friendText)
+  host.appendChild(friendChip)
 
   // ---- Chat bubbles ------------------------------------------------------
   const bubbles = []
@@ -161,6 +184,7 @@ export function overlays({ names, mine, player, say, stat }) {
   const v = new Vector3()
   const byId = new Map()   // filled by frame(): id -> slot, for bubbles
   const cadence = []       // frame arrival times, for the steadiness dot
+  let currentLive = []     // the live array as this frame got it (roster clicks)
 
   const place = (el, x, y, hidden) => {
     if (hidden) { el.style.display = 'none'; return }
@@ -187,6 +211,8 @@ export function overlays({ names, mine, player, say, stat }) {
   function frame(t0, live, cam, inRoom) {
     byId.clear()
     for (const s of live) byId.set(s.id, s)
+    currentLive = live
+    friend = keep(friend, live)
     for (const s of live) if (s.last) cadence.push(s.last)
     while (cadence.length > 120) cadence.shift()
 
@@ -232,11 +258,20 @@ export function overlays({ names, mine, player, say, stat }) {
       while (roster.firstChild) roster.removeChild(roster.firstChild)
       const head = document.createElement('div')
       css(head, { opacity: '.65', fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase' })
-      head.textContent = 'in this room'
+      head.textContent = 'in this room — tap a name to find them'
       roster.appendChild(head)
       for (const s of live.slice(0, 24)) {
         const row = document.createElement('div')
         row.textContent = (names.get(s.id) || '·') + (s.id === stat.me ? ' — you' : '')
+        if (s.id !== stat.me) {
+          css(row, { cursor: 'pointer', userSelect: 'none' })
+          if (s.id === friend) css(row, { color: '#7be08a' })
+          row.dataset.id = s.id
+          row.addEventListener('click', () => {
+            const id = Number(row.dataset.id)
+            friend = friend === id ? null : pick(id, stat.me, currentLive)
+          })
+        }
         roster.appendChild(row)
       }
       if (!live.length) {
@@ -250,6 +285,7 @@ export function overlays({ names, mine, player, say, stat }) {
     try {
       const pl = player()
       for (const s of sorted) {
+        if (s.id === friend) continue   // the friend rides apart, in green
         if (c >= chips.length) break
         // Reach is measured from the player, not the camera: an establishing
         // shot can be a kilometre out, but a friend 100 m away is worth
@@ -274,6 +310,32 @@ export function overlays({ names, mine, player, say, stat }) {
     } catch { /* a bad frame's numbers: the chips wait for the next one */ }
     for (; c < chips.length; c++) chips[c].el.style.display = 'none'
 
+    // The friend chip: green, apart from the crowd's chips, gone the frame
+    // the player is. A quiet player keeps the way and loses the metres; a
+    // position the room has not filled yet hides the chip rather than lying.
+    let friendShown = false
+    if (friend != null && inRoom) {
+      try {
+        const pl = player()
+        const s = byId.get(friend)
+        const text = s && chipLabel(names.get(friend) || '·', s, t0, pl.x, pl.y, pl.z)
+        if (text) {
+          friendText.textContent = text
+          const p = project(s.x, s.y + HEAD, s.z, cam)
+          if (p.inView) {
+            friendDiamond.style.transform = 'rotate(45deg)'
+            place(friendChip, p.sx, p.sy - 6)
+          } else {
+            const [ex, ey] = clampEdge(p.sx, p.sy)
+            friendDiamond.style.transform = 'rotate(45deg) scale(.8)'
+            place(friendChip, ex, ey)
+          }
+          friendShown = true
+        }
+      } catch { /* a bad frame's numbers: the chip waits for the next one */ }
+    }
+    if (!friendShown) friendChip.style.display = 'none'
+
     // Bubbles: over the speaker while they last, over you for your own.
     for (const b of bubbles) {
       if (!b.t) continue
@@ -289,10 +351,12 @@ export function overlays({ names, mine, player, say, stat }) {
   }
 
   function gone(id) {
+    if (id === friend) friend = null
     for (const b of bubbles) if (b.id === id) { b.t = 0; b.el.style.display = 'none' }
   }
 
   function stop() {
+    friend = null
     removeEventListener('keydown', key)
     input.blur()
     host.remove()
