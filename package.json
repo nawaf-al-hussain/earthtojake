@@ -9,6 +9,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "agent:context": "node scripts/agent-context.mjs",
     "pack": "node scripts/pack.mjs",
     "sound": "node scripts/sound/record.mjs",
     "build": "vite build",
