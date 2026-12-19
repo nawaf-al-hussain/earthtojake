@@ -1,8 +1,9 @@
 # STATUS — current development state
 
-**Updated:** 2026-12-19 · **Branch:** `foundation/agent-onboarding` @
-`79d560d` + the swing-sphere extrapolation commit and its docs commit
-(pushed together) ·
+**Updated:** 2026-12-20 · **Branch:** `foundation/agent-onboarding` @
+`51ff13e` — my extrapolation pair (`5b85464`+`648c89a`) fast-forwarded
+underneath the spidey agent's PR #2 merge (suite verified 1111/1111, my
+areas untouched) ·
 **Phase 1 (audit + onboarding) complete · Phase 2 (parity audit) complete ·
 Phase 3 (selective integration) in progress: upstream sync #1, the friend
 locator and swing-sphere extrapolation implemented and PUSHED. Phase 3.1
@@ -74,6 +75,15 @@ Blockers and Next tasks, and note it in the session's commit message.
   full ledger. Gate on that branch: **1107/1107**
   (`docs/agents/TESTING.md`). Browser pass still asset-blocked; character
   GLB stays owner-local.
+- Multi-agent merge verified (2026-12-20): the spidey agent's PR #2 merged
+  onto the extrapolation head with zero touches under `src/crowd/` or the
+  migration/plan docs, append-only rows on both sides — gate on the merged
+  head **1111/1111**. Live-deployment fingerprint
+  (`https://swing.ghostcity-mp.workers.dev`, the animation line's
+  2026-12-18 Worker deploy): the **friend locator is live** (lazy crowd
+  chunk); the **extrapolation (`5b85464`) and spidey mode are in no
+  deployed bundle** — shipping them takes a coordinated redeploy
+  (`docs/build/DEPLOYMENTS.md` §2026-12-20).
 
 ## Blockers
 

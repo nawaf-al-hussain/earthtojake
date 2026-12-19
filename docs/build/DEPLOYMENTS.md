@@ -45,6 +45,44 @@ changed to make them green.
 - The real release gate remains the Cloudflare path; Phase 4 of
   `docs/migration/MIGRATION-PLAN.md` covers the pre-cutover checklist.
 
+## 2026-12-20 — the workers.dev URL fingerprinted: which of my commits are live
+
+`https://swing.ghostcity-mp.workers.dev` was probed from the sandbox
+(HTML shell + entry bundle `assets/index-DCa_033F.js` /
+`assets/index-B2zRO10z.css`, compared against the official
+`https://swingverse.app` build). Findings, with evidence:
+
+- This **is** the foundation-intent Cloudflare path — the animation
+  agent's deploy recorded on `feature/character-animation-system`
+  (`bc89cc4`, 2026-12-18, owner-supplied Cloudflare token; build inputs —
+  Carla from legacy `main`'s committed scan, Tam/Nia from `person.py` +
+  MPFB CC0, Spider-Man owner archive — documented in that branch's
+  `docs/build/DEPLOYMENTS.md` update). The landing chrome ("Open game",
+  X notice, "Tap to play") is in **no** committed `index.html` in this
+  repo — official and workers.dev both serve a wrapper built outside the
+  repo, so the shell alone identifies nothing.
+- Fingerprint of the entry bundle: physics `"2.7"`; **no spidey and no
+  chat strings**; string profile identical to the official bundle on 7/7
+  probes (`/crowd/rooms`, invite, online, friend, emote, …); sizes within
+  0.015%. That matches the animation line and excludes the spidey merge
+  (`51ff13e`), `mp-port` (physics `2.8`), and `best` (chat strings). The
+  bundle hash appears in no commit of this fork — deploy builds are not
+  committed, as expected.
+- **Friend locator: deployed.** The animation line's history contains
+  `22710d1` via its foundation ancestry, so `src/crowd/locator.js` rides
+  along — visible in the multiplayer room/crowd panels. The crowd UI is
+  lazy-loaded (`import('./crowd/index.js')`), which is why locator
+  strings sit in a chunk, not in the entry bundle.
+- **Swing-sphere extrapolation (`5b85464`) and spidey mode: NOT deployed.**
+  Both postdate the 2026-12-18 deploy (or live only on the
+  foundation/spidey heads); no deployed bundle contains them. Shipping
+  them = a redeploy from a head that includes `5b85464` (for example
+  after the animation line merges foundation `51ff13e`). Deliberately
+  **not** done from here: the live URL is the animation line's verified
+  deployment, no owner Cloudflare token exists in this sandbox, and
+  redeploying over another agent's live deployment without coordination
+  is exactly the clobbering the brief forbids.
+
 ## Security note (act on this one)
 
 The legacy `main` tree commits a **plaintext Vercel API token** inside
