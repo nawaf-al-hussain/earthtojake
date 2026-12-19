@@ -178,6 +178,15 @@ for(let v=0;v<count;v++){
     newWt[v*4+k]=k<top.length?top[k][1]/sum:0
   }
 }
+// Write the remapped slots back: the join kept the Biped's own joint
+// indices, which mean nothing in the layout skin.
+const idxNew=doc.createAccessor('joints').setType('VEC4')
+  .setArray(newIdx).setBuffer(root.listBuffers()[0])
+const wtNew=doc.createAccessor('weights').setType('VEC4')
+  .setArray(newWt).setBuffer(root.listBuffers()[0])
+prim.setAttribute('JOINTS_0',idxNew)
+prim.setAttribute('WEIGHTS_0',wtNew)
+
 console.log('reweighted',count,'vertices; slots now',
   new Set(newIdx).size,'of',order.length,'bones')
 

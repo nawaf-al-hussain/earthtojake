@@ -216,6 +216,26 @@ export function makeSpiderPlayer(asset,shared={},look={}){
     const q=b=>{const t=b.quaternion
       return [+t.x.toFixed(3),+t.y.toFixed(3),+t.z.toFixed(3),+t.w.toFixed(3)]}
     const by=name=>bones.find(b=>b.name===name)
+    // Bind consistency: each bone's world times its inverse must be the
+    // identity at rest; a mismatched inverse lifts that bone's vertices —
+    // the stretched membranes. Also the skin slots actually used.
+    const bindCheck=()=>{
+      root.updateMatrixWorld(true)
+      const m=new T.Matrix4(),e=new T.Matrix4().elements
+      let worst=0,worstName=''
+      for(let i=0;i<bones.length;i++){
+        m.multiplyMatrices(bones[i].matrixWorld,bind[i])
+        const dev=Math.max(
+          Math.abs(m.elements[0]-1),Math.abs(m.elements[5]-1),
+          Math.abs(m.elements[10]-1),Math.abs(m.elements[12]),
+          Math.abs(m.elements[13]),Math.abs(m.elements[14]))
+        if(dev>worst){worst=dev;worstName=bones[i].name}
+      }
+      const slots={}
+      const si=mesh.geometry.getAttribute('skinIndex').array
+      for(let i=0;i<si.length;i++)slots[bones[si[i]].name]=(slots[bones[si[i]].name]??0)+1
+      return {worst:+worst.toFixed(4),worstName,slots}
+    }
     window.__spider={
       root,
       info:()=>{root.updateMatrixWorld(true)
@@ -224,7 +244,8 @@ export function makeSpiderPlayer(asset,shared={},look={}){
           armR:q(by('upperarm_r')),
           hipP:[+by('hip').position.x.toFixed(3),
             +by('hip').position.y.toFixed(3),
-            +by('hip').position.z.toFixed(3)]}}
+            +by('hip').position.z.toFixed(3)]}},
+      bindCheck
     }
   }
   return player
