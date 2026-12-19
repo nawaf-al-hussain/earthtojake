@@ -54,10 +54,15 @@ floating-point order of operations.
 ### Phase 2 — mode shell
 - DONE (skeleton): `src/game/motion/spidey/mode.js` — `?mode=spidey` parsing,
   attach/swing/release cycle over the ported math, cooldowns, style picker,
-  web-line hook, proxy fallback when the character GLB is absent. 4 unit
-  tests green; `npm run test:activity` 1076/1076 (1058 baseline + 18 new).
-- Mode entry: the 5-line hook proposal for `src/main.js` is documented in
-  `MODE-ENTRY.md` (start surface is shared; owner review required).
+  web-line hook, proxy fallback when the character GLB is absent. Unit tests
+  green; gate re-run after the hook: 1084/1084 (1058 baseline + 26 new).
+- DONE (entry applied, owner approval 2026-12-19): the `src/main.js` boot
+  hook + the pause card's Spider switch (menu entry decision + rationale in
+  `MODE-ENTRY.md`); per-tick web glue and scaffold attach point in
+  `attach.js`; the applied move now eases in through the decompile's
+  moveBlend (reconstruction note 4). Unit tests pin the input split, the
+  address flip, the scaffold bounds, the menu surface and a full
+  attach→swing→release→chain tick loop.
 - Movement engine part 1: grounded locomotion + jump/fall on the swingverse
   city collision, using `params.json` speeds/jump/gravity-falloff, driving the
   converted clips. Own actor root — no changes to `motor.js`.

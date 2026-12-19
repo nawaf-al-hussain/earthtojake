@@ -29,7 +29,13 @@ the reverse-engineered data in `SpideyReverseEng` (private study repo of
   `spidey/`, `src/player/*`) — read freely, change nothing
 
 ## Interfaces it may modify (later, with approval)
-- Mode selection surface (start/menu) — read-only for now; proposal documented
+- Mode selection surface (start/menu) — **APPROVED by the owner 2026-12-19**
+  ("apply the hook and go along with the best menu entry decision"): applied
+  as the `src/main.js` boot hook + the pause card's Spider switch; the
+  decision and its rationale are documented in `docs/spidey/MODE-ENTRY.md`.
+  Files touched on the shared surface: `src/main.js`, `src/game/controls.js`,
+  `src/game/input/menu.js`, `src/game/input/ink.js`,
+  `src/game/input/controls.css`. No contract file was touched.
 - Additive `wire.js` fields for SpiderFuser animation states (phase 5, level-3)
 
 ## Dependencies

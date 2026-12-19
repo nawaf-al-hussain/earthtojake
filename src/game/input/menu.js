@@ -41,7 +41,12 @@ export const SETTINGS = [
   // Fullscreen for a keyboard or a gamepad, where the browser offers it; a
   // phone's own screen needs none.
   {do:'fullscreen', name:'Fullscreen', only:['keys','controller'], able:device=>device.fullscreen,
-    show:onOff('fullscreen','full','full')}
+    show:onOff('fullscreen','full','full')},
+  // The SpiderFuser mode (docs/spidey/): a boot-time choice, as a city is,
+  // so the switch rewrites the address and reloads (main.js, toggleSpider).
+  // Owner-approved surface: docs/spidey/SCOPE-CONTRACT.md, MODE-ENTRY.md.
+  {do:'toggleSpider', name:'Spider', label:'Spider mode — web swinging',
+    show:onOff('spidey','web','weboff')}
 ]
 
 // What a screen reader hears: the name, and for a choice its value too.

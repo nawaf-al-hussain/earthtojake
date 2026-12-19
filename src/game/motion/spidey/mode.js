@@ -1,9 +1,11 @@
-// mode.js — SpiderFuser mode skeleton (task/spidey-mode).
+// mode.js — SpiderFuser mode (task/spidey-mode).
 //
-// The mode is a separate game mode selected by `?mode=spidey` in the URL.
-// Everything lives in this directory; the shared start surface gets a
-// documented, owner-reviewed hook (see docs/spidey/MODE-ENTRY.md) — this
-// module never mutates shared state on its own.
+// The mode is a separate game mode selected by `?mode=spidey` in the URL or
+// by the pause menu's Spider switch (which rewrites the address and reloads
+// — a boot-time choice, as a city is). Everything lives in this directory;
+// the hook into the shared start surface is applied in src/main.js and
+// documented in docs/spidey/MODE-ENTRY.md per the scope contract, whose
+// owner approved the mode-selection surface (docs/spidey/SCOPE-CONTRACT.md).
 //
 // Status (Phase 2 skeleton): the mode parses, builds, and drives the ported
 // swing math against a target Object3D. The skinned character GLB is the
@@ -24,6 +26,31 @@ export function spideyRequested(search = '', hasLocation = typeof location !== '
   } catch {
     return false
   }
+}
+
+// The menu switch flips the mode in the address; main.js assigns the result
+// to location.search, which reloads the page into the other mode. Pure for
+// the tests: the new search string, every other parameter preserved, and no
+// parameter at all when the default mode returns.
+export function spideyToggleSearch(search = '') {
+  const q = new URLSearchParams(search)
+  if ((q.get('mode') || '').toLowerCase() === 'spidey') q.delete('mode')
+  else q.set('mode', 'spidey')
+  const s = q.toString()
+  return s ? '?' + s : ''
+}
+
+// Who drives this tick. In spidey mode the shared swing input belongs to the
+// web, so the motor's copy of it is stripped every tick (grip and its edges,
+// the rope's whip and aim); while the web holds the root the motor is held
+// neutral as well — the arc owns the position, and stepSwing's moveDelta is
+// measured against the arc's own target, so whatever drift the neutral motor
+// adds between the steps is corrected by the next one. A fresh object each
+// call: play.js stamps fields onto the input it is given.
+export function spideyInputSplit(input, attached) {
+  const stripped = { ...input, grip: false, gripDown: false, gripUp: false, whip: 0, aim: false }
+  if (!attached) return { input: stripped }
+  return { input: { ...stripped, x: 0, y: 0, walk: false, run: false, jump: false, jumpDown: false, dive: false } }
 }
 
 // The 13 serialized swing styles (styles.json carries the full IK tables).
@@ -91,10 +118,15 @@ export function createSpideyMode({ player, input, world, fetchImpl = null } = {}
     swingTime += dt
 
     // Move + turn the root (transform-driven, no rigid body — the game's own
-    // CharacterController.Move pattern).
-    player.position.x += r.moveDelta.x
-    player.position.y += r.moveDelta.y
-    player.position.z += r.moveDelta.z
+    // CharacterController.Move pattern). The arc's authority blends in through
+    // the decompile's moveBlend (+0xc0): UpdateSwing applies the swing's move
+    // as a lerp toward the arc target at that blend, so the attach eases the
+    // player onto the arc over the first moments instead of snapping them —
+    // the same gradual takeover the original shows when a web catches.
+    const blend = state.moveBlend
+    player.position.x += r.moveDelta.x * blend
+    player.position.y += r.moveDelta.y * blend
+    player.position.z += r.moveDelta.z * blend
     if (ctx.lookAt) ctx.lookAt(r.targetFacing)
 
     if (r.released || ctx.forceRelease) {
@@ -126,4 +158,4 @@ export function createSpideyMode({ player, input, world, fetchImpl = null } = {}
   }
 }
 
-export default { spideyRequested, createSpideyMode, CHARACTER_PATHS }
+export default { spideyRequested, spideyToggleSearch, spideyInputSplit, createSpideyMode, CHARACTER_PATHS }
