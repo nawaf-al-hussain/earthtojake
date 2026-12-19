@@ -226,7 +226,22 @@ export function swingBridge({shadow,uniforms,feet,eyes,root,spider}){
       // so the limb hangs down — or levels forward for the toe bones.
       const candidate=parentBref.clone().multiply(bootLocal)
       const limbW=candidate.clone().multiply(axisBiped).normalize()
-      const target=cn.startsWith('foot')||cn.startsWith('ball')?fwdW:down
+      let target=cn.startsWith('foot')||cn.startsWith('ball')?fwdW:down
+      // The hang, softened: an arm glued straight to the rib reads as a
+      // mannequin. The upperarm leans a touch off the body (outward, along
+      // its own clavicle's shoulder line), the forearm and the hand carry
+      // a soft forward bend — the elbow's and the wrist's natural give.
+      const side=cn.endsWith('_l')?'L':'R'
+      if(cn.startsWith('upperarm')){
+        const outFrame=BrefWorld.get('Bip001_'+side+'_Clavicle')
+        const outDir=outFrame?outFrame.clone().multiply(axisBiped).normalize()
+          :limbW.clone()
+        target=down.clone().addScaledVector(outDir,0.14).normalize()
+      }else if(cn.startsWith('lowerarm')&&!cn.includes('_twist')){
+        target=down.clone().addScaledVector(fwdB0,0.14).normalize()
+      }else if(cn.startsWith('hand')){
+        target=down.clone().addScaledVector(fwdB0,0.36).normalize()
+      }
       const R=new T.Quaternion().setFromUnitVectors(limbW,target)
       Bref=R.multiply(candidate)
     }
@@ -249,6 +264,14 @@ export function swingBridge({shadow,uniforms,feet,eyes,root,spider}){
     const secBother=secB===upB0l?fwdB0l:upB0l
     const parentName=bb.parent&&bb.parent.name
     return {sb,bb,Bref,axisGame,axisBiped,
+      restLimb:Bref.clone().multiply(axisBiped).normalize(),
+      // The arm hang: the rest local (what the bone reads when the body
+      // stands at its rest stance) and the arm flag — the hang bias only
+      // rides the arm pairs.
+      restLocal:parentBref.clone().invert().multiply(Bref),
+      isArm:/arm|hand/.test(cn),
+      prevWg:null,hang:0,
+      waited:0,
       secG,secGother,secB,secBother,
       calibrated:false,A:new T.Quaternion(),Minv:new T.Quaternion(),
       parent:spiderQOwned.has(parentName)?parentName:null}
@@ -257,6 +280,7 @@ export function swingBridge({shadow,uniforms,feet,eyes,root,spider}){
   // Turn and place workspaces, reused every frame.
   const shadowQ=new Map(),spiderQ=new Map(),shadowP=new Map()
   const qTarget=new T.Quaternion(),qLocal=new T.Quaternion()
+  const qTurn=new T.Quaternion(),qRestNow=new T.Quaternion()
   const limbGW=new T.Vector3(),limbBW=new T.Vector3()
   const secGW=new T.Vector3(),secBW=new T.Vector3(),upTmp=new T.Vector3()
   const place=new T.Vector3(),invBip001=new T.Quaternion()
@@ -296,15 +320,27 @@ export function swingBridge({shadow,uniforms,feet,eyes,root,spider}){
         const Wg=shadowQ.get(sb)
         if(Wg){
           limbGW.copy(pair.axisGame).applyQuaternion(Wg)
-          limbBW.copy(pair.axisBiped).applyQuaternion(pair.Bref)
-          secGW.copy(pair.secG).applyQuaternion(Wg)
-          secBW.copy(pair.secB).applyQuaternion(pair.Bref)
-          const QgW=basisFrom(limbGW,secGW,upTmp.set(0,1,0))
-          const QbW=basisFrom(limbBW,secBW,upTmp.set(0,1,0))
-          const M=QbW.multiply(QgW.clone().invert())
-          pair.A.copy(pair.Bref).multiply(M).multiply(Wg.clone().invert())
-          pair.Minv.copy(M).invert()
-          pair.calibrated=true
+          // The anatomical gate: the limb must point where the rest stance
+          // puts it before the pair calibrates. The first fully-weighted
+          // frames can still carry a solver transient — an arm spiked out
+          // to the side would teach the transfer a wrong rest and swing
+          // every later idle pose around it. The same limb on both rigs
+          // agrees at the rest stance; a settled frame agrees, a spike
+          // does not. A settle-time fallback catches any rig that never
+          // agrees.
+          pair.waited++
+          if(limbGW.dot(pair.restLimb)>0.15||pair.waited>120){
+            limbBW.copy(pair.axisBiped).applyQuaternion(pair.Bref)
+            secGW.copy(pair.secG).applyQuaternion(Wg)
+            secBW.copy(pair.secB).applyQuaternion(pair.Bref)
+            const QgW=basisFrom(limbGW,secGW,upTmp.set(0,1,0))
+            const QbW=basisFrom(limbBW,secBW,upTmp.set(0,1,0))
+            const M=QbW.multiply(QgW.clone().invert())
+            pair.A.copy(pair.Bref).multiply(M).multiply(Wg.clone().invert())
+            pair.Minv.copy(M).invert()
+            pair.GcalInv=Wg.clone().invert()
+            pair.calibrated=true
+          }
         }
       }
       if(!pair.calibrated)continue
@@ -317,6 +353,28 @@ export function swingBridge({shadow,uniforms,feet,eyes,root,spider}){
       qLocal.copy(qParentWorld).invert().multiply(qTarget)
       if(isFinite(qLocal.x+qLocal.y+qLocal.z+qLocal.w)){
         bb.quaternion.slerp(qLocal,weight)
+        // The arm hang: at rest the game's arms carry an alert stance that
+        // reads as a spread on a hanging figure, so the transferred turn
+        // eases toward the straightened rest by how far the game's arms
+        // are from their own rest — fully eased at the idle's slow sway,
+        // untouched once the arms leave it (a swing's reach, a jump's
+        // tuck), so the reach keeps everything the rig gives it.
+        if(pair.isArm&&pair.GcalInv){
+          // The arm hang rides the arms' own speed: a slow sway is the
+          // idle's alert stance (eased toward the straightened rest), a
+          // fast sweep is a walk's counterswing or a swing's whip (kept).
+          qTurn.copy(pair.prevWg??shadowQ.get(sb)).invert()
+            .multiply(shadowQ.get(sb))
+          const speed=dt>0?2*Math.acos(Math.min(1,Math.abs(qTurn.w)))/dt:0
+          const target=Math.max(0,1-speed/2.5)*0.75
+          pair.hang+=(target-pair.hang)*0.15
+          pair.prevWg=pair.prevWg||new T.Quaternion()
+          pair.prevWg.copy(shadowQ.get(sb))
+          if(pair.hang>0.01){
+            qRestNow.copy(qParentWorld).invert().multiply(pair.Bref)
+            bb.quaternion.slerp(qRestNow,pair.hang*weight)
+          }
+        }
         spiderQ.set(bb,qParentWorld.clone().multiply(bb.quaternion))
       }
     }

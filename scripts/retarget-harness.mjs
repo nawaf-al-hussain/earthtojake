@@ -4,7 +4,7 @@
 // numerically before any screenshot.
 //   node scripts/retarget-harness.mjs
 import {Bone,Group,Matrix4,Quaternion,Scene,Vector2,Vector3,Vector4} from 'three'
-import {readFileSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 import {swingBridge} from '../src/player/spider/bridge.js'
 import {names} from '../test/crowd-pattern.mjs'
 
@@ -33,17 +33,36 @@ for(const [side,x] of [['l',1],['r',-1]]){
 
 const T={Bone,Group,Matrix4,Quaternion,Vector3}
 
-// The game rig, as crowd-pattern builds it: identity rest turns, positions
-// from the tree, bind worlds = the boot worlds.
+// The game rig: the REAL rook's skeleton from its dump when it is present
+// (the pack's own bind — rotated, negated, the production convention — the
+// harness then exercises the transfer against the real bake), else the
+// crowd-pattern layout with identity turns.
 const rookRoot=new Group()
-const rookBones=names.map(name=>{const b=new Bone();b.name=name;return b})
-rookBones.forEach(b=>{
-  const [parent,x,y,z]=tree[b.name]
-  ;(parent?rookBones[names.indexOf(parent)]:rookRoot).add(b)
-  b.position.set(x,y,z)
-})
+let rookBones,rookBind,rookKind
+if(existsSync('/tmp/rook-rig.json')){
+  rookKind='the real rook bind'
+  const rd=JSON.parse(readFileSync('/tmp/rook-rig.json','utf8'))
+  rookBones=rd.names.map(name=>{const b=new Bone();b.name=name;return b})
+  rookBones.forEach((b,i)=>{
+    const pi=rd.parents[i]
+    if(pi>=0)rookBones[pi].add(b)
+    b.position.fromArray(rd.local[i].p)
+    b.quaternion.fromArray(rd.local[i].q)
+  })
+  rookRoot.add(...rookBones.filter(b=>!b.parent))
+  rookBind=rd.bind.map(({p,q})=>new Matrix4().compose(
+    new Vector3(...p),new Quaternion(...q),new Vector3(1,1,1)))
+}else{
+  rookKind='the layout rig'
+  rookBones=names.map(name=>{const b=new Bone();b.name=name;return b})
+  rookBones.forEach(b=>{
+    const [parent,x,y,z]=tree[b.name]
+    ;(parent?rookBones[names.indexOf(parent)]:rookRoot).add(b)
+    b.position.set(x,y,z)
+  })
+  rookBind=rookBones.map(b=>b.matrixWorld.clone())
+}
 rookRoot.updateMatrixWorld(true)
-const rookBind=rookBones.map(b=>b.matrixWorld.clone())
 
 // The real Biped rig, from the dump: boot locals from the bind worlds.
 const dump=JSON.parse(readFileSync('/tmp/spider-rig.json','utf8'))
