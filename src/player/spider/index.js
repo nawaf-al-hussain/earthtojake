@@ -85,7 +85,11 @@ void main(){
   float edge=1.-sat(dot(N,V));
   c+=dye*edge*.16*available;
   c+=dye*vec3(.05,.07,.12)*night*.6;
-  gl_FragColor=vec4(c,1.);
+  // Alpha 0 marks the figure, as the game's own character shaders do
+  // (player/layers.js): the final pass lifts the actor mask from the
+  // scene buffer's alpha, keeping the speed echoes and the world's
+  // occlusion terms off his body and drawing his outline instead.
+  gl_FragColor=vec4(c,0.);
 }`
 
 // The light figures' fragment: the suit's own, with the crowd's fade —
@@ -99,7 +103,7 @@ varying float crowdFade;
 void main(){
   vec2 crowdCell=mod(floor(gl_FragCoord.xy),4.);
   if(crowdFade<mod(crowdCell.x*4.+crowdCell.y*7.,16.)/16.+1./32.)discard;`)
-  return source.replace('gl_FragColor=vec4(c,1.);',
+  return source.replace('gl_FragColor=vec4(c,0.);',
     'c=air(c,cameraPosition-vToEye*.3);\n  gl_FragColor=vec4(max(c,vec3(.005)),0.);')
 }
 

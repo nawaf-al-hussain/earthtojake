@@ -1,0 +1,251 @@
+# NATIVE MODELS — importing any 3D character onto the Swingverse rig
+
+How to take an arbitrary skinned model (a GLB with any skeleton) and make it
+a full citizen of this game: the same procedural animation as every other
+character — walk, run, sprint, jump, dive, wall climb, swim, the swing, the
+dances — with no retargeting and no animation clips. The whole pipeline was
+built and debugged once, for Spider-Man (`scripts/spider-native.mjs` →
+`out/people/spider.bin` → `src/player/spider/index.js`); this document is
+the general recipe. When the code and this document disagree, the code wins.
+
+The one-sentence version: **throw the model's skeleton away, keep its mesh
+and weights, re-bind the mesh onto the game's own skeleton, and let
+`movement()` drive it.** The game's animation is not data — it is code
+(`src/player/movement.js`), computed per frame from the character's state.
+A model participates fully when its mesh follows the game's bones; nothing
+else is needed.
+
+## 1. Why there are no clips
+
+`movement()` drives each joint by **name**, writing an absolute world frame
+every frame: the legs are solved from the ground contact, the arms are aimed
+from the chest, the spine is bent by speed and breath. It composes each pose
+relative to the skeleton's **bind pose** (`goal = rotation × bindLocalQ`,
+`movement.js` line 26), so it adapts to any bind geometry — but the game's
+own skeletons carry **identity local rotations and translation-only joints**
+(the layout tree), and the pose vocabulary is tuned against that. The
+reliable contract is: rebuild the skeleton as the layout tree with new
+positions, never keep the source's joint orientations.
+
+## 2. The rig contract: `src/crowd/rig-layout.js`
+
+The game skeleton has 88 joints: `root` → `hip` → spine chain →
+`neck`/`head`, plus face bones, plus two arms and two legs with twist and
+end bones. `names` is the flat list in **skin-joint order**; `tree` maps
+each name to `[parent, x, y, z]` — the rest position in the parent's frame.
+Two hard rules:
+
+- **Local rotations are identity.** The whole rig is positions. A bind with
+  rotated joints changes what `goal = rotation × bindQ` means, and the pose
+  vocabulary was tuned for identity.
+- **The names are the API.** `movement()`, `dance()`, `bounded()`,
+  `wallContacts()`, the hand exits (web spool sockets on `hand_l`/`hand_r`),
+  the foot contacts — everything looks joints up by these names. A missing
+  name throws; a name with wrong geometry silently deforms.
+
+## 3. The pack format and how it reaches the page
+
+`out/people/<id>.bin` is: `u32 LE` byte-length of a JSON descriptor, the
+JSON (a glTF document: nodes, one mesh, one skin, no animations), then the
+binary chunk. It is built with `@gltf-transform/core` and compressed with
+`EXT_meshopt_compression` (positions quantize to 16-bit normalized shorts,
+normals to 12 bits, texcoords to 15; the joint indices stay unnormalized
+`u16`, weights stay `f32`).
+
+The pack must contain a **marker node** (`spider-native` for the spider;
+pick a new name per model and check it in `isSpider`). At build time
+`vite.config.js` inlines every `out/people/*.bin` into the bundle as
+`__PEOPLE__[<id>]` — so `person('<id>')` (`src/load.js`) loads it with no
+HTTP route, and **regenerating a pack requires rebuilding the bundle**
+before any page test can see the new bytes. This has bitten once already:
+the page served a stale inlined pack while the disk file was fixed.
+
+## 4. The import pipeline (`scripts/spider-native.mjs`, the reference)
+
+Work through these steps in order. Each ends in a check; do not proceed on
+a failed check.
+
+1. **Load the source** with gltf-transform. Note its skin's joint list, the
+   mesh primitives, and the joint **positions in bind space** — computed as
+   the world matrices from the inverse binds (`bind[i].invert()`), not from
+   the node tree (the file's tree may disagree with the skin; the skin's
+   inverse binds are what the weights actually reference).
+
+2. **Map joints onto layout names.** Every source joint whose geometry you
+   keep maps to exactly one layout name. For a 3ds-max Biped export the
+   mapping is `Bip001_Pelvis→hip`, `Bip001_Spine→spine_01`, …
+   `Bip001_L_Calf→lowerleg_l`, `Bip001_L_Foot→foot_l`,
+   `Bip001_L_Toe0→ball_l`, etc. — see `MAP` in the script. For Mixamo or
+   Blender rigs the same table applies with their names
+   (`mixamorig:Hips→hip`, …). Twist and helper bones
+   (`*_Twist`, `Bip001_*Twist*`) may map onto the layout's twist bones, but
+   see step 6 — weights on them are usually folded away instead.
+
+3. **Bake the layout positions from the source's bind.** For each mapped
+   pair, the layout joint's rest position is the source joint's bind-space
+   world position expressed in its layout parent's bind frame. This carries
+   the model's own proportions (leg lengths, shoulder width, hip height)
+   into the game rig. Two guards:
+   - The bind must be **upright, facing +Z, in metres**. If the file's bind
+     sits rotated (a −90°X exporter root) the mesh and the skin agree with
+     each other, so bind-space positions come out right, but check the
+     hip height (~0.94 m for a 1.8 m person) and the foot height before
+     trusting it.
+   - Joints the source **lacks** (twists, `_end` bones, face bones) are
+     synthesized at their layout-tree offsets, scaled by the ratio of the
+     model's measured segment length to the tree's. They carry no weights;
+     they exist so name lookups never miss.
+
+4. **Rebuild the skin.** Emit the 88 layout joints in `names` order, parent
+   them exactly as the tree says (the top joint under a fresh scene root),
+   and write **inverse binds = inverse of each joint's accumulated world
+   matrix**. Then verify before anything else: re-accumulate the node tree
+   and compare against the inverse binds — the reconstruction must be exact
+   (`< 2e-15`). This is the cheapest check in the whole pipeline and it
+   catches every hierarchy mistake at once.
+
+5. **Remap the weights, normalize, and — the step that must never be
+   skipped — write them back.** For every vertex: read the source's four
+   `(jointIndex, weight)` slots, translate each joint index through the
+   skin's joint list and the MAP table, accumulate weights per layout name,
+   keep the top four, renormalize to sum 1, and write them into **new
+   JOINTS_0/WEIGHTS_0 accessors that are then set onto the primitive**:
+   ```js
+   prim.setAttribute('JOINTS_0', doc.createAccessor('joints')
+     .setType('VEC4').setArray(newIdx).setBuffer(root.listBuffers()[0]))
+   prim.setAttribute('WEIGHTS_0', doc.createAccessor('weights')
+     .setType('VEC4').setArray(newWt).setBuffer(root.listBuffers()[0]))
+   ```
+   Computing the remap without setting the attributes back ships the
+   source's own joint indices, which in the new skin point at unrelated
+   bones — head weights follow the hip, fingers follow the root — and the
+   model renders as stretched membranes between its parts. Spider-Man
+   shipped that way once; the symptom, diagnosis and audit live in §7.
+
+6. **Collapse what the engine can't articulate.** The layout has finger
+   chains, but the engine's digit poses assume real finger bones with
+   weights; a model whose fingers are baked (most game-ripped meshes) should
+   fold all finger weights into `hand_l/r` — a rigid mitt that the engine
+   aims and curls as a whole. Same for twist bones: fold their weights into
+   the limb bone. After collapsing, **only the 22 mapped bones carry
+   weight** (hip, spine×3, neck, head, shoulders, arms, hands, legs, feet,
+   balls), plus `root` as a zero-weight filler slot.
+
+7. **Join primitives, keep materials, compress, mark.** One skinned mesh,
+   one material per part slot (the player module swaps them anyway), the
+   marker node added to the scene, then the gltf-transform
+   `prune → dedup → unpartition → meshopt` pass, and write the `.bin`.
+
+## 5. The player module (`src/player/spider/index.js`, the reference)
+
+`play.js` picks the player builder by `isSpider(asset)` (the marker node),
+so the model needs a module that mirrors `makePlayer`'s surface:
+
+- `root` group, `update(t,dt,speed,reset,action)`, `feet`, `eyes`,
+  `wrists`, `wear()`, the dance getters, `pattern`. The engine pieces are
+  the game's own, untouched: `movement()` for the rig, `dance()` for the
+  dances, `bounded()` for the limits, `poseHold()` for the stunts,
+  `wallContacts()`, `hairSpring()`, `droplets()`.
+- The movement table is `{bones, bind}` where `bind` is the skin's inverse
+  binds inverted (`mesh.skeleton.boneInverses.map(m=>m.clone().invert())`)
+  — the same matrices verified in §4.4.
+- Hand exits: `[{point:origin, bone:handBone, weight:1}]` per hand — the
+  web spool reads these.
+- The uniforms object must carry every key `movement()` reads (`time`,
+  `wind`, `night`, `lit`, `look`, `motion`, `recognition`, `flow`,
+  `curlLag`, `damp`) — start from the literal block in the spider module.
+- Keep the `window.__spider` probe (behind `?spiderprobe=1`) — `info()` and
+  `bindCheck()` are the production diagnostics used in §7.
+
+## 6. Shading rules — read this before writing any fragment shader
+
+The renderer finishes each frame in `src/render/finish.js`, and the final
+pass separates **the figure from the world by the scene buffer's alpha**:
+`actorMask = clamp(1.-center.a, 0., 1.)` (`finish.frag`). The convention:
+
+- **Character shaders write `gl_FragColor=vec4(c, 0.)` — alpha 0.** This is
+  what `movement.js`'s own character shader does (`layers.js` line 456).
+- World materials write alpha 1.
+- The alpha channel decides three things over each pixel: the speed-echo
+  ink and silhouette impressions (`gesture.frag` — drawn only where the
+  actor is *not*, `opacity=echo.w*(1.-actorMask)`), the world's occlusion,
+  night and lamp terms (applied where `actorMask` is 0), and the actor's
+  own outline and crease accents (drawn where `actorMask` is 1). A character
+  shader that writes alpha 1 is classified as world: the speed echoes streak
+  **over** its body (reads as the model going semi-transparent while
+  swinging — this shipped on Spider-Man once), the world's mist lands on it,
+  and it loses the outline.
+- The shadow path needs `mesh.customDepthMaterial = depth(shared)`
+  (`layers.js`) and `castShadow=true`; the depth material's vertex shader
+  references the garment attributes (`pigment`, `brush`, `occlusion`) that
+  a foreign mesh lacks — missing attributes default to zero, which routes
+  the vertex through the shader's no-drape branch, which is correct for a
+  rigid suit.
+- The crowd's light copies of the model (`figures()` in
+  `src/crowd/actors.js`) take the character shader's source with
+  `vertexOf`/`figureFragmentOf` applied; both functions locate anchors in
+  the shader text (e.g. `gl_FragColor=vec4(c,0.);`). If you change a line
+  they anchor on, update them in the same commit — and note
+  `vertexOf` **throws** when a required anchor is missing, by design.
+
+## 7. The verification gauntlet
+
+Four gates, in order. The first three run in Node from the pack file alone;
+the fourth needs the page.
+
+1. **Bind audit** (`scripts/verify-native-rig.mjs`): re-accumulate the emitted
+   node tree, compare against the inverse binds (exactness), check every
+   layout name is present, every weight slot resolves to a known name,
+   weights sum to 1, and the slot census is exactly the 22 mapped bones
+   plus the `root` filler.
+2. **Phase drive** (`scripts/native-phases.mjs`): build the skeleton, hand
+   it to the real `movement()`, drive the motor's whole vocabulary — ready,
+   run, jump windup, air, swing, dive, land, wall — and assert every bone
+   stays inside ~1.35 m of the hips with no NaN in any quaternion. This
+   catches rig semantics (it cannot catch skin mistakes — the bones are
+   driven directly, no mesh).
+3. **Skin probe** (`scripts/native-skin-probe.mjs`): skin the mesh in Node
+   at a driven pose and list every vertex more than ~1.25 m from the hips,
+   with the bones its weights name. A clean model prints no stretched
+   vertices; any name outside the 22 mapped bones is a §4.5 regression.
+4. **The page** (`?spiderprobe=1`): `window.__spider.bindCheck()` dumps the
+   slot census **as the browser's own loader decoded it** — the authority
+   over any hand-rolled decode — then drive run/swing with the keyboard and
+   look at crops of the frames. Solid body, no membranes, echoes around
+   him and not over him.
+5. **`npm test`** before deploy; the browser suite drives two-thumb run,
+   swing, jump, dive, pause and reset on the real page.
+
+## 8. Pitfalls, each paid for once
+
+- **The remap was computed but never written back** (§4.5) — membranes,
+  worse the more the rig moved. The audit in §7.1 exists because of this.
+- **The pack is inlined at build time** (§3) — a regenerated pack is
+  invisible until the bundle is rebuilt; probes answer from stale bytes
+  and look like the fix failed.
+- **Foreign bind rotations** (§1, §2) — map *positions*, never keep the
+  source's joint orientations.
+- **Alpha 1 in a character shader** (§6) — semi-transparent-looking body
+  at swing speed, no outline, world mist on the model.
+- **Anchors moved under the shader swappers** (§6) — figures lose their
+  haze or the pattern call throws.
+- **meshopt and hand decoders disagree** (§7.4) — quantized accessors are
+  normalized shorts; when in doubt, trust the page's loader, not the
+  script's.
+
+## 9. Checklist
+
+```text
+[ ] source GLB loads; skin + inverse binds read; bind upright, +Z, metres
+[ ] MAP table covers every weight-carrying source joint
+[ ] layout positions baked from bind-space matrices; hip ≈ 0.94 m
+[ ] missing joints synthesized from the tree, scaled to measured segments
+[ ] skin rebuilt in names order; bind reconstruction exact (< 2e-15)
+[ ] weights remapped, top-4 normalized, AND set onto the primitive
+[ ] fingers/twists collapsed; slot census = 22 mapped bones + root filler
+[ ] marker node present; meshopt pass; pack written to out/people/<id>.bin
+[ ] player module mirrors makePlayer's surface; probe hook included
+[ ] character shader writes alpha 0; depth material attached
+[ ] bundle rebuilt; bindCheck clean on the page; phase screenshots clean
+[ ] npm test green; deployed; bindCheck clean on production
+```
