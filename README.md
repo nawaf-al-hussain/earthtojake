@@ -30,6 +30,7 @@ A **camera assist** can turn the view for you, on a keyboard, a touch screen or 
 | Jump | Space | Jump | A |
 | Swing | Hold E | Hold Swing and drag to aim | Hold RT |
 | Dive | Hold Q or Ctrl | Hold Dive | Hold B |
+| Glide | Hold X in free flight, on the way down | Not yet on touch | Hold X |
 | Rope zip | Space in mid-air | Jump in mid-air | A in mid-air |
 | Point launch | Space again as a zip reaches a ledge or roof edge | Jump again as it lands | A again as it lands |
 | Corner swing | Hold E and steer hard with A or D | Hold Swing and flick it sideways | Hold RT and push the stick sideways |

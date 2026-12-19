@@ -10,7 +10,7 @@ const shortcuts = {
   [MAP_KEY]:'map'
 }
 const actions = {
-  KeyE:'grip', Space:'jump', KeyQ:'dive', ControlLeft:'dive', ControlRight:'dive'
+  KeyE:'grip', Space:'jump', KeyQ:'dive', KeyX:'glide', ControlLeft:'dive', ControlRight:'dive'
 }
 const directions = new Set([
   'KeyW','KeyA','KeyS','KeyD','KeyC','ShiftLeft','ShiftRight',
@@ -60,9 +60,9 @@ export function controls(canvas, config) {
   state.haptics = !!config.haptics?.on
   state.multiplayer = !!config.multiplayer?.on
   const keys = new Set()
-  const jump = button(), grip = button(), dive = button()
+  const jump = button(), grip = button(), dive = button(), glide = button()
   let gripWins = false
-  const held = {jump, grip, dive}
+  const held = {jump, grip, dive, glide}
   const ui = overlay(on, state, invoke, !!config.haptics?.able)
   const pointer = pointers(on, canvas, state, held, ui, invoke, role=>config.haptics?.tap(role))
   const pad = gamepad(on, state, held, ui, invoke)
@@ -125,6 +125,7 @@ export function controls(canvas, config) {
     grip.reset()
     jump.reset()
     dive.reset()
+    glide.reset()
     gripWins = false
     pointer.reset()
     pad.reset()
@@ -168,6 +169,7 @@ export function controls(canvas, config) {
       jump:jump.tick(), jumpDown:jump.value && !jumped,
       grip:swing, gripDown:swing && !gripped, gripUp:!swing && gripped,
       dive:plunge && !(swing && gripWins),
+      glide:glide.tick(),
       // The swing button thrown sideways: -1 left, 1 right.
       whip:pointer.whip,
       // A thumb on the swing button aims the swing with the view.

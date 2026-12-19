@@ -194,7 +194,7 @@ test('the map opens from play, the pause menu, its key, the corner map, Map and 
 // A gamepad on stand-ins: the buttons held this frame, then a poll.
 function pad(paused){
   const listeners=[],invoked=[],frames=[]
-  const held={grip:{set(){}},jump:{set(){}},dive:{set(){}}}
+  const held={grip:{set(){}},jump:{set(){}},dive:{set(){}},glide:{set(){}}}
   const state={paused}
   const ui={activity(){},navigate:step=>invoked.push('navigate '+step),unplug(){}}
   const g={index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))}

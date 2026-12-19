@@ -5,7 +5,7 @@
 // the Worker needs nothing from the game. A test keeps the two in step.
 // Retuning the movement bumps this, and only this: the leaderboard and best
 // times carry over, and every board row records the physics it was set on.
-export const physics = '2.8'
+export const physics = '2.9'
 // The key of the leaderboard and of the best times kept in the browser. It
 // never changes: not with the movement, and not when the course itself is
 // changed, which keeps this key too. Boards and stored bests are kept for

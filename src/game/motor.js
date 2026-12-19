@@ -15,7 +15,7 @@ import { wallRun } from './motion/wallrun.js'
 
 // Bumped whenever a change to the movement would alter a timed run. Each
 // leaderboard row records the version it was set on; boards carry over.
-export const PHYSICS_VERSION = '2.8'
+export const PHYSICS_VERSION = '2.9'
 
 export const G = 23.5
 const { clamp } = MathUtils
@@ -34,6 +34,14 @@ const SWING_PACE = 35, SWING_FLOW = 25
 // its length grows with the speed.
 const SKID = 12.5, ROLL = 24, SKID_TIME = .38, ROLL_TIME = .66
 const AIR_HOP = 9, AIR_CARRY = 17, AIR_LEAN = 13, AIR_TURN = .8
+// Gliding: hold the glide key in free flight, on the way down. `lift` is the
+// share of gravity the wing cancels and `fall` the sink rate it settles at.
+// Whatever fall speed is shed above that is flared into forward speed,
+// `flare` m/s² at most and `gain` of its energy kept; the usual cap on
+// travel over the ground still applies. `turn` and `lean` widen the same
+// bend of the path that free flight has. `fuel` seconds of glide are spent
+// in the air and `refill` seconds earned per second on foot or on a line.
+const GLIDE = {lift:.78, fall:9, flare:46, gain:.55, turn:2.4, lean:2.2, fuel:6, refill:1.5}
 // The swing button thrown sideways asks for the next corner on that side.
 // The request stands for FLICK.wait seconds, or until a corner already in
 // sight arrives, and the view is carried round with the turn.
@@ -57,7 +65,7 @@ export function createMotor(ctx) {
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
-    cornerLeft:null, cornerRight:null, runWall:null}
+    cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1}
   // `geo` answers what stands where, for whatever asks without moving (courses/place.js).
   const motor = {position:p, velocity:v, yaw:Math.PI, runSpeed:0, action, reset, step, cast:geo.cast, geo, street:feet.street,
     limits:limits(geo)}
@@ -77,6 +85,8 @@ export function createMotor(ctx) {
   let blocked, apex, braced, heldDive, dropping, faceTime, lastFace
   let support, grace, buffer, leapTime, wallWait, lastJump, lastGrip, pushing, recast, toe
   let line, tapped, eta, slide, landed, flicked, level, stalled
+  // `gliding`: the wing is out this tick. `fuel`: seconds of glide left.
+  let gliding = false, fuel = GLIDE.fuel
   let flick, flickAge, flickTry, view, viewHold, settle, settleYaw, lastView, drift, coast, cling, snag, crest, shove
   // One press of the swing button is one line. `caught`: this press has
   // had its line. `spent`: that line is gone and the button is still
@@ -137,6 +147,10 @@ export function createMotor(ctx) {
     caught = spent = holding = false
     hidden = 0
     hiddenInDive = lostInDive = false
+    gliding = false
+    fuel = GLIDE.fuel
+    action.gliding = false
+    action.glide = 1
     cling = snag = crest = shove = 0
     flick = flickAge = flickTry = settle = action.swivel = drift = 0
     viewHold = lastView = null
@@ -572,7 +586,7 @@ export function createMotor(ctx) {
     const carry = MathUtils.smoothstep(speed,AIR_HOP,AIR_CARRY)
     if (carry > 0 && speed > .5) {
       const angle = Math.atan2(heading.x*v.z-heading.z*v.x,dot)
-      const rate = Math.min(AIR_TURN,AIR_LEAN/speed)*amount*carry*dt
+      const rate = Math.min(AIR_TURN*(gliding ? GLIDE.turn : 1),AIR_LEAN*(gliding ? GLIDE.lean : 1)/speed)*amount*carry*dt
       // Shaving a projecting corner at full tilt is the one firm correction.
       const yaw = skim ? clamp(angle*7,-2.4,2.4)*amount*dt : clamp(angle,-rate,rate)
       const c = Math.cos(yaw), q = Math.sin(yaw)
@@ -723,13 +737,28 @@ export function createMotor(ctx) {
     const hang = !action.anchor && !dive && action.releaseAge < 2.4 ?
       action.releaseQuality*(1-MathUtils.smoothstep(Math.abs(v.y),1.5,7.5)) : 0
     action.hang = hang
-    const gravity = dive ? G*2.15 : G*(1-.5*hang)
+    // The wing opens only in free flight, on the way down, with no line,
+    // wall or swing button in hand: every other mode keeps its own rules.
+    gliding = !!input.glide && fuel > 0 && !dive && !hand && !action.anchor && !rising && !coast &&
+      !action.ascent && !pushOff && leapTime > .15 && v.y < 3
+    const gravity = (dive ? G*2.15 : G*(1-.5*hang))*(gliding ? 1-GLIDE.lift : 1)
     // Retain the short-hop trajectory. A longer fall builds toward
     // terminal velocity with drag proportional to vertical speed squared.
     const falling = !action.anchor && !rising && v.y < -29
     const terminal = dive ? 108 : 105
     const drag = falling ? clamp((v.y*v.y-900)/(terminal*terminal-900),0,1) : 0
     v.y -= dt*gravity*(1-drag)
+    if (gliding) {
+      const excess = -v.y-GLIDE.fall
+      const run = flat(v)
+      if (excess > 0 && run > .5) {
+        const sunk = v.y
+        v.y += Math.min(excess,dt*GLIDE.flare)
+        const k = Math.sqrt(run*run+(sunk*sunk-v.y*v.y)*GLIDE.gain)/run
+        v.x *= k
+        v.z *= k
+      }
+    }
     // Leaving a low pipe on foot should not launch a jog into a sprint.
     // Restore free flight immediately at a roof edge or on a fresh cast.
     if (stepDown && (grip || dive || !feet.below(p.x,p.y,p.z,1.5,.02))) stepDown = false
@@ -1110,6 +1139,11 @@ export function createMotor(ctx) {
     action.catchAge += dt
     action.releaseAge += dt
     advance(t,dt,input,viewYaw,viewPitch)
+    if (gliding) fuel = Math.max(0,fuel-dt)
+    else if (support || action.anchor || action.wall || action.mode === 'swim')
+      fuel = Math.min(GLIDE.fuel,fuel+dt*GLIDE.refill)
+    action.gliding = gliding
+    action.glide = fuel/GLIDE.fuel
     if (holding) {
       if (action.anchor && (!line || line === 'corner')) caught = true
       // A line lost in a dive, with the body still falling at diving speed
@@ -1146,6 +1180,7 @@ export function createMotor(ctx) {
   }
 
   function advance(t,dt,input,viewYaw,viewPitch) {
+    gliding = false
     if (!input.dive) {
       heldDive = false
       if (support || input.grip && !spent || input.jumpDown) dropping = false

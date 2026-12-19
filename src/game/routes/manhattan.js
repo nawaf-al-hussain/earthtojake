@@ -5,7 +5,7 @@
 // leaderboard both read it.
 //
 // The movement's own version, as in course.js.
-export const physics = '2.8'
+export const physics = '2.9'
 // The key of this course's leaderboard and of its best times kept in the
 // browser: its own, apart from the other city's course. Like the loop's it
 // never changes, so its board and stored bests are kept for good.
