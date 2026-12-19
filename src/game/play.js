@@ -19,7 +19,12 @@ export function play(ctx,asset,first){
   // Biped rig (player/spider/); the procedural character otherwise.
   const cast=new Map()
   const build=(id,model,look,sewn=null)=>{
-    if(!cast.has(id))cast.set(id,isSpider(model)?makeSpiderPlayer(model,u,asset):makePlayer(model,u,look,sewn))
+    // Spider-Man moves on his own pack's clips: the state machine walks the
+    // chains through all 23 of them (the gait, the swing family, the wall,
+    // the vaults), so he moves like the mocap he shipped with. The scene
+    // pack is not handed over as a shadow rig: the bridge stays in the tree
+    // (player/spider/bridge.js) for a future re-tune, unwired.
+    if(!cast.has(id))cast.set(id,isSpider(model)?makeSpiderPlayer(model,u):makePlayer(model,u,look,sewn))
     return cast.get(id)
   }
   // The same, with the costly cutting done in a worker first (player/cut.js):

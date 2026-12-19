@@ -254,6 +254,27 @@ export function makeSpiderPlayer(asset,shared={},rook=null){
       base:mesh.skeleton.boneInverses,exits,uniforms,hang,
       cut:null,parts:null,accent:null,kind:'spider',clips,figureFragment:figureFragmentOf}
   }
+  // A read-only probe for the animation work: ?spiderprobe=1 exposes what
+  // the machine, the mixer and the bridge are doing, so the motion is
+  // judged from numbers, not from a settled still. Ships read-only; the
+  // page answers nothing without the flag in the address.
+  if(typeof location!=='undefined'&&location.search.includes('spiderprobe')){
+    window.__spider={
+      root,
+      bones:()=>bones.map(b=>b.name),
+      info:()=>{root.updateMatrixWorld(true)
+        const q=b=>{const t=named(b).quaternion
+          return [+t.x.toFixed(3),+t.y.toFixed(3),+t.z.toFixed(3),+t.w.toFixed(3)]}
+        return {state,playing:animator.playing?.getClip().name??null,
+          clip:animator.clip,bridge:bridge?{weight:+bridgeWeight.toFixed(3),
+            hip:bridge.hipPlace?[+bridge.hipPlace.x.toFixed(2),+bridge.hipPlace.y.toFixed(2)]:null}:null,
+          pelvis:q('Bip001_Pelvis'),thighL:q('Bip001_L_Thigh'),
+          armR:q('Bip001_R_UpperArm'),
+          pelvisP:[+named('Bip001_Pelvis').position.x.toFixed(3),
+            +named('Bip001_Pelvis').position.y.toFixed(3),
+            +named('Bip001_Pelvis').position.z.toFixed(3)]}}
+    }
+  }
 
   // One suit: the wardrobe's colours have nothing to repaint. Dancing waits
   // for clips of its own.

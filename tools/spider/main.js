@@ -28,8 +28,8 @@ async function loadPack(url){
   return loader.parseAsync(descriptor,'')
 }
 
-// The scene pack carries its paintings between the index and the block:
-// skip them, the descriptor's buffer starts after the last one.
+// The scene pack: the index JSON (paintings' names and the descriptor),
+// the three paintings, then the embedded buffer, as src/load.js reads it.
 async function loadScenePack(url){
   const file=await (await fetch(url)).arrayBuffer()
   const size=new DataView(file).getUint32(0,true)
@@ -172,7 +172,9 @@ loadPack('/spider.bin').then(async loaded=>{
     o.value=o.textContent=name
     clipPick.appendChild(o)
   }
-  animator=spiderAnimator({mixer,actions,available:new Set(clipNames)})
+  // Clip mode, as the game now runs him: every state walks the chains,
+  // no pose states, no bridge. The bridge still builds for comparison.
+  animator=spiderAnimator({mixer,actions,available:new Set(clipNames),pose:false})
   // The full player's own layers, on this rig too: the game poses the hands
   // (the pack ships no finger channels), and — with the scene pack loaded —
   // the swing bridge shadows the game's procedural rig and retargets it onto
@@ -212,7 +214,8 @@ loadPack('/spider.bin').then(async loaded=>{
     if(!rookMesh)return
     buildBridge({bones:rookMesh.skeleton.bones,bind:rookMesh.skeleton.boneInverses},
       'the game rig shadows')
-  }).catch(()=>{
+  }).catch(error=>{
+    console.error('scene pack:',error&&error.message||error)
     buildBridge(syntheticRook(),'the layout rig shadows (no scene pack)')
   })
   const hips=asset.scene.getObjectByName('Bip001')??mesh.skeleton.bones[0]
@@ -289,10 +292,11 @@ async function showFigures(mesh){
 function tick(){
   const dt=Math.min(.1,clock.getDelta())*rate
   let action=null
+  let decision=null
   if(!paused&&current&&!manual){
     const s=scenarios[current]
     action=s.action()
-    animator.update(dt,action,s.speed)
+    decision=animator.update(dt,action,s.speed)
   }else if(!paused){
     mixer.update(dt)
   }
