@@ -74,12 +74,22 @@ floating-point order of operations.
   `grappleSearch` ring, aimed by the held view, occlusion-cast within the
   `webSearchCount` budget; the real ground numbers (rope-clearance rule, arc
   floor) ride every tick. The scaffold is retired, replaced not refined.
+- DONE (3b, the character): `character.js` loads the owner-local skinned
+  GLB (anim GLB first, rig fallback, honest proxy) and drives the converted
+  clips — style clips while attached, the serialized `SwingEnd*` table on
+  release, Idle/Sprint/Fall/Land mirroring the shared motor. The shared
+  actor stands down when the GLB reports present. Loader probe on the real
+  asset: 246 usable actions, full drive cycle, 49-bone rig — recorded in
+  TESTING.md.
 - Web-line rendering on the fiber system's rendering approach (own module,
   no edits to `fiber/webs.js`) — next.
+- Facing slerp (UpdateSwing's `Slerp(current, target, moveBlend*7*dt)` + the
+  steering roll) — next.
 - 13 styles via `styles.json` (random pick, hand-IK, swap, mirror) — the
-  picker runs; hand-IK dressing lands with the character work.
-- Swing ends: `SwingEnd*` selection by `fallType`/`mirror` — with the
-  character loader (the serialized `ends` tables drive the release clip).
+  picker runs; hand-IK dressing lands with the locomotion work.
+- Swing ends: `SwingEnd*` selection by `fallType`/`mirror` — the serialized
+  ends tables drive the release clip (3b); fallType/mirror dressing lands
+  with locomotion.
 
 ### Phase 4 — traversal extras
 - Glide (wingsuit layer 2), wall crawl/eject/run, zip-to-point

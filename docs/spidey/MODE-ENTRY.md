@@ -116,28 +116,56 @@ the dump; `chordFromAnchor` documents the rule).
    `mode.js` now scales the applied `moveDelta` by that blend, so the attach
    eases the player onto the arc instead of snapping (a raw first step
    measured ~34 units — the blend keeps every tick under a step of play).
-5. **Facing is not driven yet**: `animate()` sets the actor's yaw from
-   `motor.yaw` every tick, and turning that from outside would guess at the
-   motor's yaw convention. The root keeps its pre-swing facing; the arc's
-   facing slerp lands in Phase 3 against the real convention.
+5. **Facing**: reconstruction note 5 resolved in two steps. Phase 3b reads
+   the not-attached facing from the same field play.js reads
+   (`actor.root.rotation.y = motor.yaw` — the mode reads `motor.yaw`, no
+   guessing). The attached facing — the decompile's rotation slerp
+   (UpdateSwing: `Slerp(current, SwingMechanism's target rotation,
+   moveBlend * 7 * dt)`) — is the next step (3c); until then the character
+   keeps its pre-attach yaw during a swing.
 6. **Dance, haptics, stats**: a dance started before attaching keeps playing
    (the dance-end rule reads the neutral input), haptics stay quiet through
    the swing, and stats see the raw input while the motor sees the split.
    All three are character-level polish for Phase 3.
 
-## Character asset (owner-local, gitignored)
+## The character (Phase 3b, owner-local, gitignored)
 
-Per the IP posture in PLAN.md, no SpiderFuser art is committed to this public
-repository. After running `tools/spidey/export_fuser_glb.py` against the
-decrypted bundles, place the outputs here:
+`character.js` loads the skinned SpiderFuser at runtime — primary path
+`out/spidey/spider-fuser-anim.glb` (mesh + the 338 baked clips), fallback
+`out/spidey/spider-fuser.glb` (rig only), and an honest 'proxy' when neither
+is present (the mode keeps running on the shared actor). Per the IP posture
+in PLAN.md, no SpiderFuser art is committed to this public repository.
+
+- The loader builds mixer actions only from clips that actually baked (the
+  manifest's generic-skip entries decode to nothing and are skipped — the
+  real GLB yields 246 usable actions of the 338).
+- The clip driver mirrors the mode onto the mixer: attached → the picked
+  style clip (Swing1..13, looped — the bake holds one cycle); release → the
+  style's SwingEnd* from the serialized `ends` table (styles.json, the
+  GetSwingEnd data), played once and held until it finishes or feet touch;
+  grounded → Sprint above the run pace, Idle below (the bake carries no Run
+  clip — the manifest marks it generic-skip; Sprint stands in, documented);
+  air → Fall_Start once then Fall_Front looped; landing → Land once. Every
+  request walks a documented fallback chain against what actually baked.
+- The full 1:1 FuserController layer machine (11 layers, 218 states) is the
+  locomotion phase; the driver is the honest interim that shows the
+  converted clips on the converted rig.
+- When the GLB reports 'glb', the shared actor stands down for the whole
+  mode (`game.actor.root.visible = false` in realtime) — one body at the
+  root, the skinned one.
+
+The end-clip choice maps the animator hand float straight across the style's
+ends table (`pickEnd`) — the decompile's GetSwingEnd(data, hand) internal
+mapping is not visible. fallType/mirror dressing (the decompile's mirror
+flag and the fallType==2 ForceFall) lands with locomotion.
+
+After running `tools/spidey/export_fuser_glb.py` + `tools/spidey/
+bake_clips_glb.py` against the decrypted bundles, the drop point is:
 
 ```
-out/spidey/spider-fuser.glb        # skinned rig (53 nodes, 49-joint Mixamo)
-out/spidey/spider-fuser-anim.glb   # 338 baked clips (see the manifest)
+out/spidey/spider-fuser-anim.glb   # mesh + the 338 baked clips (primary)
+out/spidey/spider-fuser.glb        # skinned rig only (fallback)
 ```
 
 `out/` is generated-only territory (AGENTS.md), so the drop point is already
-gitignored. Without the GLB the mode runs on the player root directly (proxy)
-— every system works, the avatar is just not skinned yet. The character
-loader (`src/game/motion/spidey/character.js`) lands with Phase 3, which also
-wires the AnimationMixer to the converted clips.
+gitignored.

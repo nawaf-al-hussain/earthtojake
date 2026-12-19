@@ -16,6 +16,12 @@ import {
   createSwingState, startSwing, stepSwing, finalForce,
   StylePicker, swingPathCurve, TUNE,
 } from './swing-math.js'
+import { createCharacter, CHARACTER_PATHS } from './character.js'
+import stylesData from './data/styles.json' with { type: 'json' }
+
+// Where the owner drops the locally exported character — re-exported from
+// character.js, which owns the paths and the loader.
+export { CHARACTER_PATHS }
 
 // True when the page URL asks for the SpiderFuser mode. Pure so the test
 // suite can pin the accepted spellings.
@@ -53,31 +59,28 @@ export function spideyInputSplit(input, attached) {
   return { input: { ...stripped, x: 0, y: 0, walk: false, run: false, jump: false, jumpDown: false, dive: false } }
 }
 
-// The 13 serialized swing styles (styles.json carries the full IK tables).
-// hand: which hand leads; 2 marks the mirror-suffix variants the decompile
-// concatenates at PickRandomStyle (style name + ' Mirror').
-const STYLE_NAMES = [
-  'Swing1', 'Swing2', 'Swing3', 'Swing4', 'Swing5', 'Swing6', 'Swing7',
-  'Swing8', 'Swing9', 'Swing10', 'Swing11', 'Swing12', 'Swing13',
-]
+// The 13 serialized swing styles (styles.json carries the full IK tables
+// and the SwingEnd tables the release plays from — GetSwingEnd's data).
+const STYLE_ENTRIES = stylesData.styles
 
 // Where the owner drops the locally exported character (never committed).
-export const CHARACTER_PATHS = [
-  'out/spidey/spider-fuser.glb',
-  'out/spidey/spider-fuser-anim.glb',
-]
+// (Moved to character.js; re-exported above.)
 
 // Build the mode. `player` is the game's own root Object3D (moved by this
 // controller, exactly as FuserSwing moved the CharacterController transform).
 // `geo` is the city's collision query surface (motor.geo: query/top/occluded)
 // — the grapple search reads it through attach.js; without it the mode has no
-// web to offer (the search returns null). Nothing outside
+// web to offer (the search returns null). `scene` + `fetchImpl` +
+// `makeLoader` reach the character loader: with the owner-local GLB present
+// the skinned SpiderFuser rides the root; without it the mode stays on the
+// shared actor (proxy) and reports it honestly. Nothing outside
 // src/game/motion/spidey/ is touched.
-export function createSpideyMode({ player, geo = null, input, world, fetchImpl = null } = {}) {
+export function createSpideyMode({ player, geo = null, scene = null,
+  fetchImpl = null, makeLoader = null, input, world } = {}) {
   if (!player) throw new Error('spidey: player root required')
 
   const state = createSwingState()
-  const styles = new StylePicker(STYLE_NAMES.map(name => ({ name, hand: 0 })))
+  const styles = new StylePicker(STYLE_ENTRIES)
   let attached = false
   let swingTime = 0
   let reswingAt = 0
@@ -86,15 +89,46 @@ export function createSpideyMode({ player, geo = null, input, world, fetchImpl =
 
   // Character load: owner-local GLB when present, proxy otherwise. The promise
   // resolves with a description either way so the mode can report honestly.
-  const character = { source: 'proxy', object: player, ready: Promise.resolve('proxy') }
+  const character = createCharacter({ scene, fetchImpl, makeLoader })
+  let pendingEnd = null // the release clip's name, consumed by the next drive
+
+  // The serialized SwingEnd tables: the release clip comes from the picked
+  // style's ends, chosen by the animator hand float mapped straight across
+  // the table (reconstruction: the decompile's GetSwingEnd(data, hand)
+  // mapping is not visible; fallType/mirror dressing lands with locomotion).
+  function pickEnd(handFloat = 0) {
+    const ends = styles.last?.ends ?? []
+    if (!ends.length) return null
+    const i = Math.min(ends.length - 1, Math.max(0, Math.floor(handFloat * ends.length)))
+    return ends[i].clip
+  }
+
+  // The character rides the root: position always; while the web does not
+  // hold the root, the shared actor's own yaw convention (play.js reads
+  // motor.yaw, so the mode reads the same field — reconstruction note 5's
+  // convention question answered by reading what play.js reads). The mixer
+  // advances on the mode's fixed step, the same clock play.js animates on.
+  function syncCharacter(dt, ctx) {
+    character.follow(player.position, attached ? null : ctx.yaw)
+    character.drive({
+      attached,
+      style: styles.last?.name ?? null,
+      end: pendingEnd,
+      action: ctx.action?.mode ?? null,
+      speed: ctx.speed ?? 0,
+      vy: ctx.vy ?? 0,
+    })
+    pendingEnd = null
+    character.update(dt)
+  }
 
   // One fixed step of the swing engine. Mirrors UpdateSwing's swinging branch:
   // step the math, move the root by the arc delta, slerp toward the target
   // facing, and watch the release conditions.
   function fixedStep(dt, ctx = {}) {
     if (!attached) {
-      // Attach search: when the player holds swing input, find a web point
-      // (Phase 3 raycasts the city; the skeleton accepts a supplied point).
+      // Attach search: when the player holds swing input, the hook offers
+      // what the grapple search found (grapple.js).
       const point = ctx.webPoint
       const now = ctx.time ?? 0
       if (point && now >= reswingAt) {
@@ -104,8 +138,10 @@ export function createSpideyMode({ player, geo = null, input, world, fetchImpl =
         web.active = true
         web.anchor = { x: point.x, y: point.y, z: point.z }
         styles.next()
+        syncCharacter(dt, ctx)
         return { event: 'attach' }
       }
+      syncCharacter(dt, ctx)
       return { event: 'idle' }
     }
 
@@ -132,8 +168,9 @@ export function createSpideyMode({ player, geo = null, input, world, fetchImpl =
     player.position.z += r.moveDelta.z * blend
     if (ctx.lookAt) ctx.lookAt(r.targetFacing)
 
+    let launch = null
     if (r.released || ctx.forceRelease) {
-      const launch = finalForce(
+      launch = finalForce(
         state,
         r.targetFacing,
         ctx.playerFwd ?? { x: 1, y: 0, z: 0 },
@@ -144,8 +181,12 @@ export function createSpideyMode({ player, geo = null, input, world, fetchImpl =
       web.active = false
       reswingAt = (ctx.time ?? 0) + TUNE.reswingCooldown
       styles.onEnd(ctx.endHand ?? 0)
-      return { event: 'release', launch }
+      pendingEnd = pickEnd(ctx.handFloat ?? 0)
     }
+    // One character sync per tick, release included: the end clip rides the
+    // same drive call that sees attached flip back to false.
+    syncCharacter(dt, ctx)
+    if (launch) return { event: 'release', launch }
     return { event: 'swing', tension: r.tension, phase: r.phase }
   }
 

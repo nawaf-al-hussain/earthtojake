@@ -81,12 +81,24 @@ export function createWebHook(mode, search = findWebAnchor) {
           webPoint: found.anchor,
           groundHeight: found.heightAbove,
           roadHeight: found.ground,
-        } : { time })
+          action: motor.action, speed: motor.runSpeed, yaw: motor.yaw,
+          vy: motor.velocity?.y,
+        } : {
+          time,
+          action: motor.action, speed: motor.runSpeed, yaw: motor.yaw,
+          vy: motor.velocity?.y,
+        })
         stepped = mode.attached
         if (mode.attached) chord = chordFromAnchor(position, found.anchor)
       } else {
         aim = null
-        mode.fixedStep(dt, { time }) // idle: the mode advances nothing
+        // idle: the mode advances nothing, but the character still mirrors
+        // the shared motor's state (Idle/Sprint/air) for the player it rides
+        mode.fixedStep(dt, {
+          time,
+          action: motor.action, speed: motor.runSpeed, yaw: motor.yaw,
+          vy: motor.velocity?.y,
+        })
       }
     }
     if (mode.attached && !stepped) {
@@ -110,6 +122,8 @@ export function createWebHook(mode, search = findWebAnchor) {
       const r = mode.fixedStep(dt, {
         time, tetherFwd: chord, inputDir: dir, inputMag: mag,
         jumpCharge: 0, roadHeight: g.groundY, groundHeight: g.heightAbove,
+        action: motor.action, speed: motor.runSpeed, yaw: motor.yaw,
+        vy: motor.velocity?.y,
       })
       if (r.event === 'release') chord = null
     }

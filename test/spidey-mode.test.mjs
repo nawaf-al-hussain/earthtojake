@@ -49,7 +49,7 @@ test('mode skeleton — attach, swing, release cycle drives the root', () => {
     if (r.event === 'release') break
   }
   assert.ok(mode.character && mode.character.source === 'proxy')
-  assert.ok(CHARACTER_PATHS[0].endsWith('spider-fuser.glb'))
+  assert.ok(CHARACTER_PATHS[0].endsWith('spider-fuser-anim.glb')) // clips first
 })
 
 test('mode skeleton — release is enforced by the cooldown gate', () => {

@@ -223,6 +223,11 @@ function realtime(ctx,game,wardrobe,spidey=null){
   // and the input the shared motor step sees — sits in motion/spidey/;
   // realtime only hands it the tick.
   const webTick=spidey?createWebHook(spidey):null
+  // The skinned SpiderFuser (character.js) rides the root once its GLB has
+  // landed; the shared actor stands down for the whole mode then.
+  spidey?.character.ready.then(source=>{
+    if(source==='glb')game.actor.root.visible=false
+  })
   const sound=createSound()
   const assist=cameraAssist(),pulse=haptics()
   // Sound and the radio are on by default. Browsers let them start on the first key or tap.
@@ -922,7 +927,11 @@ async function start(){
   // position is the adapter's position) and the grapple search reads the
   // motor's own collision surface (motor.geo, grapple.js); without the
   // request nothing of the mode is built and the page is the shared game.
-  const spidey=spideyRequested()?createSpideyMode({player:{position:game.motor.position},geo:game.motor.geo}):null
+  const spidey=spideyRequested()?createSpideyMode({player:{position:game.motor.position},geo:game.motor.geo,scene:ctx.scene}):null
+  // Spider mode: when the owner-local character GLB is present (out/spidey/,
+  // docs/spidey/MODE-ENTRY.md) the skinned SpiderFuser takes over the visible
+  // body and the shared actor stands down. Without the GLB the loader
+  // reports 'proxy' and the page keeps the shared actor everywhere.
   // The outfit and rope color this browser chose, on before the first frame.
   game.actor.wear(wardrobe.worn)
   game.web(wardrobe.web)
