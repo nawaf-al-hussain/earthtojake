@@ -215,7 +215,13 @@ const crowdAsked=paths=>paths.filter(path=>path==='/crowd'||path===crowdScript)
 // The big map's place names load the first time it opens, which not every
 // visit does: one small script per city, named after it.
 const places=assets.filter(path=>/^\/assets\/(manhattan|sunset)-[\w-]+\.js$/.test(path))
-const later=path=>own.includes(path)||shared.includes(path)||debug.includes(path)||making.includes(path)||crowding.includes(path)||places.includes(path)
+// A person the release knows by script but whose pack is not staged
+// (Kai's loader ships while his pack waits, with his portrait) never
+// gets fetched, and that is fine.
+const known=['rook','tam','nia','kai','spider']
+const packless=assets.filter(path=>{const m=path.match(/^\/assets\/([a-z]+)-[\w-]+\.js$/)
+  return m&&known.includes(m[1])&&!people.includes(m[1])})
+const later=path=>own.includes(path)||shared.includes(path)||debug.includes(path)||making.includes(path)||crowding.includes(path)||places.includes(path)||packless.includes(path)
 // The scripts the Manhattan visit fetched: a city's own parts load only in
 // that city, so between them the two cities fetch the whole release.
 const fetched=new Set()
