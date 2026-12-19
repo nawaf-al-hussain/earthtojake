@@ -85,6 +85,7 @@ export function createCharacter({ scene = null, fetchImpl = null,
     drive() {},
     update() {},
     follow() {},
+    face() {}, // the proxy turns nothing: the shared actor keeps its own facing
   }
 
   // The clip driver, closed over the mixer state. Rebound onto `character`
@@ -180,6 +181,13 @@ export function createCharacter({ scene = null, fetchImpl = null,
           root.position.copy(position)
           if (quaternion) root.quaternion.copy(quaternion)
           else if (yaw != null && Number.isFinite(yaw)) root.rotation.y = yaw
+        }
+        // The swing facing: slerp the root toward the arc's target at the
+        // weight the mode computes (moveBlend * 7 * dt, UpdateSwing). three
+        // keeps rotation and quaternion in sync, so the yaw mirror above and
+        // this slerp hand the same field over cleanly.
+        character.face = (targetQuat, weight) => {
+          root.quaternion.slerp(targetQuat, Math.max(0, Math.min(1, weight)))
         }
         return 'glb'
       } catch {

@@ -286,3 +286,77 @@ test('the applied hook — a city with nothing in reach offers no web', () => {
   assert.equal(driven.grip, false, 'the input split still strips the swing')
   assert.equal(driven.x, 0, 'the movement reached the motor unheld')
 })
+// --- Phase 3c: the facing slerp ---------------------------------------------
+
+import { targetFacingQuat } from '../src/game/motion/spidey/mode.js'
+import { Group, AnimationClip, Vector3 } from 'three'
+
+test('targetFacingQuat builds Unity LookRotation(forward, up)', () => {
+  const q = targetFacingQuat({ x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 })
+  // +Z axis maps to the forward; for this basis the look is the identity
+  const v = new Vector3(0, 0, 1).applyQuaternion(q)
+  assert.ok(Math.abs(v.x) < 1e-12 && Math.abs(v.y) < 1e-12 && Math.abs(v.z - 1) < 1e-12)
+  // forward along +X, up +Y: the body faces the world's +X
+  const q2 = targetFacingQuat({ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 })
+  const f = new Vector3(0, 0, 1).applyQuaternion(q2)
+  assert.ok(Math.abs(f.x - 1) < 1e-12 && Math.abs(f.z) < 1e-12)
+  // degenerate: forward parallel to the up hint — null, keep the current
+  assert.equal(targetFacingQuat({ x: 0, y: 2, z: 0 }, { x: 0, y: 1, z: 0 }), null)
+})
+
+test('targetFacingQuat — the roll banks the up vector about the forward', () => {
+  const plain = targetFacingQuat({ x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 }, 0)
+  const banked = targetFacingQuat({ x: 0, y: 0, z: 1 }, { x: 0, y: 1, z: 0 }, 0.1)
+  // a roll about the forward leaves the forward fixed
+  const f = new Vector3(0, 0, 1).applyQuaternion(banked)
+  assert.ok(Math.abs(f.x) < 1e-9 && Math.abs(f.y) < 1e-9 && Math.abs(f.z - 1) < 1e-9)
+  // and tilts the up vector by exactly the roll angle
+  const up = new Vector3(0, 1, 0).applyQuaternion(banked)
+  assert.ok(Math.abs(Math.abs(up.x) - Math.sin(0.1)) < 1e-9)
+  assert.ok(Math.abs(up.y - Math.cos(0.1)) < 1e-9)
+  assert.ok(plain.angleTo(banked) > 0.05)
+})
+
+test('the swing eases the character facing onto the arc target (moveBlend * 7 * dt)', async () => {
+  // a mode with a loaded GLB double so the slerp has a root to turn
+  const gltf = {
+    scene: new Group(),
+    animations: [new AnimationClip('Idle', 2, []), new AnimationClip('Swing1', 1.7, [])],
+  }
+  const mode = createSpideyMode({
+    player: motor,
+    geo: cityGeo,
+    fetchImpl: async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }),
+    makeLoader: () => ({ parseAsync: async () => gltf }),
+  })
+  assert.equal(await mode.character.ready, 'glb')
+  const root = mode.character.root
+  const DT = 1 / 60
+  // attach by the held view (the synthetic tower stands ahead along -Z)
+  const forwardOf = q => new Vector3(0, 0, 1).applyQuaternion(q)
+  createWebHook(mode)(gripHeld, DT, 0, camera, motor)
+  assert.equal(mode.attached, true)
+  const q0 = root.quaternion.clone()
+  let r = null
+  let firstStep = null
+  let firstAngle = null
+  let lastAngle = null
+  for (let i = 1; i < 80; i++) {
+    r = mode.fixedStep(DT, {
+      time: i * DT,
+      tetherFwd: chordFromAnchor(motor.position, mode.state.anchor),
+      inputDir: { x: 1, y: 0, z: 0 }, inputMag: 1, jumpCharge: 0, roadHeight: 0,
+    })
+    if (r.event !== 'swing') break
+    firstStep ??= q0.angleTo(root.quaternion)
+    const angle = forwardOf(root.quaternion).angleTo(
+      new Vector3(r.facing.x, r.facing.y, r.facing.z))
+    firstAngle ??= angle
+    lastAngle = angle
+  }
+  assert.ok(r && r.event === 'swing', 'the swing ended before the facing could ease in')
+  // the very first tick barely turns (moveBlend is ~0 at attach): no snap
+  assert.ok(firstStep < 0.05, 'first tick turned ' + firstStep + ' rad — the slerp snapped')
+  // and the facing converges on the arc's target as the blend ramps
+  assert.ok(lastAngle < firstAngle, `no convergence: ${firstAngle.toFixed(3)} -> ${lastAngle.toFixed(3)}`)
+})

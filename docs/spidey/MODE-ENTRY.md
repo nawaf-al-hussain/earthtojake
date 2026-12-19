@@ -116,13 +116,17 @@ the dump; `chordFromAnchor` documents the rule).
    `mode.js` now scales the applied `moveDelta` by that blend, so the attach
    eases the player onto the arc instead of snapping (a raw first step
    measured ~34 units — the blend keeps every tick under a step of play).
-5. **Facing**: reconstruction note 5 resolved in two steps. Phase 3b reads
-   the not-attached facing from the same field play.js reads
-   (`actor.root.rotation.y = motor.yaw` — the mode reads `motor.yaw`, no
-   guessing). The attached facing — the decompile's rotation slerp
-   (UpdateSwing: `Slerp(current, SwingMechanism's target rotation,
-   moveBlend * 7 * dt)`) — is the next step (3c); until then the character
-   keeps its pre-attach yaw during a swing.
+5. **Facing** — driven, in two steps. While the web does not hold the root,
+   the character reads the same field play.js reads (`motor.yaw`). While it
+   does (3c): the character root slerps toward SwingMechanism's target
+   rotation — Unity `LookRotation(ropeDir projected off the tangent,
+   ropeDir)`, multiplied by the steering bank `FromEulerRad(0, 0, gain *
+   45 * degToRad)` (LookRotation * roll: the decompile's Hamilton product
+   matches that order on x and w, and it banks the up vector about the final
+   forward) — at `Slerp(current, target, moveBlend * 7 * dt)`, verbatim from
+   UpdateSwing. A degenerate target (forward parallel to the rope) keeps the
+   current facing for the tick, as Unity's warning path effectively does.
+   The shared actor's yaw field is untouched throughout.
 6. **Dance, haptics, stats**: a dance started before attaching keeps playing
    (the dance-end rule reads the neutral input), haptics stay quiet through
    the swing, and stats see the raw input while the motor sees the split.

@@ -263,11 +263,17 @@ export function stepSwing(state, playerPos, tetherFwd, input) {
 
   // Steering: input dot against the steered reference grows a clamped yaw.
   let steerQuatYaw = 0
+  let steerRoll = 0
   if (input.dir && dot(input.dir, input.dir) >= TUNE.steerInputThresh2 && input.mag > 0) {
     const gain = dot(tetherFwd, norm(input.dir, v3(0, 0, 1))) *
       TUNE.steerGain * 4.0 * clamp01(input.mag)
     state.steerYaw = clamp(state.steerYaw + gain * 0.5, state.steerMin, state.steerMax)
     steerQuatYaw = state.steerYaw * TUNE.degToRad
+    // The bank the body rolls into while steering — SwingMechanism builds
+    // FromEulerRad(0, 0, gain * steerRollScale * degToRad) from the same
+    // instantaneous gain that feeds the yaw (the decompile's param_9 after
+    // the dot at 0xbcd5f8), multiplied onto the look rotation by the caller.
+    steerRoll = gain * TUNE.steerRollScale * TUNE.degToRad
   }
 
   // Blends (UpdateSwing): move blend-in at dt*0.25, weight at dt*5.
@@ -285,6 +291,7 @@ export function stepSwing(state, playerPos, tetherFwd, input) {
     moveDelta,
     targetFacing: facingFwd,
     steerQuatYaw,
+    steerRoll,
     phase: state.angle,
     tension,
     released,

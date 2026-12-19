@@ -14,10 +14,11 @@
 
 import {
   createSwingState, startSwing, stepSwing, finalForce,
-  StylePicker, swingPathCurve, TUNE,
+  StylePicker, swingPathCurve, TUNE, sub, norm,
 } from './swing-math.js'
 import { createCharacter, CHARACTER_PATHS } from './character.js'
 import stylesData from './data/styles.json' with { type: 'json' }
+import { Quaternion, Matrix4, Vector3 } from 'three'
 
 // Where the owner drops the locally exported character — re-exported from
 // character.js, which owns the paths and the loader.
@@ -62,6 +63,39 @@ export function spideyInputSplit(input, attached) {
 // The 13 serialized swing styles (styles.json carries the full IK tables
 // and the SwingEnd tables the release plays from — GetSwingEnd's data).
 const STYLE_ENTRIES = stylesData.styles
+
+// ---------------------------------------------------------------------------
+// The swing facing (UpdateSwing 0xbcb704 + SwingMechanism 0xbcd5f8).
+// The decompile slerps the transform's rotation toward SwingMechanism's
+// target quaternion at moveBlend * 7 * dt; SwingMechanism builds that target
+// as Unity's LookRotation(ropeDir projected off the tangent, ropeDir), and
+// while the player steers, multiplies a roll onto it:
+// FromEulerRad(0, 0, gain * 45 * degToRad) — the bank the body rolls into.
+// The multiply order is LookRotation * roll (the decompile's Hamilton
+// product matches it on x and w; semantically it banks the up vector about
+// the final forward axis, the swing's lean-into-the-turn).
+// ---------------------------------------------------------------------------
+const _m = new Matrix4(), _xAxis = new Vector3(), _yAxis = new Vector3(),
+  _zAxis = new Vector3(), _roll = new Quaternion(), _Z = new Vector3(0, 0, 1)
+
+// Unity's Quaternion.LookRotation(forward, up): +Z along forward, +Y toward
+// up (orthogonalized). A degenerate forward (parallel to the rope up) returns
+// null — the caller keeps the current facing for the tick, as Unity's warning
+// path effectively does.
+export function targetFacingQuat(forward, up, roll = 0) {
+  _zAxis.set(forward.x, forward.y, forward.z).normalize()
+  _xAxis.set(up.x, up.y, up.z).cross(_zAxis)
+  if (!Number.isFinite(_xAxis.lengthSq()) || _xAxis.lengthSq() <= TUNE.eps * TUNE.eps) return null
+  _xAxis.normalize()
+  _yAxis.crossVectors(_zAxis, _xAxis)
+  _m.makeBasis(_xAxis, _yAxis, _zAxis)
+  const q = new Quaternion().setFromRotationMatrix(_m)
+  if (roll) {
+    _roll.setFromAxisAngle(_Z, roll)
+    q.multiply(_roll) // look * roll: the bank reads about the final forward
+  }
+  return q
+}
 
 // Where the owner drops the locally exported character (never committed).
 // (Moved to character.js; re-exported above.)
@@ -168,6 +202,15 @@ export function createSpideyMode({ player, geo = null, scene = null,
     player.position.z += r.moveDelta.z * blend
     if (ctx.lookAt) ctx.lookAt(r.targetFacing)
 
+    // The facing slerp, verbatim from UpdateSwing: the rotation eases toward
+    // SwingMechanism's target (look along the arc + the steering bank) at
+    // moveBlend * 7 * dt — the same gradual takeover the position already
+    // eases in through. The character's own root turns; the shared actor's
+    // yaw field is untouched (reconstruction note 5).
+    const ropeDir = norm(sub(state.anchor, player.position), { x: 0, y: 1, z: 0 })
+    const target = targetFacingQuat(r.targetFacing, ropeDir, r.steerRoll)
+    if (target) character.face(target, state.moveBlend * TUNE.rotSlerpScale * dt)
+
     let launch = null
     if (r.released || ctx.forceRelease) {
       launch = finalForce(
@@ -187,7 +230,9 @@ export function createSpideyMode({ player, geo = null, scene = null,
     // same drive call that sees attached flip back to false.
     syncCharacter(dt, ctx)
     if (launch) return { event: 'release', launch }
-    return { event: 'swing', tension: r.tension, phase: r.phase }
+    // The arc's own facing rides the event: hooks (and the tests) that want
+    // to read the swing's facing get the same unit the slerp chases.
+    return { event: 'swing', tension: r.tension, phase: r.phase, facing: r.targetFacing }
   }
 
   return {

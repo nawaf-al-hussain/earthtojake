@@ -174,3 +174,22 @@ test('swingArcPoint — start and end of the chord sit at the anchor height', ()
   assert.ok(Math.abs(b.y - (30 - swingPathCurve.evaluate(1) * 20)) < 1e-9)
   assert.ok(b.y > 30 && b.y < 30.34)
 })
+
+test('stepSwing — the steering roll is the same gain the yaw integrates', () => {
+  const s = createSwingState()
+  startSwing(s, { x: 0, y: 10, z: 0 }, { x: 12, y: 22, z: 0 }, 20)
+  // straight down the tether: gain = dot(fwd, dir) * 0.1 * 4 * 1 = 0.4
+  const r = stepSwing(s, { x: 0, y: 10, z: 0 }, { x: 1, y: 0, z: 0 },
+    { dir: { x: 1, y: 0, z: 0 }, mag: 1, dt: 0.02, swingTime: 0 })
+  const gain = 0.4
+  assert.ok(Math.abs(r.steerRoll - gain * TUNE.steerRollScale * TUNE.degToRad) < 1e-12,
+    'roll = gain * 45 * degToRad (SwingMechanism 0xbcd5f8)')
+  // and the yaw advanced by the same gain's half
+  assert.ok(Math.abs(s.steerYaw - gain * 0.5) < 1e-12)
+  // no steering: roll 0
+  const s2 = createSwingState()
+  startSwing(s2, { x: 0, y: 10, z: 0 }, { x: 12, y: 22, z: 0 }, 20)
+  const q = stepSwing(s2, { x: 0, y: 10, z: 0 }, { x: 1, y: 0, z: 0 },
+    { dir: { x: 0, y: 0, z: 0 }, mag: 0, dt: 0.02, swingTime: 0 })
+  assert.equal(q.steerRoll, 0)
+})

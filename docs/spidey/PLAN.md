@@ -83,8 +83,10 @@ floating-point order of operations.
   TESTING.md.
 - Web-line rendering on the fiber system's rendering approach (own module,
   no edits to `fiber/webs.js`) — next.
-- Facing slerp (UpdateSwing's `Slerp(current, target, moveBlend*7*dt)` + the
-  steering roll) — next.
+- DONE (3c, the facing): the character root slerps onto the arc's target —
+  `LookRotation(ropeDir off the tangent, ropeDir) * roll(gain * 45 deg)` at
+  `moveBlend * 7 * dt`, verbatim from UpdateSwing + SwingMechanism; no
+  first-tick snap (the moveBlend ramp gates it, like the position's).
 - 13 styles via `styles.json` (random pick, hand-IK, swap, mirror) — the
   picker runs; hand-IK dressing lands with the locomotion work.
 - Swing ends: `SwingEnd*` selection by `fallType`/`mirror` — the serialized

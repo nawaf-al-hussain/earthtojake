@@ -55,12 +55,17 @@ Blockers and Next tasks, and note it in the session's commit message.
   legacy features carry explicit statuses.
 - Every commit authored as `nawaf-al-hussain` (standing order, AGENTS.md).
 - SpiderFuser mode task branch `task/spidey-mode` (private-study scope, no
-  game art committed): the 1:1 swing-math port, the clip-bake pipeline, and —
-  with the owner's 2026-12-19 approval of the mode-selection surface — the
-  applied entry: `?mode=spidey` + the pause card's Spider switch, per-tick
-  web glue and scaffold attach point (`docs/spidey/MODE-ENTRY.md`). Gate on
-  that branch: **1084/1084** (`docs/agents/TESTING.md`). Browser pass still
-  asset-blocked; character GLB stays owner-local.
+  game art committed): the 1:1 swing-math port, the clip-bake pipeline, the
+  applied entry (`?mode=spidey` + the pause card's Spider switch), and Phase
+  3's three steps — the real grapple search on the city's own collision
+  (building-top corners, serialized grappleSearch gates, occlusion budget),
+  the skinned character loader (owner-local GLB, 246 usable baked actions,
+  the serialized SwingEnd tables driving release, Idle/Sprint/Fall/Land
+  mirrored off the shared motor), and the facing slerp (`LookRotation *
+  roll` banked at `moveBlend * 7 * dt`, no snap) — `docs/spidey/` for the
+  full ledger. Gate on that branch: **1107/1107**
+  (`docs/agents/TESTING.md`). Browser pass still asset-blocked; character
+  GLB stays owner-local.
 
 ## Blockers
 
