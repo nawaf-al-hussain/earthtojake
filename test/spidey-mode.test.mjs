@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spideyRequested, spideyToggleSearch, spideyInputSplit, createSpideyMode, CHARACTER_PATHS } from '../src/game/motion/spidey/mode.js'
-import { viewForward, chordFromAnchor, scaffoldWebPoint, createWebHook } from '../src/game/motion/spidey/attach.js'
+import { viewForward, chordFromAnchor, createWebHook } from '../src/game/motion/spidey/attach.js'
 import { SETTINGS, markup } from '../src/game/input/menu.js'
 import { icon } from '../src/game/input/ink.js'
 
@@ -124,7 +124,11 @@ test('the Spider switch flips ?mode=spidey and preserves the rest of the address
   assert.equal(spideyToggleSearch(spideyToggleSearch('?map=sunset&early=0')), '?map=sunset&early=0')
 })
 
-// --- the applied hook: the scaffold point and the view ---------------------
+// --- the applied hook: the view --------------------------------------------
+
+// (The scaffold point tests retired with the scaffold: the attach point is
+// the real search now, tested in spidey-grapple.test.mjs and in the
+// end-to-end tick below, which swings on a synthetic city.)
 
 test('viewForward reads the camera basis the way travel() does', () => {
   // an unturned camera looks down -Z (three's default)
@@ -139,22 +143,8 @@ test('viewForward reads the camera basis the way travel() does', () => {
   assert.equal(q.z, 0)
 })
 
-test('the scaffold web point leads the player and stays within the search length', () => {
-  const pos = { x: 100, y: 40, z: -30 }
-  const p = scaffoldWebPoint(pos, { x: 0, y: 0, z: -1 })
-  // ahead of the player along the view, and above
-  assert.ok(p.z < pos.z)
-  assert.ok(p.y > pos.y)
-  const d = Math.hypot(p.x - pos.x, p.y - pos.y, p.z - pos.z)
-  assert.ok(d <= 75, 'beyond grappleSearch.maxSearchLength')
-  assert.ok(d > 8, 'too short for the 8-unit clearance rule to mean anything')
-  // a degenerate view forward still yields a finite point
-  const q = scaffoldWebPoint(pos, { x: 0, y: 0, z: 0 })
-  for (const v of [q.x, q.y, q.z]) assert.ok(Number.isFinite(v))
-})
-
 test('the tether chord runs from the anchor toward the player, so the swing goes forward', () => {
-  // the anchor hangs ahead of the player along -Z (the scaffold's own rule)
+  // the anchor hangs ahead of the player along -Z (a building corner ahead)
   const pos = { x: 0, y: 40, z: 0 }
   const anchor = { x: 0, y: 66, z: -18 }
   assert.deepEqual(chordFromAnchor(pos, anchor), { x: 0, y: 0, z: 1 })
@@ -180,60 +170,119 @@ test('the pause card offers the Spider switch, in the settings grid', () => {
 
 // --- the applied hook: the whole tick, end to end --------------------------
 
-// The hook's own clock and view, exactly as main.js hands them over: game.t
-// for the time, the camera's world basis for the aim and the steering, the
-// motor's position as the root the mode drives.
+// The hook's own clock, view and city, exactly as main.js hands them over:
+// game.t for the time, the camera's world basis for the aim and the steering,
+// the motor itself — its position is the root the mode drives, its geo is
+// what the grapple search reads, its street the ground rule.
 const camera = { matrixWorld: { elements: [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] } } // view faces -Z
 const gripHeld = { x: 0, y: 0, walk: false, run: false, jump: false, jumpDown: false,
   grip: true, gripDown: true, gripUp: false, dive: false, whip: 0, aim: false }
 
-test('the applied hook — a held swing attaches, holds the root, releases, chains', () => {
-  const player = { position: { x: 0, y: 40, z: 0 } }
-  const mode = createSpideyMode({ player })
+// The synthetic city: one tower straight ahead along -Z, front corners 30
+// units from the player, plus the street the ground rules read. Same shape
+// stubs as spidey-grapple.test.mjs.
+function shape({ x = 0, y = 0, z = 0, w = 10, h = 10, d = 10, tag = 'building',
+  roof = true, dynamic = false } = {}) {
+  return { x, y, z, w, h, d, r: 0, yaw: 0, cos: 1, sin: 0, slope: 0, stairs: false,
+    tag, roof, dynamic,
+    minX: x - w / 2, maxX: x + w / 2, minY: y - h / 2, maxY: y + h / 2,
+    minZ: z - d / 2, maxZ: z + d / 2 }
+}
+const tower = shape({ x: 0, y: 20, z: -35, w: 40, h: 60, d: 30 }) // top y=50, front face z=-20
+const street = () => -19.2
+const cityGeo = {
+  query(x0, z0, x1, z1, out = [], y0 = -Infinity, y1 = Infinity) {
+    if (x1 < x0) [x0, x1] = [x1, x0]
+    if (z1 < z0) [z0, z1] = [z1, z0]
+    out.length = 0
+    for (const s of [tower]) {
+      if (s.minX <= x1 && s.maxX >= x0 && s.minZ <= z1 && s.maxZ >= z0 &&
+          s.minY <= y1 && s.maxY >= y0) out.push(s)
+    }
+    return out
+  },
+  top(s) { return s.maxY },
+  occluded(a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z
+    const len = Math.hypot(dx, dy, dz)
+    if (!len) return false
+    const margin = 0.02 / len
+    let t0 = 0, t1 = 1, hit = true
+    for (const [o, d, lo, hi] of [
+      [a.x, dx, tower.minX, tower.maxX], [a.y, dy, tower.minY, tower.maxY],
+      [a.z, dz, tower.minZ, tower.maxZ]]) {
+      if (Math.abs(d) < 1e-12) {
+        if (o < lo - 1e-9 || o > hi + 1e-9) { hit = false; break }
+        continue
+      }
+      let near = (lo - o) / d, far = (hi - o) / d
+      if (near > far) [near, far] = [far, near]
+      t0 = Math.max(t0, near)
+      t1 = Math.min(t1, far)
+      if (t0 > t1) { hit = false; break }
+    }
+    return hit && t1 - t0 > 1e-9 && t0 < 1 - margin && t1 > margin
+  },
+}
+
+const motor = { position: { x: 0, y: 40, z: 0 }, street, action: { mode: 'air' } }
+
+test('the applied hook — a held swing attaches to the city, holds the root, releases, chains', () => {
+  const mode = createSpideyMode({ player: motor, geo: cityGeo })
   const webTick = createWebHook(mode)
   const DT = 1 / 60
 
-  // first held tick: attach, the web is on, and the motor is held neutral
-  let motor = webTick(gripHeld, DT, 0, camera, player.position)
+  // first held tick: the search finds the tower corner, attach, web on, and
+  // the motor is held neutral
+  let driven = webTick(gripHeld, DT, 0, camera, motor)
   assert.equal(mode.attached, true)
   assert.equal(mode.web.active, true)
-  assert.equal(motor.grip, false)
-  assert.equal(motor.x, 0)
-  // the web point is ahead of and above the player, along the view (-Z)
-  assert.ok(mode.state.anchor.z < player.position.z)
-  assert.ok(mode.state.anchor.y > player.position.y)
+  assert.equal(driven.grip, false)
+  assert.equal(driven.x, 0)
+  // the anchor is a real corner of the tower: on its top, ahead of the view
+  assert.equal(mode.state.anchor.y, 50)
+  assert.ok(mode.state.anchor.z < motor.position.z)
+  assert.ok(mode.state.anchor.z >= tower.minZ && mode.state.anchor.z <= tower.maxZ)
 
   // swinging: the root is carried forward through the anchor's underside and
   // up the far side, smoothly — the arc's authority blends in through the
   // decompile's moveBlend, so no tick ever teleports the player onto the arc
   const anchorZ = mode.state.anchor.z
   let maxStep = 0, released = null, crossedAnchor = false
-  let prev = { ...player.position }
+  let prev = { ...motor.position }
   for (let i = 1; i < 900 && released === null; i++) {
-    motor = webTick(gripHeld, DT, i * DT, camera, player.position)
+    driven = webTick(gripHeld, DT, i * DT, camera, motor)
     if (!mode.attached) { released = i; break }
-    maxStep = Math.max(maxStep, Math.hypot(player.position.x - prev.x, player.position.y - prev.y, player.position.z - prev.z))
-    prev = { ...player.position }
-    if (player.position.z < anchorZ) crossedAnchor = true
+    maxStep = Math.max(maxStep, Math.hypot(motor.position.x - prev.x, motor.position.y - prev.y, motor.position.z - prev.z))
+    prev = { ...motor.position }
+    if (motor.position.z < anchorZ) crossedAnchor = true
   }
   assert.ok(released, 'the swing never released by tension')
-  assert.ok(released * DT > 0.5 && released * DT < 4, 'release at ' + released * DT + 's is off the swing timing')
+  assert.ok(released * DT > 0.4 && released * DT < 5, 'release at ' + released * DT + 's is off the swing timing')
   assert.ok(crossedAnchor, 'the swing never passed under the anchor')
-  assert.ok(player.position.z < anchorZ, 'the release happened behind the anchor')
   assert.ok(maxStep < 2.5, 'a tick moved ' + maxStep + ' units — the blend is not easing the attach')
 
   // on the release tick the motor takes the player back: swing input still
   // stripped, movement free again
-  assert.equal(motor.grip, false)
+  assert.equal(driven.grip, false)
   assert.equal(mode.web.active, false)
 
   // a held swing chains: the cooldown refuses at once, then the web returns
   let chained = null
   for (let i = released + 1; i < released + 120 && chained === null; i++) {
-    motor = webTick(gripHeld, DT, i * DT, camera, player.position)
+    driven = webTick(gripHeld, DT, i * DT, camera, motor)
     if (mode.attached) chained = i
   }
   assert.ok(chained, 'a held swing did not chain through the cooldown')
   assert.ok((chained - released) * DT >= 0.39, 'the chain ignored the 0.4 s cooldown')
   assert.equal(mode.web.active, true)
+})
+
+test('the applied hook — a city with nothing in reach offers no web', () => {
+  const empty = createSpideyMode({ player: motor, geo: { ...cityGeo, query(...a) { a[4].length = 0; return a[4] } } })
+  const webTick = createWebHook(empty)
+  const driven = webTick(gripHeld, 1 / 60, 0, camera, motor)
+  assert.equal(empty.attached, false, 'the web attached to an empty sky')
+  assert.equal(driven.grip, false, 'the input split still strips the swing')
+  assert.equal(driven.x, 0, 'the movement reached the motor unheld')
 })

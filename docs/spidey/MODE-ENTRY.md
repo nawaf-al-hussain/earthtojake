@@ -16,15 +16,19 @@ surface carries only the hook below.
 ## The applied hook (`src/main.js`)
 
 - after `play()` builds the game, the mode is created only when the address
-  asks for it, with the motor's own position as the root it drives
-  (`createSpideyMode({player:{position:game.motor.position}})`); without the
-  request nothing of the mode is built and the page is byte-identical to the
-  default game;
+  asks for it, with the motor's own position as the root it drives and the
+  motor's collision surface for the grapple search
+  (`createSpideyMode({player:{position:game.motor.position},geo:game.motor.geo})`);
+  without the request nothing of the mode is built and the page is
+  byte-identical to the default game;
 - `realtime()` builds the per-tick web hook (`createWebHook`, attach.js) and,
-  in the fixed-step loop, hands it the tick before `game.step`: the hook
-  offers the web, steps the mode, and returns the input the shared motor
-  step sees (`spideyInputSplit`) — the swing input stripped always, the
-  motor held neutral while the web holds the root;
+  in the fixed-step loop, hands it the tick before `game.step` — the motor
+  itself (`webTick(input,beat,game.t,ctx.camera,game.motor)`), so the hook
+  reads the root's position, the street height, and through the mode the
+  geometry (`motor.geo`) the search runs on: the hook offers the web, steps
+  the mode, and returns the input the shared motor step sees
+  (`spideyInputSplit`) — the swing input stripped always, the motor held
+  neutral while the web holds the root;
 - the settings grid gained the Spider switch (`menu.js` SETTINGS + a
   `toggleSpider` action + the `spidey` field in `controls.js`'s state, shown
   by the first sync), and `controls.css` a `data-n="7"` row for the gamepad's
@@ -58,15 +62,35 @@ shared rope cannot start; its edges (`grip/gripDown/gripUp`), `whip` and
 `aim` are stripped every tick. On release the motor takes the player back
 from the arc's end with real (grip-stripped) input.
 
-## The attach point is a SCAFFOLD (honest)
+## The attach point is the real search (Phase 3a)
 
-`attach.js` hangs the web ahead of and above the view (`SCAFFOLD_AHEAD` 18,
-`SCAFFOLD_RISE` 26, clamped to the serialized search length 75). The real
-game finds grapple points in the world (`FuserGrapplePoint.WebAttachPoint`,
-a per-point progress at 0.2/frame, a minimum-distance gate) — that search is
-Phase 3 on the city, and this scaffold is to be replaced by it, not refined.
-The tether plane's forward is a reconstruction too: horizontal unit from the
-anchor toward the player, so the swing carries the player through the
+The scaffold (ahead-and-above of the view) is retired, replaced per PLAN.md,
+not refined. `grapple.js` runs the search on the city's own collision — the
+exact `query/top/occluded` surface `motor.geo` exposes:
+
+- a building's top corners are the grapple points (the reconstruction of
+  `FuserGrapplePoint.WebAttachPoint`: the original's are hand-placed level
+  entities this city does not have); the corners come from the true footprint
+  (the stored yaw), a round tower offers its rim point toward the player;
+- the serialized `grappleSearch` bounds gate them (minSearchLength 10,
+  maxSearchLength 75), the anchor clears the hands, and the held view's
+  forward aims (dot > 0) — the original's point-picking lives outside the
+  dump, so the view rule is a documented reconstruction;
+- occlusion casts from chest height against the best `webSearchCount` (10)
+  candidates by score — the serialized budget bounds the raycasts exactly;
+- dynamic solids (cars, trams), trim, slopes, stairs and roofless shapes
+  carry no web: the anchor is fixed for the whole swing;
+- the ground numbers are real now: `groundAt()` gives `startSwing`'s height
+  above ground (the 8-unit rope rule) and `stepSwing`'s road height (the
+  arc's soft floor) from the highest static top or the street below the
+  player — over open water unbounded, arithmetic-safe.
+
+The `.so` reads the UpdateSwing camera-pivot gate (`_UNK_00bdbf9c`) as 1e-10:
+an epsilon, not a 10-unit minimum — the serialized min is the search's gate,
+and `TUNE.eps` already carries the guard.
+
+The tether plane's forward stays a reconstruction too: horizontal unit from
+the anchor toward the player, so the swing carries the player through the
 anchor's underside (the original's tether transform orientation is not in
 the dump; `chordFromAnchor` documents the rule).
 
@@ -83,9 +107,10 @@ the dump; `chordFromAnchor` documents the rule).
    `grappleSearch.maxSearchLength` (75) — the maximum attach distance, hence
    the maximum rope — documented in `swing-math.js` (`DEFAULTS`).
 3. **Ground reference** (`(+0x50)->(+0x1c/+0x24)`): road height and clearance
-   come from the same unknown component; the hook passes 0 for both, the
-   math's own soft-rise floor keeps the arc out of the road, and the city
-   collision feeds the real values in Phase 3.
+   come from the same unknown component in the original. Phase 3a feeds the
+   real city numbers (`groundAt`): the height above the highest static top
+   or the street for the rope rule, and that ground's world height as the
+   arc's road height each steering tick.
 4. **The applied move is blended** (new with the hook): the decompile applies
    the swing's movement through `moveBlend` (+0xc0, ramping at `dt*0.25`);
    `mode.js` now scales the applied `moveDelta` by that blend, so the attach

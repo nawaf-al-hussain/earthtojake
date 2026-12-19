@@ -684,8 +684,10 @@ function realtime(ctx,game,wardrobe,spidey=null){
       look.span=due-n
       // Spider mode: the swing input drives the web, the arc owns the root
       // while it holds it, and the motor gets the ticks the web leaves
-      // (attach.js). Without the mode this is the shared step, untouched.
-      const driven=spidey?webTick(input,beat,game.t,ctx.camera,game.motor.position):input
+      // (attach.js). The motor itself is handed over — the search reads its
+      // geometry (motor.geo) and street height; without the mode this is the
+      // shared step, untouched.
+      const driven=spidey?webTick(input,beat,game.t,ctx.camera,game.motor):input
       game.step(driven,look)
       // A dance ended by a step, a jump or a swing takes its note with it.
       dancing.watch()
@@ -917,9 +919,10 @@ async function start(){
   // The SpiderFuser mode (docs/spidey/): chosen by ?mode=spidey in the
   // address, or by the pause menu's Spider switch, which rewrites the
   // address and reloads. The mode drives the same root the motor does (its
-  // position is the adapter's position); without the request nothing of the
-  // mode is built and the page is the shared game.
-  const spidey=spideyRequested()?createSpideyMode({player:{position:game.motor.position}}):null
+  // position is the adapter's position) and the grapple search reads the
+  // motor's own collision surface (motor.geo, grapple.js); without the
+  // request nothing of the mode is built and the page is the shared game.
+  const spidey=spideyRequested()?createSpideyMode({player:{position:game.motor.position},geo:game.motor.geo}):null
   // The outfit and rope color this browser chose, on before the first frame.
   game.actor.wear(wardrobe.worn)
   game.web(wardrobe.web)

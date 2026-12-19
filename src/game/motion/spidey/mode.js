@@ -69,8 +69,11 @@ export const CHARACTER_PATHS = [
 
 // Build the mode. `player` is the game's own root Object3D (moved by this
 // controller, exactly as FuserSwing moved the CharacterController transform).
-// Nothing outside src/game/motion/spidey/ is touched.
-export function createSpideyMode({ player, input, world, fetchImpl = null } = {}) {
+// `geo` is the city's collision query surface (motor.geo: query/top/occluded)
+// — the grapple search reads it through attach.js; without it the mode has no
+// web to offer (the search returns null). Nothing outside
+// src/game/motion/spidey/ is touched.
+export function createSpideyMode({ player, geo = null, input, world, fetchImpl = null } = {}) {
   if (!player) throw new Error('spidey: player root required')
 
   const state = createSwingState()
@@ -154,6 +157,7 @@ export function createSpideyMode({ player, input, world, fetchImpl = null } = {}
     character,
     fixedStep,
     setSpeedStat(stat) { speedMult = TUNE.speedMultBase + TUNE.speedMultScale * stat },
+    geo,
     get attached() { return attached },
   }
 }

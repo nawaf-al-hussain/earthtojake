@@ -68,12 +68,18 @@ floating-point order of operations.
   converted clips. Own actor root — no changes to `motor.js`.
 
 ### Phase 3 — swing engine (the signature work)
-- Web attach (raycast/point selection), pendulum phase + release into
-  `Parabola3D` flight arc; curves from the decompiled bodies.
-- 13 styles via `styles.json` (random pick, hand-IK, swap, mirror).
-- Swing ends: `SwingEnd*` selection by `fallType`/`mirror`.
+- DONE (3a, the attach): the real grapple search — `grapple.js` finds the
+  web on the city's own collision (building-top corners = the
+  `FuserGrapplePoint` reconstruction), gated by the serialized
+  `grappleSearch` ring, aimed by the held view, occlusion-cast within the
+  `webSearchCount` budget; the real ground numbers (rope-clearance rule, arc
+  floor) ride every tick. The scaffold is retired, replaced not refined.
 - Web-line rendering on the fiber system's rendering approach (own module,
-  no edits to `fiber/webs.js`).
+  no edits to `fiber/webs.js`) — next.
+- 13 styles via `styles.json` (random pick, hand-IK, swap, mirror) — the
+  picker runs; hand-IK dressing lands with the character work.
+- Swing ends: `SwingEnd*` selection by `fallType`/`mirror` — with the
+  character loader (the serialized `ends` tables drive the release clip).
 
 ### Phase 4 — traversal extras
 - Glide (wingsuit layer 2), wall crawl/eject/run, zip-to-point

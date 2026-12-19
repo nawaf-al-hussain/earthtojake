@@ -1,51 +1,32 @@
-// attach.js — the web aim, and for now the scaffold attach point.
+// attach.js — the web aim, and the per-tick glue the applied main.js hook
+// runs. The scaffold point is gone: the attach point is the real search's
+// (grapple.js) — building-top corners on the city's own collision, gated by
+// the serialized grappleSearch bounds and the occlusion cast. PLAN.md's rule
+// ("replaced by the search, not refined") is carried out here.
 //
-// What the real game does at an attach (UpdateSwing 0xbcb704, attach branch):
-// grapple points are found in the world (FuserGrapplePoint.WebAttachPoint), a
-// per-point progress rides toward the nearest one at grappleLerpRate 0.2 per
-// frame, and the swing starts when the chosen point lies far enough from the
-// player (a squared-distance gate against the camera pivot). None of that
-// search exists yet — it is Phase 3 work on the city. What lives here is the
-// contract around it, split honestly:
+// What remains of the scaffold is the contract around the search:
 //
 //   - viewForward: the view's horizontal forward, read from the camera world
 //     basis the way main.js travel() already reads it (forward = -Z column).
-//     It aims the scaffold web point.
+//     It aims the search.
 //   - chordFromAnchor: the tether plane's forward at attach — horizontal unit
 //     from the anchor toward the player, so the arc's near end sits behind the
 //     player and the swing carries them through the anchor's underside and up
 //     the far side. This is the reconstruction of the original's tether
 //     orientation (StartSwingMechanism faces the anchor plane; the transform
-//     itself lives in the controller, unseen in the dump). Phase 3 verifies
-//     it against the grapple search.
-//   - scaffoldWebPoint: SCAFFOLD. A point ahead of and above the player,
-//     within the serialized search length, so the applied hook has a web to
-//     offer while the grapple search is unbuilt. Replaced by the search, not
-//     refined.
-//   - createWebHook: the per-tick glue the applied main.js hook runs. Offers
-//     a point while the swing input is held (the mode's own cooldown gates
-//     the attach, so a held swing chains web to web as the original does),
-//     aims it by the view, sets the tether plane at the attach, feeds the
-//     swing its steering context, and returns the input the shared motor
-//     step sees (spideyInputSplit).
+//     itself lives in the controller, unseen in the dump).
+//   - createWebHook: the per-tick glue. Each held tick it asks the search for
+//     an anchor, feeds the mode the found point with the real ground numbers,
+//     sets the tether plane at the attach, and returns the input the shared
+//     motor step sees (spideyInputSplit). No found anchor and no attach: the
+//     mode stays idle, exactly as the original does over open water.
 //
 // The tether plane is fixed at attach in the original, and the math's steer
 // yaw bounds the deviation inside it. Phase 3 rotates the tether with the
 // steer yaw; the skeleton keeps the plane.
 
 import { spideyInputSplit } from './mode.js'
-
-// Serialized grappleSearch.maxSearchLength — the longest rope the search may
-// return, hence the longest point this file may hand out (DEFAULTS.ropeRef
-// carries the same value into the math's weight reference).
-const MAX_REACH = 75
-
-// Where the scaffold hangs its web, relative to the player: ahead along the
-// view's forward, above the hands. A rope of ~31.6 units — well inside the
-// search length, long enough for the math's 8-unit ground clearance rule to
-// shorten as it does at attach.
-const SCAFFOLD_AHEAD = 18
-const SCAFFOLD_RISE = 26
+import { findWebAnchor, groundAt } from './grapple.js'
 
 // The view's horizontal forward, unit length, y flattened. A camera looking
 // straight down still yields a finite direction: the fallback is the world's
@@ -72,47 +53,37 @@ export function chordFromAnchor(playerPos, anchor) {
   return { x: dx / l, y: 0, z: dz / l }
 }
 
-// The scaffold web point: ahead of and above the player along fwd, clamped
-// to the search length the way a real find is. Finite for any finite player
-// position; a degenerate fwd falls back to the view default.
-export function scaffoldWebPoint(playerPos, fwd) {
-  const f = fwd && Number.isFinite(fwd.x + fwd.z) && (fwd.x || fwd.z)
-    ? fwd : { x: 0, z: -1 }
-  const fl = Math.hypot(f.x, f.z) || 1
-  const ux = f.x / fl, uz = f.z / fl
-  const p = {
-    x: playerPos.x + ux * SCAFFOLD_AHEAD,
-    y: playerPos.y + SCAFFOLD_RISE,
-    z: playerPos.z + uz * SCAFFOLD_AHEAD,
-  }
-  const d = Math.hypot(p.x - playerPos.x, p.y - playerPos.y, p.z - playerPos.z)
-  if (d > MAX_REACH) {
-    const k = MAX_REACH / d
-    return { x: playerPos.x + (p.x - playerPos.x) * k, y: playerPos.y + (p.y - playerPos.y) * k, z: playerPos.z + (p.z - playerPos.z) * k }
-  }
-  return p
-}
-
 // The per-tick web hook, built once per mode and called each fixed step
-// before the shared motor step. Takes the raw player input, the step time
-// and the view, runs the mode's fixedStep with what this tick can offer, and
+// before the shared motor step. Takes the raw player input, the step time and
+// the view, runs the mode's fixedStep with what this tick's search found, and
 // returns the input the shared motor step sees (spideyInputSplit): the swing
 // input stripped always, everything neutral while the web holds the root.
-export function createWebHook(mode, scaffold = scaffoldWebPoint) {
+// `motor` is the shared motor object (position, street, yaw, action) — the
+// same one main.js reads for the root.
+export function createWebHook(mode, search = findWebAnchor) {
   let aim = null   // where the view points at the ask: the web goes there
   let chord = null // the tether plane's forward, set at the attach
-  return function webTick(input, dt, time, camera, playerPos) {
+  return function webTick(input, dt, time, camera, motor) {
+    const position = motor.position
     let stepped = false
     if (!mode.attached) {
       if (input.grip) {
-        // The ask: aim once per hold, offer the point; the mode's cooldown
-        // says not yet by returning 'idle', and the aim stands for the next
-        // tick so a held swing chains through the cooldown.
+        // The ask: aim once per hold, search the city each tick — the player
+        // moves under a held web, and the found anchor may change with them;
+        // the mode's cooldown says not yet by returning 'idle', and the aim
+        // stands for the next tick so a held swing chains through it.
         aim ??= viewForward(camera)
-        const point = scaffold(playerPos, aim)
-        mode.fixedStep(dt, { time, webPoint: point, groundHeight: 0 })
+        const found = search({
+          geo: mode.geo, position, aim, street: motor.street,
+        })
+        mode.fixedStep(dt, found ? {
+          time,
+          webPoint: found.anchor,
+          groundHeight: found.heightAbove,
+          roadHeight: found.ground,
+        } : { time })
         stepped = mode.attached
-        if (mode.attached) chord = chordFromAnchor(playerPos, point)
+        if (mode.attached) chord = chordFromAnchor(position, found.anchor)
       } else {
         aim = null
         mode.fixedStep(dt, { time }) // idle: the mode advances nothing
@@ -131,9 +102,14 @@ export function createWebHook(mode, scaffold = scaffoldWebPoint) {
         y: 0,
         z: (rz / rl) * input.x + (fz / fl) * input.y,
       }
+      // The arc's soft floor rides the ground under the player as the swing
+      // travels over it (reconstruction note 3: the city collision feeds the
+      // real road height now). Over open water with nothing below the floor
+      // reads -Infinity and the math's comparison simply never lifts.
+      const g = groundAt(mode.geo, position, motor.street)
       const r = mode.fixedStep(dt, {
         time, tetherFwd: chord, inputDir: dir, inputMag: mag,
-        jumpCharge: 0, roadHeight: 0, groundHeight: 0,
+        jumpCharge: 0, roadHeight: g.groundY, groundHeight: g.heightAbove,
       })
       if (r.event === 'release') chord = null
     }
@@ -141,4 +117,4 @@ export function createWebHook(mode, scaffold = scaffoldWebPoint) {
   }
 }
 
-export default { viewForward, chordFromAnchor, scaffoldWebPoint, createWebHook }
+export default { viewForward, chordFromAnchor, createWebHook }
