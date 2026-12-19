@@ -25,9 +25,11 @@ floating-point order of operations.
 ### Phase 0 — data foundation (this commit)
 - `tools/spidey/extract_params.py` — reproducible extraction; committed outputs
   under `src/game/motion/spidey/data/` (params, styles, clip catalog).
-- Next: port `Parabola3D` + `SwingMechanism` from the decompiled C bodies into
-  `src/game/motion/spidey/swing-math.js`, with unit tests against hand-computed
-  curve samples.
+- DONE: `Parabola3D`, `SwingMechanism`, `StartSwingMechanism`, `FinalForce`
+  and `PickRandomStyle` ported verbatim into
+  `src/game/motion/spidey/swing-math.js`; the unnamed tuning floats read
+  verbatim from libil2cpp.so at their Ghidra addresses; the serialized curves
+  committed as `data/curves.json`. 13 unit tests green.
 
 ### Phase 1 — character
 - DONE: APK re-acquired (hashes match the v2.05 inventory), 3 encrypted
@@ -41,15 +43,21 @@ floating-point order of operations.
   vertices raw, derives the skeleton from the bind matrices (with the 0.1
   root scale), and puts x10 on the outermost ancestor node - matrix-exact.
   Verified: full skinned rest bbox 1.84 units, feet at 0, hands at T-pose.
-- Clip conversion: Unity muscle/bone curves → Three.js `AnimationClip` on the
-  Fuser rig (converter in `tools/spidey/convert_clips.py`).
+- DONE: clip conversion — `tools/spidey/bake_clips_glb.py` bakes the 482
+  serialized clips (280 IK + 96 muscle + 106 generic, 38 duplicates) into
+  `spider-fuser-anim.glb` with 338 `AnimationClip`s on the Fuser rig;
+  per-clip manifest records quality/fallbacks. The GLB itself stays
+  owner-local (IP posture below); the pipeline is committed.
 - Loader: SpiderFuser as a mode-local character (not a closet person) —
   `src/game/motion/spidey/character.js`.
 
 ### Phase 2 — mode shell
-- Mode entry: `?mode=spidey` URL param parsed where the start flow reads
-  params; menu entry proposal documented (start surface is shared; minimal
-  diff, owner-reviewed).
+- DONE (skeleton): `src/game/motion/spidey/mode.js` — `?mode=spidey` parsing,
+  attach/swing/release cycle over the ported math, cooldowns, style picker,
+  web-line hook, proxy fallback when the character GLB is absent. 4 unit
+  tests green; `npm run test:activity` 1076/1076 (1058 baseline + 18 new).
+- Mode entry: the 5-line hook proposal for `src/main.js` is documented in
+  `MODE-ENTRY.md` (start surface is shared; owner review required).
 - Movement engine part 1: grounded locomotion + jump/fall on the swingverse
   city collision, using `params.json` speeds/jump/gravity-falloff, driving the
   converted clips. Own actor root — no changes to `motor.js`.
