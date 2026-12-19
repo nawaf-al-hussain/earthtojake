@@ -64,14 +64,14 @@ test('past the newest, someone in the air falls as the game has them fall, to wh
   push(open,1000,state({mode:JUMP,y:80,vy:0,touchdown:Infinity}))
   near(at(open,1000+FLY*1000).y,80-G/2*FLY*FLY,1e-9)
   near(at(open,5000).y,80-G/2*FLY*FLY,1e-9)
-  // Not backwards from the first, nor on a line; swinging, along it as before.
+  // Not backwards from the first, nor on a line; swinging, round the rope.
   near(at(open,900).y,80,1e-9)
   const swing=trace()
   push(swing,1000,state({mode:AIR,hand:1,ax:0,ay:30,az:0,y:10,vy:0,vx:5,touchdown:Infinity}))
   near(at(swing,2000).y,10,1e-9);near(at(swing,2000).x,5*STEP,1e-9)
   const swung=trace()
   push(swung,1000,state({mode:SWING,hand:1,ax:0,ay:30,az:0,x:0,vx:5}))
-  near(at(swung,3000).x,5*FLY,1e-9)
+  near(at(swung,3000).x,30*Math.sin(5/30*FLY),1e-9)
 })
 
 test('drawn far enough behind, a step off an edge a second between updates is walked, then fallen', () => {
@@ -178,6 +178,80 @@ test('a move begins at its own instant within what they are doing', () => {
   assert.equal(at(tr,1090).move,7)
   near(at(tr,1090).moveAge,.01,1e-6)
   assert.equal(at(tr,1070).mode,GROUND)
+})
+
+test('past the newest, a swinging player keeps round the rope\'s sphere', () => {
+  const tr=trace()
+  // Under an anchor 30 m away, moving along the rope at 5 m/s: the radius
+  // turns at 5/30 of a radian a second, in the plane rope and speed make.
+  push(tr,1000,state({mode:SWING,hand:1,x:0,y:0,z:0,ax:0,ay:30,az:0,vx:5,vy:0,vz:0}))
+  const arc=dt=>{const th=5/30*dt;return{x:30*Math.sin(th),y:30-30*Math.cos(th),z:0,
+    vx:5*Math.cos(th),vy:5*Math.sin(th),vz:0}}
+  for(const dt of [.1,.6,FLY]){
+    const o=at(tr,1000+dt*1000),w=arc(dt)
+    near(Math.hypot(o.x,o.y-30,o.z),30,1e-6,'radius at dt '+dt)
+    near(Math.hypot(o.vx,o.vy,o.vz),5,1e-6,'speed at dt '+dt)
+    near(o.x,w.x,1e-6,'x at dt '+dt);near(o.y,w.y,1e-6,'y at dt '+dt)
+    near(o.vx,w.vx,1e-6,'vx at dt '+dt);near(o.vy,w.vy,1e-6,'vy at dt '+dt)
+    near(o.z,0,1e-9,'in the rope\'s plane at dt '+dt)
+  }
+  // Carried no further than anything else: the same far point, held.
+  const last=at(tr,1000+FLY*1000)
+  for(const r of [2201,3000,9000]){
+    const o=at(tr,r)
+    near(o.x,last.x,1e-9,'held at '+r);near(o.y,last.y,1e-9,'held at '+r)
+  }
+  // Backwards too, still on the sphere, the other way along the arc.
+  const back=at(tr,900)
+  near(Math.hypot(back.x,back.y-30,back.z),30,1e-6,'radius backwards')
+  near(back.x,30*Math.sin(-5/30*.1),1e-6,'x backwards')
+})
+
+test('a swinging carry meets the next state without a tear', () => {
+  const tr=trace()
+  push(tr,1000,state({mode:SWING,hand:1,x:0,y:0,z:0,ax:0,ay:30,az:0,vx:5}))
+  // Where the carry says they will be six tenths on: exactly on the arc.
+  const carried=at(tr,1600)
+  near(carried.x,30*Math.sin(.6*5/30),1e-6,'carried x')
+  near(carried.y,30-30*Math.cos(.6*5/30),1e-6,'carried y')
+  // The next state lands there, rope and speed as the arc left them, so
+  // nothing had to be snapped back.
+  push(tr,1600,state({mode:SWING,hand:1,x:carried.x,y:carried.y,ax:0,ay:30,
+    vx:carried.vx,vy:carried.vy}))
+  near(at(tr,1600).x,carried.x,1e-9,'through the new state')
+  // Between the two the path keeps to the rope, near enough to see.
+  for(let r=1050;r<1600;r+=50){
+    const o=at(tr,r)
+    assert.ok(Math.abs(Math.hypot(o.x,o.y-30,o.z)-30)<.05,'off the rope at '+r)
+  }
+  // And past it, the sphere carries on from the newer state.
+  const o=at(tr,2100)
+  near(Math.hypot(o.x,o.y-30,o.z),30,1e-6,'radius past the newer state')
+})
+
+test('a swing the rope cannot carry round goes straight as before', () => {
+  // No speed at all: held.
+  const still=trace()
+  push(still,1000,state({mode:SWING,hand:1,x:3,y:0,ax:0,ay:30}))
+  for(const r of [1400,2200])near(at(still,r).x,3,1e-9,'held at '+r)
+  // No rope: the anchor on the body itself.
+  const taut=trace()
+  push(taut,1000,state({mode:SWING,hand:1,x:0,vx:5,ax:0,ay:0}))
+  near(at(taut,1200).x,1,1e-9,'straight with no rope')
+  // Only a slide along the rope: no turn to keep.
+  const out=trace()
+  push(out,1000,state({mode:SWING,hand:1,x:0,y:0,ax:0,ay:30,vy:-5}))
+  near(at(out,1100).y,-.5,1e-9,'slide along the rope')
+})
+
+test('a paused swing holds where they stopped, however long after', () => {
+  const tr=trace()
+  push(tr,1000,state({mode:SWING,hand:1,x:1,y:2,ax:0,ay:30,vx:5,paused:true}))
+  for(const r of [1000,2000,6000]){
+    const o=at(tr,r)
+    near(o.x,1,1e-9,'x at '+r);near(o.y,2,1e-9,'y at '+r)
+    assert.equal(o.paused,true)
+  }
 })
 
 test('two updates too far apart are not one movement', () => {

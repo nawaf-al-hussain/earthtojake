@@ -1,15 +1,16 @@
 # STATUS — current development state
 
-**Updated:** 2026-12-18 · **Branch:** `foundation/agent-onboarding` @
-`6b272b8` + the Phase 3.1 closing docs commit (pushed together) ·
+**Updated:** 2026-12-19 · **Branch:** `foundation/agent-onboarding` @
+`79d560d` + the swing-sphere extrapolation commit and its docs commit
+(pushed together) ·
 **Phase 1 (audit + onboarding) complete · Phase 2 (parity audit) complete ·
-Phase 3 (selective integration) in progress: upstream sync #1 and the friend
-locator implemented and PUSHED. Phase 3.1 (browser validation) attempted
-2026-12-18: every asset-less-validatable check is green; the browser E2E
-remains asset-blocked with the exact blocker and owner steps recorded
-(`docs/build/PRODUCTION-BUILD.md`); the failing Vercel checks were
-investigated and are the legacy prototype's pipelines, not foundation
-defects (`docs/build/DEPLOYMENTS.md`).**
+Phase 3 (selective integration) in progress: upstream sync #1, the friend
+locator and swing-sphere extrapolation implemented and PUSHED. Phase 3.1
+(browser validation) attempted 2026-12-18: every asset-less-validatable
+check is green; the browser E2E remains asset-blocked with the exact
+blocker and owner steps recorded (`docs/build/PRODUCTION-BUILD.md`); the
+failing Vercel checks were investigated and are the legacy prototype's
+pipelines, not foundation defects (`docs/build/DEPLOYMENTS.md`).**
 
 Keep this file short and current — `npm run agent:context` reads it verbatim
 into its report. An agent finishing a session should update the phase line,
@@ -35,6 +36,13 @@ Blockers and Next tasks, and note it in the session's commit message.
   this phase, per brief).
 - Friend locator implemented client-side (`src/crowd/locator.js` +
   `overlays.js`), wire/room/worker untouched; eight new tests.
+- Swing-sphere extrapolation implemented (`5b85464`): a swinging ghost
+  carried past the newest state turns on the rope's sphere (Rodrigues,
+  `src/crowd/trace.js` `swung()`) instead of drifting straight off the
+  arc; 4 golden tests first, gate **1062/1062**; the legacy's
+  decaying-velocity carry for non-swinging motion deliberately not ported
+  (`docs/migration/LEGACY-FEATURE-PARITY.md` §5); visual latency check
+  pending the asset chain.
 - All Phase 2/3 work PUSHED: `foundation/agent-onboarding` fast-forwarded
   `694860a → 416c782` on origin (no force, no main push); every commit
   authored and committed as `nawaf-al-hussain`.
@@ -93,9 +101,11 @@ Blockers and Next tasks, and note it in the session's commit message.
    `docs/agents/TESTING.md`.
 2. Sync #2 evaluation: upstream `1b6f4f6` (#115) + `260da52` (#116) →
    registry → selective port, per the upstream policy.
-3. Swing-sphere extrapolation (parity #5, P2) or shared room clock (#10,
-   P3) — one scoped task each, per `docs/agents/WORKFLOW.md`; still gated
-   behind the browser-validation milestone (brief §7).
+3. Shared room clock (parity #10, P3) — one scoped task per
+   `docs/agents/WORKFLOW.md`; contract-changing (wire), so it needs the
+   owner note and approval first. Swing-sphere extrapolation is done
+   (`5b85464`); the fake WS peer probe (task 4) is a low-risk alternative
+   that needs no contract change.
 4. Phase 4 identity/deployment review (branding strings, `wrangler.jsonc`
    D1 id, domain assumptions) before any production cutover; revoke the
    legacy Vercel token (`docs/build/DEPLOYMENTS.md`).
