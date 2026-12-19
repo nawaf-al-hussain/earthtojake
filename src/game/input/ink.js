@@ -28,7 +28,10 @@ const marks = {
   auto: '<path class="line" d="M3.2 7.6 14.2 7.2l.3 9.8-11.3.2ZM14.6 10.9 20.8 8l-.2 8.4-5.8-2.8"/><path class="line" style="stroke-width:1.6" d="M6.5 14.5 8.8 9.6l2.3 4.9M7.4 12.9h2.8"/>',
   manual: '<path class="line" d="M3.2 7.6 14.2 7.2l.3 9.8-11.3.2ZM14.6 10.9 20.8 8l-.2 8.4-5.8-2.8M3 2.8l18 18.4"/><path class="line" style="stroke-width:1.6" d="M6.5 14.5 8.8 9.6l2.3 4.9M7.4 12.9h2.8"/>',
   pulse: '<path class="line" d="M8.2 3.4 16 3.2l-.3 17.6-7.4-.2ZM3.6 8.2l-.3 7.6M20.6 8l-.2 7.8"/>',
-  still: '<path class="line" d="M8.2 3.4 16 3.2l-.3 17.6-7.4-.2ZM3 2.8l18 18.4"/>'
+  still: '<path class="line" d="M8.2 3.4 16 3.2l-.3 17.6-7.4-.2ZM3 2.8l18 18.4"/>',
+  // Spider mode: a web, struck through while the mode is off.
+  web: '<path class="line" d="M12 2.6v18.8M2.6 12h18.8M5.2 5.2l13.6 13.6M18.8 5.2 5.2 18.8"/><circle class="line" cx="12" cy="12" r="6.6"/><circle class="line" cx="12" cy="12" r="2.6"/>',
+  weboff: '<path class="line" d="M12 2.6v18.8M2.6 12h18.8M5.2 5.2l13.6 13.6M18.8 5.2 5.2 18.8"/><circle class="line" cx="12" cy="12" r="6.6"/><circle class="line" cx="12" cy="12" r="2.6"/><path class="line" d="M3 2.8l18 18.4"/>'
 }
 
 export const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24">'+marks[name]+'</svg>'

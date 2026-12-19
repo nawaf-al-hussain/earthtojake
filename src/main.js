@@ -39,6 +39,8 @@ import {dancer} from './game/dances.js'
 import {atlas} from './game/routes/atlas.js'
 import {door} from './game/routes/plot.js'
 import {free,ends,aim,landing,arrived,grounds} from './game/routes/travel.js'
+import {spideyRequested,createSpideyMode,spideyToggleSearch} from './game/motion/spidey/mode.js'
+import {createWebHook} from './game/motion/spidey/attach.js'
 
 let canvas=document.getElementById('scene')
 const screen=document.getElementById('dawn')
@@ -216,7 +218,16 @@ function castOf(game,wardrobe){
   }
 }
 
-function realtime(ctx,game,wardrobe){
+function realtime(ctx,game,wardrobe,spidey=null){
+  // Spider mode (docs/spidey/): the per-tick web work — offer, aim, steer,
+  // and the input the shared motor step sees — sits in motion/spidey/;
+  // realtime only hands it the tick.
+  const webTick=spidey?createWebHook(spidey):null
+  // The skinned SpiderFuser (character.js) rides the root once its GLB has
+  // landed; the shared actor stands down for the whole mode then.
+  spidey?.character.ready.then(source=>{
+    if(source==='glb')game.actor.root.visible=false
+  })
   const sound=createSound()
   const assist=cameraAssist(),pulse=haptics()
   // Sound and the radio are on by default. Browsers let them start on the first key or tap.
@@ -286,6 +297,10 @@ function realtime(ctx,game,wardrobe){
       sync()
     },
     toggleHaptics(){pulse.set(!pulse.on);sync()},
+    // The Spider switch (docs/spidey/): the mode is chosen at boot, so
+    // turning it rewrites the address and reloads, the way choosing a city
+    // does. In the mode the same switch takes it off.
+    toggleSpider(){location.search=spideyToggleSearch(location.search)},
     board(){tabbed=false;panel.board('menu')},
     // Tab, from play or the pause menu: the leaderboard, and Tab again to leave it.
     leaderboard(){
@@ -594,6 +609,7 @@ function realtime(ctx,game,wardrobe){
   }
   function sync(){
     ui.sync({...state,sound:sound.on,music:sound.music,assist:assist.on,haptics:pulse.on,multiplayer:online.on,
+      spidey:!!spidey,
       boundary:game.motor.action.boundary,quality:quality.mode,board:board.available})
     sound.update(game.listen())
     radio?.sync()
@@ -671,7 +687,13 @@ function realtime(ctx,game,wardrobe){
       }
       const look=ui.look(beat)
       look.span=due-n
-      game.step(input,look)
+      // Spider mode: the swing input drives the web, the arc owns the root
+      // while it holds it, and the motor gets the ticks the web leaves
+      // (attach.js). The motor itself is handed over — the search reads its
+      // geometry (motor.geo) and street height; without the mode this is the
+      // shared step, untouched.
+      const driven=spidey?webTick(input,beat,game.t,ctx.camera,game.motor):input
+      game.step(driven,look)
       // A dance ended by a step, a jump or a swing takes its note with it.
       dancing.watch()
       ui.feel?.(game.motor.action)
@@ -899,6 +921,17 @@ async function start(){
   const first=await joining
   if(!first&&wardrobe.person.look)wardrobe.cast('rook')
   const game=play(ctx,asset,first)
+  // The SpiderFuser mode (docs/spidey/): chosen by ?mode=spidey in the
+  // address, or by the pause menu's Spider switch, which rewrites the
+  // address and reloads. The mode drives the same root the motor does (its
+  // position is the adapter's position) and the grapple search reads the
+  // motor's own collision surface (motor.geo, grapple.js); without the
+  // request nothing of the mode is built and the page is the shared game.
+  const spidey=spideyRequested()?createSpideyMode({player:{position:game.motor.position},geo:game.motor.geo,scene:ctx.scene}):null
+  // Spider mode: when the owner-local character GLB is present (out/spidey/,
+  // docs/spidey/MODE-ENTRY.md) the skinned SpiderFuser takes over the visible
+  // body and the shared actor stands down. Without the GLB the loader
+  // reports 'proxy' and the page keeps the shared actor everywhere.
   // The outfit and rope color this browser chose, on before the first frame.
   game.actor.wear(wardrobe.worn)
   game.web(wardrobe.web)
@@ -973,14 +1006,14 @@ async function start(){
     window.study=study(ctx,game)
     if(live){
       game.summit()
-      realtime(ctx,game,wardrobe)
+      realtime(ctx,game,wardrobe,spidey)
     }
   }else{
     screen.classList.add('ready')
     // "Made with RenderBoy" reads in full through loading, then folds to
     // its logo as the count of players does (game/live.js).
     setTimeout(()=>document.getElementById('made-with')?.classList.add('folded'),hold)
-    realtime(ctx,game,wardrobe)
+    realtime(ctx,game,wardrobe,spidey)
     gfx.ready()
   }
 }
