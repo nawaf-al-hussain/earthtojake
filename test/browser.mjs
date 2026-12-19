@@ -720,7 +720,12 @@ async function desktop(page,responses){
   // Each person shows a face, a file of the release, loaded with the panel.
   const pictures=await page.locator('dialog article.panel [data-person] img').evaluateAll(list=>
     Promise.all(list.map(img=>img.decode().then(()=>[new URL(img.src).pathname,img.naturalWidth],()=>[img.src,0]))))
-  assert.equal(pictures.length,faces.length,'One face for each person')
+  // The panel wears one face per row; the release may ship more faces
+  // than the panel shows (a person whose pack is not built yet, like
+  // Kai, waits for his pack with his portrait already here).
+  const rows=await page.locator('dialog article.panel [data-person]').count()
+  assert.equal(pictures.length,rows,'One face for each person')
+  assert(pictures.length<=faces.length,'A face missing from the release')
   for(const [path,width] of pictures)assert(faces.includes(path)&&width>0,'Face not shown '+path)
   // The menu's Character button wears the face of the person playing.
   const worn=await page.locator('dialog .actions .entry .swatch').evaluate(async el=>{
