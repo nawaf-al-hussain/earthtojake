@@ -8,6 +8,7 @@ import {MeshoptDecoder} from 'meshoptimizer/meshopt_decoder.mjs'
 import {spiderAnimator} from '/src/player/spider/animator.js'
 import {spiderHands} from '/src/player/spider/hands.js'
 import {swingBridge} from '/src/player/spider/bridge.js'
+import {names,tree} from '/src/crowd/rig-layout.js'
 import {states} from '/src/player/spider/clips.js'
 import {spiderSkin,figureFragmentOf} from '/src/player/spider/index.js'
 
@@ -177,13 +178,25 @@ loadPack('/spider.bin').then(async loaded=>{
   // the swing bridge shadows the game's procedural rig and retargets it onto
   // the Biped bones while a pose state holds him.
   handLayer=spiderHands(mesh.skeleton)
-  loadScenePack('/out/pack.bin').then(rook=>{
-    const rookMesh=rook.scene.getObjectByProperty('isSkinnedMesh',true)
-    if(!rookMesh)return
+  // The scene pack's skeleton shadows the retarget; without the pack (the
+  // scans are not committed) the game rig's own layout builds the shadow —
+  // the same bones, turns identity, that the crowd's characters use.
+  const syntheticRook=()=>{
+    const shadowRoot=new T.Group()
+    const bones=names.map(name=>{const b=new T.Bone();b.name=name;return b})
+    bones.forEach(b=>{
+      const [parent,x,y,z]=tree[b.name]
+      ;(parent?bones[names.indexOf(parent)]:shadowRoot).add(b)
+      b.position.set(x,y,z)
+    })
+    shadowRoot.updateMatrixWorld(true)
+    return {bones,bind:bones.map(b=>b.matrixWorld.clone())}
+  }
+  function buildBridge(shadow,note){
     const nodes=[]
     asset.scene.traverse(o=>{if(/^Bip001/.test(o.name))nodes.push(o)})
     bridge=swingBridge({
-      shadow:{bones:rookMesh.skeleton.bones,bind:rookMesh.skeleton.boneInverses},
+      shadow,
       spider:{nodes,bind:mesh.skeleton.boneInverses,
         bindNames:mesh.skeleton.bones.map(b=>b.name)},
       root:asset.scene,feet:[new T.Vector3(),new T.Vector3()],eyes:new T.Vector3(),
@@ -192,8 +205,16 @@ loadPack('/spider.bin').then(async loaded=>{
         curlLag:{value:new T.Vector3()},damp:{value:new T.Vector2(-1e4,0)},
         time:{value:0}},
     })
-    probe.innerHTML+=' · swing bridge on (the game rig shadows)'
-  }).catch(error=>{probe.innerHTML+=' · swing bridge off ('+(error.stack||error.message).slice(0,220)+')'})
+    probe.innerHTML+=' · swing bridge on ('+note+')'
+  }
+  loadScenePack('/out/pack.bin').then(rook=>{
+    const rookMesh=rook.scene.getObjectByProperty('isSkinnedMesh',true)
+    if(!rookMesh)return
+    buildBridge({bones:rookMesh.skeleton.bones,bind:rookMesh.skeleton.boneInverses},
+      'the game rig shadows')
+  }).catch(()=>{
+    buildBridge(syntheticRook(),'the layout rig shadows (no scene pack)')
+  })
   const hips=asset.scene.getObjectByName('Bip001')??mesh.skeleton.bones[0]
   driftHome=new T.Vector3().setFromMatrixPosition(hips.matrixWorld)
   feed('idle',true)

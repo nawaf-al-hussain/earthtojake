@@ -125,6 +125,46 @@ const qw=m=>{const q=new Quaternion(),p=new Vector3(),s=new Vector3()
   m.decompose(p,q,s);return {q,p}}
 const deg=r=>Math.acos(Math.min(1,Math.abs(r)))*180/Math.PI
 
+function probeBoot(label){
+  // The thigh/pelvis locals vs their boots: if the locals equal the boots
+  // but the worlds fold, the parent chain is off; if the locals differ,
+  // the transfer wrote them.
+  for(const nm of ['Bip001_Pelvis','Bip001_L_Thigh','Bip001_L_Calf']){
+    const i=dump.names.indexOf(nm)
+    const b=spiderBones[i]
+    const bl=b.quaternion.toArray().map(v=>+v.toFixed(2)).join(',')
+    const bp=b.position.toArray().map(v=>+v.toFixed(2)).join(',')
+    // The boot local from the dump: parentWorld^-1 x own bind world.
+    const bw=new Matrix4().compose(new Vector3(...dump.bind[i].p),
+      new Quaternion(...dump.bind[i].q),new Vector3(1,1,1))
+    const pi=dump.parents[i]
+    const boot=pi>=0?(new Matrix4().compose(new Vector3(...dump.bind[pi].p),
+      new Quaternion(...dump.bind[pi].q),new Vector3(1,1,1))).invert().multiply(bw):bw
+    const q=new Quaternion(),p=new Vector3(),sc=new Vector3()
+    boot.decompose(p,q,sc)
+    console.log(label,nm.padEnd(16),'live q',bl,'p',bp)
+    console.log('',' '.repeat(14),'boot q',q.toArray().map(v=>+v.toFixed(2)).join(','),'p',p.toArray().map(v=>+v.toFixed(2)).join(','))
+  }
+}
+function diag(label){
+  // The game side's thigh/hip world turns at the moment of the report, and
+  // what the transfer should answer on the Biped side.
+  rookRoot.updateMatrixWorld(true)
+  const chainOf=(b,stop)=>{
+    let q=new Quaternion()
+    const chain=[]
+    let n=b
+    while(n&&!stop.has(n)){chain.unshift(n);n=n.parent}
+    for(const link of chain)q.multiply(link.quaternion)
+    return q
+  }
+  const stop=new Set(rookBones.filter(b=>!b.parent||!rookBones.includes(b.parent)))
+  for(const nm of ['hip','upperleg_l','lowerleg_l','foot_l']){
+    const b=rookBones.find(x=>x.name===nm)
+    const q=chainOf(b,stop)
+    console.log(label,nm.padEnd(12),'game world q',q.toArray().map(v=>+v.toFixed(2)).join(','))
+  }
+}
 function report(label){
   spiderRoot.updateMatrixWorld(true)
   const out=[]
@@ -186,7 +226,7 @@ function limbs(label){
 // Drive: idle, then walk, then a swing.
 const dta=1/60
 for(let f=0;f<180;f++)bridge.apply(f*dta,dta,0,f===0,action('ground'),1)
-limbs('IDLE after 3s')
+diag('IDLE');probeBoot('IDLE');limbs('IDLE after 3s')
 for(let f=0;f<180;f++)bridge.apply((180+f)*dta,dta,4.2,false,action('ground'),1)
 limbs('WALK after 3s more')
 for(let f=0;f<120;f++)bridge.apply((360+f)*dta,dta,5,false,action('swing',{hand:1}),1)

@@ -4,19 +4,28 @@
 // driving Carla's skeleton, the beats of performance.js answering the same
 // action the motor (or the wire, for someone remote) sent — is posed here
 // alongside Spider-Man on a shadow of that skeleton, and his own Biped
-// bones are retargeted onto it in every state. The turn carries as a
-// semantic rotation: each rig expresses a pose as a turn against its own
-// raw bind — the game solvers compose every joint's goal as
-// `rotation × its raw bind world`, and the pack's clips turn the Biped the
-// same way against its own — so the game joint's semantic turn, read off
-// its live world, re-applies against the Biped bone's bind through a
-// per-pair constant read once from the two packs' bind entries. The hips
-// follow in place as well as turn — the gait's sway, the crouch's drop and
-// the swing's draw under tension live in the hip joint's position — scaled
-// by the two rigs' statures, anchored on Carla's idle stance. The clip
-// layer only stands behind him: a build without the scene rig (no shadow
-// to pose from) walks the pack's original clips, and a state's fade still
-// eases the bridge weight for any such hand-back.
+// bones are retargeted onto it in every state. Every solver pose is an
+// absolute frame built from movement directions — a thigh stands at a
+// right angle to its own boot at mere rest — so the transfer's rest cannot
+// be a boot: it is the rig's own rest stance, captured live on the first
+// fully-weighted frame (the machine settles into idle first, the same
+// frame the hips' place calibrates on). From then on the game joint's
+// turn away from that stance, conjugated through a two-axis frame map —
+// the limb axis (the direction to the next bone: down the leg, along the
+// arm, up the spine) plus a second anatomical reference, the body's
+// forward for vertical limbs and the body's up for horizontal ones, which
+// pins the twist the limb axis alone leaves free — re-arms on the Biped
+// bone's own bind:
+//   W_biped = B_bind x M x G_cal^-1 x W_game x M^-1
+// At the calibration the transfer is exact (Carla's idle answers
+// Spider-Man at his bind); away from it the same anatomical turn about the
+// same mapped axes carries, twist included. The hips follow in place as
+// well as turn — the gait's sway, the crouch's drop and the swing's draw
+// under tension live in the hip joint's position — scaled by the two
+// rigs' statures around the same calibration. The clip layer only stands
+// behind him: a build without the scene rig walks the pack's original
+// clips, and a state's fade still eases the bridge weight for any such
+// hand-back.
 //
 // The shadow runs whether he is on the web or not (its own state must track
 // the same action the clips read, or the entries would start from nowhere),
@@ -107,115 +116,155 @@ export function swingBridge({shadow,uniforms,feet,eyes,root,spider}){
 
   const spiderBy=new Map(spider.nodes.map(b=>[b.name,b]))
   const bip001=spiderBy.get('Bip001')
-  // The Biped's walk climbs through Bip001: the clip tracks are authored
-  // under the node, and its own turn (the pack's rigging bake) is part of
-  // the chain the skins hang from — the worlds must carry it for the
-  // aimed limbs to read true directions.
-  const spiderRoots=new Set([bip001.parent])
   // Walk roots. The clones' parents are clones, not the pack's own bones —
   // matching against the pack's bone list would make every clone a root,
   // the chain products would stop at each bone, and the hips' place would
   // read local, not whole. The shadow's roots are the clones hanging
   // straight off the shadow group (its solver frame — skeleton() strips
   // the pack's rigging bake from the root joint, and the solvers write
-  // that frame).
+  // that frame). The Biped's walk climbs through Bip001: the clip tracks
+  // are authored under the node, and its own turn (the pack's rigging
+  // bake) is part of the chain the skins hang from — the worlds must
+  // carry it for the transfer's frames to read true directions.
   const shadowRoots=new Set(bones.filter(b=>!b.parent.isBone))
-  // The Biped's walk climbs through Bip001: the clip tracks are authored
-  // under the node, and its own turn (the pack's rigging bake) is part of
-  // the chain the skins hang from — the worlds must carry it for the
-  // aimed limbs to read true directions.
+  const spiderRoots=new Set([bip001.parent])
   const hipJoint=bones.find(b=>b.name==='hip')
-  let stature=0,hipAnchor=0
-  // Each pair carries one of two turn mappings, read off the rigs at
-  // boot. The torso joints (hip through head, the clavicles) are posed by
-  // the solvers as small turns away from their boot locals, and the pack's
-  // clips turn the Biped the same way against its own — those transfer
-  // through the two boots' ratio. The limbs are posed as absolute frames
-  // built from the limb's direction (the leg solver aims the thigh, shin
-  // and foot at the solved ankle; the swing does the same for the arms),
-  // so a limb transfers by direction instead: the Biped bone's own limb
-  // axis is aimed at the game joint's, in world terms, with the parent
-  // chain carried so each local lands in its parent's frame.
+  // The Biped's boot worlds and places (its bind, in its own mesh frame).
   const spiderBootQ=new Map(),spiderBootP=new Map()
   for(const b of spider.nodes)chainOf(b,spiderRoots,spiderBootQ,spiderBootP)
-  const shadowBootQ=new Map(),shadowBootP=new Map()
-  for(const b of bones)chainOf(b,shadowRoots,shadowBootQ,shadowBootP)
-  // Every solver pose is a frame built from a movement direction — the
-  // legs aim at the solved ankle, the arms at the swing's reach, the hips
-  // and spine at the body's forward and up — so every pair transfers by
-  // direction: the Biped bone's own limb axis is aimed at the game joint's.
-  const AIM=new Set(ALIAS.map(([c])=>c))
   // The limb axis: the direction from the joint to its first child, in the
-  // joint's own boot frame — the axis the solver's frames and the aim both
-  // read. The forearm is a plain node the skin skips, and its boot answers
-  // the same way; a bone with no child (the twists' ends) aims along its
-  // parent limb's axis, handed in below.
-  const limbAxis=(b,bootP,bootQ,all)=>{
+  // joint's own local frame — pose-invariant, since the children's places
+  // never move. The forearm is a plain node the skin skips and answers the
+  // same way; leaf bones (the twists, the Biped's head) ride their host's
+  // or parent's limb.
+  const limbAxis=(b,all)=>{
     const child=(b.children??[]).find(c=>all.has(c))
     if(!child)return null
-    const v=bootP.get(child)?.clone().sub(bootP.get(b))
-    if(!v||v.length()<1e-6)return null
-    const q=bootQ.get(b)
-    return q?v.applyQuaternion(q.clone().invert()).normalize():null
+    const v=child.position.clone()
+    if(v.length()<1e-6)return null
+    return v.normalize()
   }
   const boneSet=new Set(spider.nodes),cloneSet=new Set(bones)
   const spiderQOwned=new Set(ALIAS.map(([,b])=>b).concat([bip001?.name]))
+  // The body's references in the Biped's bind frame: the forward along the
+  // toe in front of the foot (flattened), the up as the frame's own.
+  const bipFoot=spiderBy.get('Bip001_L_Foot')||spiderBy.get('Bip001_R_Foot')
+  const bipToe=spiderBy.get('Bip001_L_Toe0')||spiderBy.get('Bip001_R_Toe0')
+  const flat=v=>{const w=v.clone();w.y=0;return w.lengthSq()>1e-8?w.normalize():null}
+  const fwdB0=(bipFoot&&bipToe&&flat(spiderBootP.get(bipToe)?.clone()
+    .sub(spiderBootP.get(bipFoot))))||new T.Vector3(0,0,1)
+  const upB0=new T.Vector3(0,1,0)
+  // An orthonormal frame from a limb axis and a reference, with the other
+  // reference as the fallback when the first runs parallel to the limb.
+  const basisFrom=(limb,ref,other)=>{
+    const x=limb.clone().normalize()
+    const y=ref.clone().addScaledVector(x,-x.dot(ref))
+    if(y.lengthSq()<1e-6)y.copy(other).addScaledVector(x,-x.dot(y))
+    if(y.lengthSq()<1e-6)y.set(1,0,0).addScaledVector(x,-x.dot(y))
+    y.normalize()
+    const z=new T.Vector3().crossVectors(x,y)
+    return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))
+  }
+  // The Biped's rest stance: the bind is a stride — the legs bent, the
+  // arms out — and Carla's idle must answer a stand, not a crouch. Each
+  // limb bone's rest is therefore straightened off the bind: the leg chain
+  // (thigh, shin, foot, toe) points down with the toe forward, the arms
+  // hang from the bind's shoulders, and the torso keeps its bind frame
+  // (already upright). Built sequentially down each chain, parents first,
+  // so every rest world is consistent with its parent's.
+  const BrefWorld=new Map([[bip001.name,bip001.quaternion.clone()]])
+  const down=new T.Vector3(0,-1,0),fwdW=new T.Vector3(0,0,1)
+  const LIMB=new Set(['upperleg_l','lowerleg_l','foot_l','ball_l',
+    'upperleg_r','lowerleg_r','foot_r','ball_r',
+    'upperarm_l','lowerarm_l','hand_l','lowerarm_twist_l','lowerarm_twist_r',
+    'upperarm_r','lowerarm_r','hand_r'])
+  // The statures' ratio, from the two rigs' thigh bones — a length against
+  // a length, so every bake and every hidden scale on either side cancels.
+  // The game side reads the bind's own joint places (distances are immune
+  // to the rook pack's rotated, negated bind entries); the Biped's side
+  // reads the boot places.
+  const bindPlace=(bones,bind,name)=>{
+    const b=bones.find(x=>x.name===name)
+    const m=new T.Matrix4().copy(bind[bones.indexOf(b)]).invert()
+    return new T.Vector3().setFromMatrixPosition(m)
+  }
+  const thighBip=spiderBootP.get(spiderBy.get('Bip001_L_Calf'))?.clone()
+    .sub(spiderBootP.get(spiderBy.get('Bip001_L_Thigh'))).length()
+  const thighG=bindPlace(shadow.bones,shadow.bind,'lowerleg_l')
+    .sub(bindPlace(shadow.bones,shadow.bind,'upperleg_l')).length()
   const pairs=ALIAS.map(([cn,bn])=>{
     const sb=bones.find(b=>b.name===cn)
     const bb=spiderBy.get(bn)
     if(!sb||!bb)throw Error('swing bridge: missing bone '+cn+'/'+bn)
-    const gq=shadowBootQ.get(sb),bq=spiderBootQ.get(bb)
-    if(!gq||!bq)throw Error('swing bridge: missing boot '+cn+'/'+bn)
-    const aim=AIM.has(cn)
-    const parentName=bb.parent&&bb.parent.name
-    const pair={sb,bb,aim,
-      parent:spiderQOwned.has(parentName)?parentName:null}
-    if(aim){
-      pair.axisGame=limbAxis(sb,shadowBootP,shadowBootQ,cloneSet)
-      pair.axisBiped=limbAxis(bb,spiderBootP,spiderBootQ,boneSet)
-      // The forearm twists have no child of their own on the game side:
-      // they ride the lowerarm's limb. The Biped's twist bones are leaves
-      // as well: they ride the forearm's limb.
-      if(!pair.axisGame){
-        const host=bones.find(x=>x.name===cn.replace('_twist',''))
-        pair.axisGame=host&&limbAxis(host,shadowBootP,shadowBootQ,cloneSet)
-      }
-      if(!pair.axisBiped){
-        const side=bn.includes('_L_')?'L':'R'
-        const host=spiderBy.get('Bip001_'+side+'_Forearm')
-        pair.axisBiped=host&&limbAxis(host,spiderBootP,spiderBootQ,boneSet)
-      }
-      if(!pair.axisGame||!pair.axisBiped)
-        throw Error('swing bridge: missing limb axis '+cn+'/'+bn+
-          (pair.axisGame?' (biped)':' (game)'))
-    }else{
-      // The torso transfer: the same anatomical turn, conjugated through
-      // the rotation that maps the game joint's rest-frame axes onto the
-      // Biped bone's (aligned by the limb axis — the direction to the next
-      // bone, up the spine, down the leg), then applied against the Biped
-      // bone's own boot.
-      pair.axisGame=limbAxis(sb,shadowBootP,shadowBootQ,cloneSet)
-      pair.axisBiped=limbAxis(bb,spiderBootP,spiderBootQ,boneSet)
-      // Leaf bones (the Biped's head carries no child): a leaf rides its
-      // parent's limb direction.
-      if(!pair.axisGame&&sb.parent&&shadowBootQ.has(sb.parent))
-        pair.axisGame=limbAxis(sb.parent,shadowBootP,shadowBootQ,cloneSet)
-      if(!pair.axisBiped&&bb.parent&&spiderBootQ.has(bb.parent))
-        pair.axisBiped=limbAxis(bb.parent,spiderBootP,spiderBootQ,boneSet)
-      if(!pair.axisGame||!pair.axisBiped)
-        throw Error('swing bridge: missing rest axis '+cn+'/'+bn)
-      pair.M=new T.Quaternion().setFromUnitVectors(pair.axisGame,pair.axisBiped)
-      pair.K=gq.clone().invert().multiply(pair.M.clone().invert()).multiply(bq)
+    const bq=spiderBootQ.get(bb)
+    if(!bq)throw Error('swing bridge: missing boot '+cn+'/'+bn)
+    let axisGame=limbAxis(sb,cloneSet)
+    let axisBiped=limbAxis(bb,boneSet)
+    // The forearm twists have no child of their own on the game side: they
+    // ride the lowerarm's limb. The Biped's twist bones are leaves as
+    // well: they ride the forearm's limb. Any other leaf rides its parent.
+    if(!axisGame){
+      const host=bones.find(x=>x.name===cn.replace('_twist',''))||sb.parent
+      axisGame=host?limbAxis(host,cloneSet):null
     }
-    return pair
+    if(!axisBiped){
+      const side=bn.includes('_L_')?'L':'R'
+      const host=spiderBy.get('Bip001_'+side+'_Forearm')||bb.parent
+      axisBiped=host?limbAxis(host,boneSet):null
+    }
+    if(!axisGame||!axisBiped)
+      throw Error('swing bridge: missing limb axis '+cn+'/'+bn+
+        (axisGame?' (biped)':' (game)'))
+    // The rest world: the bind for the torso and the shoulders, the
+    // straightened pose for the limbs.
+    const parentBref=BrefWorld.get(bb.parent?.name)||bip001.quaternion.clone()
+    const bootLocal=spiderBootQ.get(bb.parent)?.clone().invert().multiply(bq)
+      ||bq.clone()
+    let Bref=bq
+    if(LIMB.has(cn)){
+      // The boot local, re-armed under the straightened parent, then turned
+      // so the limb hangs down — or levels forward for the toe bones.
+      const candidate=parentBref.clone().multiply(bootLocal)
+      const limbW=candidate.clone().multiply(axisBiped).normalize()
+      const target=cn.startsWith('foot')||cn.startsWith('ball')?fwdW:down
+      const R=new T.Quaternion().setFromUnitVectors(limbW,target)
+      Bref=R.multiply(candidate)
+    }
+    BrefWorld.set(bb.name,Bref)
+    // The second axes, in each bone's own local frame: the body's forward
+    // for a vertical limb, the body's up for a horizontal one. The game's
+    // forward reads off the jaw in front of the head, flattened; its up is
+    // the frame's own.
+    const gameJaw=bones.find(x=>x.name==='jaw')
+    const gameHead=bones.find(x=>x.name==='head')
+    let fwdG0=gameJaw&&gameHead?flat(gameJaw.position.clone()
+      .sub(gameHead.position)):null
+    if(!fwdG0)fwdG0=new T.Vector3(0,0,1)
+    const upG0=new T.Vector3(0,1,0)
+    const fwdB0l=fwdB0.clone().applyQuaternion(Bref.clone().invert())
+    const upB0l=upB0.clone().applyQuaternion(Bref.clone().invert())
+    const secG=Math.abs(axisGame.dot(upG0))>0.7?fwdG0:upG0
+    const secGother=secG===upG0?fwdG0:upG0
+    const secB=Math.abs(axisBiped.dot(upB0l))>0.7?fwdB0l:upB0l
+    const secBother=secB===upB0l?fwdB0l:upB0l
+    const parentName=bb.parent&&bb.parent.name
+    return {sb,bb,Bref,axisGame,axisBiped,
+      secG,secGother,secB,secBother,
+      calibrated:false,A:new T.Quaternion(),Minv:new T.Quaternion(),
+      parent:spiderQOwned.has(parentName)?parentName:null}
   })
+  let stature=thighBip&&thighG&&thighG>1e-6?thighBip/thighG:0
   // Turn and place workspaces, reused every frame.
   const shadowQ=new Map(),spiderQ=new Map(),shadowP=new Map()
-  const qTarget=new T.Quaternion(),qCorr=new T.Quaternion(),qLocal=new T.Quaternion()
-  const gDir=new T.Vector3(),bCur=new T.Vector3()
+  const qTarget=new T.Quaternion(),qLocal=new T.Quaternion()
+  const limbGW=new T.Vector3(),limbBW=new T.Vector3()
+  const secGW=new T.Vector3(),secBW=new T.Vector3(),upTmp=new T.Vector3()
   const place=new T.Vector3(),invBip001=new T.Quaternion()
   const hipLive=new T.Vector3()
   const pelvisPair=pairs.find(p=>p.bb===spiderBy.get('Bip001_Pelvis'))
+  let hipAnchor=0
+  const hipAnchorV=new T.Vector3(),pelvisBoot=new T.Vector3()
+  if(pelvisPair)pelvisBoot.copy(pelvisPair.bb.position)
 
   // Weight is eased by the caller through the state's fade. `reset` hands
   // the shadow the same fresh start the clips got.
@@ -231,38 +280,44 @@ export function swingBridge({shadow,uniforms,feet,eyes,root,spider}){
     shadowRoot.position.copy(root.position)
     animate(t,dt,speed,reset,action)
     if(weight<=0)return
-    // The shadow's joint worlds, in its solver frame — the aimed limbs read
-    // their limb directions here, the hips their place.
+    // The shadow's joint worlds, in its solver frame — the transfer reads
+    // its turns here, the hips their place.
     for(const b of bones)chainOf(b,shadowRoots,shadowQ,shadowP)
     hipLive.copy(shadowP.get(hipJoint)??hipLive)
     // The spider's, from what the mixer wrote this frame (or the bind), in
-    // its Bip001 frame.
+    // its mesh frame.
     for(const b of spider.nodes)chainOf(b,spiderRoots,spiderQ)
     for(const pair of pairs){
       const {sb,bb}=pair
-      if(pair.aim){
-        // The limb: aim the Biped bone's own limb axis at the game joint's,
-        // in world terms, blended over what the mixer wrote.
-        gDir.copy(pair.axisGame).applyQuaternion(shadowQ.get(sb)).normalize()
-        bCur.copy(pair.axisBiped).applyQuaternion(spiderQ.get(bb)).normalize()
-        if(gDir.lengthSq()>1e-10&&bCur.lengthSq()>1e-10){
-          qCorr.setFromUnitVectors(bCur,gDir)
-          qTarget.copy(qCorr).multiply(spiderQ.get(bb))
-          const qParentWorld=pair.parent?spiderQ.get(spiderBy.get(pair.parent))
-            :new T.Quaternion()
-          qLocal.copy(qParentWorld).invert().multiply(qTarget)
-          if(isFinite(qLocal.x+qLocal.y+qLocal.z+qLocal.w)){
-            bb.quaternion.slerp(qLocal,weight)
-            spiderQ.set(bb,qParentWorld.clone().multiply(bb.quaternion))
-          }else if(typeof window!=='undefined'&&!window.__aimBad){
-            window.__aimBad=pair.bb.name
-          }
+      // The calibration lands once the bridge is fully in: the rig's rest
+      // stance, captured joint by joint, and the frame map that carries it
+      // onto the Biped bone's bind.
+      if(!pair.calibrated&&weight>.95){
+        const Wg=shadowQ.get(sb)
+        if(Wg){
+          limbGW.copy(pair.axisGame).applyQuaternion(Wg)
+          limbBW.copy(pair.axisBiped).applyQuaternion(pair.Bref)
+          secGW.copy(pair.secG).applyQuaternion(Wg)
+          secBW.copy(pair.secB).applyQuaternion(pair.Bref)
+          const QgW=basisFrom(limbGW,secGW,upTmp.set(0,1,0))
+          const QbW=basisFrom(limbBW,secBW,upTmp.set(0,1,0))
+          const M=QbW.multiply(QgW.clone().invert())
+          pair.A.copy(pair.Bref).multiply(M).multiply(Wg.clone().invert())
+          pair.Minv.copy(M).invert()
+          pair.calibrated=true
         }
-      }else{
-        // The torso: the game joint's turn, conjugated into the Biped
-        // bone's rest-frame axes, blended over what the mixer wrote.
-        qTarget.copy(pair.M).multiply(sb.quaternion).multiply(pair.K)
-        bb.quaternion.slerp(qTarget,weight)
+      }
+      if(!pair.calibrated)continue
+      // The full-frame transfer: the game joint's turn away from the rig's
+      // rest stance, re-armed on the Biped bone's bind, blended over what
+      // the mixer wrote.
+      qTarget.copy(pair.A).multiply(shadowQ.get(sb)).multiply(pair.Minv)
+      const qParentWorld=pair.parent?spiderQ.get(spiderBy.get(pair.parent))
+        :new T.Quaternion()
+      qLocal.copy(qParentWorld).invert().multiply(qTarget)
+      if(isFinite(qLocal.x+qLocal.y+qLocal.z+qLocal.w)){
+        bb.quaternion.slerp(qLocal,weight)
+        spiderQ.set(bb,qParentWorld.clone().multiply(bb.quaternion))
       }
     }
     // The hips' place: the anchor lands once the bridge is fully in (the
@@ -275,7 +330,6 @@ export function swingBridge({shadow,uniforms,feet,eyes,root,spider}){
         if(!hipAnchor&&weight>.95&&hipP.y>.3){
           hipAnchor=hipP.y
           hipAnchorV.copy(hipP)
-          stature=Math.abs(bip001.position.y)/hipAnchor
         }
         if(hipAnchor){
           place.copy(hipP).sub(hipAnchorV).multiplyScalar(stature)
