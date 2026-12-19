@@ -1,0 +1,65 @@
+// Cloudflare Worker for the game. See "Deploy" in README.md.
+{
+  "name": "swing",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-15",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Optional: serve the game on your own domain.
+  // "routes": [{"pattern": "game.example.com", "custom_domain": true}],
+  // Optional play counts and race leaderboard: create a D1 database with
+  // `npx wrangler d1 create swing-play`, apply worker/play.sql,
+  // worker/vitals.sql, worker/race.sql, worker/attempts.sql and
+  // worker/history.sql, then uncomment this block with your database ID.
+  // Without it, /play answers 404 and the race keeps best times on the
+  // device.
+  "d1_databases": [
+    {"binding": "PLAY", "database_name": "swing-play", "database_id": "40f76603-842c-491c-888e-2754a88227eb"}
+  ],
+  // Optional, with the play counts: a bucket that raw play records older
+  // than 60 days move to, one gzip file of JSON lines per table and day,
+  // checked before they leave the database (worker/history.js). Create it
+  // with `npx wrangler r2 bucket create swing-history`, then uncomment this.
+  // Without it, every record stays in the database.
+  // "r2_buckets": [
+  //   {"binding": "ARCHIVE", "bucket_name": "swing-history"}
+  // ],
+  // Optional, for a busy site (README, "A busy site"): the play records in a
+  // database of their own, and held a few seconds by a Durable Object so
+  // they go in batches. Add STATS to d1_databases above:
+  //   {"binding": "STATS", "database_name": "swing-stats", "database_id": "<your-stats-database-id>"}
+  // and uncomment these two.
+  // "durable_objects": {"bindings": [{"name": "TALLY", "class_name": "Tally"}]},
+  // "migrations": [{"tag": "tally", "new_sqlite_classes": ["Tally"]}],
+  // With the race leaderboard, also uncomment this: every ten minutes it
+  // recounts the players who have started a race, shown above the board.
+  // "triggers": {"crons": ["*/10 * * * *"]},
+  // Optional: limit leaderboard writes per browser. Pick any namespace number
+  // unique to your account. Without it, the Worker's own pause still applies.
+  // "ratelimits": [
+  //   {"name": "RACE_LIMIT", "namespace_id": "<a-number>", "simple": {"limit": 6, "period": 60}}
+  // ],
+  // Optional: other players in the city, drawn in each page (worker/crowd.js).
+  // Uncomment these to have it; set the variable CROWD to "off" to stop it at
+  // once without a new release of the game. Players' names show over them
+  // only with the leaderboard's database (PLAY, above), which checks each.
+  "durable_objects": {"bindings": [{"name": "CROWD_ROOM", "class_name": "CrowdRoom"}]},
+  "migrations": [{"tag": "crowd-1", "new_sqlite_classes": ["CrowdRoom"]}],
+  "vars": {"CROWD": "on"},
+  // A config has one of each block. With the play records' Durable Object
+  // above in use too, both bindings go in one list, and this migration
+  // after that one:
+  // "durable_objects": {"bindings": [{"name": "TALLY", "class_name": "Tally"},
+  //                                  {"name": "CROWD_ROOM", "class_name": "CrowdRoom"}]},
+  // "migrations": [{"tag": "tally", "new_sqlite_classes": ["Tally"]},
+  //                {"tag": "crowd-1", "new_sqlite_classes": ["CrowdRoom"]}],
+  // The asset host sends the game's files by itself, with the headers the
+  // build writes into out/edge/_headers (worker/files.js), and runs the
+  // Worker only for these paths and for files it does not hold. Keep the
+  // list as workerFirst in worker/files.js has it.
+  "assets": {
+    "directory": "./out/edge",
+    "binding": "ASSETS",
+    "run_worker_first": ["/", "/index*", "/scene/*", "/play*", "/vitals", "/race/*", "/courses/*", "/crowd", "/crowd/*"]
+  }
+}

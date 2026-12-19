@@ -1,0 +1,9 @@
+{
+  "baseline": "61a97dc94df26518e96beee15325036714d46f98",
+  "baselineSubject": "Count a room that cannot answer as empty, so the room count still answers (#112)",
+  "lastKnownUpstreamHead": "92305da",
+  "lastKnownUpstreamHeadSubject": "Make the island's car records as they are needed, not all at the start (#114)",
+  "verifiedAt": "2026-12-18",
+  "adoptedThrough": "92305da",
+  "note": "baseline is the upstream commit the source foundation sits on (parent of deea976) — it moves only by merge/rebase, which we do not do. adoptedThrough records that every upstream commit up to that hash is fully evaluated and adopted via clean patches (sync #1: 46c8521 + 105fe33), so future reviews diff from 92305da, not 61a97dc. lastKnownUpstreamHead is the newest upstream commit seen at the last fetch; treat as stale unless re-fetched."
+}

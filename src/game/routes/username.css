@@ -1,0 +1,45 @@
+/* The name, the Character panel's first section (outfits.css heads it as
+   the others). The field and its button are the leaderboard's own name
+   entry (race.css). */
+.ink-controls .username {outline:none}
+.ink-controls .username p {margin:2px 0 6px;font:500 13px/1.25 Barlow,sans-serif;color:#5a3340}
+.ink-controls .username form {display:flex;align-items:center;gap:8px}
+.ink-controls .username.busy form {opacity:.6;pointer-events:none}
+.ink-controls .username input {
+  flex:1;
+  min-width:0;
+  height:44px;
+  padding:0 12px;
+  /* Sixteen pixels or more, or a phone zooms the page on focus. */
+  font:italic 800 24px/1 'Barlow Condensed',sans-serif;
+  letter-spacing:.04em;
+  color:var(--ink);
+  background:#fff8e6;
+  border:2px solid var(--ink);
+  border-radius:0;
+  outline:none;
+  user-select:text;
+  -webkit-user-select:text;
+  pointer-events:auto;
+}
+.ink-controls .username input:focus {box-shadow:3px 3px var(--pop)}
+.ink-controls .username input::selection {background:var(--ink);color:var(--sheet)}
+.ink-controls .username .keep {
+  height:44px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:0 14px;
+  color:var(--sheet);
+  background:var(--ink);
+  font:italic 800 20px/1 'Barlow Condensed',sans-serif;
+  text-transform:uppercase;
+}
+.ink-controls .username .keep svg {width:18px;height:18px;color:var(--sun)}
+.ink-controls .username .say {min-height:17px;margin-top:3px;font:500 13.5px/1.25 Barlow,sans-serif;color:#5a3340}
+.ink-controls .username .say.bad {color:#b3262d}
+/* On its side, the field and Save without the line about the name. */
+@media (max-height:575px) and (min-width:540px) {
+  .ink-controls .username p {display:none}
+  .ink-controls .username form {margin-top:3px}
+}

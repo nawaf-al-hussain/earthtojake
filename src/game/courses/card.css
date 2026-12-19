@@ -1,0 +1,30 @@
+/* Publish: the name, and the board name of a player with none, then once
+   published the link with Copy and the ways on. */
+dialog.ink-course [data-step] {display:flex;flex-direction:column;gap:10px}
+dialog.ink-course [data-step][hidden] {display:none}
+dialog.ink-course [data-step] .row {display:flex;gap:8px}
+dialog.ink-course [data-step] .row button {flex:1}
+dialog.ink-course .field input.text {font:500 16px/1 Barlow,sans-serif}
+dialog.ink-course .field[hidden],dialog.ink-course button[hidden] {display:none}
+dialog.ink-course .told.bad {color:#b3262f}
+/* The maker's Publish, locked until a test run of the course has finished:
+   what it waits for, on hover and keyboard focus. */
+.ink-maker .tools .share {position:relative}
+.ink-maker .tools .share:not([data-tip=""]):is(:hover,:focus-visible)::after {
+  content:attr(data-tip);
+  position:absolute;
+  top:calc(100% + 8px);
+  right:0;
+  padding:6px 10px 7px;
+  border-radius:8px;
+  background:#ffedcf;
+  color:#201b34;
+  font:600 14px/1.1 Barlow,sans-serif;
+  text-transform:none;
+  letter-spacing:0;
+  white-space:nowrap;
+  box-shadow:0 2px 8px #0005;
+  pointer-events:none;
+}
+/* A thumb is told by the note that comes up instead (maker.js). */
+.ink-maker.touch .tools .share::after {display:none}

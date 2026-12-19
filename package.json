@@ -1,0 +1,45 @@
+{
+  "name": "swingverse",
+  "version": "1.0.0",
+  "private": true,
+  "description": "An open-world, painterly, third-person rope-swinging game set in Brooklyn at dusk.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "agent:context": "node scripts/agent-context.mjs",
+    "pack": "node scripts/pack.mjs",
+    "sound": "node scripts/sound/record.mjs",
+    "build": "vite build",
+    "dev": "npm run build && npm run preview --",
+    "preview": "node scripts/serve.mjs",
+    "test": "npm run test:activity && vite build --mode test && node test/browser.mjs --local",
+    "test:activity": "node --test \"test/*.test.mjs\"",
+    "test:context": "vite build --mode test && node test/context.mjs",
+    "test:footing": "vite build --mode capture && node scripts/replay.mjs --footing --size 800x450",
+    "test:race": "vite build --mode capture && node test/race.mjs",
+    "test:course": "vite build --mode capture && node test/course.mjs",
+    "test:offload": "vite build --mode capture && node test/offload.mjs",
+    "capture": "vite build --mode capture",
+    "island:fetch": "node tools/island/fetch.mjs",
+    "island:data": "node tools/island/build.mjs",
+    "edge": "npm run pack && vite build --mode edge",
+    "deploy": "npm run edge && npx wrangler@4.173.1 deploy"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "5.2.6",
+    "@fontsource/barlow-condensed": "5.2.6",
+    "meshoptimizer": "^1.3.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "playwright-core": "^1.56.1",
+    "sharp": "^0.35.6",
+    "vite": "^7.2.2"
+  }
+}

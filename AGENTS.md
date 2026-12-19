@@ -1,0 +1,84 @@
+# AGENTS.md — rules for every coding agent on EarthToJake
+
+EarthToJake is an independently maintained downstream of
+[swingverse](https://github.com/earthtojake/swingverse). It has its own
+identity, roadmap and multiplayer experience. Upstream is a source of
+improvements to evaluate, never an authority to copy wholesale.
+
+## Before you touch any code
+
+1. Read [`docs/START-HERE.md`](docs/START-HERE.md) first.
+2. Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the subsystem you
+   will touch, and [`docs/upstream/FEATURE-ADOPTION.md`](docs/upstream/FEATURE-ADOPTION.md)
+   before implementing anything that upstream or legacy `main` may already
+   have solved.
+3. Run `npm run agent:context` — it prints the branch, commit, working-tree
+   state, test commands, and current status from live repository data.
+4. Inspect `git status` and confirm you are on the branch your task
+   assigned you. The default working branch is `foundation/agent-onboarding`.
+5. Read the code you are about to change, and its callers, before editing it.
+
+## Working rules
+
+- **Never assume upstream is better.** Evaluate every upstream or legacy
+  change for compatibility, quality, performance and relevance. Record the
+  decision in the adoption registry, including deliberate rejections.
+- **Never blindly overwrite local implementations.** The source foundation
+  often solves a problem differently and on purpose.
+- **Never blindly merge `main` into the foundation.** The two histories have
+  no common ancestor; `main` is audited feature-by-feature instead
+  ([`docs/migration/LEGACY-FEATURE-PARITY.md`](docs/migration/LEGACY-FEATURE-PARITY.md)).
+- **Do not edit generated or packed output** (`out/`, `data/island/*.bin`,
+  `share/`) when source files exist. Regenerate with the tools instead.
+- **Preserve contracts.** Player-state representation, the wire protocol
+  (`src/crowd/wire.js`), actor lifecycle, movement interfaces, Worker API and
+  D1 schema, game-loop timing and rendering lifecycle are shared contracts.
+  See [`docs/agents/PARALLEL-WORK.md`](docs/agents/PARALLEL-WORK.md). Changing
+  one requires documentation and advance notice to affected agents.
+- **Work only within your assigned scope** (worktree + branch + file list).
+  If your task needs a file outside your scope, coordinate first.
+- **Run the tests that cover your change** (see
+  [`docs/agents/TESTING.md`](docs/agents/TESTING.md)). Never report a test as
+  passing unless you ran it in that session. Historical commit messages are
+  not test results.
+- **Report exactly what you changed and what you verified** — files, commits,
+  commands executed, pass/fail, known limitations. Include what you did *not*
+  verify.
+- **Never do destructive operations without explicit owner authorization:**
+  no branch deletion, no force-push, no history rewrite, no resetting
+  `main`, no changing the GitHub default branch, no editing production
+  deployment settings (`wrangler.jsonc` bindings, secrets, domains) without
+  validation.
+- **Never commit secrets.** Tokens, keys, credentials and production
+  identifiers stay out of source and history.
+
+## Where things live
+
+| Path | What it is |
+| --- | --- |
+| `src/main.js` | Application bootstrap |
+| `src/game/` | Gameplay, movement, controls, courses, routes |
+| `src/crowd/` | Multiplayer client: rooms, rendering, interpolation, UI |
+| `src/crowd/wire.js` | The multiplayer wire format (shared contract) |
+| `worker/` | Cloudflare Worker backend, Durable Objects, D1 SQL |
+| `src/crowd/room.js` | Room logic shared by the Worker and the local server |
+| `test/` | Node test suite (`npm run test:activity`) and browser tests |
+| `tools/` | Island data build and local crowd server |
+| `scripts/` | Packing, serving, diagnostics, `agent-context.mjs` |
+| `docs/` | Engineering documentation (start at `START-HERE.md`) |
+
+## Committing
+
+**Every commit carries the owner's identity.** Author and committer are
+always `nawaf-al-hussain <nawaf-al-hussain@users.noreply.github.com>` —
+never an agent persona, never a sandbox default, on every branch including
+worktrees. Global and repo-local `git config` are already set to this
+identity; before your first commit verify it with
+`git var GIT_AUTHOR_IDENT && git var GIT_COMMITTER_IDENT` and never
+override it with `-c user.name=...`, environment variables or per-worktree
+config without the owner's explicit instruction.
+
+Commit to your assigned branch in small, reviewable commits with messages
+that say what changed and why. Push only to `origin` branches you were
+assigned — never `main`. Leave the working tree clean and
+`npm run agent:context` accurate when your session ends.

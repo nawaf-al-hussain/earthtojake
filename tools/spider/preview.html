@@ -1,0 +1,79 @@
+<!doctype html>
+<!-- Development-only preview of the Spider-Man animation system
+     (player/spider/): every clip of the pack, the real state machine, and
+     the probes that guard the integration — root drift, texture, loops.
+     Served by tools/spider/preview.mjs; not part of the game build. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spider-Man animation preview — EarthToJake</title>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;font:13px/1.45 system-ui,sans-serif;background:#101319;color:#dfe5ee}
+  header{padding:.6rem .9rem;border-bottom:1px solid #2a3040}
+  h1{margin:0;font-size:15px;font-weight:600}
+  #stage{position:fixed;inset:0}
+  canvas{display:block}
+  #panel{position:fixed;top:52px;left:12px;width:290px;max-height:calc(100vh - 70px);overflow:auto;
+    background:rgba(16,19,25,.92);border:1px solid #2a3040;border-radius:10px;padding:.7rem .8rem}
+  #panel section{margin:.5rem 0}
+  #panel h2{margin:.35rem 0;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#8fa0b8}
+  button{font:inherit;background:#1c2230;color:#dfe5ee;border:1px solid #33405a;border-radius:6px;
+    padding:.3rem .55rem;margin:.15rem .2rem .15rem 0;cursor:pointer}
+  button:hover{background:#242c3d}
+  button.on{background:#2f5d8a;border-color:#4a7fb4}
+  select,input[type=range]{width:100%;font:inherit;margin:.2rem 0}
+  label{display:block;color:#8fa0b8;font-size:12px}
+  #readout{font-variant-numeric:tabular-nums}
+  #readout b{color:#9fd08c;font-weight:600}
+  #readout .bad{color:#e08080}
+  #drift{white-space:pre-line}
+  @media (max-width:640px){#panel{width:auto;right:12px;max-height:46vh}}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"/three/build/three.module.js",
+  "three/addons/":"/three/examples/jsm/",
+  "meshoptimizer/":"/node_modules/meshoptimizer/"
+}}
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<header><h1>Spider-Man animation preview — the game's own animator and state machine</h1></header>
+<div id="panel">
+  <section>
+    <h2>State (the machine decides)</h2>
+    <div id="states"></div>
+  </section>
+  <section>
+    <h2>Sequence</h2>
+    <button id="sequence">Play the full chain</button>
+    <button id="hold">Hold (pause)</button>
+  </section>
+  <section>
+    <h2>Single clip (direct)</h2>
+    <select id="clip"><option value="">— pick a clip —</option></select>
+    <label><input type="checkbox" id="loop" checked> loop</label>
+  </section>
+  <section>
+    <h2>Playback</h2>
+    <label>time scale <input type="range" id="rate" min="0.1" max="2" step="0.05" value="1"></label>
+  </section>
+  <section id="readout">
+    <h2>Probes</h2>
+    <div id="probe">loading…</div>
+    <div id="drift"></div>
+  </section>
+</div>
+<script>
+// Dev-only error tap: module-load failures land here, not the console.
+window.__errs=[];
+addEventListener('error',e=>__errs.push((e.message||'event')+' @ '+
+  (e.filename||'')+':'+(e.lineno||0)));
+addEventListener('unhandledrejection',e=>__errs.push('rejection: '+e.reason));
+</script>
+<script type="module" src="/main.js"></script>
+</body>
+</html>
