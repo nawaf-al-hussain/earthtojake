@@ -80,10 +80,17 @@ test('the form is built in only with SIGNUP=on, and only then is there an addres
   assert.match(config,/const signup=process\.env\.SIGNUP==='on'/)
   assert.match(config,/__SIGNUP__:signup,/)
   assert.match(config,/__SIGNUP_URL__:JSON\.stringify\(signup\?/)
-  // Both places make the form only behind the flag, so a build without it leaves it out.
+  // Each card fills its stub with the form only behind the flag, so a build
+  // without it leaves it out; the stub made in code asks the flag itself.
   for(const file of ['../src/game/input/overlay.js','../src/game/routes/panel.js']){
     const source=readFileSync(new URL(file,import.meta.url),'utf8')
-    assert.match(source,/__SIGNUP__ \? form\('(menu|results)'\) : null/)
-    assert.equal(source.match(/form\(/g).length,1)
+    assert.match(source,/__SIGNUP__ \? fill\([^)]*\)?, '(menu|results)'\) : null/)
+    assert.doesNotMatch(source,/\bform\(/)
   }
+  const stub=readFileSync(new URL('../src/game/input/stub.js',import.meta.url),'utf8')
+  assert.match(stub,/export function stub\(source, \{signup = __SIGNUP__, post, id\} = \{\}\)/)
+  assert.match(stub,/signup: signup \? fill\(node, source, \{post, id\}\) : null/)
+  assert.equal(stub.match(/\bform\(/g).length,1)
+  const ink=readFileSync(new URL('../src/game/input/ink.js',import.meta.url),'utf8')
+  assert.match(ink,/\$\{signup \? '<div class="news"><\/div>' : ''\}/)
 })

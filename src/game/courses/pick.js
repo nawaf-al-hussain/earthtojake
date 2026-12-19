@@ -1,9 +1,9 @@
-// The community's part of the course list (live.js holds the list and each
-// city's own course): the way to make one, then the courses players have
-// published in either city, as a leaderboard lists its rows: place, name,
+// The community's part of the Map page's course list (live.js holds the
+// list, each city's own course and the Course Builder): the courses players
+// have published in either city, as a leaderboard lists its rows: place, name,
 // author and city, its best time, and how many players have finished it.
-// The course raced now is marked. Loaded the first time the list opens; its styles
-// come with the list, so nothing moves as it arrives.
+// The course raced now is marked. Loaded the first time the page opens; its styles
+// come with the page, so nothing moves as it arrives.
 import { list } from './net.js'
 import { time } from '../routes/hud.js'
 import { cityName } from '../../map.js'
@@ -11,8 +11,8 @@ import { cityName } from '../../map.js'
 const finished = n => (Number.isSafeInteger(n) ? n : 0).toLocaleString('en-US')+' finished'
 
 // `node`: the community's part of the list. `host`: {current() ({code, id}
-// of a course raced now, or null), race(course), make()}, each choice
-// closing the list (`close`).
+// of a course raced now, or null), race(course)}, each choice closing the
+// page (`close`).
 export function picker(node,host,close) {
   const whole = node.parentNode
   let got = null, asking = null
@@ -52,7 +52,7 @@ export function picker(node,host,close) {
 
   function paint() {
     const now = host.current()
-    const items = [cell('h3','','Community courses'),act('+ Make a course',host.make)]
+    const items = [cell('h3','','Community courses')]
     if (!got) items.push(cell('p','note','Loading…'))
     else if (got.error === 'offline') {
       items.push(cell('p','note','Can’t reach the course list right now.'),act('Try again',()=>{ got = null; open() },true))

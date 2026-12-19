@@ -36,6 +36,11 @@ function site(ctx,path,structure,origin) {
     b.pop()
     const mesh=d.pop().pop().build(ctx,{name},true)
     const center=point(0,-5,q)
+    // Where the scenery comes as the player nears it (the island), these
+    // vertices do (landing/late.js): the rule below never shows them
+    // from further off.
+    ctx.approach?.({name,at:[center.x,center.z],show:range,make:{maker:'landing',name,
+      x:frame.elements[12],z:frame.elements[14],yaw:frame.yaw,end:path.end,civic:path.civic}}).hold(mesh)
     ctx.tick((t,dt,camera)=>{
       mesh.visible=center.distanceToSquared(camera.position)<range*range
     })

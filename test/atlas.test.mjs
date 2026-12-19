@@ -162,6 +162,8 @@ test('the map opens from play or the pause menu and closes back to where it came
   assert.deepEqual(door({paused:true,viewing:'menu'}),{open:'menu'})
   assert.deepEqual(door({showing:true,from:'play',paused:true,viewing:'atlas'}),{close:'play'})
   assert.deepEqual(door({showing:true,from:'menu',paused:true,viewing:'atlas'}),{close:'menu'})
+  // From the Map page's View map, back to that page.
+  assert.deepEqual(door({showing:true,from:'map',paused:true,viewing:'atlas'}),{close:'map'})
   // Not over the results card, the leaderboard or a panel, not between a
   // finish and its card, and not in a city with no map.
   for (const viewing of ['race','panel']) assert.equal(door({paused:true,viewing}),null)

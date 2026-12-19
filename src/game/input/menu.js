@@ -1,13 +1,21 @@
-// The pause menu's card, top to bottom: the heading and Resume, the things
-// to do (Restart, the Leaderboard, the Character panel when the game offers
-// it, and the Course Builder), Leave course under them while a course from a
-// link is on, the settings as a row of round switches,
-// and Get Updates with the author's line. The controls are shown on the
-// screen at the start, not here. Plain markup, kept apart from the page so
-// it can be read and tested.
-import { icon, credit } from './ink.js'
+// The pause menu's main page: the heading and Resume; six tiles, each the
+// way to a page of the menu or a thing to do, in this order: Account (the
+// panel the game offers, overlay.js), Multiplayer, the Leaderboard, Map
+// (the courses and the big map), Controls and Restart; a row under them,
+// shown only with a course from a link on or a test run of the builder;
+// and the settings as a row of round switches. Then the stub, Get Updates
+// and the four links (ink.js, stub.js), under the page on an upright
+// screen and beside it on a wide one (controls.css). Plain markup, kept
+// apart from the page so it can be read and tested.
+import { icon, stubMarkup } from './ink.js'
 
 export const key = text => '<kbd>'+text+'</kbd>'
+// A tile to a page of the menu (overlay.js offer()), hidden until the
+// game offers it. Account shows the portrait of the person playing.
+const tile = (page, label, glyph) => `
+  <button data-panel="${page}" type="button" aria-haspopup="dialog" hidden>
+    ${glyph === 'swatch' ? '<i class="swatch"></i>' : icon(glyph)}<span>${label}</span>
+  </button>`
 const button = (action, label, glyph, code='') => `
   <button data-do="${action}" type="button"${code ? ` aria-keyshortcuts="${code === 'Esc'?'Escape':code}"` : ''}>
     ${icon(glyph)}<span>${label}</span>${code ? key(code) : ''}
@@ -41,7 +49,11 @@ export const SETTINGS = [
   // Fullscreen for a keyboard or a gamepad, where the browser offers it; a
   // phone's own screen needs none.
   {do:'fullscreen', name:'Fullscreen', only:['keys','controller'], able:device=>device.fullscreen,
-    show:onOff('fullscreen','full','full')}
+    show:onOff('fullscreen','full','full')},
+  // The music: the radio, or the game's own score where the radio is not
+  // offered (radio/index.js names it then), on or off, as M and the switch
+  // under the map do.
+  {do:'toggleMusic', name:'Radio', label:'Radio', show:onOff('music','radio','quiet')}
 ]
 
 // What a screen reader hears: the name, and for a choice its value too.
@@ -66,23 +78,27 @@ export function setting(entry, state, device={}, mode='keys') {
 // 'keys' or 'controller'), and `state` sets the switches as they start.
 export function markup({signup=false, state={}, device={}, mode='keys'}={}) {
   return `
+        <div class="page">
         <header>
           <h2 id="pause-title">Paused</h2>
           ${button('resume','Resume','play','Esc')}
         </header>
-        <div class="actions">
-          ${button('reset','Restart','reset','R')}
+        <div class="actions" role="group" aria-label="Menu">
+          ${tile('entry','Account','swatch')}
+          ${tile('crowd','Multiplayer','people')}
           ${button('board','Leaderboard','trophy','Tab')}
-          <button class="entry" type="button" hidden><i class="swatch"></i><span></span></button>
-          ${button('maker','Course Builder','brick')}
+          ${tile('map','Map','map')}
+          ${tile('controls','Controls','keys')}
+          ${button('reset','Restart','reset','R')}
         </div>
         <div class="actions make">
+          <button data-do="maker" type="button" hidden>${icon('brick')}<span>Back to builder</span></button>
           <button data-do="leaveCourse" type="button" hidden>${icon('exit')}<span>Leave course</span></button>
           <button data-do="ownCourse" type="button" hidden>${icon('course')}<span>Your course</span></button>
         </div>
         <div class="settings" role="group" aria-label="Settings">
           ${SETTINGS.map(entry=>setting(entry,state,device,mode)).join('\n          ')}
         </div>
-        ${signup ? '<div class="news"></div>' : ''}
-        ${credit}`
+        </div>
+        ${stubMarkup(signup)}`
 }

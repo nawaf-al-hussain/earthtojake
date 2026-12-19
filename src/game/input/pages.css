@@ -1,0 +1,135 @@
+/* Two pages of the pause menu (overlay.js): Map (live.js mapPanel) and
+   Controls (guide.js), on the same paper as the rest, under the same head
+   (controls.css: a heading, Back, and an X where opened from play). */
+
+/* ---- Map: View map and the Course Builder, then every course ---- */
+.ink-controls .map-page .go {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 4px}
+.ink-controls .map-page .go button {
+  height:48px;
+  padding:0 10px;
+  gap:8px;
+  border:2px solid var(--ink);
+  font-size:16px;
+}
+.ink-controls .map-page .go .view {background:var(--ink);color:var(--sheet)}
+.ink-controls .map-page .go .view svg {color:var(--sun)}
+.ink-controls .map-page .go .build {background:#fff8e6;color:var(--ink)}
+.ink-controls .map-page .go button:is(:hover,:active) {filter:brightness(1.08)}
+.ink-controls .map-page .go svg {width:20px;height:20px;flex:none}
+.ink-controls .map-page .go span {overflow:hidden;text-overflow:ellipsis}
+.ink-controls .map-page .go kbd {font-size:11px;padding:1px 4px;min-width:0}
+.ink-controls .map-page .courses {display:flex;flex-direction:column;margin:0 -6px}
+.ink-controls .map-page .courses h3 {
+  margin:12px 6px 4px;
+  font:italic 800 14px/1 'Barlow Condensed',sans-serif;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  color:#73444b;
+}
+.ink-controls .map-page .courses .row {
+  display:grid;
+  grid-template-columns:26px minmax(0,1fr) auto;
+  align-items:center;
+  justify-content:stretch;
+  gap:8px;
+  width:100%;
+  min-height:48px;
+  padding:4px 8px;
+  text-align:left;
+  white-space:normal;
+  color:var(--ink);
+}
+.ink-controls .map-page .courses .row + .row {border-top:1px solid #54304c33}
+.ink-controls .map-page .courses .rank {font:italic 800 17px/1 'Barlow Condensed',sans-serif;color:#73444b;font-variant-numeric:tabular-nums}
+.ink-controls .map-page .courses .what {display:flex;flex-direction:column;gap:2px;min-width:0}
+.ink-controls .map-page .courses .what .name {overflow:hidden;text-overflow:ellipsis;white-space:pre;font-weight:600}
+.ink-controls .map-page .courses .by {overflow:hidden;text-overflow:ellipsis;white-space:pre;font-size:13px;color:#73444b}
+.ink-controls .map-page .courses .done {display:flex;flex-direction:column;align-items:flex-end;gap:4px;font:italic 800 14px/1 'Barlow Condensed',sans-serif;
+  text-transform:uppercase;white-space:nowrap;color:#73444b;font-variant-numeric:tabular-nums}
+.ink-controls .map-page .courses .best {font-size:18px;color:var(--ink)}
+.ink-controls .map-page .courses .best small {font-size:13px;color:#73444b}
+/* The course raced now. */
+.ink-controls .map-page .courses .row[aria-checked="true"] {background:#ffc98b66;box-shadow:inset 3px 0 var(--pop)}
+@media (hover:hover) {.ink-controls .map-page .courses :is(.row,.act):hover {background:#ffe4bd}}
+.ink-controls .map-page .courses :is(.row,.act):focus-visible {outline:2px solid var(--pop);outline-offset:-2px}
+.ink-controls .map-page .courses .note {margin:6px 8px 8px;font-size:14px;color:#54304c}
+.ink-controls .map-page .courses .act {justify-content:center;height:42px;margin:2px 6px 6px;border:2px solid var(--ink);
+  font:italic 800 16px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:uppercase}
+@media (max-width:479px) {
+  .ink-controls .map-page .go button {font-size:14px;gap:6px;padding:0 7px}
+  .ink-controls .map-page .go svg {width:18px;height:18px}
+}
+@media (max-width:370px) {
+  .ink-controls .map-page .go button {font-size:13px;gap:5px;padding:0 5px}
+}
+/* Short (a phone on its side): every page lower, so most of it is in
+   view at once; the card scrolls for the rest, Escape or B still going back. */
+@media (max-height:575px) {
+  .ink-controls dialog>article.panel {padding-block:14px 12px}
+  .ink-controls dialog>article.panel header {padding-bottom:8px}
+  .ink-controls dialog>article.panel h2 {font-size:32px}
+  .ink-controls dialog>article.panel header button {height:38px}
+  .ink-controls .map-page .go {margin:10px 0 2px}
+  .ink-controls .map-page .go button {height:42px}
+  .ink-controls .map-page .courses h3 {margin-top:8px}
+  .ink-controls .map-page .courses .row {min-height:42px;padding-block:2px}
+}
+
+/* ---- Controls: a tab for each device, the one in use first chosen, and
+   its controls: what each does, and the keys, buttons or touches ---- */
+.ink-controls .guide .tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0 10px}
+.ink-controls .guide .tabs button {
+  height:40px;
+  border:2px solid var(--ink);
+  color:var(--ink);
+  background:#fff8e6;
+  font:italic 800 16px/1 'Barlow Condensed',sans-serif;
+  letter-spacing:.02em;
+  text-transform:uppercase;
+}
+.ink-controls .guide .tabs [aria-selected="true"] {background:var(--ink);color:var(--sheet)}
+.ink-controls .guide .list {outline:none}
+.ink-controls .guide .list:focus-visible {outline:2px solid var(--pop);outline-offset:2px}
+.ink-controls .guide .binds {margin:0;display:grid;grid-template-columns:minmax(0,1fr)}
+.ink-controls .guide .binds>div {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;padding:3px 0}
+.ink-controls .guide .binds>div + div {border-top:1px solid #54304c26}
+.ink-controls .guide dt {font-weight:600}
+.ink-controls .guide dd {margin:0;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 5px;text-align:right}
+.ink-controls .guide dd i {font-style:normal;font-size:13px;color:#73444b}
+.ink-controls .guide dd span {font-size:14px;color:#54304c}
+.ink-controls .guide kbd {background:var(--ink);color:var(--sheet);border-color:var(--ink);font-size:13px;padding:3px 6px}
+.ink-controls .guide .note {margin:10px 0 0;font-size:14px;color:#54304c}
+/* The camera's settings under the list: a switch and a slider, each a
+   full row a thumb can hit. */
+.ink-controls .guide .camera {margin-top:12px;padding-top:10px;border-top:2px solid var(--ink)}
+.ink-controls .guide .camera h3 {margin:0 0 4px;font:italic 800 18px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:uppercase}
+.ink-controls .guide .camera .row {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.ink-controls .guide .camera .row + .row {border-top:1px solid #54304c26}
+.ink-controls .guide .camera .row>span,.ink-controls .guide .camera label {font-weight:600}
+.ink-controls .guide .camera .flip {
+  min-width:72px;
+  height:40px;
+  border:2px solid var(--ink);
+  color:var(--ink);
+  background:#fff8e6;
+  font:italic 800 16px/1 'Barlow Condensed',sans-serif;
+  text-transform:uppercase;
+}
+.ink-controls .guide .camera .flip[aria-pressed="true"] {background:var(--ink);color:var(--sheet)}
+.ink-controls .guide .camera .flip:focus-visible,.ink-controls .guide .camera input:focus-visible {outline:2px solid var(--pop);outline-offset:2px}
+.ink-controls .guide .camera input {flex:1;min-width:0;max-width:260px;height:40px;margin:0;accent-color:var(--ink)}
+.ink-controls .guide .camera output {min-width:46px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+/* Two columns where the card is wide enough. */
+@media (min-width:600px) {
+  .ink-controls dialog:has(>.panel[data-page="controls"]:not([hidden])) {width:min(600px,calc(100% - var(--left) - var(--right) - 20px))}
+  .ink-controls .guide .binds {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px}
+  .ink-controls .guide .binds>div:nth-child(2) {border-top:0}
+}
+@media (max-height:575px) {
+  .ink-controls .guide .tabs {margin:9px 0 6px}
+  .ink-controls .guide .tabs button {height:36px}
+  .ink-controls .guide .binds>div {min-height:27px;padding:1px 0}
+  .ink-controls .guide .note {margin-top:6px;font-size:13px}
+  .ink-controls .guide .camera {margin-top:8px;padding-top:6px}
+  .ink-controls .guide .camera .row {min-height:40px}
+}

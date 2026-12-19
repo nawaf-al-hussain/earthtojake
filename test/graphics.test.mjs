@@ -29,158 +29,45 @@ function browser({coarse=false,memory=8,saved={},session={}}={}){
     wait:ms=>{for(const t of timers.splice(0))if(t.ms<=ms)t.fn?.();else timers.push(t)}
   }
 }
-const {graphics,guard,returns}=await import('../src/graphics.js')
+const {graphics,returns}=await import('../src/graphics.js')
 const open=(query='',proof=false,options)=>graphics(new URLSearchParams(query),proof,options)
+// A mark that an older build left at each load, to open the load after a
+// killed one lighter.
 const mark=(ago,step=0)=>JSON.stringify({at:Date.now()-ago,step})
 
-test('a load leaves a mark that a steady run removes',()=>{
+// A page the browser killed is followed by one at the same settings: the
+// device's own, the saved choice as it was, every time.
+test('a page after one the browser killed opens as any other',()=>{
+  for(const coarse of [false,true])for(const saved of ['high','low',undefined])for(const left of [undefined,mark(5e3),mark(5e3,1),mark(5e3,2)]){
+    const keep={...(saved?{'swing-quality':saved}:{}),...(left?{'swing-loading':left}:{})}
+    browser({coarse})
+    const first=open()
+    const b=browser({coarse,saved:keep})
+    const g=open()
+    const who=JSON.stringify({coarse,saved,left})
+    assert.equal(g.low,first.low||saved==='low',who)
+    assert.equal(g.quality.mode,saved??'auto',who)
+    assert.equal(g.quality.tier,coarse||saved==='low'?'low':'high',who)
+    assert.equal(g.quality.budget.most,open().quality.budget.most,who)
+    assert.equal(b.saved()['swing-quality'],saved,'the saved choice stays '+who)
+    assert.equal(g.step,undefined)
+  }
+  // And a page leaves no mark of its own, when it opens or once it plays.
   const b=browser()
-  const g=open()
-  assert.equal(g.step,0)
-  assert.equal(JSON.parse(b.saved()['swing-loading']).step,0)
-  g.ready()
-  b.wait(guard.stable-1)
-  assert.ok(b.saved()['swing-loading'],'not yet steady')
-  b.wait(guard.stable)
-  assert.equal(b.saved()['swing-loading'],undefined)
-})
-
-test('a recent mark opens on the light tier and drops a saved High to Auto',()=>{
-  const b=browser({saved:{'swing-quality':'high','swing-loading':mark(12e3)}})
-  const g=open()
-  assert.equal(g.step,1)
-  assert.equal(g.low,true)
-  assert.equal(g.recovering,true)
-  assert.equal(g.quality.tier,'low')
-  assert.equal(g.quality.mode,'auto')
-  assert.equal(b.saved()['swing-quality'],undefined)
-  assert.equal(g.quality.samples,0)
-  assert.equal(g.quality.budget,budgets.low)
-  assert.equal(JSON.parse(b.saved()['swing-loading']).step,1)
-})
-
-test('after a kill, High in the address yields too',()=>{
-  browser({saved:{'swing-loading':mark(5e3)}})
-  const g=open('quality=high')
-  assert.equal(g.quality.mode,'auto')
-  assert.equal(g.low,true)
-})
-
-test('a saved Low survives the first step',()=>{
-  const b=browser({saved:{'swing-quality':'low','swing-loading':mark(5e3)}})
-  const g=open()
-  assert.equal(g.quality.mode,'low')
-  assert.equal(b.saved()['swing-quality'],'low')
-})
-
-test('a stale mark is ignored',()=>{
-  const b=browser({saved:{'swing-quality':'high','swing-loading':mark(guard.recent+1e3)}})
-  const g=open()
-  assert.equal(g.step,0)
-  assert.equal(g.low,false)
-  assert.equal(g.quality.mode,'high')
-  assert.equal(b.saved()['swing-quality'],'high')
-  // A mark from the future (a clock moved back) is no crash either.
-  browser({saved:{'swing-loading':mark(-60e3)}})
-  assert.equal(open().step,0)
-  // Nor is one that does not parse.
-  browser({saved:{'swing-loading':'{'}})
-  assert.equal(open().step,0)
-})
-
-test('pagehide clears the mark, so a normal close is no crash',()=>{
-  const b=browser({saved:{'swing-quality':'high'}})
   open()
-  assert.ok(b.saved()['swing-loading'])
+  assert.deepEqual(Object.keys(b.saved()),[])
   b.fire('pagehide')
-  assert.equal(b.saved()['swing-loading'],undefined)
-  const g=open()
-  assert.equal(g.step,0)
-  assert.equal(g.quality.mode,'high')
+  assert.deepEqual(Object.keys(b.saved()),[])
 })
 
-test('back from the page cache before settling, the load is watched again',()=>{
-  const b=browser()
-  const g=open()
-  g.ready()
-  b.fire('pagehide')
-  assert.equal(b.saved()['swing-loading'],undefined)
-  b.fire('pageshow',{persisted:true})
-  assert.ok(b.saved()['swing-loading'])
-  b.wait(guard.stable)
-  assert.equal(b.saved()['swing-loading'],undefined)
-})
-
-test('a page only clears its own mark',()=>{
-  const b=browser()
-  const g=open()
-  b.saved()['swing-loading']=mark(0,1)
-  g.ready()
-  b.wait(guard.stable)
-  assert.ok(b.saved()['swing-loading'])
-})
-
-test('a capture build skips the guard',()=>{
-  const left=mark(5e3,1)
-  const b=browser({coarse:true,saved:{'swing-quality':'high','swing-loading':left}})
+test('a capture build leaves storage alone',()=>{
+  const b=browser({coarse:true,saved:{'swing-quality':'high'}})
   const g=open('quality=high',true,{capPhoneHigh:true})
-  assert.equal(g.step,0)
   assert.equal(g.low,false)
   assert.equal(g.quality.mode,'high')
   assert.equal(g.quality.samples,levels[0].samples)
   assert.equal(g.quality.budget,budgets.high)
-  assert.equal(b.saved()['swing-quality'],'high')
-  assert.equal(b.saved()['swing-loading'],left)
-  b.fire('pagehide')
-  assert.ok(b.saved()['swing-loading'],'the capture build leaves storage alone')
-})
-
-test('a load killed on the light tier steps down to Low and fewer pixels, and stays there',()=>{
-  // A phone on Auto is already as light as step 1: its mark says so.
-  let b=browser({coarse:true})
-  let g=open()
-  assert.equal(g.step,0)
-  assert.equal(JSON.parse(b.saved()['swing-loading']).step,1)
-  // Killed: the next load is step 2.
-  const left=b.saved()
-  b=browser({coarse:true,saved:left})
-  g=open()
-  assert.equal(g.step,2)
-  assert.equal(g.quality.mode,'low')
-  assert.equal(b.saved()['swing-quality'],'low')
-  assert.equal(g.quality.samples,0)
-  assert.equal(g.quality.budget.most,budgets.low.most*guard.shrink)
-  const fewer=resolution(g.quality,390,844,3).nominal
-  assert.ok(fewer<resolution({budget:budgets.low},390,844,3).nominal)
-  // Killed again: step 2 again, the end of the ladder.
-  b=browser({coarse:true,saved:b.saved()})
-  g=open()
-  assert.equal(g.step,2)
-  assert.equal(g.quality.mode,'low')
-  assert.equal(resolution(g.quality,390,844,3).nominal,fewer)
-  // A steady run ends it, and the next visit keeps the saved Low only.
-  g.ready()
-  b.wait(guard.stable)
-  b=browser({coarse:true,saved:b.saved()})
-  g=open()
-  assert.equal(g.step,0)
-  assert.equal(g.quality.mode,'low')
-  assert.equal(g.quality.budget,budgets.low)
-})
-
-test('a desktop killed on High goes to the light tier, then to Low',()=>{
-  let b=browser({saved:{'swing-quality':'high'}})
-  let g=open()
-  assert.equal(JSON.parse(b.saved()['swing-loading']).step,0)
-  b=browser({saved:b.saved()})
-  g=open()
-  assert.equal(g.step,1)
-  assert.equal(g.quality.tier,'low')
-  assert.equal(g.quality.mode,'auto')
-  b=browser({saved:b.saved()})
-  g=open()
-  assert.equal(g.step,2)
-  assert.equal(g.quality.mode,'low')
+  assert.deepEqual(b.saved(),{'swing-quality':'high'})
 })
 
 test('in Manhattan a phone\'s High keeps to the light tier\'s pixels and samples',()=>{
@@ -252,7 +139,7 @@ test('with climb, Auto keeps the step it settled on and starts there next time; 
     }
     return g.quality
   }
-  // Each visit ends as a page closed, not killed (the crash guard).
+  // Each visit ends as a page closed.
   const visit=(b,query)=>{const g=open(query,false,{city:'manhattan'});b.fire('pagehide');return g}
   const b=browser()
   const plain=play(visit(b,''))
@@ -361,8 +248,7 @@ test('a page reloads by itself after a loss a bounded number of times',()=>{
     assert.equal(open().lost(),true)
     now+=20e3
     const second=next(b)
-    assert.equal(second.step,0)
-    assert.equal(second.recovering,true)
+    assert.equal(second.low,false)
     assert.equal(second.lost(),false)
     now+=returns.window
     assert.equal(next(b).lost(),true)
@@ -376,34 +262,32 @@ test('a page reloads by itself after a loss a bounded number of times',()=>{
     b=browser()
     assert.equal(open().lost({playing:true}),true)
     assert.equal(next(b).lost(),false)
-    // A load after a killed one is not reloaded for a loss; its play is.
+    // A load after a killed one is reloaded for a loss as any other.
     browser({saved:{'swing-loading':JSON.stringify({at:now-5e3,step:0})}})
     const g=open()
-    assert.equal(g.step,1)
-    assert.equal(g.lost(),false)
-    assert.equal(g.lost({playing:true}),true)
+    assert.equal(g.lost(),true)
   }finally{Date.now=real}
 })
 
-test('the second loss in a tab opens as light as the last step, until the window has passed',()=>{
-  const b=browser({coarse:true,saved:{'swing-quality':'high'}})
-  open().lost({playing:true})
-  const once=next(b)
-  assert.equal(once.low,true)
-  assert.equal(once.quality.mode,'high')
-  once.lost({playing:true})
-  const twice=next(b)
-  assert.equal(twice.quality.mode,'low')
-  assert.equal(twice.step,0)
-  assert(twice.nominal(1024,768)<once.nominal(1024,768))
-  assert.equal(b.saved()['swing-quality'],'high','The saved choice stays')
-  const real=Date.now,at=real()
-  Date.now=()=>at+returns.window+1e3
-  try{
-    const after=next(b)
-    assert.equal(after.quality.mode,'high')
-    assert.equal(after.recovering,true,'Still on the lighter tier')
-  }finally{Date.now=real}
+test('a page after a loss in its tab opens at the same settings, however many',()=>{
+  for(const coarse of [false,true])for(const saved of ['high','auto',undefined]){
+    const b=browser({coarse,saved:saved?{'swing-quality':saved}:{}})
+    const first=open()
+    const pages=[first]
+    for(let k=0;k<3;k++){
+      pages.at(-1).lost({playing:true})
+      pages.push(next(b))
+    }
+    for(const g of pages){
+      assert.equal(g.low,first.low)
+      assert.equal(g.quality.mode,first.quality.mode)
+      assert.equal(g.quality.tier,first.quality.tier)
+      assert.deepEqual(g.quality.budget,first.quality.budget)
+      assert.equal(g.quality.samples,first.quality.samples)
+      assert.equal(g.nominal(1024,768),first.nominal(1024,768))
+    }
+    assert.equal(b.saved()['swing-quality'],saved,'The saved choice stays')
+  }
 })
 
 test('the first page after a loss knows what it ended, once',()=>{
@@ -417,9 +301,10 @@ test('the first page after a loss knows what it ended, once',()=>{
   assert.equal(open().returned,null)
   open().lost({playing:true,maker:true})
   assert.deepEqual(open().returned,{run:false,maker:true})
-  // A tab an older page marked stays on the lighter tier.
+  // A tab an older page marked opens as any other.
   browser({session:{'swing-lost':'1'}})
-  assert.equal(open().recovering,true)
+  assert.equal(open().low,false)
+  assert.equal(open().before,true)
   assert.equal(open().returned,null)
   assert.equal(open().lost({playing:true}),true)
 })

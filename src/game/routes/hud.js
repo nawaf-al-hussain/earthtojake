@@ -3,10 +3,17 @@ import { cityName } from '../../map.js'
 import { Vector3 } from 'three'
 
 const style = `
+/* Top left, where you are: the corner map, the race clock on it, and the
+   radio under them (radio/radio.css). The clock is the map's: beside it on
+   a wide or a short screen, under it on an upright phone. Read-outs are
+   plates cut with a brush; the map, pressed to open the big map, is round.
+   The edges and the map's size are shared (screen.css). */
 .ink-route {
   --left:env(safe-area-inset-left,0px);
   --right:env(safe-area-inset-right,0px);
   --top:env(safe-area-inset-top,0px);
+  --x0:calc(var(--left) + var(--gx));
+  --y0:calc(var(--top) + var(--gy));
   --paper:#ffedcf;
   --light:#ffbd75;
   --ink:#201b34;
@@ -20,133 +27,63 @@ const style = `
   -webkit-user-select:none;
 }
 .ink-route[hidden], .ink-route [hidden] {display:none!important}
-.ink-route .watch {
-  position:absolute;
-  top:calc(var(--top) + clamp(12px, 2.4vh, 28px));
-  left:calc(var(--left) + clamp(12px, 2vw, 36px));
-  white-space:nowrap;
-  transform-origin:top left;
-}
-.ink-route {--map:clamp(84px,11vw,124px)}
 .ink-route .map {
   position:absolute;
-  top:calc(var(--top) + clamp(12px, 2.4vh, 28px));
-  left:calc(var(--left) + clamp(12px, 2vw, 36px));
+  top:var(--y0);
+  left:var(--x0);
   width:var(--map);
   height:var(--map);
   border-radius:50%;
   filter:drop-shadow(0 3px 0 #161328a0);
 }
-.ink-route.mapped :is(.watch,.mode) {left:calc(var(--left) + clamp(12px, 2vw, 36px) + var(--map) + 10px)}
-/* Out of a run, where the clock is in one: which way the game is played
-   now, free roam or the clock waiting at the start, and how to start. */
-.ink-route .mode {
+/* The clock: the time, large, and the bird that marks it; under them the
+   leg and the count of checkpoints. The split against the best run and
+   the note sit to its right, the split level with the time. */
+.ink-route .watch {
   position:absolute;
-  top:calc(var(--top) + clamp(12px, 2.4vh, 28px));
-  left:calc(var(--left) + clamp(12px, 2vw, 36px));
-  display:flex;
-  flex-direction:column;
-  align-items:flex-start;
-  gap:3px;
+  top:var(--y0);
+  left:calc(var(--x0) + var(--map) + 8px);
+  display:grid;
+  grid-template-columns:auto auto;
+  grid-template-rows:auto 1fr;
+  align-items:start;
+  column-gap:6px;
   white-space:nowrap;
 }
-.ink-route .mode b {
-  padding:5px 12px 6px 11px;
-  font:italic 800 17px/1 'Barlow Condensed',sans-serif;
-  letter-spacing:.03em;
-  text-transform:uppercase;
-  color:var(--paper);
-  background:#161328c8;
-  clip-path:polygon(2% 3%,91% 0,84% 2%,100% 1%,97% 87%,98% 83%,97% 95%,52% 100%,0 95%,1% 52%,0 60%);
-}
-.ink-route .mode .how {
-  display:flex;
-  align-items:center;
-  gap:5px;
-  margin:0 4px;
-  font:500 13px/1 Barlow,sans-serif;
-  color:var(--paper);
-  text-shadow:0 1px 2px #161328;
-}
-.ink-route .mode kbd {
-  font:italic 800 13px/1 'Barlow Condensed',sans-serif;
-  text-transform:uppercase;
-  padding:2px 5px;
-  min-width:11px;
-  text-align:center;
-  color:var(--ink);
-  background:var(--paper);
-  border-radius:3px;
-  text-shadow:none;
-}
-/* The key to start for the hand played with: R on a keyboard, View on a
-   gamepad, and on a touch screen none, as Restart is on the pause menu. */
-.ink-route .mode .pad, .ink-route .mode.ready .start, .ink-route .mode:not(.ready) .wait {display:none}
-body:has(.ink-controls.controller) .ink-route .mode .pad {display:inline-block}
-body:has(.ink-controls.controller) .ink-route .mode .keys,
-body:has(.ink-controls.touch) .ink-route .mode .how,
-body:has(>#open-full) .ink-route .mode .how {display:none}
-/* Out of a frame the clock is at the right, under the top row (live.js),
-   its notes under it and the split to its left. */
-body:not(:has(>#open-full)) .ink-route :is(.watch,.watch.watch,.mode,.mode.mode) {
-  top:calc(var(--top) + 60px);
-  left:auto;
-  right:calc(var(--right) + 14px);
-  display:flex;
-  flex-direction:column;
-  align-items:flex-end;
-  transform-origin:top right;
-}
-body:not(:has(>#open-full)) .ink-route .split {left:auto;right:158px}
-body:not(:has(>#open-full)) .ink-route .note {margin:-3px 5px 0 0}
-/* A phone on its side has the action buttons down its right edge: the clock
-   is under the row there too, as on every screen, and stops short of Jump. */
-@media(max-height:480px) and (min-aspect-ratio:3/2){
-  body:has(.ink-controls.touch):not(:has(>#open-full)) .ink-route :is(.watch,.watch.watch,.mode,.mode.mode) {right:calc(var(--right) + clamp(18px,5vw,60px) + 76px)}
-}
-/* A narrow screen wraps the course list under the row: the clock goes
-   under it. */
-@media (max-width:599px) and (min-height:481px),(max-width:599px) and (max-aspect-ratio:1499/1000) {
-  body:not(:has(>#open-full)) .ink-route :is(.watch,.watch.watch,.mode,.mode.mode) {top:calc(var(--top) + 100px)}
-}
 .ink-route .face {
-  width:164px;
+  grid-row:1/span 2;
+  min-width:146px;
+  max-width:200px;
   box-sizing:border-box;
-  padding:8px 15px 9px 14px;
+  padding:7px 14px 8px 13px;
   display:grid;
-  grid-template-columns:92px 37px;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"time quill" "leg total";
   align-items:center;
-  gap:1px 6px;
-  background:#161328e8;
+  gap:1px 8px;
+  background:#161328eb;
   clip-path:polygon(2% 3%,91% 0,84% 2%,100% 1%,97% 87%,98% 83%,97% 95%,52% 100%,0 95%,1% 52%,0 60%);
 }
-.ink-route .leg, .ink-route time {
-  font:italic 800 17px/1 'Barlow Condensed',sans-serif;
-  text-transform:uppercase;
-}
-.ink-route .leg {color:var(--light);letter-spacing:.015em;min-width:0;overflow:hidden;white-space:nowrap}
 .ink-route time {
-  font-size:28px;
+  grid-area:time;
+  font:italic 800 30px/1 'Barlow Condensed',sans-serif;
   font-variant-numeric:tabular-nums;
   letter-spacing:.015em;
 }
-.ink-route time.long {font-size:22px}
-.ink-route .total {justify-self:center}
-.ink-route .quill {width:33px;height:22px;justify-self:center}
-.ink-route .note {
-  display:table;
-  margin:-3px 0 0 5px;
-  padding:4px 11px 6px;
-  font-size:14px;
-  color:var(--ink);
-  background:var(--paper);
-  clip-path:polygon(1% 8%,100% 0,99% 57%,100% 45%,99% 93%,12% 100%,15% 97%,0 100%);
+.ink-route time.long {font-size:26px}
+.ink-route .quill {grid-area:quill;width:33px;height:22px;justify-self:end}
+.ink-route .leg, .ink-route .total {
+  font:italic 800 15px/1.05 'Barlow Condensed',sans-serif;
+  text-transform:uppercase;
+  letter-spacing:.02em;
 }
-.ink-route .note:empty {display:none}
+.ink-route .leg {grid-area:leg;color:var(--light);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ink-route .total {grid-area:total;justify-self:end;color:var(--paper);font-variant-numeric:tabular-nums}
 .ink-route .split {
-  position:absolute;
-  left:158px;
-  top:9px;
+  grid-column:2;
+  grid-row:1;
+  justify-self:start;
+  margin-top:4px;
   padding:5px 10px 6px 9px;
   font:italic 800 21px/1 'Barlow Condensed',sans-serif;
   font-variant-numeric:tabular-nums;
@@ -157,6 +94,48 @@ body:not(:has(>#open-full)) .ink-route .note {margin:-3px 5px 0 0}
 }
 .ink-route .split.ahead {background:#5fe3cb}
 .ink-route .split.behind {background:#ff8f7c}
+.ink-route .note {
+  grid-column:2;
+  grid-row:2;
+  justify-self:start;
+  align-self:end;
+  margin:3px 0 0;
+  padding:4px 11px 6px;
+  font-size:14px;
+  color:var(--ink);
+  background:var(--paper);
+  clip-path:polygon(1% 8%,100% 0,99% 57%,100% 45%,99% 93%,12% 100%,15% 97%,0 100%);
+}
+.ink-route .note:empty {display:none}
+/* With no split, the note takes the row by the time. */
+.ink-route .split[hidden]+.note {grid-row:1/span 2;align-self:center}
+/* An upright phone: the clock under the map, at the same left edge. */
+@media (max-width:599px) and (min-height:480px) {
+  .ink-route .watch {top:calc(var(--y0) + var(--map) + 8px);left:var(--x0)}
+}
+/* A large screen: the clock a little larger, as the map is. */
+@media (min-width:1200px) and (min-height:700px) {
+  .ink-route .face {min-width:164px;padding:8px 16px 9px 15px}
+  .ink-route time {font-size:34px}
+  .ink-route time.long {font-size:29px}
+  .ink-route .leg, .ink-route .total {font-size:16px}
+}
+/* The X card's frame: smaller, beside the smaller map, its note under it. */
+@media (max-height:300px) {
+  .ink-route .face {min-width:124px;padding:5px 11px 6px 10px}
+  .ink-route time {font-size:24px}
+  .ink-route time.long {font-size:21px}
+  .ink-route .leg, .ink-route .total {font-size:13px}
+  .ink-route .quill {width:26px;height:17px}
+  .ink-route .watch {grid-template-columns:auto}
+  .ink-route .face {grid-row:auto}
+  .ink-route :is(.split,.note) {grid-column:1;grid-row:auto}
+  .ink-route .split {position:absolute;left:calc(100% + 6px);top:0}
+}
+/* Top centre, the news: the title card, the city's name or a player
+   course's, large, and the line under it, on every load and change of
+   course, for a few seconds of play. A long name is smaller, and on a
+   narrow screen takes two lines. */
 .ink-route .hint {
   position:absolute;
   top:calc(var(--top) + 20vh);
@@ -173,13 +152,11 @@ body:not(:has(>#open-full)) .ink-route .note {margin:-3px 5px 0 0}
   transform:translateX(-50%) rotate(-1deg);
   animation:ink-hint .5s ease both;
 }
-/* The title card: the city's name or a player course's, large, and the line
-   under it. A long name is smaller, and on a narrow screen takes two lines. */
 .ink-route .hint .city {
   padding:10px 28px 12px;
   font-size:clamp(40px,7.5vmin,66px);
   color:var(--paper);
-  background:#161328e8;
+  background:#161328eb;
   clip-path:polygon(2% 3%,91% 0,84% 2%,100% 1%,97% 87%,98% 83%,97% 95%,52% 100%,0 95%,1% 52%,0 60%);
 }
 .ink-route .hint .city.long {
@@ -200,11 +177,11 @@ body:not(:has(>#open-full)) .ink-route .note {margin:-3px 5px 0 0}
 .ink-route .hint.fading[hidden] {display:flex!important;animation:ink-hint-out .6s ease both}
 @keyframes ink-hint {from {opacity:0;transform:translateX(-50%) translateY(8px) rotate(-1deg)}}
 @keyframes ink-hint-out {to {opacity:0}}
-/* The city list open (live.js): the card steps aside until it closes. */
+/* The course list open (live.js): the card steps aside until it closes. */
 .ink-route .hint > * {transition:opacity .25s}
 body:has(.ink-city.open) .ink-route .hint > * {opacity:0}
 /* Paused, the map and the clock stay, and these give way to the card. */
-body:has(.ink-controls dialog[open]) .ink-route :is(.hint,.tip,.mode) {visibility:hidden}
+body:has(.ink-controls dialog[open]) .ink-route :is(.hint,.tip) {visibility:hidden}
 @media(prefers-reduced-motion:reduce){
   .ink-route .hint {animation:none}
   .ink-route .hint.fading[hidden] {display:none!important}
@@ -214,6 +191,25 @@ body:has(.ink-controls dialog[open]) .ink-route :is(.hint,.tip,.mode) {visibilit
 @media(min-width:1280px) and (min-height:640px){
   .ink-route .hint {scale:1.25;transform-origin:0 100%}
 }
+@media(max-height:480px),(max-width:450px){
+  .ink-route .hint {font-size:18px}
+}
+/* A phone held upright: the card below the map and the clock under it. */
+@media(max-aspect-ratio:3/4){
+  .ink-route .hint {top:calc(var(--top) + max(20vh,168px))}
+}
+/* A short screen (a phone on its side): up in the top row, between the map
+   and the row at the right, to stay above the player's head, a little
+   smaller and leaning left, where the row leaves more room. */
+@media(max-height:480px) and (min-aspect-ratio:3/2){
+  .ink-route .hint {top:calc(var(--y0) + 4px);left:calc(50% - 60px);scale:.86;transform-origin:50% 0}
+}
+/* The X card's frame: smaller again, to fit between the map and the row. */
+@media (max-width:419px) and (max-height:300px) {
+  body:has(>#open-full) .ink-route .hint {scale:.68;transform-origin:0 0;left:calc(50% + 6px)}
+}
+/* The arrow to the coming checkpoint, at the edge of the screen when it is
+   out of view, kept clear of the map, the clock and the top row. */
 .ink-route .tip {
   --l:29px;--r:29px;--b:42px;--t:22px;
   position:absolute;
@@ -232,13 +228,11 @@ body:has(.ink-controls dialog[open]) .ink-route :is(.hint,.tip,.mode) {visibilit
   --b:calc(var(--base) + 172px);
   --t:87px;
 }
-.ink-route .tip.by-watch {--t:142px}
-body:not(:has(>#open-full)) .ink-route .tip.by-clock {--t:192px}
-@media (max-width:599px) and (min-height:481px),(max-width:599px) and (max-aspect-ratio:1499/1000) {
-  body:not(:has(>#open-full)) .ink-route .tip.by-clock {--t:232px}
-}
-@media(max-height:480px) and (min-aspect-ratio:3/2){
-  body:has(.ink-controls.touch):not(:has(>#open-full)) .ink-route .tip.by-clock {--t:122px}
+/* By the map and the clock, below them; by the row, below it. */
+.ink-route .tip.by-watch {--t:calc(var(--gy) + var(--map) + 30px)}
+.ink-route .tip.by-clock {--t:84px}
+@media (max-width:599px) and (min-height:480px) {
+  .ink-route .tip.by-watch {--t:calc(var(--gy) + var(--map) + 128px)}
 }
 @media(max-aspect-ratio:1/1),(max-width:500px) {
   .ink-route .tip.thumbs {--l:29px;--r:29px;--b:calc(var(--base) + 276px)}
@@ -264,39 +258,6 @@ body:not(:has(>#open-full)) .ink-route .tip.by-clock {--t:192px}
   background:#161328df;
   clip-path:polygon(0 8%,100% 0,96% 91%,3% 100%);
 }
-@media(max-height:480px),(max-width:450px){
-  .ink-route .watch {transform:scale(.9)}
-  .ink-route .hint {font-size:18px}
-}
-/* A phone held upright: the card goes below the top row (live.js), the
-   course list and the clock under it. */
-@media(max-aspect-ratio:3/4){
-  .ink-route .hint {top:calc(var(--top) + max(20vh,168px))}
-}
-/* A short screen (a phone on its side): up in the top row, between the map
-   and the corner, to stay above the player's head. */
-@media(max-height:480px) and (min-aspect-ratio:3/2){
-  .ink-route .hint {top:calc(var(--top) + 14px)}
-}
-/* The X card's frame: the map holds the row's left end and the pause button
-   and the link to the full game its right, so the card is smaller, to fit
-   between them. */
-@media (max-width:419px) and (max-height:300px) {
-  body:has(>#open-full) .ink-route .hint {scale:.72;transform-origin:0 0}
-  /* No room on its top row beside the count of players: the clock alone. */
-  body:has(>#open-full) .ink-route .mode {display:none}
-}
-@media(max-width:720px) {
-  body:has(.ink-route:not([hidden])) .ink-controls.touch :is(.cue,output) {
-    top:calc(160px + var(--top));
-    left:50%;
-  }
-}
-/* Narrower, the course list is under the row, and in a race the clock. */
-@media (max-width:599px) and (min-height:481px),(max-width:599px) and (max-aspect-ratio:1499/1000) {
-  body:not(:has(>#open-full)) .ink-controls.touch :is(.cue,output) {top:calc(104px + var(--top))}
-  body:not(:has(>#open-full)):has(.ink-route:not([hidden])) .ink-controls.touch :is(.cue,output) {top:calc(200px + var(--top))}
-}
 `
 
 const markup = `<style>${style}</style>
@@ -313,11 +274,6 @@ const markup = `<style>${style}</style>
     </div>
     <span class="split" hidden></span>
     <span class="note" role="status"></span>
-  </div>
-  <div class="mode" role="status" hidden>
-    <b>Free roam</b>
-    <span class="how start"><kbd class="keys">R</kbd><kbd class="pad">View</kbd>Start course</span>
-    <span class="how wait">Clock starts as you leave</span>
   </div>
   <div class="hint" role="status" hidden><span class="city"></span><span class="line">Hit every checkpoint</span></div>
   <div class="tip" aria-hidden="true">
@@ -349,15 +305,13 @@ export const text = (node,value)=>{
 let arrival = null
 export const arrived = ()=>arrival
 
-// What the corner by the map shows: the clock in a run, at its finish and
-// as it is called off ('clock'); on the start with the clock waiting
-// ('ready'); anywhere else, free roam ('roam'), where R starts the course.
-export function mode({state}) {
-  if (state==='run' || state==='done' || state==='left') return 'clock'
-  return state==='ready' ? 'ready' : 'roam'
-}
-// The words for it.
-export const modeWords = shown=>shown==='ready' ? 'Ready' : shown==='roam' ? 'Free roam' : ''
+// Whether the clock shows by the map: in a run, at its finish and as it is
+// called off. Out of one, the map is alone: no word for the mode, as the
+// title card and the arrow to the first checkpoint say what to do.
+export const timed = ({state}) => state==='run' || state==='done' || state==='left'
+// Whether the corner map shows: always but on the results card, however
+// free roam was reached (a finish, Go here, a run called off, a teleport).
+export const mapped = ({state}) => state!=='done'
 
 function note(run) {
   const {state,mark,elapsed,best}=run
@@ -376,7 +330,6 @@ export function hud(blocks,water,north) {
   const get = s=>root.querySelector(s)
   const watch=get('.watch'),leg=get('.leg'),total=get('.total'),timer=get('time'),caption=get('.note')
   const split=get('.split'),hint=get('.hint')
-  const label=get('.mode'),word=get('.mode b')
   const named=get('.hint .city')
   const calm=matchMedia('(prefers-reduced-motion: reduce)')
   let fade=0
@@ -400,8 +353,7 @@ export function hud(blocks,water,north) {
     const pill=document.querySelector('.ink-live.on .chip'),live=pill&&getComputedStyle(pill).visibility==='visible'?pill.getBoundingClientRect():null
     // The city's name and Course beside it, as one.
     const city=document.querySelector('.ink-city.on'),place=city&&getComputedStyle(city).visibility==='visible'?city.getBoundingClientRect():null
-    const own=!label.hidden ? label.getBoundingClientRect() : null
-    const near=[cue,live,place,own].filter(r=>r?.width)
+    const near=[cue,live,place].filter(r=>r?.width)
     if (!thumbs && !near.length) { if (shift) tip.style.setProperty('--dy','0px'); shift=0; return }
     // The controls move only on a resize or under a thumb: measure them
     // about once a second, leaving out a stick that follows the thumb.
@@ -487,13 +439,8 @@ export function hud(blocks,water,north) {
   function draw(camera,run,others) {
     root.hidden=false
     const {state,mark,elapsed,course,best,legs,splits,t,passed}=run
-    const shown=mode(run), racing=shown==='clock'
+    const racing=timed(run)
     watch.hidden=!racing
-    if (label.hidden!==racing) label.hidden=racing
-    if (!racing) {
-      text(word,modeWords(shown))
-      if (label.classList.contains('ready')!==(shown==='ready')) label.classList.toggle('ready')
-    }
     if (run.hint) {
       const name=run.named?.() || cityName()
       text(named,name)
@@ -507,12 +454,13 @@ export function hud(blocks,water,north) {
       if (!run.hint) fade=setTimeout(()=>hint.classList.remove('fading'),650)
     }
     if (state==='ready') arrival=passed
-    // The map during a race, and in free roam the city alone, with no
-    // marks of the course. None on the results.
-    const mapped=state==='ready' || state==='run' || run.roaming
-    map.canvas.hidden=!mapped
-    root.classList.toggle('mapped',mapped)
-    if (mapped) map.draw(run,camera,t,!run.roaming,others)
+    // The map in every state but the results: the course on it on the
+    // start and in a run, and anywhere else the city alone, with no marks
+    // of the course.
+    const shows=mapped(run)
+    map.canvas.hidden=!shows
+    root.classList.toggle('mapped',shows)
+    if (shows) map.draw(run,camera,t,!run.roaming && (state==='ready' || state==='run'),others)
     if (!racing) { guide(camera,state==='ready' ? course[mark] : null,run.motor,state==='ready'); return }
     const done=state==='done'
     text(leg,done ? (run.record?'New best':'Finish') : (legs.find(l=>l.end>=mark)||legs.at(-1)).name)

@@ -3,6 +3,7 @@
 // user agent, only a coarse device class and GPU family.
 import {mapName} from './map.js'
 import {life,beat,helds,bandOf} from './alive.js'
+import {CLASSES} from './budget.js'
 export const stages=['page','scene','world','frame','input','failed']
 export const families=['apple','adreno','mali','powervr','xclipse','intel','nvidia','amd','software','other','none']
 export const devices=['phone','tablet','desktop']
@@ -19,6 +20,10 @@ export const rated=30
 // The same band goes in the page's note that it is alive (alive.js), so a
 // page the browser ended is counted with what it held.
 export {helds}
+// What the device gave the page to hold (budget.js), sent once at the first
+// frame with the city (kind `budget`): its class, the same on every visit,
+// or `asked` where ?budget chose.
+export const classes=Object.keys(CLASSES)
 // Where Auto chose its own start (graphics.js): from the step kept in this
 // browser, from a measure that started lower, or one that left the top.
 export const starts=['kept','lower','top']
@@ -168,6 +173,8 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
   // What to ask for the bytes the page holds on the graphics card, once
   // there is a renderer.
   let held=null
+  // The device's budget as it is counted, once the page has told it.
+  let means=null
   // The early arm this page drew, if it drew one, and whether the GPU
   // family is known.
   let arm=null,known=false
@@ -230,6 +237,8 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
         if(cities.includes(city)&&allowed())send({version:1,device,gpu,events:hidden?[['took',city+' '+band+' hidden']]:
           phases.map(p=>['took',city+' '+band+' '+p+' '+spans.findLast(edge=>spent[p]/1000>=Number(edge))])})
         early('frame '+band)
+        // In a request of its own, for the same reason.
+        if(means&&cities.includes(city)&&allowed())send({version:1,device,gpu,events:[['budget',city+' '+means]]})
         if(saved)save('drawn')
         if(after&&cities.includes(city)&&allowed())send({version:1,device,gpu,events:[['loss',city+' returned']]})
       }
@@ -335,6 +344,12 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
       if(typeof read!=='function')return
       held=read
       life?.holds?.(read)
+    },
+    // The device's budget (budget.js), once its card is known. Counted
+    // once, at the first frame.
+    budget(given){
+      if(!classes.includes(given?.kind))return
+      means=given.asked?'asked':given.kind
     },
     // How Auto started, if it chose: sent with the rate, in a request of
     // its own after it, as the rate and that start together.

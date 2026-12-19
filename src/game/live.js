@@ -1,14 +1,14 @@
 import { cities, mapName, chooseMap } from '../map.js'
+import { icon, head } from './input/ink.js'
 
-// How many are playing right now, in a small pill in the top-right corner:
-// a red dot, the number and "playing". It asks the Worker every thirty seconds
-// while the tab is on show. On arrival it reads in full, then folds to
-// the dot and the number a few seconds in, or sooner as the first-visit
-// line on the summit goes or the race clock comes up. Below 100 players,
-// or while the number cannot be had, it reads "Multiplayer" instead, in
-// full. Either way it is there while the HUD is up, from the first answer,
-// and a click or a tap opens the Multiplayer panel. It asks for a number
-// and sends nothing.
+// Multiplayer, the first button of the top-right row: two people, the word
+// and how many are playing right now, a red dot and the number. It asks the
+// Worker every thirty seconds while the tab is on show. Below 100 players,
+// or while the number cannot be had, it is the word alone. Short of room
+// (a phone), the people stand for the word. It is there while the HUD is
+// up, from the first answer, and a click or a tap opens the Multiplayer
+// page of the pause menu straight away. It asks for a number and sends
+// nothing.
 
 // Fewer than this and the pill shows no number.
 export const floor = 100
@@ -16,10 +16,8 @@ export const floor = 100
 // sets most of the Worker's requests; twice a minute keeps the number
 // current without one from every tab every few seconds.
 export const every = 30000
-// How long the pill reads in full, at most.
+// How long a credit reads in full before it folds to its mark (main.js).
 export const hold = 4000
-// Once on show, at least this long in full, so the word can be read.
-export const least = 1200
 
 export const worth = n => Number.isSafeInteger(n) && n >= floor
 // What a screen reader hears: the count where the pill shows it.
@@ -69,40 +67,18 @@ export function poll(read, emit, {page = document, wait = setTimeout, stop = cle
   }
 }
 
-// When the pill folds. `step(ms, intro, racing)` is told the time it has
-// been on show since the last call, whether the first-visit line is up and
-// whether the race clock is, and says whether the pill still reads in full.
-// It folds after `hold`, or as that line goes if it has been read for
-// `least`, or at once when the clock comes up, which needs the room.
-// Folded, it stays folded.
-export function fold({hold:full = hold, least:min = least} = {}) {
-  let shown = 0, seen = false, folded = false
-  return {
-    step(ms, intro, racing) {
-      if (folded) return false
-      shown += ms
-      if (intro) seen = true
-      if (racing || shown >= full || shown >= min && seen && !intro) folded = true
-      return !folded
-    },
-    get folded() { return folded }
-  }
-}
-
 const style = `
+/* Multiplayer and the course are the first two buttons of the top-right
+   row (input/overlay.js, controls.css): Multiplayer, the course, then
+   Pause, one row on every device and width that never wraps and never
+   moves the map. Each is a round pill, for each is pressed. Not yet
+   answered, Multiplayer is out of the row. */
 .ink-live, button.ink-live {
-  --top:env(safe-area-inset-top,0px);
-  --right:env(safe-area-inset-right,0px);
-  position:fixed;
-  /* One row at the top right: this count, then the pills (below), whose
-     width citySwitch keeps in --pills, then Pause, and on a touch screen
-     Discord before it. */
-  z-index:3;
-  top:calc(var(--top) + 12px);
-  right:calc(var(--right) + 20px + var(--pills,120px));
+  position:relative;
   display:flex;
   align-items:center;
   justify-content:flex-end;
+  flex:none;
   min-height:44px;
   margin:0;
   padding:0;
@@ -122,25 +98,31 @@ const style = `
   visibility:hidden;
   transition:opacity .45s ease,visibility 0s .45s;
 }
+.ink-live:not(.on) {position:absolute;right:100%}
 .ink-live.on {opacity:1;visibility:visible;transition:opacity .45s ease}
-.ink-live .chip {
+.ink-live .chip, .ink-city .chip {
   display:flex;
   align-items:center;
-  padding:8px 13px 8px 11px;
+  gap:7px;
+  height:36px;
+  padding:0 13px 0 11px;
   border-radius:999px;
-  background:rgba(21,19,42,.72);
+  background:rgba(22,19,40,.78);
   box-shadow:0 2px 10px rgba(0,0,0,.25);
   white-space:nowrap;
   transition:background .15s;
 }
 .ink-live:focus {outline:none}
 .ink-live:focus-visible .chip {outline:2px solid #ef6161;outline-offset:3px}
-@media (hover:hover) {.ink-live:hover .chip {background:rgba(21,19,42,.9)}}
+@media (hover:hover) {.ink-live:hover .chip {background:rgba(22,19,40,.92)}}
+.ink-live .people, .ink-city .chip svg {width:17px;height:17px;fill:#ffbd75;flex:none}
+/* How many play now: a red dot and the number, after the word. */
+.ink-live .count {display:none;align-items:center;gap:6px;margin-left:2px}
+.ink-live.counted .count {display:flex}
 .ink-live .dot {
   flex:none;
   width:8px;
   height:8px;
-  margin-right:8px;
   border-radius:50%;
   background:#ff4d5e;
   box-shadow:0 0 0 3px rgba(255,77,94,.28);
@@ -160,77 +142,50 @@ const style = `
 }
 .ink-live .n b {display:block;font:inherit;line-height:1.06;transition:transform .38s cubic-bezier(.2,.8,.2,1)}
 .ink-live .n b.out {position:absolute;left:0;top:0}
-.ink-live .word {
-  display:block;
-  overflow:hidden;
-  margin-left:.3em;
-  transition:max-width .6s ease,margin-left .6s ease,opacity .45s ease;
+/* A phone, or a frame: the people stand for the word, which the button
+   still says in full to a screen reader. */
+@media (max-width:599px) {
+  .ink-live .name {display:none}
 }
-.ink-live.folded .word {max-width:0!important;margin-left:0;opacity:0}
-/* Below the floor, or with no count: the dot and "Multiplayer", never
-   folded, on any screen. */
-.ink-live .name {display:none}
-.ink-live.named :is(.n,.word) {display:none}
-.ink-live.named .name {display:block}
-/* On a phone it is the dot and the number from the start. */
-@media (max-width:699px) {
-  body:not(:has(>#open-full)) .ink-live .word {display:none}
+body:has(>#open-full) .ink-live .name {display:none}
+/* A phone on its side: during a run the clock's notes reach across the
+   top, and the people stand for the word there too. */
+@media (max-height:480px) and (max-width:899px) {
+  body:has(.ink-route:not([hidden]) .watch:not([hidden])) .ink-live .name {display:none}
 }
-/* Pause, and Discord on a touch screen, end the row as round pills (below). */
-body:not(:has(>#open-full)) .ink-live {right:calc(var(--right) + 59px + var(--pills,120px))}
-body:has(.ink-controls.touch):not(:has(>#open-full)) .ink-live {right:calc(var(--right) + 96px + var(--pills,120px))}
-/* A touch screen: a little smaller. The button is 44px tall for a thumb;
-   the pill sits in it. */
-body:has(.ink-controls.touch) .ink-live {font-size:15px}
-body:has(.ink-controls.touch) .ink-live .chip {padding:7px 11px 7px 10px}
-body:has(.ink-controls.touch) .ink-live .dot {margin-right:7px}
-/* In a frame the link to the full game holds the corner and the pause button
-   moves below it (controls.css): the pill goes under the pause button, on any
-   device. */
-body:has(>#open-full) .ink-live {top:calc(var(--top) + 97px);right:calc(var(--right) + 14px);font-size:15px}
-body:has(>#open-full) .ink-live .chip {padding:7px 11px 7px 10px}
-@media (max-width:419px) {
-  body:has(>#open-full) .ink-live {top:calc(var(--top) + 49px);right:calc(var(--right) + 48px)}
-}
-/* A narrow frame: the race clock and its notes (routes/hud.js) reach over to
-   the pill, which gives way to them during a run. */
+/* A touch screen: pills a little smaller, each in a target 44px tall. */
+.ink-controls.touch :is(.ink-live,.ink-city) {font-size:15px}
+.ink-controls.touch :is(.ink-live,.ink-city) .chip {height:34px;padding:0 11px 0 10px;gap:6px}
+/* In a frame (the X card) the link to the full game holds the corner;
+   Multiplayer is smaller, and gives way to the race clock on a narrow
+   frame, and to the title card on the X card's own size. */
+body:has(>#open-full) .ink-live {font-size:15px}
+body:has(>#open-full) .ink-live .chip {height:32px;padding:0 11px 0 10px}
 @media (max-width:384px) {
-  body:has(>#open-full):has(.ink-route .watch:not([hidden])) .ink-live {opacity:0;visibility:hidden}
+  body:has(>#open-full):has(.ink-route .watch:not([hidden])) .ink-live {position:absolute;right:100%;opacity:0;visibility:hidden}
 }
-/* The X card's own size is too short for a pill under the pause button: the
-   jump button is there. It goes left of the pause button on the top row,
-   which is clear before a run, and gives way to the race clock during one,
-   and to the title card while it shows. */
 @media (max-width:419px) and (max-height:300px) {
-  body:has(>#open-full) .ink-live {top:calc(var(--top) + 6px);right:calc(var(--right) + 94px)}
   body:has(>#open-full):has(.ink-route .watch:not([hidden])) .ink-live,
-  body:has(>#open-full):has(.ink-route .hint:not([hidden])) .ink-live {opacity:0;visibility:hidden}
+  body:has(>#open-full):has(.ink-route .hint:not([hidden])) .ink-live {position:absolute;right:100%;opacity:0;visibility:hidden}
 }
-/* A short frame (a phone on its side) has the jump button high on the right:
-   the pill goes beside Pause, to its left. */
-@media (max-height:575px) and (min-width:420px) {
-  body:has(>#open-full) .ink-live {top:calc(var(--top) + 51px);right:calc(var(--right) + 66px)}
+/* A small phone on its side: the title card shares the top with the row,
+   so Multiplayer gives way, in its place, while the card shows. */
+@media (max-height:350px) and (min-width:420px) and (max-width:699px),(max-height:480px) and (min-aspect-ratio:3/2) and (max-width:899px) {
+  body:has(.ink-controls.touch):not(:has(>#open-full)):has(.ink-route .hint:not([hidden])) .ink-live {opacity:0;visibility:hidden}
 }
 @media (prefers-reduced-motion:reduce) {
-  .ink-live,.ink-live.on,.ink-live .word,.ink-live .n b {transition:none}
+  .ink-live,.ink-live.on,.ink-live .n b {transition:none}
   .ink-live .dot {animation:none}
 }
 
-/* The course list: a pill at the top of the right edge, right of the count
-   and over the pause button, with the course raced now, the city's name on its own
-   course. It opens to every course: each
-   city's own, then the community's (courses/pick.js). Not in a frame: the
+/* The course: the pill after Multiplayer, with the course raced now, the
+   city's name on its own course, and a folded map: it opens the Map page
+   of the pause menu, every course and the big map. Not in a frame: the
    full game has it. */
 .ink-city {
-  --top:env(safe-area-inset-top,0px);
-  --right:env(safe-area-inset-right,0px);
-  position:fixed;
-  z-index:4;
-  top:calc(var(--top) + 12px);
-  right:calc(var(--right) + 14px);
+  position:relative;
+  flex:none;
   display:flex;
-  align-items:flex-start;
-  gap:6px;
   font:italic 800 17px/1 'Barlow Condensed',sans-serif;
   letter-spacing:.02em;
   text-transform:uppercase;
@@ -241,11 +196,14 @@ body:has(>#open-full) .ink-live .chip {padding:7px 11px 7px 10px}
   visibility:hidden;
   transition:opacity .45s ease,visibility 0s .45s;
 }
+.ink-city:not(.on) {position:absolute;right:100%}
 .ink-city.on {opacity:1;visibility:visible;transition:opacity .45s ease}
 .ink-city button {
   display:flex;
   align-items:center;
   min-height:44px;
+  min-width:0;
+  max-width:100%;
   margin:0;
   padding:0;
   border:0;
@@ -260,164 +218,54 @@ body:has(>#open-full) .ink-live .chip {padding:7px 11px 7px 10px}
   -webkit-tap-highlight-color:transparent;
 }
 .ink-city button:focus {outline:none}
-.ink-city .chip {
-  display:flex;
-  align-items:center;
-  gap:7px;
-  padding:8px 11px 8px 13px;
-  border-radius:999px;
-  background:rgba(21,19,42,.72);
-  box-shadow:0 2px 10px rgba(0,0,0,.25);
-  white-space:nowrap;
-  transition:background .15s;
+.ink-city .chip {min-width:0;max-width:100%}
+/* A long course name is cut short before the row runs into the map. */
+.ink-city .toggle .name {min-width:0;max-width:min(260px,calc(100vw - 360px));overflow:hidden;text-overflow:ellipsis}
+.ink-controls.touch .ink-city .toggle .name {max-width:min(240px,calc(100vw - 300px))}
+/* Upright, the row is held right of the map: past a long name and a big
+   count, the course's name gives up the room, never the map. */
+@media (max-width:599px) {
+  body:not(:has(>#open-full)) .ink-controls .corner {left:calc(var(--left) + var(--gx) + var(--map) + 8px)}
+  .ink-controls .corner>.ink-city.on {flex:0 1 auto;min-width:0}
 }
-.ink-city .chip svg {width:11px;height:8px;fill:#ffbd75;transition:transform .2s}
-.ink-city .toggle .name {max-width:min(240px,calc(100vw - 238px));overflow:hidden;text-overflow:ellipsis}
-.ink-city .toggle[aria-expanded="true"] .chip svg {transform:rotate(180deg)}
 .ink-city .toggle:focus-visible .chip {outline:2px solid #ef6161;outline-offset:3px}
-@media (hover:hover) {.ink-city .toggle:hover .chip {background:rgba(21,19,42,.9)}}
-/* The list hangs under the pills, out of their row, styled here with them,
-   before its rows arrive: no pill moves as it opens. */
-.ink-city .courses {
-  position:absolute;
-  top:calc(100% + 2px);
-  right:0;
-  width:min(360px,calc(100vw - 28px - var(--right)));
-  max-height:min(70vh,calc(100vh - var(--top) - 76px));
-  overflow-y:auto;
-  overscroll-behavior:contain;
-  padding:5px;
-  border-radius:14px;
-  background:rgba(21,19,42,.92);
-  box-shadow:0 2px 10px rgba(0,0,0,.25);
-  font:500 15px/1.2 Barlow,sans-serif;
-  letter-spacing:0;
-  text-transform:none;
-  pointer-events:auto;
-}
-.ink-city .courses[hidden] {display:none}
-.ink-city .courses h3 {margin:8px 10px 4px;font:italic 800 14px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;
-  text-transform:uppercase;color:#c9b8a6}
-.ink-city .courses .row {
-  display:grid;
-  grid-template-columns:26px minmax(0,1fr) auto;
-  align-items:center;
-  gap:8px;
-  width:100%;
-  min-height:46px;
-  padding:4px 10px;
-  border-radius:9px;
-  text-align:left;
-}
-.ink-city .courses .row + .row {border-top:1px solid rgba(255,243,220,.08)}
-.ink-city .courses .rank {font:italic 800 17px/1 'Barlow Condensed',sans-serif;color:#c9b8a6;font-variant-numeric:tabular-nums}
-.ink-city .courses .what {display:flex;flex-direction:column;gap:2px;min-width:0}
-.ink-city .courses .what .name {overflow:hidden;text-overflow:ellipsis;white-space:pre;font-weight:600}
-.ink-city .courses .by {overflow:hidden;text-overflow:ellipsis;white-space:pre;font-size:13px;color:#c9b8a6}
-.ink-city .courses .done {display:flex;flex-direction:column;align-items:flex-end;gap:4px;font:italic 800 14px/1 'Barlow Condensed',sans-serif;
-  text-transform:uppercase;white-space:nowrap;color:#c9b8a6;font-variant-numeric:tabular-nums}
-.ink-city .courses .best {font-size:18px;color:#fff3dc}
-.ink-city .courses .best small {font-size:13px;color:#c9b8a6}
-.ink-city .courses .row[aria-checked="true"] {background:rgba(255,189,117,.16)}
-.ink-city .courses .row[aria-checked="true"] :is(.name,.rank,.best,.count) {color:#ffbd75}
-.ink-city .courses :is(.row,.act):focus-visible {outline:2px solid #ef6161;outline-offset:-2px}
-@media (hover:hover) {.ink-city .courses :is(.row,.act):hover {background:rgba(255,243,220,.1)}}
-.ink-city .courses .note {margin:6px 10px 8px;color:#e8dccb;font-size:14px}
-.ink-city .courses .act {justify-content:center;width:calc(100% - 10px);margin:2px 5px 6px;padding:0 12px;border-radius:9px;
-  background:rgba(255,243,220,.12);font:italic 800 16px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:uppercase}
-/* Pause ends the row, a pill of the same make and height, round: on a
-   desktop 33px, 6px from the course list, in the corner. There Discord sits
-   bottom right instead, just right of "Made with RenderBoy" and of its
-   height (screen.css). */
-body:not(:has(>#open-full)) .ink-city {right:calc(var(--right) + 53px)}
-body:not(:has(>#open-full)) .ink-city .toggle .name {max-width:min(240px,calc(100vw - 277px))}
-body:not(:has(>#open-full)) .ink-controls:not(.touch) .corner {top:calc(var(--top) + 17.5px)}
-.ink-controls:not(.touch) .corner :is(button,a) {
-  width:33px;
-  height:33px;
-  opacity:1;
-  color:#fff3dc;
-  border-radius:50%;
-  background:rgba(21,19,42,.72);
-  box-shadow:0 2px 10px rgba(0,0,0,.25);
-  transition:background .15s;
-}
-.ink-controls:not(.touch) .corner .rim {display:none}
-@media (hover:hover) {.ink-controls:not(.touch) .corner :is(button,a):hover {background:rgba(21,19,42,.9)}}
-body:not(:has(>#open-full)) .ink-controls:not(.touch) .corner .discord {
-  position:fixed;
-  top:auto;
-  right:calc(var(--right) + 14px);
-  bottom:calc(env(safe-area-inset-bottom,0px) + 12px);
-  width:34px;
-  height:34px;
-}
-body:has(.ink-controls.touch) .ink-city {font-size:15px}
-body:has(.ink-controls.touch) .ink-city .chip {padding:7px 10px 7px 11px}
-/* A touch screen: 30px pills, as tall as its chips, each in a 40x44 target
-   for a thumb, at the same right edge. */
-body:has(.ink-controls.touch):not(:has(>#open-full)) .ink-controls .corner {top:calc(var(--top) + 12px);right:calc(var(--right) + 9px);gap:0}
-body:has(.ink-controls.touch):not(:has(>#open-full)) .ink-city {right:calc(var(--right) + 90px)}
-body:has(.ink-controls.touch):not(:has(>#open-full)) .ink-city .toggle .name {max-width:min(240px,calc(100vw - 314px))}
-body:not(:has(>#open-full)) .ink-controls.touch .corner :is(button,a) {width:40px;height:44px;opacity:1;color:#fff3dc;isolation:isolate}
-body:not(:has(>#open-full)) .ink-controls.touch .corner .rim {display:none}
-body:not(:has(>#open-full)) .ink-controls.touch .corner :is(button,a) svg:last-child {width:16px;height:16px}
-body:not(:has(>#open-full)) .ink-controls.touch .corner :is(button,a)::before {
-  content:'';
-  position:absolute;
-  z-index:-1;
-  inset:7px 5px;
-  border-radius:50%;
-  background:rgba(21,19,42,.72);
-  box-shadow:0 2px 10px rgba(0,0,0,.25);
-}
-body:not(:has(>#open-full)) .ink-controls.touch .corner .down::before {background:rgba(21,19,42,.9)}
-/* A narrow screen, beside the map: the count goes beside Discord, and the
-   course list wraps under the row, at its right edge, where a name has its
-   room. */
-@media (max-width:599px) and (min-height:481px),(max-width:599px) and (max-aspect-ratio:1499/1000) {
-  body:not(:has(>#open-full)) .ink-live {right:calc(var(--right) + 53px)}
-  body:has(.ink-controls.touch):not(:has(>#open-full)) .ink-live {right:calc(var(--right) + 90px)}
-  body:not(:has(>#open-full)) .ink-city,
-  body:has(.ink-controls.touch):not(:has(>#open-full)) .ink-city {top:calc(var(--top) + 56px);right:calc(var(--right) + 14px)}
-  body:not(:has(>#open-full)) .ink-city .toggle .name,
-  body:has(.ink-controls.touch):not(:has(>#open-full)) .ink-city .toggle .name {max-width:min(240px,calc(100vw - 170px))}
-}
-/* A short one, or one on its side: the title card leans left of the row. */
-@media (max-height:350px) and (min-width:420px),(max-height:480px) and (min-aspect-ratio:3/2) {
-  body:has(.ink-controls.touch):not(:has(>#open-full)) .ink-live .word {display:none}
-  body:has(.ink-controls.touch):not(:has(>#open-full)) .ink-route .hint {left:calc(50% - 70px)}
-}
-/* There the title card needs the count's place on the smallest. */
-@media (max-height:350px) and (min-width:420px) and (max-width:699px),(max-height:480px) and (min-aspect-ratio:3/2) and (max-width:899px) {
-  body:has(.ink-controls.touch):not(:has(>#open-full)):has(.ink-route .hint:not([hidden])) .ink-live {opacity:0;visibility:hidden}
-}
+@media (hover:hover) {.ink-city .toggle:hover .chip {background:rgba(22,19,40,.92)}}
 body:has(>#open-full) .ink-city {display:none}
 @media (prefers-reduced-motion:reduce) {
-  .ink-city,.ink-city.on,.ink-city .chip,.ink-city .chip svg {transition:none}
+  .ink-city,.ink-city.on,.ink-city .chip {transition:none}
 }
 `
 
+// Two people, for Multiplayer, and a folded map, for the course.
+const people = '<svg class="people" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="7" r="3.6"/><circle cx="17" cy="8" r="3"/>'+
+  '<path d="M1.5 20.5c.4-4.6 3.2-7.2 7-7.2s6.6 2.6 7 7.2zm14.8 0c-.1-2.4-.9-4.3-2.3-5.7.9-.5 1.9-.8 2.9-.8 3.3 0 5.4 2.2 5.8 6.5z"/></svg>'
+const mapMark = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 5.6 7.7 3.3l-.2 15.5-5.4 2.3zM9 3.2l6.1 2.3.1 15.4-6.4-2.2zm7.5 2.2 5.4-2.3-.2 15.5-5.3 2.3z"/></svg>'
+
+let styled = null
+function styles() {
+  if (styled?.isConnected) return
+  styled = document.createElement('style')
+  styled.textContent = style
+  document.head.append(styled)
+}
+
 export function livePill({open, read = ask, page = document} = {}) {
+  styles()
   const root = document.createElement('button')
   root.type = 'button'
   root.className = 'ink-live'
-  const sheet = document.createElement('style')
-  sheet.textContent = style
-  document.head.append(sheet)
-  root.innerHTML = `<span class="chip" aria-hidden="true"><i class="dot"></i>`+
-    `<span class="n"><b></b></span><span class="word">Playing</span><span class="name">Multiplayer</span></span>`
-  const number = root.querySelector('.n'), word = root.querySelector('.word')
+  root.setAttribute('aria-haspopup','dialog')
+  root.innerHTML = `<span class="chip" aria-hidden="true">${people}<span class="name">Multiplayer</span>`+
+    `<span class="count"><i class="dot"></i><span class="n"><b></b></span></span></span>`
+  const number = root.querySelector('.n')
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
-  let count = null, answered = false, on = false, visible = false, last = 0
-  const folding = fold()
-  root.classList.add('named')
+  let count = null, answered = false, on = false, visible = false
   root.setAttribute('aria-label',spoken(null))
   document.body.append(root)
 
   root.addEventListener('click',e=>{
     e.preventDefault()
-    // The focus leaves, so Space jumps again after the board.
+    // The focus leaves, so Space jumps again after the page.
     root.blur()
     open?.()
   })
@@ -428,8 +276,8 @@ export function livePill({open, read = ask, page = document} = {}) {
     const current = number.querySelector('b:not(.out)')
     if (current.textContent === text) return
     for (const old of number.querySelectorAll('b.out')) old.remove()
-    // From the word to a number, it does not roll.
-    if (!visible || calm.matches || !current.textContent || root.classList.contains('named')) { current.textContent = text; return }
+    // The first number, or one after the word alone, does not roll.
+    if (!visible || calm.matches || !current.textContent || !root.classList.contains('counted')) { current.textContent = text; return }
     const rise = n > Number(current.textContent.replace(/,/g,'')) ? 1 : -1
     const next = document.createElement('b')
     next.textContent = text
@@ -453,68 +301,37 @@ export function livePill({open, read = ask, page = document} = {}) {
     answered = true
     if (worth(n)) write(n)
     root.setAttribute('aria-label',spoken(n))
-    root.classList.toggle('named',!worth(n))
+    root.classList.toggle('counted',worth(n))
     paint()
   },{page})
 
-  // Called every frame, `allowed` while the HUD is up, paused or not.
-  // Touches the page only when something changes. The seconds in
-  // full count only while the pill is on show.
+  // Called every frame, `allowed` while the HUD is up. Touches the page
+  // only when something changes.
   function show(allowed) {
-    const now = performance.now(), was = visible
     on = !!allowed
     paint()
-    const hud = document.querySelector('.ink-route:not([hidden])')
-    if (visible && worth(count) && !folding.folded && !folding.step(was ? Math.min(1000,now-last) : 0,
-      !!hud?.querySelector('.hint:not([hidden])'),!!hud?.querySelector('.watch:not([hidden])'))) {
-      // From the word's own width, so the fold moves from its first frame.
-      if (word.scrollWidth) word.style.maxWidth = word.scrollWidth+'px'
-      void word.offsetWidth
-      root.classList.add('folded')
-    }
-    last = now
   }
 
   return {show, node:root,
     get count() { return count },
-    get folded() { return folding.folded },
-    end() { asking.end(); root.remove(); sheet.remove() }}
+    end() { asking.end(); root.remove() }}
 }
 
-// The city switcher (styled above): the city's name, which opens to the
-// two cities. Choosing the other one loads it, which ends a run under way;
-// the choice is kept as the player's last city. `show(allowed)`: while the
-// HUD is up, in play and on the pause card, where the menu keeps it in
-// reach (main.js).
-const caret = '<svg viewBox="0 0 11 8" aria-hidden="true"><path d="M0 0h11L5.5 8z"/></svg>'
-
-// `courses`: {load() (the community's list, courses/pick.js, fetched the
-// first time the list opens), host (what the list chooses with: {current()
-// (the course raced now, {code, id}, or null on the city's own), main() (the
-// city's own course), race(course), make()})}. `choose`: off to the other
-// city, on its own course.
-export function citySwitch({current = mapName, choose = chooseMap, courses = null} = {}) {
+// The course, the second button of the row: the course raced now, or the
+// city's own. A click or a tap opens the Map page of the pause menu straight
+// away (`open`). `show(allowed)`: while the HUD is up.
+export function courseButton({open, current = mapName} = {}) {
+  styles()
   const here = cities.find(c=>c.name === current) ?? cities[0]
   const root = document.createElement('nav')
   root.className = 'ink-city'
-  root.setAttribute('aria-label','Courses')
-  root.innerHTML = `<button type="button" class="toggle" aria-haspopup="menu" aria-expanded="false">`+
-    `<span class="chip"><span class="name"></span>${caret}</span></button>`+
-    `<div class="courses" role="menu" aria-label="Courses" hidden><h3>Main courses</h3>${cities.map(c=>
-      `<button type="button" class="row" role="menuitemradio" data-city="${c.name}" aria-checked="false">`+
-      `<span class="rank">★</span><span class="what"><span class="name"></span><span class="by">Default</span></span>`+
-      `<span class="done"></span></button>`).join('')}${courses ? '<div class="community"></div>' : ''}</div>`
-  for (const c of cities) root.querySelector(`[data-city="${c.name}"] .name`).textContent = c.label
+  root.setAttribute('aria-label','Course')
+  root.innerHTML = `<button type="button" class="toggle" aria-haspopup="dialog">`+
+    `<span class="chip">${mapMark}<span class="name"></span></span></button>`
   const toggle = root.querySelector('.toggle'), label = toggle.querySelector('.name')
-  const list = root.querySelector('.courses'), community = root.querySelector('.community')
-  let visible = false, picker = null, titled = null
+  let visible = false, titled = null
   document.body.append(root)
   name(null)
-  // The count stands left of the pills (styled above).
-  const sized = globalThis.ResizeObserver && new ResizeObserver(()=>{
-    if (root.offsetWidth) document.documentElement.style.setProperty('--pills',root.offsetWidth+'px')
-  })
-  sized?.observe(root)
 
   // The pill's words: the course raced now, or the city's own.
   function name(title) {
@@ -522,54 +339,80 @@ export function citySwitch({current = mapName, choose = chooseMap, courses = nul
     if (text === titled) return
     titled = text
     label.textContent = text
-    toggle.setAttribute('aria-label','Course: '+text+', choose a course')
-  }
-  function open(on, focus) {
-    list.hidden = !on
-    root.classList.toggle('open',!!on)
-    toggle.setAttribute('aria-expanded',String(!!on))
-    if (on) {
-      const now = courses?.host.current() ?? null
-      for (const row of list.querySelectorAll('[data-city]')) row.setAttribute('aria-checked',String(!now && row.dataset.city === here.name))
-      if (courses) {
-        picker ??= courses.load().then(m=>m.picker(community,courses.host,()=>open(false))).catch(()=>{ picker = null })
-        picker.then(p=>{ if (!list.hidden && p) p.open() })
-      }
-      if (focus) list.querySelector('[aria-checked="true"],button')?.focus()
-    }
-    // The focus leaves, so Space jumps again.
-    if (!on && root.contains(document.activeElement)) document.activeElement.blur()
+    toggle.setAttribute('aria-label','Course: '+text+'. Open the map and the courses')
   }
   toggle.addEventListener('click',e=>{
     e.preventDefault()
-    open(list.hidden,e.detail === 0)
+    // The focus leaves, so Space jumps again after the page.
     if (e.detail) toggle.blur()
+    open?.()
   })
-  // A city's own course: here, from its start; the other city's, there.
-  list.addEventListener('click',e=>{
-    const row = e.target.closest('[data-city]')
-    if (!row) return
-    e.preventDefault()
-    open(false)
-    if (row.dataset.city !== here.name) choose(row.dataset.city)
-    else courses?.host.main()
-  })
-  // Escape closes an open list, wherever the focus is, and does not pause
-  // nor reach anything else first.
-  addEventListener('keydown',e=>{
-    if (e.key !== 'Escape' || list.hidden) return
-    e.preventDefault()
-    e.stopPropagation()
-    open(false)
-  },{capture:true})
-  // A tap or click anywhere else closes it.
-  addEventListener('pointerdown',e=>{ if (root.classList.contains('open') && !root.contains(e.target)) open(false) },{capture:true})
-
   function show(allowed) {
     const on = !!allowed
     if (on === visible) return
     root.classList.toggle('on',visible = on)
-    if (!on) open(false)
   }
-  return {show, open, name, node:root, get city() { return here.name }, end() { root.remove() }}
+  return {show, name, node:root, get city() { return here.name }, end() { root.remove() }}
+}
+
+// The Map page of the pause menu (overlay.js offer(…, 'map')): the big map,
+// a tap away; the Course Builder; then every course, each city's own (the
+// way to the other city; this one is the player's last), then the ones
+// players published (courses/pick.js, fetched the first time the page
+// opens), the course raced now marked. Choosing a course goes back to the
+// game on it.
+//
+// `courses`: {load() (pick.js), host: {current() (the course raced now,
+// {code, id}, or null on the city's own), main() (the city's own course),
+// race(course), make()}}. `choose`: off to the other city, on its own
+// course. `look()`: the big map. `resume()`: back to the game.
+export function mapPanel({courses, look, resume, current = mapName, choose = chooseMap}) {
+  const here = cities.find(c=>c.name === current) ?? cities[0]
+  const node = document.createElement('div')
+  node.className = 'map-page'
+  node.setAttribute('role','group')
+  node.setAttribute('aria-labelledby','map-title')
+  const body = `<div class="go">`+
+    `<button type="button" class="view" data-act="view" aria-keyshortcuts="N">${icon('map')}<span>View map</span><kbd>N</kbd></button>`+
+    `<button type="button" class="build" data-act="make">${icon('brick')}<span>Course Builder</span></button></div>`+
+    `<div class="courses" role="menu" aria-label="Courses"><h3>Main courses</h3>${cities.map(c=>
+      `<button type="button" class="row" role="menuitemradio" data-city="${c.name}" aria-checked="false">`+
+      `<span class="rank">★</span><span class="what"><span class="name"></span><span class="by">Default</span></span>`+
+      `<span class="done"></span></button>`).join('')}<div class="community"><h3>Community courses</h3><p class="note">Loading…</p></div></div>`
+  node.innerHTML = head('map-title','Map')+body
+  for (const c of cities) node.querySelector(`[data-city="${c.name}"] .name`).textContent = c.label
+  const list = node.querySelector('.courses'), community = node.querySelector('.community')
+  let back = () => {}, close = () => {}, picker = null
+
+  function open(panel, done, from = 'menu', shut = done) {
+    back = done
+    close = shut
+    // The head again, with an X where it was opened straight from play.
+    node.querySelector('header').outerHTML = head('map-title','Map',from === 'play')
+    const now = courses?.host.current() ?? null
+    for (const row of list.querySelectorAll('[data-city]')) row.setAttribute('aria-checked',String(!now && row.dataset.city === here.name))
+    panel.append(node)
+    if (courses) {
+      picker ??= courses.load().then(m=>m.picker(community,courses.host,()=>resume?.())).catch(()=>{ picker = null })
+      picker.then(p=>{ if (node.isConnected && p) p.open() })
+    }
+    ;(list.querySelector('[aria-checked="true"]') ?? node.querySelector('.view')).focus({preventScroll:true})
+  }
+  node.addEventListener('click',e=>{
+    const hit = e.target.closest('button')
+    if (!hit) return
+    const act = hit.dataset.act
+    if (act === 'back') return back()
+    if (act === 'close') return close()
+    if (act === 'view') return look?.()
+    if (act === 'make') return courses?.host.make()
+    // A city's own course: here, from its start; the other city's, there.
+    const row = hit.closest('[data-city]')
+    if (!row) return
+    e.preventDefault()
+    if (row.dataset.city !== here.name) choose(row.dataset.city)
+    else courses?.host.main()
+    resume?.()
+  })
+  return {node, open, label:'Map'}
 }

@@ -9,6 +9,7 @@ import {controls} from './game/controls.js'
 import {outfitPanel} from './game/input/outfits.js'
 import {createSound} from './sound.js'
 import {cameraAssist} from './game/input/assist.js'
+import {lookSettings} from './game/input/sense.js'
 import {multiplayer} from './game/multiplayer.js'
 import {haptics} from './game/input/haptics.js'
 import {study} from './study.js'
@@ -31,10 +32,11 @@ import {usernameSection} from './game/routes/username.js'
 import {island,remember,linkedMap,mapName,cities} from './map.js'
 import {multiplayerPanel} from './crowd/panel.js'
 import {invited} from './crowd/rooms.js'
-import {room} from './island/spare.js'
+import {budget} from './budget.js'
 import {splitMode,wideMode} from './island/perf/runs.js'
 import {earlyMode,androidPhone} from './island/perf/early.js'
-import {livePill,citySwitch,hold} from './game/live.js'
+import {livePill,courseButton,mapPanel,hold} from './game/live.js'
+import {controlsPanel} from './game/input/guide.js'
 import {dancer} from './game/dances.js'
 import {atlas} from './game/routes/atlas.js'
 import {door} from './game/routes/plot.js'
@@ -52,7 +54,8 @@ const proof=__CAPTURE__&&params.has('proof')
 const live=proof&&params.has('live')
 // The radio, the game's music (radio/index.js), loads once play begins;
 // ?radio=0 leaves it out, as a capture does, and the score is the music.
-const tuner=params.get('radio')!=='0'&&!proof
+// ?radio=1 brings it into a capture, to see where it sits.
+const tuner=params.get('radio')==='1'||params.get('radio')!=='0'&&!proof
 let lost=false,again=false,refused='silent'
 // Everyone else in the city, once joined (crowd/): left at once when the
 // graphics are lost, so a page that reloads to get them back is one player.
@@ -155,12 +158,12 @@ function gone(e){
   // Nothing of the crowd's may keep the page from coming back.
   try{people?.stop()}catch{}
   // The scene's source data is released after upload, so it cannot be
-  // restored in place. Reload, on the lighter tier.
+  // restored in place. Reload, at the same settings.
   const ended=ending()
   again=gfx.lost({playing:started,...ended})
   // Where every context was lost at birth (render/open.js), nothing the page
-  // can ask for helps, lighter graphics least: the browser must start afresh.
-  const button=()=>failed(lived?'The graphics connection was lost. Try again with lighter graphics.':
+  // can ask for helps: the browser must start afresh.
+  const button=()=>failed(lived?'The graphics connection was lost. Try again.':
     'The browser’s graphics have stopped. Close the browser completely, then open it again.')
   // A page that shows an error already keeps its button.
   if(!again||!lived||screen.classList.contains('error'))return button()
@@ -227,7 +230,7 @@ function castOf(game,wardrobe,spider=null){
 
 function realtime(ctx,game,wardrobe,spider=null){
   const sound=createSound()
-  const assist=cameraAssist(),pulse=haptics()
+  const assist=cameraAssist(),pulse=haptics(),sense=lookSettings()
   // Sound and the radio are on by default. Browsers let them start on the first key or tap.
   for(const type of ['keydown','pointerdown','pointerup','touchend'])addEventListener(type,()=>{sound.start()},{capture:true})
   // Both records carry the look played in: three short ids, nothing more.
@@ -259,8 +262,9 @@ function realtime(ctx,game,wardrobe,spider=null){
     togglePause(){
       // The course maker and a course's own cards hold the game until done.
       if(courses?.holds)return
-      // Escape, B or a click outside the big map opened from the menu goes back to the menu.
-      if(chart.showing&&chart.from==='menu')return ui.menu.view('menu')
+      // Escape, B or a click outside the big map opened from the menu goes
+      // back to the page it was opened from.
+      if(chart.showing&&chart.from!=='play')return shut(chart.from)
       state.paused=!state.paused
       // Opening the menu is a moment to look for a board that was out of reach.
       if(state.paused){stats?.idle();board.retry()}
@@ -283,6 +287,7 @@ function realtime(ctx,game,wardrobe,spider=null){
     // pause menu's way round).
     openRadio(){radio?.toggle(true)},
     assist,
+    sense,
     haptics:pulse,
     multiplayer:online,
     toggleAssist(){assist.set(!assist.on);sync()},
@@ -318,11 +323,16 @@ function realtime(ctx,game,wardrobe,spider=null){
       const step=door({showing:chart.showing,from:chart.from,paused:state.paused,viewing:ui.menu.viewing,
         finished:race.finished,able:!!race.chart})
       if(step?.close==='play')this.togglePause()
-      else if(step?.close)ui.menu.view('menu')
+      else if(step?.close)shut(step.close)
       else if(step?.open){
         if(step.open==='play')this.togglePause()
         chart.open(step.open)
       }
+    },
+    // View map, on the Map page: the big map, and back to the page as it closes.
+    look(){
+      if(courses?.holds||!race.chart||race.finished||!state.paused)return
+      chart.open('map')
     },
     // T, a tap on the race's arrow or a click of the right stick turns the
     // view to the sphere the race leads to.
@@ -373,6 +383,8 @@ function realtime(ctx,game,wardrobe,spider=null){
       hold(on){if(on!==state.paused)actions.togglePause()},
       music:()=>actions.toggleMusic(),
       keep:(node,back)=>ui.menu.keep(node,back)})
+    // Where there are no stations, the pause menu's switch is the music's.
+    if(!radio.offered)ui.menu.rename?.('toggleMusic','Music')
     sync()
   }).catch(()=>{sound.soundtrack(true);sync()})
   // The Character panel, offered to the pause menu: a person, an outfit or a
@@ -416,6 +428,12 @@ function realtime(ctx,game,wardrobe,spider=null){
   const panel=racePanel({host:ui.menu.raceCard,board,view:ui.menu.view,device:()=>ui.device,
     outfits:()=>ui.menu.openPanel('race')})
   ui.menu.raceKeys=panel.navigate
+  // Back from the big map to the page it was opened from: the Map page, or
+  // the menu's main page.
+  function shut(from){
+    if(from==='map')ui.menu.openPanel('menu','map')
+    else ui.menu.view('menu')
+  }
   const chart=atlas({host:ui.menu.atlasCard,view:ui.menu.view,race,routes:()=>game.routes,camera:ctx.camera,
     motor:game.motor,low,device:()=>ui.device,trip:{free:roams,ends:running,aim:(x,z)=>aim(x,z,city()),go:travel}})
 
@@ -482,38 +500,32 @@ function realtime(ctx,game,wardrobe,spider=null){
   }
   board.on(e=>{if(e.type==='status')sync()})
   board.probe()
-  // How many are playing now. A click opens the Multiplayer panel
-  // (crowd/panel.js): over the game in play, which it pauses until closed,
-  // or in place of the pause card or the results card. Paused, the menu
-  // keeps the count, and "Made with RenderBoy", above its backdrop where
-  // they were, for the HUD stays as it is in play; a gamepad can reach the
-  // count there.
+  // The pages of the pause menu the top row opens straight from play:
+  // Multiplayer (crowd/panel.js), from its count, and Map, from the course.
+  // Paused already, on the main page or the results card, the same page
+  // opens there, and its Back returns.
+  function page(at){
+    if(courses?.holds)return
+    if(state.paused)return ui.menu.openPanel(ui.menu.raceCard.hidden?'menu':'race',at)
+    actions.togglePause()
+    if(state.paused)ui.menu.openPanel('play',at)
+  }
   const crowdPanel=multiplayerPanel({online,toggle:()=>actions.toggleMultiplayer(),people:()=>people,
     live:()=>playing.count,city:mapName,cities})
   ui.menu.offer(crowdPanel,'crowd')
-  function openCrowd(){
-    if(courses?.holds)return
-    if(state.paused)return ui.menu.openPanel(ui.menu.raceCard.hidden?'menu':'race','crowd')
-    actions.togglePause()
-    if(state.paused)ui.menu.openPanel('play','crowd')
-  }
-  const playing=livePill({open:openCrowd})
-  ui.menu.keep(playing.node)
-  const madeWith=document.getElementById('made-with')
-  if(madeWith)ui.menu.keep(madeWith,undefined,{pad:false})
-  // The course list: each city's own course, which is the way to the other
-  // city (this one is the player's last), then the community's
-  // (courses/pick.js), with Make a course. It stays in reach on
-  // the pause card: the menu keeps it above its backdrop, and Escape or B
-  // closes the list before they resume.
-  const switcher=citySwitch({courses:{load:()=>import('./game/courses/pick.js'),host:{
+  const playing=livePill({open:()=>page('crowd')})
+  ui.menu.dock(playing.node)
+  // The course raced now, which opens Map: the big map, the Course
+  // Builder and every course, each city's own course (the way to the other
+  // city; this one is the player's last), then the community's
+  // (courses/pick.js).
+  const course=courseButton({open:()=>page('map')})
+  ui.menu.dock(course.node)
+  ui.menu.offer(mapPanel({courses:{load:()=>import('./game/courses/pick.js'),host:{
     current:()=>courses?.current??null,main:()=>actions.mainCourse(),race:entry=>actions.pickCourse(entry),
-    make:()=>actions.maker()}}})
-  ui.menu.keep(switcher.node,()=>{
-    if(!switcher.node.classList.contains('open'))return false
-    switcher.open(false)
-    return true
-  })
+    make:()=>actions.maker()}},look:()=>actions.look(),resume}),'map')
+  // Controls: every control, for the device in use first.
+  ui.menu.offer(controlsPanel({device:()=>ui.device,sense}),'controls')
   if(!proof)remember()
   // Courses players make: the maker, and a course a link brings, loaded the
   // first time either is wanted and never before.
@@ -624,13 +636,13 @@ function realtime(ctx,game,wardrobe,spider=null){
     requestAnimationFrame(paint)
     if(document.hidden)return
     report?.turn()
-    // The count and the city's name show in play and stay through a pause,
-    // which draws no frames, so they are asked here, before a paused frame
-    // returns.
+    // The row and the radio show in play (paused, the menu has them), and
+    // are asked here, before a paused frame returns, for a pause draws no
+    // frames.
     playing.show(!ui.hide)
-    switcher.show(!ui.hide)
+    course.show(!ui.hide)
     radio?.show(!ui.hide)
-    switcher.name(courses?.title)
+    course.name(courses?.title)
     // A queued callback may predate a reset or resume.
     now=Math.max(now,prev)
     const elapsed=(now-prev)*.001
@@ -837,14 +849,21 @@ async function start(){
   const apple=!proof&&family(opened.renderer.getContext())==='apple'
   const pads=portions&&(apple||!!proof&&params.has('pads'))
   const ctx=makeStage(opened.renderer,{sky,art,low,portions,pads,quality,sheets})
-  // An iPhone or iPad in play keeps to one of the city's workers
-  // (island/index.js). ?single=1 or 0 asks for it or against it.
-  ctx.single=params.has('single')?params.get('single')!=='0':low&&apple&&matchMedia('(pointer:coarse)').matches
+  // What this device gives the city to hold (budget.js), now that its card
+  // is known: the same on every visit, whatever pages before it went
+  // through. ?budget=N asks for N MB.
+  const means=ctx.budget=budget({low,coarse:matchMedia('(pointer:coarse)').matches,memory:navigator.deviceMemory,
+    cores:navigator.hardwareConcurrency,gpu:apple?'apple':'',screen:[window.screen.width,window.screen.height],
+    ask:params.get('budget')})
+  // Counted at the first frame (vitals.js).
+  report?.budget(means)
+  // How many of the city's workers stay in play (island/index.js): one on
+  // an iPhone or iPad. ?single=1 or 0 asks for one or for all.
+  ctx.builders=params.has('single')?params.get('single')!=='0'?1:Infinity:means.workers
   // The bytes of the streamed city the page keeps on the card before it
   // lets go of what is behind the player (island/spare.js). ?room=N asks
-  // for N MB, and the capture builds keep all unless it does.
-  ctx.room=params.has('room')?Number(params.get('room'))*1048576:proof?0:
-    room({low,coarse:matchMedia('(pointer:coarse)').matches,memory:navigator.deviceMemory,died:report?.ended??0})
+  // for N MB, and the capture builds keep all unless it or ?budget does.
+  ctx.room=params.has('room')?Number(params.get('room'))*1048576:proof&&!means.asked?0:means.bytes
   holding=()=>({...opened.renderer.info.memory,programs:opened.renderer.info.programs?.length??0})
   // And their bytes (render/held.js): the band they fall in is counted with
   // the frame rate, and with a page the browser ends (vitals.js).
@@ -999,7 +1018,6 @@ async function start(){
     // its logo as the count of players does (game/live.js).
     setTimeout(()=>document.getElementById('made-with')?.classList.add('folded'),hold)
     realtime(ctx,game,wardrobe,spiderPack)
-    gfx.ready()
   }
 }
 

@@ -29,6 +29,9 @@ export const west = bents[0], east = bents.at(-1)
 // one inside them is parked far below the street, so the number of moving
 // supports never changes.
 const cars = [6,5], period = 120, gap = 60, start = bents[before]
+// A train from end to end, the longer service's: on a map's line a train
+// runs this far past either end, into its barn.
+export const longest = Math.max(...cars)*18.6
 function train(x,inside,z,w,s,direction) {
   return {
     x, y:inside ? line.floor+1.8 : -400, z, w, h:3.6, d:3.05,

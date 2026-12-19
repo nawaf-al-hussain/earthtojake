@@ -63,7 +63,7 @@ export function outfitPanel({wardrobe, name = null}) {
   node.className = 'outfits'
   node.setAttribute('role','group')
   node.setAttribute('aria-labelledby','outfit-title')
-  node.innerHTML = '<header><h2 id="outfit-title">Character</h2>'+
+  node.innerHTML = '<header><h2 id="outfit-title">Account</h2>'+
     `<button type="button" class="back">${arrow}<span>Back</span></button></header>`+
     '<h3 id="person-head">Person</h3>'+
     '<div class="people" role="group" aria-labelledby="person-head"></div>'+
@@ -200,7 +200,7 @@ export function outfitPanel({wardrobe, name = null}) {
   }
   return {node, open, paint, navigate,
     // For the menu's entry: its words, and the portrait of the person playing.
-    label:'Character',
+    label:'Account',
     swatch() {
       return `center/cover url("${wardrobe.person.picture}")`
     }}

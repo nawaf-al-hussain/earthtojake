@@ -69,18 +69,23 @@ test('single player: a plain button at the foot, and in single player the panel 
   assert(!resting.includes('data-act="join"'))
 })
 
-test('an X over the game, Back over the menu',()=>{
-  assert.match(card(facts()),/class="close" data-act="close" aria-label="Close"/)
-  assert.match(text(card(facts({from:'menu'}))),/Multiplayer Back/)
+test('an X alone back to the game when opened straight from it, Back to the menu from the menu',()=>{
+  const fromPlay=card(facts())
+  assert.doesNotMatch(fromPlay,/data-act="back"/)
+  assert.match(fromPlay,/class="close" data-act="close" aria-label="Close, back to the game"/)
+  const fromMenu=card(facts({from:'menu'}))
+  assert.match(text(fromMenu),/Multiplayer Back/)
+  assert.doesNotMatch(fromMenu,/data-act="close"/)
   assert.match(text(card(facts({say:'Room 1 is full'}))),/Room 1 is full/)
 })
 
-test('the count opens the panel, in the pause dialog\'s own place for it',()=>{
+test('Multiplayer opens its page of the menu straight from play',()=>{
   const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8')
   const overlay=readFileSync(new URL('../src/game/input/overlay.js',import.meta.url),'utf8')
   assert.match(main,/ui\.menu\.offer\(crowdPanel,'crowd'\)/)
-  assert.match(main,/ui\.menu\.openPanel\('play','crowd'\)/)
-  // Opened over the game, its close resumes play, and Escape and B do too.
-  assert.match(overlay,/from === 'play' \? \(\) => invoke\('togglePause'\) : back/)
-  assert.match(overlay,/if \(origin === 'play'\) return false/)
+  assert.match(main,/livePill\(\{open:\(\)=>page\('crowd'\)\}\)/)
+  assert.match(main,/ui\.menu\.openPanel\('play',at\)/)
+  // Back goes to the menu's main page; its X, Escape and B resume play.
+  assert.match(overlay,/extras\[at\]\.open\(panel, home, from, \(\) => invoke\('togglePause'\)\)/)
+  assert.match(overlay,/if \(panel\.hidden \|\| origin === 'play'\) return false/)
 })

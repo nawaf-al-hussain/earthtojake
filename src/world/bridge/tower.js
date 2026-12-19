@@ -273,10 +273,33 @@ function lancet(b, wire, point, x, random) {
   b.box(x,53.89,0,14.55,.83,6.82,stone(0x885f5b))
 }
 
+// The mason's plan of a tower at chainage s: square to its long faces.
+const planOf = (s,skew) => new Matrix4().set(1,0,0,0, 0,1,0,0, -skew,0,1,-s, 0,0,0,1)
+
+// From how far off a tower's tide walk and galleries are drawn.
+export const GALLERIES = 128
+
+// What of a tower is drawn only from close by: its tide walk, crown,
+// stonework and galleries, as one batch. b and wire take what joins the
+// bridge's own masonry and lamps, ctx the colliders and the lights.
+export function galleries(b,wire,ctx,frame,s,skew) {
+  const near = s===0
+  const layout = site(ctx,frame,s,skew), h = new Batch().push(frame)
+  const detail = rng(near ? 728 : 231)
+  abutment(layout)
+  for (const x of staves) shaft(layout,x,x===0 ? 5.5 : 5)
+  for (const x of [-9.45,9.45]) soffit(layout,x)
+  tideWalk(b,h,wire,layout)
+  crown(b,h,layout,detail)
+  masonryDetail(h,planOf(s,skew),detail)
+  gallery(b,h,wire,layout,near)
+  return h.pop()
+}
+
 export function tower(b, wire, s, skew, random, ctx, frame) {
   const near = s===0, active = ctx?.crossing===true
   const point = (x,y,z) => [x,y,z-s-skew*x]
-  const plan = new Matrix4().set(1,0,0,0, 0,1,0,0, -skew,0,1,-s, 0,0,0,1)
+  const plan = planOf(s,skew)
   b.push(plan)
   foundation(b,wire,point,near,random,active)
   for (const x of staves) pilaster(b,wire,point,x,near,random,active)
@@ -288,18 +311,13 @@ export function tower(b, wire, s, skew, random, ctx, frame) {
   b.pop()
   if (!active) return
 
-  const layout = site(ctx,frame,s,skew), h = new Batch().push(frame)
-  const detail = rng(near ? 728 : 231)
-  abutment(layout)
-  for (const x of staves) shaft(layout,x,x===0 ? 5.5 : 5)
-  for (const x of [-9.45,9.45]) soffit(layout,x)
-  tideWalk(b,h,wire,layout)
-  crown(b,h,layout,detail)
-  masonryDetail(h,plan,detail)
-  gallery(b,h,wire,layout,near)
-  const mesh = h.pop().build(ctx,{name:'East River · tide walk and crown galleries'},true)
+  const mesh = galleries(b,wire,ctx,frame,s,skew).build(ctx,{name:'East River · tide walk and crown galleries'},true)
   const middle = new Vector3(0,18,-s).applyMatrix4(frame)
+  // Where the scenery comes as the player nears it (the island), these
+  // vertices do: the rule below never shows them from further off.
+  ctx.approach?.({name:mesh.name,at:[middle.x,middle.z],show:GALLERIES,
+    make:{maker:'galleries',frame:frame.toArray(),s,skew}}).hold(mesh)
   ctx.tick((t,dt,camera) => {
-    mesh.visible = middle.distanceToSquared(camera.position) < 128*128
+    mesh.visible = middle.distanceToSquared(camera.position) < GALLERIES*GALLERIES
   })
 }

@@ -341,7 +341,13 @@ async function desktop(){
   await rest(2.7)
   assert.equal((await peek()).race,'idle')
   await hud('.watch').waitFor({state:'hidden'})
-  log('Leaving the course returned to free roam')
+  // The corner map stays: free roam keeps it however it was reached, here
+  // a run called off, with the city alone on it and no badge for the mode.
+  assert(await hud('.map').isVisible(),'The map went with the run called off')
+  await page.waitForFunction(()=>!document.querySelector('.ink-route .map').hidden)
+  assert.equal(await marks(),0,'The course is still drawn on the map after the run was called off')
+  assert.equal(await page.locator('.ink-route .mode').count(),0,'A mode badge is in the corner')
+  log('Leaving the course returned to free roam, the map kept')
   // The attempt is recorded as the race calls it off: three checkpoints, then
   // strayed. Only its splits, how it ended and the look it was run in (Rook,
   // in his own outfit, with the blue rope), under this browser's IDs.
@@ -431,12 +437,18 @@ async function desktop(){
   // The results stand in the middle of the screen: the move to make is the player's.
   const middle=await page.locator('dialog').evaluate(d=>{const r=d.getBoundingClientRect();return r.left+r.width/2-innerWidth/2})
   assert(Math.abs(middle)<=1,`The results are ${middle}px off the middle`)
-  // On a wider screen the credit shows under the results, never over Retry
-  // and Free roam: with no room for both the card scrolls.
+  // On a wider screen the stub stands beside the results, never over Retry
+  // and Free roam; upright, it is under them, and with no room for both the
+  // card scrolls.
   await page.setViewportSize({width:1280,height:720})
   await frames(4)
-  const [foot,credit]=await page.evaluate(()=>['.results footer','.race .credit'].map(q=>document.querySelector(q).getBoundingClientRect().toJSON()))
-  assert(credit.height>0&&foot.bottom<=credit.top+1,`The credit covers the results' buttons ${JSON.stringify([foot,credit])}`)
+  let [foot,stub]=await page.evaluate(()=>['.results footer','.race>.stub'].map(q=>document.querySelector(q).getBoundingClientRect().toJSON()))
+  assert(stub.height>0&&foot.right<=stub.left+1&&stub.top<=foot.top,`The stub is not beside the results ${JSON.stringify([foot,stub])}`)
+  assert(await card('.stub .credit a.server').isVisible(),'The links are not in the stub')
+  await page.setViewportSize({width:440,height:860})
+  await frames(4)
+  ;[foot,stub]=await page.evaluate(()=>['.results footer','.race>.stub'].map(q=>document.querySelector(q).getBoundingClientRect().toJSON()))
+  assert(stub.height>0&&foot.bottom<=stub.top+1,`The stub covers the results' buttons ${JSON.stringify([foot,stub])}`)
   await page.setViewportSize({width:960,height:540})
   await frames(4)
 
@@ -602,6 +614,10 @@ async function desktop(){
   for(const q of ['.standing .place','.who .change','.again','.roam'])await inView(card(q),'960x540 card '+q)
   assert(await page.evaluate(()=>{const a=document.querySelector('article.race');return a.scrollHeight<=a.clientHeight+1}),
     'The results card scrolls at 960x540')
+  // Its stub whole beside it: Get Updates, where the build has it, and the four links.
+  const stubbed=['.stub .credit a.source','.stub .credit a.server','.stub .credit a.renderboy','.stub .credit a.author']
+  if(await card('.stub .news').count())stubbed.push('#signup-results','.stub .signup button')
+  for(const q of stubbed)await inView(card(q),'960x540 card '+q)
   assert.equal(stored().length,3)
   assert.equal(sql.prepare("SELECT time_cs FROM race_times WHERE name='Rook Two' AND board='all'").get().time_cs,
     stored()[1].body.splits.at(-1))
@@ -627,13 +643,18 @@ async function desktop(){
   assert(await hud('.map').isVisible(),'No map in free roam')
   await frames(2)
   assert.equal(await marks(),0,'A checkpoint on the free-roam map')
-  // The pause menu leads with Restart and the Leaderboard, side by side and alike.
+  // The pause menu's six tiles, alike, three to a row: Account,
+  // Multiplayer, the Leaderboard; Map, Controls, Restart.
   await key('Escape')
   await page.locator('dialog[open]').waitFor()
   const race=page.locator('dialog .actions [data-do="reset"]'),leaders=page.locator('dialog .actions [data-do="board"]')
-  const [a,b]=[await race.boundingBox(),await leaders.boundingBox()]
-  assert(a&&b&&a.x+a.width<=b.x&&Math.abs(a.y-b.y)<4&&Math.abs(a.width-b.width)<2&&Math.abs(a.height-b.height)<2,
-    'Restart and the Leaderboard should lead the menu side by side')
+  const tiles=await page.locator('dialog .actions:not(.make)>button:not([hidden])').evaluateAll(l=>l.map(b=>{
+    const r=b.getBoundingClientRect();return {name:b.dataset.panel||b.dataset.do,x:r.x,y:r.y,width:r.width,height:r.height}}))
+  assert.deepEqual(tiles.map(t=>t.name),['entry','crowd','board','map','controls','reset'])
+  for(const [i,t] of tiles.entries()){
+    assert(Math.abs(t.width-tiles[0].width)<2&&Math.abs(t.height-tiles[0].height)<2,'The tiles are not alike '+JSON.stringify(tiles))
+    assert(Math.abs(t.y-tiles[i<3?0:3].y)<4&&(i%3===0||t.x>=tiles[i-1].x+tiles[i-1].width),'The tiles are not three to a row '+JSON.stringify(tiles))
+  }
   await shot('menu')
   await leaders.click()
   await card('.board li.own').first().waitFor()
@@ -706,7 +727,7 @@ async function outage(){
   // with no number, still a way to the Multiplayer panel.
   for(let i=0;i<100&&!game.asks.length;i++)await page.waitForTimeout(100)
   assert(game.asks.some(c=>c.status===0))
-  await page.locator('.ink-live.on.named').waitFor()
+  await page.locator('.ink-live.on:not(.counted)').waitFor()
   assert(await page.locator('.ink-live .n').isHidden(),'A count shown while it cannot be had')
   assert.equal(await page.locator('.ink-live .name').textContent(),'Multiplayer')
   assert.equal(await page.locator('.ink-live').getAttribute('aria-label'),'Open multiplayer')
@@ -825,19 +846,13 @@ async function touch(){
   }})
   const {page,run,shot,card,hud,inView,through,peek,frames,marks,apart}=game
   await page.locator('.ink-controls.touch').waitFor()
-  // Pause is the button in the corner, with the Discord link before it, and
-  // no music button: the radio's pill under the map is its control.
-  // Restart is in Pause's menu.
+  // Pause is the button in the corner, with no Discord before it and no
+  // music button: the radio's are under the map. Restart is in Pause's menu.
   const pause=await inView(page.locator('.corner .pause'),'Pause')
   assert(pause.width>=40&&pause.height>=44,'Pause should be a full tap target')
-  assert.equal(await page.locator('.corner .music,[data-do="toggleMusic"]').count(),0,'A music button is left in the HUD')
-  const discord=await inView(page.locator('.corner .discord'),'Discord')
-  assert(discord.width>=40&&discord.height>=44,'Discord should be a full tap target')
-  assert(apart(discord,pause)&&discord.x+discord.width<=pause.x&&Math.abs(discord.y-pause.y)<1,'Discord should be beside Pause')
-  assert.equal(await page.locator('.corner .discord').getAttribute('href'),'https://discord.gg/WaTgK5aXce')
-  assert.equal(await page.locator('.corner .discord').getAttribute('target'),'_blank')
-  assert.equal(await page.locator('.corner .discord').getAttribute('rel'),'noopener')
-  assert.equal(await page.locator('.corner button').count(),1,'Pause should be the only button over the play')
+  assert.equal(await page.locator('.corner .music,.corner [data-do="toggleMusic"]').count(),0,'A music button is left in the row')
+  assert.equal(await page.locator('.corner a,.corner .discord').count(),0,'Discord in the row')
+  assert.equal(await page.locator('.corner>button:not(.ink-live)').count(),1,'Pause should be the only button of the corner\'s own over the play')
   assert.equal(await page.locator('.play>button').count(),0)
   const restart=async()=>{
     await page.locator('.corner .pause').tap()
@@ -848,6 +863,11 @@ async function touch(){
   await game.leave()
   await hud('.watch').waitFor()
   await inView(hud('.watch'),'Clock')
+  // Upright, the clock is the map's: under it, at the same left edge.
+  {
+    const map=await hud('.map').boundingBox(),face=await hud('.watch .face').boundingBox()
+    assert(face.y>=map.y+map.height&&face.y-map.y-map.height<=12&&Math.abs(face.x-map.x)<=1,`The clock is not under the map ${JSON.stringify([map,face])}`)
+  }
   await shot('touch-portrait-hud')
   // Restart in the pause menu doubles as retry.
   await restart()
@@ -863,7 +883,7 @@ async function touch(){
   // A first finish opens an outfit: one line under the rank, and nothing pushed out.
   await card('.prize').waitFor()
   assert.match(await card('.prize').textContent(),/^New outfits? unlocked: [A-Z][a-z]+( & [A-Z][a-z]+)?$/)
-  for(const q of ['.results header','.clock','.standing','.prize','.slice','.who','footer'])await inView(card(q),'Portrait '+q)
+  for(const q of ['.results header','.clock','.standing','.prize','.slice','.who','.results footer','.stub .credit'])await inView(card(q),'Portrait '+q)
   // The whole card fits: neither the page nor the dialog scrolls.
   assert(await page.evaluate(()=>{
     const d=document.querySelector('dialog'),s=document.scrollingElement
@@ -927,7 +947,7 @@ async function touch(){
     await page.setViewportSize({width:390,height:844})
     // R and Escape typed in the field neither retry nor close the card, and
     // a plainly wrong address is refused without a request.
-    const steady=()=>Promise.all(['.results header','.clock','.standing','.who','footer'].map(q=>card(q).boundingBox()))
+    const steady=()=>Promise.all(['.results header','.clock','.standing','.who','.results footer'].map(q=>card(q).boundingBox()))
     const before=await steady()
     await email.tap()
     await page.keyboard.type('Rr')
@@ -967,7 +987,7 @@ async function touch(){
   for(const q of ['.board header','.everyone','.count'])await inView(card(q),'Landscape board '+q)
   await shot('touch-landscape-board')
   await card('.back').tap()
-  for(const q of ['.results header','.clock','footer','.slice li.own','.who'])await inView(card(q),'Landscape '+q)
+  for(const q of ['.results header','.clock','.results footer','.slice li.own','.who','.stub .credit'])await inView(card(q),'Landscape '+q)
   assert(await page.evaluate(()=>{const d=document.querySelector('dialog');return d.scrollHeight<=d.clientHeight+1}),
     'The results card does not fit a phone on its side')
   await shot('touch-landscape-card')
@@ -1021,9 +1041,9 @@ async function touch(){
     const menuEmail=page.locator('#signup-menu')
     await menuEmail.tap()
     await menuEmail.fill('Thumbs@Example.com')
-    await page.locator('.ink-controls article>.news .signup button').tap()
-    await page.locator('.ink-controls article>.news .done').waitFor()
-    assert.equal(await page.locator('.ink-controls article>.news .done').textContent(),'You’re on the list')
+    await page.locator('.ink-controls dialog>article:first-child>.stub>.news .signup button').tap()
+    await page.locator('.ink-controls dialog>article:first-child>.stub>.news .done').waitFor()
+    assert.equal(await page.locator('.ink-controls dialog>article:first-child>.stub>.news .done').textContent(),'You’re on the list')
     assert.equal(subscribed.length,1)
     assert.equal(subscribed[0].email,'thumbs@example.com')
     assert.equal(subscribed[0].source,'menu')
@@ -1093,7 +1113,7 @@ async function gamepad(){
   await press(B)
   await page.waitForFunction(()=>!document.querySelector('dialog').open)
   assert.equal((await game.peek()).race,'idle')
-  // The pause menu's Character entry opens its panel, the name first, on
+  // The pause menu's Account tile opens its page, the name first, on
   // the person playing.
   // The D-pad moves across the people, down through the outfits and to the
   // rope colors, A applies at once, a locked outfit stays as it was, and B
@@ -1102,8 +1122,8 @@ async function gamepad(){
   await press(MENU)
   await page.waitForFunction(()=>document.querySelector('dialog').open)
   const label=()=>page.evaluate(()=>document.activeElement?.textContent.trim()||'')
-  for(let i=0;i<16&&await label()!=='Character';i++)await press(RIGHT)
-  assert.equal(await label(),'Character','The D-pad should reach the Character entry')
+  for(let i=0;i<16&&await label()!=='Account';i++)await press(RIGHT)
+  assert.equal(await label(),'Account','The D-pad should reach the Account tile')
   await press(A)
   await page.locator('article.panel .outfits').waitFor()
   await page.waitForTimeout(400)
@@ -1168,11 +1188,11 @@ async function gamepad(){
   assert.equal(await focused(),'back','Up from Save should reach Back')
   await press(B)
   await page.waitForFunction(()=>document.querySelector('article.panel').hidden&&document.querySelector('dialog').open)
-  assert.equal(await label(),'Character','B should return to the entry that opened the panel')
+  assert.equal(await label(),'Account','B should return to the tile that opened the page')
   await press(B)
   await page.waitForFunction(()=>!document.querySelector('dialog').open)
   await game.done()
-  log('Gamepad: sent by itself, letter wheel rename, board, B and the Character panel passed')
+  log('Gamepad: sent by itself, letter wheel rename, board, B and the Account page passed')
 }
 
 // Nothing is sent while the run is flown. The finish asks for a ticket and
@@ -1215,10 +1235,31 @@ async function quiet(){
   log('Nothing sent during the run, then the finish is sent by itself')
 }
 
-// The count of who is playing: in full for a few seconds then folded,
-// opening the leaderboard, and clear of the rest of the HUD: left of the
-// course list in the top row, with and without the link a frame such as the X card puts in the corner. The game asks for the
-// count `every` 30 seconds; when it shows, how it folds and what the Worker
+// Where a page of the pause menu stands: in the middle of the screen's
+// height on every screen; at the right edge, the row's, on a desktop (no
+// touch, 720 pixels wide or more), else in the middle across too. The
+// results card stands in the middle everywhere (`middle`).
+async function placed(page,what,{middle=false}={}){
+  const card=await page.locator('dialog[open]>article:not([hidden])').first().boundingBox()
+  const {width,height}=page.viewportSize()
+  const touch=await page.evaluate(()=>document.querySelector('.ink-controls').classList.contains('touch'))
+  const gx=Math.min(28,Math.max(12,width*.02))
+  assert(Math.abs(card.y+card.height/2-height/2)<=4||card.height>=height-24,`${what}: not in the middle of the height ${JSON.stringify(card)}`)
+  if(!middle&&!touch&&width>=720)
+    assert(Math.abs(width-card.x-card.width-gx)<=4,`${what}: not at the right edge ${JSON.stringify(card)}`)
+  else assert(Math.abs(card.x+card.width/2-width/2)<=2,`${what}: not in the middle across ${JSON.stringify(card)}`)
+  return card
+}
+// Paused, the HUD steps back: none of it behind the card.
+async function stepsBack(page,what){
+  for(const q of ['.ink-route','.corner','.ink-live','.ink-city','.ink-radio','#made-with'])
+    assert(await page.locator(q).first().isHidden(),`${what}: ${q} shows behind the card`)
+}
+
+// Multiplayer, with the count of who is playing: the way to its page, and
+// clear of the rest of the HUD: left of the course in the top row, with and
+// without the link a frame such as the X card puts in the corner. The game
+// asks for the count `every` 30 seconds; when it shows and what the Worker
 // counts are test/live.test.mjs's, so these visits wait on no second ask.
 const asking=every+15000
 const pill={
@@ -1227,15 +1268,6 @@ const pill={
     const node=document.querySelector('.ink-live'),style=node&&getComputedStyle(node)
     return node?.classList.contains('on')===on&&(on?style.visibility==='visible'&&style.opacity==='1':style.visibility==='hidden')
   },on,{timeout:asking}),
-  // Holds the pill in full or folded, for a layout check, once the game has
-  // folded it for good (it never touches the class again).
-  async hold(page,full){
-    await page.evaluate(full=>document.querySelector('.ink-live').classList.toggle('folded',!full),full)
-    await page.waitForFunction(full=>{
-      const word=document.querySelector('.ink-live .word'),w=word.getBoundingClientRect().width
-      return full?w>=word.scrollWidth-.5&&getComputedStyle(word).opacity==='1':w===0
-    },full)
-  },
   // The link a framed page shows in its corner, as the page adds it.
   frame:(page,on)=>page.evaluate(([on,html])=>{
     document.getElementById('open-full')?.remove()
@@ -1257,20 +1289,19 @@ const pill={
   },
   hud:['.ink-route .watch .face','.ink-route .note','.ink-route .split','.ink-route .map','.ink-route .hint','.ink-route .tip .range',
     '.ink-today','.ink-controls .cue','.ink-controls output','#open-full'],
-  thumbs:['.ink-controls .corner .pause','.ink-controls .corner .discord','.ink-controls [data-hold]','.ink-controls .stick',
-    '.ink-radio .radio-now'],
+  thumbs:['.ink-controls .corner .pause','.ink-controls [data-hold]','.ink-controls .stick',
+    '.ink-radio .radio-bar button'],
   // The top row, which the first-visit line and the strip under it keep below.
-  top:['.ink-route .map','.ink-controls .corner .pause','.ink-controls .corner .discord','.ink-live .chip','.ink-city .toggle .chip','#open-full'],
+  top:['.ink-route .map','.ink-controls .corner .pause','.ink-live .chip','.ink-city .toggle .chip','#open-full'],
   intro:['.ink-route .hint','.ink-controls .play .cue']
 }
-// Notes when the pill first shows, when it folds, when the first-visit line
+// Notes when the pill first shows, when the first-visit line
 // goes and whether a number ever rolled.
 const watchPill=()=>{
   window.seen={}
   new MutationObserver(()=>{
     const t=performance.now(),q=s=>document.querySelector(s)
     if(!seen.on&&q('.ink-live.on'))seen.on=t
-    if(!seen.folded&&q('.ink-live.folded'))seen.folded=t
     if(seen.hint&&!seen.hintGone&&!q('.ink-route .hint:not([hidden])'))seen.hintGone=t
     if(!seen.hint&&q('.ink-route .hint:not([hidden])'))seen.hint=t
     if(!seen.clock&&q('.ink-route .watch:not([hidden])'))seen.clock=t
@@ -1285,57 +1316,50 @@ async function liveDesktop(){
   const node=page.locator('.ink-live'),chip=page.locator('.ink-live .chip')
   await page.waitForFunction(()=>study.draw({steps:0,blind:true}).race==='ready')
   await pill.settled(page,true)
-  // The number, in the top row left of the pills, as a real button.
+  // Multiplayer: the word and the count, first in the top row, as a real
+  // button that opens its page.
   assert.equal(await page.locator('.ink-live .n b').textContent(),'187')
   assert.equal(await node.evaluate(e=>e.tagName),'BUTTON')
   assert.equal(await node.getAttribute('aria-label'),spoken(187))
+  assert.match(await chip.innerText(),/^multiplayer\s*187$/i)
   await shot('live-desktop-load')
-  const corner=await inView(chip,'Desktop count'),city=await inView(page.locator('.ink-city .toggle .chip'),'Desktop city')
-  assert(Math.abs(corner.y+corner.height/2-city.y-city.height/2)<2&&corner.x+corner.width<city.x,'The count is not left of the pills')
-  // On arrival the city's title card is up. Leaving the roof two seconds in
-  // starts the clock, which needs the room: the pill folds as it comes up,
-  // before its four seconds (the card itself stays a few seconds of play).
-  await page.locator('.ink-route .hint').waitFor()
-  await page.waitForFunction(()=>performance.now()-seen.on>2000)
-  // (The still above can take its four seconds on a slow machine: then the
-  // fold is the timer's, and must not have come early.)
-  const early=await page.evaluate(()=>!seen.folded)
+  const corner=await inView(chip,'Desktop Multiplayer'),city=await inView(page.locator('.ink-city .toggle .chip'),'Desktop course')
+  assert(Math.abs(corner.y+corner.height/2-city.y-city.height/2)<2&&corner.x+corner.width<city.x,'Multiplayer is not left of the course')
+  // During a run: clear of the clock, its note and the map.
   await leave()
-  await page.waitForFunction(()=>seen.folded&&seen.clock,null,{timeout:60000})
-  const {on,folded,clock}=await page.evaluate(()=>window.seen)
-  assert(folded-on>=2000,'Folded within two seconds')
-  // Leaving can itself take a while: when the four seconds ran out before the
-  // clock came up, the fold is the timer's.
-  if(early&&clock<folded+100)assert(Math.abs(folded-clock)<100,`Folded ${Math.round(folded-clock)} ms from the clock coming up`)
-  else assert(folded-on>=3900,`Folded ${Math.round(folded-on)} ms after showing`)
-  await page.waitForFunction(()=>document.querySelector('.ink-live .word').getBoundingClientRect().width===0)
-  // Folded to the dot and the number: the chip is no wider than they are
-  // with its padding.
-  const spare=await chip.evaluate(c=>c.getBoundingClientRect().width-c.querySelector('.n').getBoundingClientRect().width-c.querySelector('.dot').getBoundingClientRect().width)
-  assert(spare<45,`Not folded to the dot and the number: ${Math.round(spare)}px besides them`)
-  // During a run: clear of the clock, its note and the map. In a narrow
-  // window the clock reaches the corner, and the pill gives way.
   await rest(.3)
   await page.locator('.ink-route .watch').waitFor()
-  await inView(chip,'960x540 count')
+  await inView(chip,'960x540 Multiplayer')
   await pill.apart(game,'960x540 run',['.ink-live .chip'],pill.hud)
   await shot('live-desktop-run')
-  // The clock is under the row, at the right: in a narrow window the row
-  // keeps the count, and the course list wraps under it, clear of the map.
+  // In a narrow window the row stays one row, clear of the map and of the
+  // clock, which goes under the map there; the people stand for the word.
   await page.setViewportSize({width:340,height:600})
   await game.frames(3)
-  await inView(chip,'340x600 count')
+  await inView(chip,'340x600 Multiplayer')
+  assert(await page.locator('.ink-live .name').isHidden(),'340x600: the word Multiplayer in a phone\'s row')
   await pill.apart(game,'340x600 run',['.ink-live .chip','.ink-city .toggle .chip','.corner .pause'],pill.hud)
+  {
+    const map=await page.locator('.ink-route .map').boundingBox(),face=await page.locator('.ink-route .watch .face').boundingBox()
+    assert(face.y>=map.y+map.height&&Math.abs(face.x-map.x)<=1,`340x600: the clock is not under the map ${JSON.stringify([map,face])}`)
+  }
   await shot('live-desktop-narrow')
-  await page.setViewportSize({width:960,height:540})
-  // One row: the count, the city, Pause. In full or folded, and
-  // with a longer name, nothing in it meets.
+  // One row: Multiplayer, the course, Pause, and no Discord. With a longer
+  // name, nothing in it meets.
   await page.setViewportSize({width:1280,height:720})
+  assert.equal(await page.locator('.corner .discord,.corner a').count(),0,'Discord in the row')
   const chips=['.ink-live .chip','.ink-city .toggle .chip','.corner .pause']
+  const edge=Math.min(28,Math.max(12,1280*.02))
   for(const name of [null,'A Course Of Twenty Four!']){
     if(name)await page.evaluate(name=>document.querySelector('.ink-city .toggle .name').textContent=name,name)
     await game.frames(3)
-    const row=await Promise.all(chips.map(s=>page.locator(s).boundingBox()))
+    // The pills as drawn: Pause's disc is its ::before.
+    const row=await page.evaluate(chips=>chips.map(s=>{
+      const e=document.querySelector(s),r=e.getBoundingClientRect()
+      if(!e.matches('.corner>*'))return r.toJSON()
+      const d=parseFloat(getComputedStyle(e,'::before').width)
+      return {x:r.x+(r.width-d)/2,y:r.y+(r.height-d)/2,width:d,height:d}
+    }),chips)
     for(const [i,b] of row.entries()){
       // One row of pills, all of one height, Pause round.
       assert(Math.abs(b.y-row[1].y)<1.5&&Math.abs(b.height-row[1].height)<1.5,`${chips[i]} is not in the row: ${JSON.stringify(row)}`)
@@ -1343,38 +1367,35 @@ async function liveDesktop(){
       if(i)assert(b.x>row[i-1].x+row[i-1].width&&b.x-row[i-1].x-row[i-1].width<16,`The row is out of order: ${JSON.stringify(row)}`)
     }
     await pill.apart(game,'1280x720 run',chips,pill.hud)
-    const face=await page.locator('.ink-route .watch .face').boundingBox(),end=row.at(-1)
-    assert(face.y>=end.y+end.height&&Math.abs(face.x+face.width-(end.x+end.width))<=1.5,`The clock is not under the row at the right: ${JSON.stringify([face,end])}`)
-    assert(1280-end.x-end.width<=14.5,'Pause is not at the right edge')
+    // The clock is the map's: beside it, level with its top.
+    const face=await page.locator('.ink-route .watch .face').boundingBox(),map=await page.locator('.ink-route .map').boundingBox()
+    assert(face.x>=map.x+map.width&&face.x-map.x-map.width<=12&&Math.abs(face.y-map.y)<=1.5,`The clock is not beside the map: ${JSON.stringify([map,face])}`)
+    const end=await page.locator('.corner .pause').boundingBox()
+    assert(Math.abs(1280-end.x-end.width-edge)<=1,'Pause is not at the right edge')
   }
-  // Discord is at the foot instead, right of "Made with RenderBoy", a pill
-  // of its height on its line, at the right edge.
-  const [made,discord]=await Promise.all(['#made-with','.corner .discord'].map(s=>page.locator(s).boundingBox()))
-  assert(Math.abs(made.y-discord.y)<1&&Math.abs(made.height-discord.height)<1&&Math.abs(discord.width-discord.height)<.5,
-    `Discord is not a pill beside the credit: ${JSON.stringify([made,discord])}`)
-  assert(discord.x>=made.x+made.width&&discord.x-made.x-made.width<=8,`Discord is not right of the credit: ${JSON.stringify([made,discord])}`)
-  assert(Math.abs(1280-discord.x-discord.width-14)<=.5&&Math.abs(720-discord.y-discord.height-12)<=.5,'Discord is not in the corner')
+  // "Made with RenderBoy" has the foot's corner to itself, at the same edge.
+  const made=await page.locator('#made-with').boundingBox()
+  assert(Math.abs(1280-made.x-made.width-edge)<=1,`The credit is not in the corner: ${JSON.stringify(made)}`)
   await shot('live-desktop-wide')
   await page.setViewportSize({width:960,height:540})
-  // Back on the summit (R), held in full: clear of everything there too.
+  // Back on the summit (R): clear of everything there too.
   await page.keyboard.press('r')
   await page.waitForFunction(()=>study.draw({steps:0,blind:true}).race==='ready')
   await game.frames(3)
-  await pill.hold(page,true)
-  await pill.apart(game,'Desktop summit, in full',['.ink-live .chip'],pill.hud)
+  await pill.apart(game,'Desktop summit',['.ink-live .chip'],pill.hud)
   await shot('live-desktop-summit')
-  await pill.hold(page,false)
-  // A click opens the Multiplayer panel over the game, with an X back to
-  // play; Enter on the focused button does the same, and Escape closes it.
+  // A click opens the Multiplayer page straight from play, with an X back
+  // to the game and no Back, at the right edge, in the middle of the
+  // height, the HUD stepped back; Enter on the focused button does the
+  // same, and Escape closes it.
   const crowd=q=>page.locator('dialog[open] article.panel .crowd-card '+q)
   await node.click()
   await crowd('h2').waitFor()
   assert.notEqual(await page.evaluate(()=>document.activeElement?.classList.contains('ink-live')),true)
-  assert(await crowd('.back').count()===0,'Back shown on a panel opened from play')
+  assert(await crowd('.close').isVisible()&&await crowd('.back').count()===0,'An X alone on a page opened from play')
+  await stepsBack(page,'Multiplayer from play')
+  await placed(page,'Multiplayer from play')
   await shot('live-desktop-multiplayer')
-  // Where the pause card sits, as from the card itself (below).
-  const edge=()=>page.locator('dialog').evaluate(d=>d.getBoundingClientRect().right)
-  const fromCount=await edge()
   await crowd('.close').click()
   await page.waitForFunction(()=>!document.querySelector('dialog').open)
   await pill.settled(page,true)
@@ -1383,24 +1404,22 @@ async function liveDesktop(){
   await crowd('h2').waitFor()
   await page.keyboard.press('Escape')
   await page.waitForFunction(()=>!document.querySelector('dialog').open)
-  // From the pause card the board is its submenu, in its place, and Back
-  // goes to the card. Opened from the count the panel took the same place.
+  // From the pause card the board is its page, in its place, and Back
+  // goes to the card.
   await page.keyboard.press('Escape')
   const entry=page.locator('dialog[open] article:not(.race) [data-do="board"]')
   await entry.waitFor()
-  const paused=await edge()
+  await placed(page,'The pause card')
   await entry.click()
   await card('.board').waitFor()
-  const fromPause=await edge()
-  assert(Math.abs(fromPause-paused)<=1&&Math.abs(fromCount-paused)<=1,
-    `The board is not where the pause card is: ${JSON.stringify({paused,fromPause,fromCount})}`)
+  await placed(page,'The board from the menu')
   await card('.board .back').click()
   await entry.waitFor()
-  assert(Math.abs(await edge()-paused)<=1,'The pause card moved after the board')
+  await placed(page,'The pause card after the board')
   await page.keyboard.press('Escape')
   await page.waitForFunction(()=>!document.querySelector('dialog').open)
   await game.done()
-  log('Live count on a desktop: left of the pills, folds as the clock comes up, the clock under the row, opens Multiplayer where the pause card sits')
+  log('Multiplayer on a desktop: the word and the count first in the one row, no Discord, the clock by the map, its page straight from play at the right edge where the pause card and the board stand')
 }
 
 async function liveTouch(){
@@ -1412,41 +1431,32 @@ async function liveTouch(){
   await pill.settled(page,true)
   await page.locator('.ink-route .hint').waitFor()
   await shot('live-touch-load')
-  // In full for four seconds of drawn frames (more on a slow machine), the
-  // first-visit line up all the while.
-  await page.waitForFunction(()=>seen.folded,null,{timeout:120000})
-  const {on,folded,hintGone}=await page.evaluate(()=>window.seen)
-  assert(folded-on>=3900,`Folded ${Math.round(folded-on)} ms after showing`)
-  assert(!hintGone,'The first-visit line went before the fold')
-  await page.waitForFunction(()=>document.querySelector('.ink-live .word').getBoundingClientRect().width===0)
-  await shot('live-touch-folded')
-  // One row at the top: the count, the course list, then Discord and
-  // Pause, each a full target for a thumb, Pause at the right edge, all
-  // clear of the reach a thumb on the action buttons is read with. In a
-  // frame, where the link to the full game holds the corner, the count goes
-  // under the pause button, or beside it on the left in a short frame (a
-  // phone on its side, or the X card's own size).
+  // On a phone the people stand for the word, and the count is beside them.
+  assert(await page.locator('.ink-live .name').isHidden(),'The word Multiplayer in a phone\'s row')
+  assert.equal(await page.locator('.ink-live .n b').textContent(),'18,700')
+  // One row at the top: Multiplayer, the course, then Pause, each a full
+  // target for a thumb, Pause at the right edge, all clear of the reach a
+  // thumb on the action buttons is read with, on every width: it never
+  // wraps, and has no Discord. In a frame, where the link to the full game
+  // holds the corner, the row is Multiplayer and Pause, left of the link or
+  // under it.
+  assert.equal(await page.locator('.corner .discord,.corner a').count(),0,'Discord in the row')
   const city=page.locator('.ink-city .toggle .chip')
-  const corner=['.ink-controls .corner .discord','.ink-controls .corner .pause']
-  // The count, the city, Discord, Pause in one row. On a narrow
-  // screen the city goes under the row at its right edge, and on a narrower
-  // phone on its side the title card takes the count's place while it shows.
+  const corner=['.ink-controls .corner .pause']
+  const edgeOf=w=>Math.min(28,Math.max(12,w*.02))
+  // On a phone on its side the title card shares the top with the row, and
+  // on the narrower ones the count gives way, in its place, while it shows.
   const row=async (what,w,h)=>{
-    const side=h<=480&&w>=1.5*h,narrow=w<=599&&!side
+    const side=h<=480&&w>=1.5*h
     const titled=side&&w<=899&&await page.locator('.ink-route .hint:not([hidden])').count()>0
     const t=await inView(city,what+' city')
-    let c=null
     if(titled)await page.waitForFunction(()=>getComputedStyle(document.querySelector('.ink-live')).visibility==='hidden')
-    else{
-      c=await inView(chip,what)
-      const b=await node.boundingBox()
-      assert(b.height>=44,`${what}: a ${b.height}px target`)
-    }
-    if(c&&!narrow){
-      assert(Math.abs(t.y+t.height/2-c.y-c.height/2)<2,`${what}: the count is not in the city's row`)
-      assert(c.x+c.width<=t.x&&t.x-c.x-c.width<16,`${what}: the count is not beside the city`)
-    }
-    let last=narrow?c:t
+    const c=await node.boundingBox()
+    assert(c.height>=44,`${what}: a ${c.height}px target`)
+    if(!titled)await inView(chip,what)
+    assert(Math.abs(t.y+t.height/2-c.y-c.height/2)<2,`${what}: Multiplayer is not in the course's row`)
+    assert(c.x+c.width<=t.x&&t.x-c.x-c.width<16,`${what}: Multiplayer is not beside the course`)
+    let last=t
     for(const q of corner){
       const p=await inView(page.locator(q),`${what} ${q}`)
       assert(p.width>=40&&p.height>=44,`${what}: a ${p.width}x${p.height}px ${q}`)
@@ -1459,13 +1469,12 @@ async function liveTouch(){
       }
       last=p
     }
-    assert(w-last.x-last.width<=14,`${what}: Pause is not at the right edge`)
-    if(narrow){
-      assert(t.y>=last.y+last.height-.5&&t.y-last.y-last.height<16,`${what}: the city is not under the row ${JSON.stringify([t,last])}`)
-      assert(Math.abs(t.x+t.width-(w-14))<=1.5,`${what}: the city is not at the right edge ${JSON.stringify(t)}`)
-    }
+    assert(Math.abs(w-last.x-last.width-edgeOf(w))<=1,`${what}: Pause is not at the right edge`)
+    // The map keeps its corner: the row stops short of it.
+    const map=await page.locator('.ink-route .map').boundingBox()
+    if(map)assert(c.x>=map.x+map.width,`${what}: the row runs into the map ${JSON.stringify([map,c])}`)
   }
-  const under=async (what,beside,w,h)=>{
+  const under=async (what,w,h)=>{
     // The X card's own size: the title card takes the count's place while
     // it shows.
     if(w<=419&&h<=300&&await page.locator('.ink-route .hint:not([hidden])').count()>0){
@@ -1474,58 +1483,55 @@ async function liveTouch(){
     }
     const p=await pause.boundingBox(),c=await inView(chip,what),b=await node.boundingBox()
     assert(b.height>=44,`${what}: a ${b.height}px target`)
-    if(beside){
-      assert(c.x+c.width<=p.x&&p.x-(c.x+c.width)<16,`${what}: the count is not beside the pause button`)
-      assert(Math.abs(c.y+c.height/2-(p.y+p.height/2))<=2,`${what}: the count is not level with the pause button`)
-      return
-    }
-    assert(c.y>=p.y+p.height,`${what}: the count is not under the pause button`)
-    assert(Math.abs(c.x+c.width-(p.x+p.width))<=1.5,`${what}: the count is not right-aligned with the pause button`)
-    assert(c.y-(p.y+p.height)<16,`${what}: the count is far from the pause button`)
+    assert(c.x+c.width<=p.x&&p.x-(c.x+c.width)<16,`${what}: Multiplayer is not beside the pause button`)
+    assert(Math.abs(c.y+c.height/2-(p.y+p.height/2))<=2,`${what}: Multiplayer is not level with the pause button`)
+    const link=await page.locator('#open-full').boundingBox()
+    assert(game.apart(link,p)&&game.apart(link,c),`${what}: the row meets the link to the full game`)
   }
   // A phone upright and on its side, and in a frame the X card's own size.
   // The column's other sizes follow from the same few rules.
   const sizes=[[390,844],[844,390],[740,345]],xcard=[[393,206]]
-  // On the summit, in full and folded, with and without the X card's link:
-  // clear of everything, and the first-visit line clear of the top row.
+  // On the summit, with and without the X card's link: clear of
+  // everything, and the first-visit line clear of the top row.
   for(const framed of [false,true]){
     await pill.frame(page,framed)
     for(const [w,h] of framed?xcard:sizes){
       await page.setViewportSize({width:w,height:h})
       await game.frames(3)
-      for(const full of [true,false]){
-        const what=`${w}x${h}${framed?' framed':''} summit ${full?'full':'folded'}`
-        await pill.hold(page,full)
-        if(framed)await under(what,h<=575&&w>=420||h<=300,w,h)
-        else await row(what,w,h)
-        await pill.apart(game,what,['.ink-live .chip','.ink-live'],[...pill.hud,...pill.thumbs])
-        await pill.apart(game,what,pill.intro,pill.top)
-        if(!framed&&full&&w===390)await shot(`live-touch-${w}-summit`)
-        if(framed&&full)await shot('live-touch-xcard')
-      }
+      const what=`${w}x${h}${framed?' framed':''} summit`
+      if(framed)await under(what,w,h)
+      else await row(what,w,h)
+      await pill.apart(game,what,['.ink-live .chip','.ink-live'],[...pill.hud,...pill.thumbs])
+      await pill.apart(game,what,pill.intro,pill.top)
+      if(!framed&&w===390)await shot(`live-touch-${w}-summit`)
+      if(framed)await shot('live-touch-xcard')
     }
   }
   await pill.frame(page,false)
   await page.setViewportSize({width:390,height:844})
-  // A tap opens the Multiplayer panel; its X goes back to play. The
-  // leaderboard, from the menu, has Back, to the menu.
+  // A tap opens the Multiplayer page in the middle of the screen, the HUD
+  // stepped back; its X alone goes back to play. The leaderboard, from the
+  // menu, has Back, to the menu, and no stub.
   const crowd=q=>page.locator('dialog[open] article.panel .crowd-card '+q)
   await node.tap()
   await crowd('h2').waitFor()
-  assert(await crowd('.back').count()===0,'Back shown on a panel opened from play')
+  assert(await crowd('.close').isVisible()&&await crowd('.back').count()===0,'An X alone on a page opened from play')
+  await stepsBack(page,'Multiplayer from play on a phone')
+  await placed(page,'Multiplayer from play on a phone')
   await crowd('.close').tap()
   await page.waitForFunction(()=>!document.querySelector('dialog').open)
   await page.locator('.corner .pause').tap()
+  await placed(page,'The pause card on a phone')
   await page.locator('dialog .actions [data-do="board"]').tap()
   await card('.board .back').waitFor()
+  await placed(page,'The board on a phone')
   assert(await card('.board .close').isHidden(),'An X shown on a board opened from the menu')
+  assert(await page.locator('article.race>.stub').isHidden(),'The stub shows under the board')
   await card('.board .back').tap()
   await page.locator('dialog [data-do="resume"]').first().tap()
   await page.waitForFunction(()=>!document.querySelector('dialog').open)
   await pill.settled(page,true)
-  // During a run the pill is folded, clear of the clock and everything else.
-  // The clock is under the row at the right, on a phone on its side too,
-  // where it stops short of Jump.
+  // During a run Multiplayer is clear of the clock and everything else.
   await leave()
   await rest(.3)
   await page.locator('.ink-route .watch').waitFor()
@@ -1535,7 +1541,6 @@ async function liveTouch(){
       await page.setViewportSize({width:w,height:h})
       await game.frames(3)
       const what=`${w}x${h}${framed?' framed':''} run`
-      assert(await node.evaluate(e=>e.classList.contains('folded')),what+': in full during a run')
       const side=h<=480&&w>=1.5*h
       // The X card's own size: the race clock and its notes reach the
       // pill's place, and it gives way to them.
@@ -1545,22 +1550,20 @@ async function liveTouch(){
         continue
       }
       assert(await node.evaluate(e=>getComputedStyle(e).visibility==='visible'),what+': hidden during a run')
-      if(framed)await under(what,h<=575&&w>=420,w,h)
+      if(framed)await under(what,w,h)
       else await row(what,w,h)
       await pill.apart(game,what,['.ink-live .chip','.ink-live'],[...pill.hud,...pill.thumbs])
       if(!framed){
-        const face=await page.locator('.ink-route .watch .face').boundingBox(),p=await pause.boundingBox()
-        assert(face.y>=p.y+p.height-.5,`${what}: the clock is not under the row ${JSON.stringify([face,p])}`)
-        if(!side)assert(Math.abs(face.x+face.width-(w-14))<=1.5,`${what}: the clock is not at the right ${JSON.stringify([face,p])}`)
-        // On its side, it keeps right of the map and left of Jump.
+        // The clock is the map's: under it upright, beside it on its side,
+        // where it keeps left of Jump.
+        const face=await page.locator('.ink-route .watch .face').boundingBox(),map=await page.locator('.ink-route .map').boundingBox()
+        if(!side&&w<=599)assert(face.y>=map.y+map.height&&face.y-map.y-map.height<=12&&Math.abs(face.x-map.x)<=1,
+          `${what}: the clock is not under the map ${JSON.stringify([face,map])}`)
         else{
-          const map=await page.locator('.ink-route .map').boundingBox(),jump=await page.locator('[data-hold="jump"]').boundingBox()
-          assert(face.x>map.x+map.width&&face.x+face.width<jump.x,`${what}: the clock is not between the map and Jump ${JSON.stringify([face,map,jump])}`)
+          const jump=await page.locator('[data-hold="jump"]').boundingBox()
+          assert(face.x>=map.x+map.width&&face.x-map.x-map.width<=12&&Math.abs(face.y-map.y)<=1.5&&face.x+face.width<jump.x,
+            `${what}: the clock is not beside the map, left of Jump ${JSON.stringify([face,map,jump])}`)
           if(w===740)await shot('live-touch-side-run')
-        }
-        if(w<=599){
-          const t=await city.boundingBox()
-          assert(face.y>=t.y+t.height-.5,`${what}: the clock is not under the city ${JSON.stringify([face,t])}`)
         }
         await pill.apart(game,what,['.ink-route .watch .face','.ink-route .map'],[...pill.thumbs,'.ink-city .toggle .chip'])
       }
@@ -1577,25 +1580,26 @@ async function liveTouch(){
     }
   }
   await game.done()
-  log('Live count on a touch screen: one row with the course list, Discord and Pause, folds after four seconds, clear of the HUD upright, on its side and framed')
+  log('Multiplayer on a touch screen: one row with the course and Pause on every width, no Discord, the clock by the map, clear of the HUD upright, on its side and framed, its page in the middle')
 }
 
 // A course of four orbs in a line off the summit, as the maker keeps one.
 const made=decode(encode({city:'sunset',start:{x:94,y:461,z:294},
   orbs:Array.from({length:4},(_,i)=>({x:94-40-60*i,y:40,z:294-30*(i%3)}))}))
 const bench={start:made.start,orbs:made.orbs,orb:true}
-// The pills' boxes, every frame from now until the list's community part
-// has arrived and a few frames more: none may move as the list opens, the
-// first time most of all, while its script is still on its way.
+// The Map page's box and its first row, every frame from now until the
+// community's part of the list has arrived and a few frames more: none may
+// move as the page fills, the first time most of all, while its script is
+// still on its way.
 const steady=page=>page.evaluate(()=>new Promise(done=>{
-  const seen=[],pills=()=>[...document.querySelectorAll('.ink-city :is(.make,.toggle)')]
+  const seen=[],boxes=()=>[...document.querySelectorAll('dialog[open] article.panel:not([hidden]),dialog[open] .map-page .go')]
     .map(e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round).join(',')}).join(' ')
   let after=0,early=false
   const step=()=>{
-    const open=!!document.querySelector('.ink-city .courses:not([hidden])')
-    const arrived=!!document.querySelector('.ink-city .community .act')
+    const open=!!document.querySelector('dialog[open] .map-page')
+    const arrived=[...document.querySelectorAll('dialog[open] .map-page .community .note')].some(n=>n.textContent!=='Loading…')
     if(open&&!arrived)early=true
-    seen.push(pills())
+    if(open)seen.push(boxes())
     if(arrived&&++after>5||seen.length>900)return done({moves:[...new Set(seen)],early,frames:seen.length})
     requestAnimationFrame(step)
   }
@@ -1624,27 +1628,29 @@ async function courses(){
   await page.locator('.ink-city.on .toggle').waitFor()
   assert.equal(await name(),'Sunset City')
   await shot('courses-desktop-pills')
-  // The first opening: the list's script held back, and no pill moves.
+  // The course opens the Map page straight from play. The first opening:
+  // the list's script held back, and nothing on the page moves as it fills.
   await slow(page)
   const sampled=steady(page)
   await page.locator('.ink-city .toggle').click()
   const first=await sampled
   assert(first.early,'The list arrived before it was seen open without its script')
-  assert.deepEqual(first.moves.length,1,'The pills moved as the list opened: '+first.moves.join(' | '))
-  const list=page.locator('.ink-city .courses')
-  // Each city's own course, this one marked, then the way to make one.
+  assert.deepEqual(first.moves.length,1,'The Map page moved as the list filled: '+first.moves.join(' | '))
+  const list=page.locator('dialog[open] .map-page .courses')
+  // Each city's own course, this one marked, then the community's.
   assert.deepEqual(await list.locator('[data-city]').evaluateAll(l=>l.map(b=>[b.querySelector('.name').textContent,b.getAttribute('aria-checked')])),
     [['Manhattan','false'],['Sunset City','true']])
   await list.getByText('None yet').waitFor()
   await shot('courses-desktop-list')
+  // Opened from play, Escape goes back to play.
   await page.keyboard.press('Escape')
   await list.waitFor({state:'hidden'})
-  assert.equal(await page.locator('dialog[open]').count(),0,'Escape on the list paused')
+  await playing('Escape on the Map page')
 
-  // Make a course: the maker, with the course on the bench. It is made in
-  // the city it was opened from, so the pill and its list step aside.
+  // Make a course: the Course Builder, with the course on the bench. It is
+  // made in the city it was opened from, so the course's pill steps aside.
   await page.locator('.ink-city .toggle').click()
-  await page.locator('.ink-city .courses .act').first().click()
+  await page.locator('dialog[open] .map-page [data-act="make"]').click()
   await page.locator('.ink-maker').waitFor()
   assert(await page.locator('.ink-city').isHidden(),'The city list shows in the maker')
   // Publish waits for a finished test run: its tip says so, and so does a press.
@@ -1760,7 +1766,7 @@ async function courses(){
   assert.deepEqual(sql.prepare('SELECT deleted FROM community_courses').all().map(r=>r.deleted),[0])
   // The next course starts afresh, and the maker's way out works.
   await page.locator('.ink-city .toggle').click()
-  await page.locator('.ink-city .courses .act').first().click()
+  await page.locator('dialog[open] .map-page [data-act="make"]').click()
   await page.locator('.ink-maker').waitFor()
   assert.equal(await page.locator('.ink-maker .count').textContent(),'Set the start')
   // Enter with nothing to try places, as E does: round the player's own
@@ -1803,9 +1809,10 @@ async function phone([w,h]){
   const sampled=steady(page)
   await page.locator('.ink-city .toggle').tap()
   const first=await sampled
-  assert.deepEqual(first.moves.length,1,at+': the pills moved as the list opened: '+first.moves.join(' | '))
+  assert.deepEqual(first.moves.length,1,at+': the Map page moved as the list filled: '+first.moves.join(' | '))
+  await placed(page,at+': the Map page')
   await shot(`courses-${at}-list`)
-  await page.locator('.ink-city .courses .act').tap()
+  await page.locator('dialog[open] .map-page [data-act="make"]').tap()
   await page.locator('.ink-maker').waitFor()
   assert(await page.locator('.ink-city').isHidden(),at+': the city list shows in the maker')
   await frames(3)
@@ -1823,9 +1830,9 @@ async function phone([w,h]){
   await card.locator('[data-act="home"]').tap()
   await card.waitFor({state:'hidden'})
   assert.equal(await page.locator('.ink-maker').isHidden(),true)
-  // The list the maker was opened from closed behind it.
+  // The page the maker was opened from closed behind it.
   await page.locator('.ink-city .toggle').waitFor()
-  assert(await page.locator('.ink-city .courses').isHidden(),at+': the list is still open after the maker')
+  assert.equal(await page.locator('dialog[open]').count(),0,at+': the Map page is still open after the maker')
   await done()
   log(`Courses on a ${at} phone: the pills, the list, the maker and Publish`)
 }

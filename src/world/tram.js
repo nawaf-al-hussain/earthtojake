@@ -7,6 +7,7 @@ import {pylon} from './tram/pylon.js'
 import {motion} from './tram/cars.js'
 import {cabin} from './tram/cabin.js'
 import {route} from './tram/route.js'
+import {IRONWORK} from './tram/ironwork.js'
 
 function tower(ctx,cord,{s,y},index,terminal,{world,yaw}){
   const [x,,z]=world(0,0,s)
@@ -31,7 +32,10 @@ function tower(ctx,cord,{s,y},index,terminal,{world,yaw}){
   shell.pop().build(ctx,{name,aerial:crossingAir},true)
   const trim=detail.pop().build(ctx,{name:name+' • ironwork',aerial:crossingAir},true)
   trim.userData.noReflect=true
-  const radius=terminal?237:186
+  const radius=terminal?IRONWORK.station:IRONWORK.pylon
+  // Where the scenery comes as the player nears it (the island), the
+  // ironwork's vertices do: the rule below never shows it past radius.
+  ctx.approach?.({name:trim.name,at:[x,z],show:radius,make:{maker:'ironwork',x,z,turn,terminal,index,y}}).hold(trim)
   ctx.tick((t,dt,camera)=>{
     const p=camera.position,dy=Math.max(-19-p.y,0,p.y-y-4)
     trim.visible=(p.x-x)**2+(p.z-z)**2+dy**2<radius*radius

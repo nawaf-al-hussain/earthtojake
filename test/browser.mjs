@@ -276,15 +276,37 @@ async function expect(check,message){
 
 // Where the HUD sits: the corner's buttons, the clock, the map, the count,
 // the city and "Made with RenderBoy", each as [x,y,width,height], or null
-// unseen. The count and the credit fold, so theirs is the right edge.
+// unseen. The credit folds, so its is the right edge.
 function hud(page){
-  return page.evaluate(()=>Object.fromEntries(['.corner .pause','.corner .discord','.ink-route .watch .face',
+  return page.evaluate(()=>Object.fromEntries(['.corner .pause','.ink-route .watch .face','.ink-radio .radio-bar',
     '.ink-route .map','.ink-live .chip','.ink-city .toggle .chip','#made-with'].map(q=>{
     const e=document.querySelector(q),r=e?.getBoundingClientRect()
     if(!r?.width||getComputedStyle(e).visibility!=='visible'||e.closest('[hidden]'))return [q,null]
-    const fold=q==='.ink-live .chip'||q==='#made-with'
+    const fold=q==='#made-with'
     return [q,[fold?Math.round(r.right):Math.round(r.x),Math.round(r.y),fold?0:Math.round(r.width),Math.round(r.height)]]
   })))
+}
+
+// Where a page of the pause menu stands: in the middle of the screen's
+// height on every screen; at the right edge, the row's, on a desktop (no
+// touch, 720 pixels wide or more), else in the middle across too. The
+// results card stands in the middle everywhere.
+async function placed(page,what,{middle=false}={}){
+  const card=await page.locator('dialog[open]>article:not([hidden])').first().boundingBox()
+  const {width,height}=page.viewportSize()
+  const touch=await page.evaluate(()=>document.querySelector('.ink-controls').classList.contains('touch'))
+  const gx=Math.min(28,Math.max(12,width*.02))
+  assert(Math.abs(card.y+card.height/2-height/2)<=4||card.height>=height-24,`${what}: not in the middle of the height ${JSON.stringify(card)}`)
+  if(!middle&&!touch&&width>=720)
+    assert(Math.abs(width-card.x-card.width-gx)<=4,`${what}: not at the right edge ${JSON.stringify(card)}`)
+  else assert(Math.abs(card.x+card.width/2-width/2)<=2,`${what}: not in the middle across ${JSON.stringify(card)}`)
+  return card
+}
+// Paused, the HUD steps back: none of it behind the card. `keep`: what
+// holds the card itself (the radio, for its tuner, its bar hidden).
+async function stepsBack(page,what,keep=[]){
+  for(const q of ['.ink-route','.corner','.ink-live','.ink-city','.ink-radio','#made-with'].filter(q=>!keep.includes(q)))
+    assert(await page.locator(q).first().isHidden(),`${what}: ${q} shows behind the card`)
 }
 
 async function pause(page){
@@ -376,28 +398,13 @@ async function trial(page){
   assert.notEqual(await page.locator('.ink-route time').textContent(),'0:00.00')
   const before=await hud(page)
   await pause(page)
-  // Paused, the map and the clock stay under the card.
-  assert(await page.locator('.ink-route .watch').isVisible(),'The clock went with the pause')
-  assert(await page.locator('.ink-route canvas').isVisible(),'The map went with the pause')
-  // The HUD is just as it is in play, and the card clear of it.
-  assert.deepEqual(await hud(page),before,'The HUD moved with the pause')
-  const card=await page.locator('dialog[open] article:not([hidden])').first().boundingBox()
-  for(const [q,box] of Object.entries(before))if(box)
-    assert(card.x>=box[0]+box[2]-1||card.x+card.width<=box[0]+1||card.y>=box[1]+box[3]-1||card.y+card.height<=box[1]+1,
-      `The card overlaps ${q} ${JSON.stringify([card,box])}`)
-  // Pause, on top where it was, resumes, as in play.
-  assert.equal(await page.evaluate(()=>{
-    const r=document.querySelector('.corner .pause').getBoundingClientRect()
-    return !!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('.corner .pause')
-  }),true,'Pause is under the card\'s backdrop')
-  // Paused, it shows the play mark and is named Resume; in play, Pause again.
-  const mark=()=>page.locator('.corner .pause').evaluate(b=>[b.getAttribute('aria-label'),b.querySelector('svg:last-child path').getAttribute('d')])
-  const [named,drawn]=await mark()
-  assert.equal(named,'Resume')
-  await page.locator('.corner .pause').click()
+  // Paused, the HUD steps back, and the card stands in its place.
+  await stepsBack(page,'Paused in a run')
+  await placed(page,'The pause card')
+  // Resume, and the HUD is back just as it was.
+  await page.locator('dialog[open] [data-do="resume"]').first().click()
   await page.waitForFunction(()=>!document.querySelector('dialog').open)
-  await page.waitForFunction(()=>document.querySelector('.corner .pause').getAttribute('aria-label')==='Pause')
-  assert.notEqual((await mark())[1],drawn,'Pause kept the play mark in play')
+  assert.deepEqual(await hud(page),before,'The HUD moved with the pause')
   await pause(page)
   assert.equal(await option(page,'board').locator('kbd').textContent(),'Tab')
   assert.equal(await option(page,'reset').locator('span').textContent(),'Restart')
@@ -551,13 +558,14 @@ async function visit(touch){
     assert.equal(await page.locator('#dawn-percent').textContent(),'100%')
     assert.equal(await page.locator('#dawn').getAttribute('data-type'),'ready')
     assert.equal(await page.locator('#poster,#open-full').count(),0,'Poster or full-game link shown outside a frame')
-    assert.equal(await page.locator('a[href]:not(.credit a,.renderboy,.discord,.radio-site a),img,.mark,.watermark').count(),0)
+    assert.equal(await page.locator('a[href]:not(.credit a,.renderboy,.radio-site a),img,.mark,.watermark').count(),0)
     // The radio's line to the station's own page, in a tab of its own.
     assert.deepEqual(await page.locator('.radio-site a').evaluateAll(links=>links.map(a=>[a.href,a.target,a.rel])),
       [[stations[0].listen,'_blank','noopener']])
-    // The one other link: the game's Discord server, in a tab of its own.
-    assert.deepEqual(await page.locator('a.discord').evaluateAll(links=>links.map(a=>[a.href,a.target,a.rel])),
-      [['https://discord.gg/WaTgK5aXce','_blank','noopener']])
+    // No Discord in the HUD: the stub's links have it, in a tab of its own.
+    assert.equal(await page.locator('a.discord,.corner a').count(),0)
+    for(const link of await page.locator('.credit a.server').evaluateAll(links=>links.map(a=>[a.href,a.target,a.rel])))
+      assert.deepEqual(link,['https://discord.gg/WaTgK5aXce','_blank','noopener'])
     assert.equal(await page.locator('svg.logo:not(.renderboy svg)').count(),0)
     // "Made with RenderBoy" in the corner and on the pause menu and race
     // card (there read out, the name alone on show), each leaving for its
@@ -609,9 +617,9 @@ async function desktop(page,responses){
   await press('h')
   assert(await page.locator('.corner .pause').isVisible())
   // Pause is seen on a desktop too, and the top row has no music button:
-  // the radio's pill under the map is its one control.
+  // the radio's are under the map.
   assert(await page.locator('.corner .pause').evaluate(e=>+getComputedStyle(e).opacity)>.5,'.corner .pause cannot be seen')
-  assert.equal(await page.locator('.corner .music,[data-do="toggleMusic"]').count(),0,'A music button is left in the HUD')
+  assert.equal(await page.locator('.corner .music,.corner [data-do="toggleMusic"]').count(),0,'A music button is left in the row')
   // Sound and the radio are on by default and start with the first key.
   await page.waitForFunction(()=>qa.audible())
   // The city's sheet, and none of the score's phrases until the Soundtrack
@@ -632,19 +640,62 @@ async function desktop(page,responses){
     const status=()=>page.locator('.ink-radio').getAttribute('data-status')
     await page.waitForFunction(()=>document.querySelector('.ink-radio')?.dataset.status==='live')
     assert(responses.some(r=>radio.has(new URL(r.url()).origin)),'The radio did not ask its station')
+    // Under the map, as wide as it and level with it: the switch, On or
+    // Off in words and pressed when on, and the tuner's button.
+    await page.locator('.ink-route .map').waitFor({timeout:20000}).catch(async error=>{
+      console.log('map',JSON.stringify(await page.evaluate(()=>{
+        const m=document.querySelector('.ink-route .map'),r=m?.closest('.ink-route')
+        return {route:r?.hidden,canvas:m?.hidden,display:m&&getComputedStyle(m).display,rootDisplay:r&&getComputedStyle(r).display,
+          open:[...document.querySelectorAll('dialog[open]')].map(d=>d.className),body:document.body.className,race:qa.race??null}
+      })))
+      throw error
+    })
+    const bar=await page.locator('.ink-radio .radio-bar').boundingBox(),map=await page.locator('.ink-route .map').boundingBox()
+    assert(Math.abs(bar.x-map.x)<=1&&Math.abs(bar.width-map.width)<=1,`The radio is not the map's width ${JSON.stringify([bar,map])}`)
+    const toggle=page.locator('.ink-radio .radio-switch')
+    const said=()=>toggle.evaluate(b=>[b.getAttribute('aria-pressed'),b.getAttribute('aria-label'),b.innerText.trim().toLowerCase()])
+    assert.deepEqual(await said(),['true','Radio: On','on'])
+    const target=await toggle.boundingBox()
+    assert(target.width>=44&&target.height>=44,'The radio switch is under 44 pixels '+JSON.stringify(target))
     await press('m')
     await page.waitForFunction(()=>document.querySelector('.ink-radio').dataset.status==='off')
-    assert(await page.locator('.ink-radio .radio-now').isVisible(),'The pill went with the radio off')
-    assert.match(await page.locator('.ink-radio .radio-now').innerText(),/radio\s*off/i)
-    await press('m')
+    assert(await page.locator('.ink-radio .radio-now').isVisible(),'The tuner\'s button went with the radio off')
+    // The tuner's button, which on a narrow map is its mark alone, is named in full.
+    assert.match(await page.locator('.ink-radio .radio-now').getAttribute('aria-label'),/^Radio: off, open the tuner$/)
+    assert.deepEqual(await said(),['false','Radio: Off','off'])
+    // From the keyboard: the switch takes the focus, shows a ring, and
+    // Enter turns the radio on.
+    const ring=()=>toggle.evaluate(b=>getComputedStyle(b,'::before').boxShadow)
+    const unfocused=await ring()
+    await toggle.focus()
+    assert(await toggle.evaluate(b=>b.matches(':focus-visible')),'The switch takes the focus without its ring')
+    assert.notEqual(await ring(),unfocused,'No ring round the focused switch')
+    await press('Enter')
+    await page.waitForFunction(()=>document.querySelector('.ink-radio').dataset.status==='live')
+    assert.deepEqual(await said(),['true','Radio: On','on'])
+    await toggle.click()
+    await page.waitForFunction(()=>document.querySelector('.ink-radio').dataset.status==='off')
+    await toggle.click()
     await page.waitForFunction(()=>document.querySelector('.ink-radio').dataset.status==='live')
     assert.equal(await status(),'live')
     assert.equal(await page.locator('dialog .radio-tuner').count(),0,'The tuner is not in the pause menu')
     await press('u')
     await page.waitForFunction(()=>document.querySelector('dialog[open] .ink-radio .radio-tuner:not([hidden])'))
     assert(!await page.locator('dialog > article').first().isVisible(),'The pause card shows over the tuner')
-    const pill=await page.locator('.ink-radio .radio-now').boundingBox(),tuner=await page.locator('.radio-tuner').boundingBox()
-    assert(tuner.y>=pill.y+pill.height,'The tuner is not under its pill')
+    // Placed as the menu's pages are, the HUD (its bar too) stepped back,
+    // wide enough for its readout, dial and stations.
+    {
+      const tuner=await page.locator('.radio-tuner').boundingBox(),{width,height}=page.viewportSize()
+      const gx=Math.min(28,Math.max(12,width*.02))
+      assert(Math.abs(tuner.y+tuner.height/2-height/2)<=4,'The tuner is not in the middle of the height '+JSON.stringify(tuner))
+      assert(Math.abs(width-tuner.x-tuner.width-gx)<=4,'The tuner is not at the right edge '+JSON.stringify(tuner))
+      assert(tuner.width>=300,'The tuner is squeezed '+JSON.stringify(tuner))
+      await stepsBack(page,'The tuner open',['.ink-radio'])
+      assert(await page.locator('.ink-radio .radio-bar').evaluate(e=>getComputedStyle(e).visibility==='hidden'),'The bar shows behind the tuner')
+      for(const q of ['.radio-freq','.radio-presets button','.radio-labels'])
+        for(const e of await page.locator('.radio-tuner '+q).all())
+          assert(await e.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Cut short in the tuner: '+q)
+    }
     await press('Escape')
     await page.waitForFunction(()=>!document.querySelector('dialog[open]')&&document.querySelector('.radio-tuner').hidden)
     assert.equal(await status(),'live')
@@ -655,7 +706,7 @@ async function desktop(page,responses){
     await page.waitForFunction(()=>document.querySelector('.ink-radio').dataset.status!=='off')
     await page.locator('.radio-presets .radio-score').click()
     await page.waitForFunction(()=>document.querySelector('.ink-radio').dataset.source==='score')
-    assert.match(await page.locator('.ink-radio .radio-now').innerText(),/soundtrack/i)
+    assert.match(await page.locator('.ink-radio .radio-now').getAttribute('aria-label'),/Soundtrack: Live/)
     await press('Escape')
     await page.waitForFunction(()=>!document.querySelector('dialog[open]')&&document.querySelector('.ink-radio').dataset.status==='live')
     await page.waitForFunction(()=>qa.buffers.has(2)&&qa.audible())
@@ -665,13 +716,23 @@ async function desktop(page,responses){
     await page.waitForFunction(()=>document.querySelector('.ink-radio').dataset.source==='radio')
     await press('Escape')
     await page.waitForFunction(()=>!document.querySelector('dialog[open]')&&document.querySelector('.ink-radio').dataset.status==='live')
-    log('The radio plays from the first key, M turns it off and on, the pill stays as Radio off and a tap on it turns it on, U opens its tuner over a pause, and its Soundtrack fetches and plays the score')
+    log('The radio plays from the first key; its switch under the map, the map\'s width, says On or Off, is pressed when on, and M, Enter and a click turn it off and on; the tuner\'s button stays as Radio, and a tap on it turns it on; U opens its tuner over a pause, and its Soundtrack fetches and plays the score')
   }
   await pause(page)
   await page.waitForFunction(()=>!qa.voices.size)
-  // One Sound switch for the city and the music, and the browser remembers it.
-  // The card has no music switch: the radio's is its pill.
-  assert.equal(await page.locator('dialog article [data-do="toggleMusic"],dialog article [data-do="toggleEffects"]').count(),0)
+  await stepsBack(page,'Paused')
+  await placed(page,'The pause card')
+  // One Sound switch for everything heard, and the browser remembers it;
+  // and the radio's own, last, as under the map.
+  assert.equal(await page.locator('dialog article [data-do="toggleEffects"]').count(),0)
+  if(!edge){
+    await pressed(page,'toggleMusic',true)
+    await option(page,'toggleMusic').click()
+    await pressed(page,'toggleMusic',false)
+    await page.waitForFunction(()=>document.querySelector('.ink-radio').dataset.status==='off')
+    await option(page,'toggleMusic').click()
+    await pressed(page,'toggleMusic',true)
+  }
   await pressed(page,'toggleSound',true)
   await option(page,'toggleSound').click()
   await pressed(page,'toggleSound',false)
@@ -680,35 +741,48 @@ async function desktop(page,responses){
   await pressed(page,'toggleSound',true)
   assert.equal(await page.evaluate(()=>localStorage.getItem('swing-sound')),null)
   assert.equal(await page.locator('dialog [data-do="toggleTwos"],dialog [data-do="toggleStats"],dialog .sharing').count(),0)
-  // The Character panel is offered from the menu: its entry opens it in the
-  // card's place, on the person playing, and Back returns to the entry.
-  const entry=page.locator('dialog .actions .entry')
-  assert.equal((await entry.textContent()).trim(),'Character')
-  // The course list's pill stays in reach on the pause card, above the
-  // backdrop, and where it is in play on every card the dialog shows.
-  const city=page.locator('dialog .ink-city.on .toggle')
-  await city.waitFor()
-  assert.equal(await page.evaluate(()=>{
-    const r=document.querySelector('.ink-city .toggle .chip').getBoundingClientRect()
-    return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('.ink-city')?.className
-  }),'ink-city on')
-  // It opens the list under it and no pill moves: each city's own course,
-  // this one's marked, and always the way to make one.
-  const pills=()=>page.locator('.ink-city :is(.make,.toggle)').evaluateAll(list=>list.map(e=>{
-    const r=e.getBoundingClientRect()
-    return [r.x,r.y,r.width].map(Math.round)
-  }))
-  const rest=await pills(),courses=page.locator('.ink-city .courses')
-  await city.click()
-  await courses.getByText('Make a course').waitFor()
-  assert.deepEqual(await pills(),rest)
-  assert.deepEqual(await courses.locator('[data-city]').evaluateAll(l=>l.map(b=>b.getAttribute('aria-checked'))),['false','true'])
-  await city.click()
-  await courses.waitFor({state:'hidden'})
-  assert.deepEqual(await pills(),rest)
+  // Six tiles, in order: Account, Multiplayer, the Leaderboard, Map,
+  // Controls and Restart. (The Leaderboard shows once the board can be
+  // had, which this local server has none of.)
+  assert.deepEqual(await page.locator('dialog .actions:not(.make)>button').evaluateAll(l=>l.map(b=>b.dataset.panel||b.dataset.do)),
+    ['entry','crowd','board','map','controls','reset'])
+  assert.deepEqual(await page.locator('dialog .actions:not(.make)>button:not([hidden]):not([data-do="board"])').evaluateAll(l=>l.map(b=>b.innerText.replace(/\s+/g,' ').trim())),
+    ['Account','Multiplayer','Map','Controls','Restart R'])
+  // Map: the big map a click away, the Course Builder, and every course,
+  // this city's marked; View map opens the big map, and Escape returns to
+  // the page, whose Back returns to its tile.
+  await page.locator('dialog [data-panel="map"]').click()
+  const mapPage=page.locator('dialog[open] article.panel .map-page')
+  await mapPage.waitFor()
+  await placed(page,'The Map page')
+  assert.deepEqual(await mapPage.locator('[data-city]').evaluateAll(l=>l.map(b=>b.getAttribute('aria-checked'))),['false','true'])
+  assert(await mapPage.locator('[data-act="make"]').isVisible(),'No Course Builder on the Map page')
+  await mapPage.locator('.community h3').waitFor()
+  assert.equal(await mapPage.locator('[data-act="close"]').count(),0,'An X on a page opened from the menu')
+  await mapPage.locator('[data-act="view"]').click()
+  await page.locator('dialog[open] article.atlas').waitFor()
+  await press('Escape')
+  await mapPage.waitFor()
+  await mapPage.locator('[data-act="back"]').click()
+  await page.waitForFunction(()=>document.querySelector('dialog article.panel').hidden&&document.activeElement?.dataset?.panel==='map')
+  // Controls: the keyboard's, as it is in use, and the other devices' a tab away.
+  await page.locator('dialog [data-panel="controls"]').click()
+  const guide=page.locator('dialog[open] article.panel .guide')
+  await guide.waitFor()
+  await placed(page,'The Controls page')
+  assert.equal(await guide.locator('[aria-selected="true"]').textContent(),'Keyboard')
+  assert.match(await guide.locator('.binds').innerText(),/Radio on or off\s+M/)
+  await guide.locator('[data-device="gamepad"]').click()
+  assert.match(await guide.locator('.binds').innerText(),/Swing \(hold\)\s+RT/)
+  await press('Escape')
+  await page.waitForFunction(()=>document.querySelector('dialog article.panel').hidden&&document.querySelector('dialog[open]'))
+  // Account (once Character) is offered from the menu: its tile opens it in
+  // the card's place, on the person playing, and Back returns to the tile.
+  const entry=page.locator('dialog .actions [data-panel="entry"]')
+  assert.equal((await entry.textContent()).trim(),'Account')
   await entry.click()
   await page.locator('dialog article.panel .outfits').waitFor()
-  await page.locator('dialog .ink-city.on').waitFor()
+  await placed(page,'The Account page')
   assert.equal(await page.evaluate(()=>document.activeElement?.dataset?.person),'rook')
   // Each person shows a face, a file of the release, loaded with the panel.
   const pictures=await page.locator('dialog article.panel [data-person] img').evaluateAll(list=>
@@ -716,7 +790,7 @@ async function desktop(page,responses){
   assert.equal(pictures.length,faces.length,'One face for each person')
   for(const [path,width] of pictures)assert(faces.includes(path)&&width>0,'Face not shown '+path)
   // The menu's Character button wears the face of the person playing.
-  const worn=await page.locator('dialog .actions .entry .swatch').evaluate(async el=>{
+  const worn=await page.locator('dialog .actions [data-panel="entry"] .swatch').evaluate(async el=>{
     const url=getComputedStyle(el).backgroundImage.match(/url\("?([^")]+)/)?.[1]
     if(!url)return null
     const res=await fetch(url),img=new Image()
@@ -724,12 +798,11 @@ async function desktop(page,responses){
     const width=await img.decode().then(()=>img.naturalWidth,()=>0)
     return {path:new URL(url).pathname,status:res.status,type:res.headers.get('content-type'),width}
   })
-  assert(worn&&faces.includes(worn.path),'No face on the Character button')
+  assert(worn&&faces.includes(worn.path),'No face on the Account tile')
   assert.deepEqual([worn.status,worn.type,worn.width>0],[200,'image/webp',true],'Face on the button not shown '+worn.path)
   await page.locator('dialog article.panel .back').click()
   await page.waitForFunction(()=>document.querySelector('dialog article.panel').hidden)
-  assert(await page.evaluate(()=>document.activeElement?.classList.contains('entry')),'Back should return to the Character entry')
-  await city.waitFor()
+  assert(await page.evaluate(()=>document.activeElement?.dataset?.panel==='entry'),'Back should return to the Account tile')
   // A touch screen's own switch is not offered to the keyboard.
   assert(await option(page,'toggleHaptics').isHidden(),'toggleHaptics shown for the keyboard')
   // The camera assist is, off until it is turned on, and the browser keeps it.
@@ -740,14 +813,14 @@ async function desktop(page,responses){
   await option(page,'toggleAssist').click()
   await pressed(page,'toggleAssist',false)
   assert.equal(await page.evaluate(()=>localStorage.getItem('swing-assist')),'off')
-  // Multiplayer is not among the switches: the count of players opens its
-  // panel, kept on the card. It is on until Single player, and the browser
-  // keeps the choice. On, the page asked the site for its crowd a few
-  // seconds into play; single player and back, it asks once more, as a new
-  // page would.
+  // Multiplayer is not among the switches: its tile opens its page. It is
+  // on until Single player, and the browser keeps the choice. On, the page
+  // asked the site for its crowd a few seconds into play; single player
+  // and back, it asks once more, as a new page would.
   assert.equal(await option(page,'toggleMultiplayer').count(),0,'Multiplayer is still a switch on the pause card')
-  await page.locator('.ink-live.on').click()
+  await page.locator('dialog [data-panel="crowd"]').click()
   await crowdIs(page,true)
+  await placed(page,'The Multiplayer page')
   const asks=()=>responses.filter(r=>pathOf(r)==='/crowd').length
   assert(asks()>0,'Multiplayer on did not ask for the crowd')
   await crowdCard(page,'solo').click()
@@ -759,9 +832,8 @@ async function desktop(page,responses){
   assert.equal(await page.evaluate(()=>localStorage.getItem('swing-multiplayer')),'on')
   await expect(()=>asks()>asked,'Play multiplayer did not ask for the crowd')
   // Back, to the pause card.
-  await crowdCard(page,'close').click()
-  await page.waitForFunction(()=>document.querySelector('dialog article.panel').hidden)
-  await city.waitFor()
+  await crowdCard(page,'back').click()
+  await page.waitForFunction(()=>document.querySelector('dialog article.panel').hidden&&document.activeElement?.dataset?.panel==='crowd')
   // Sunset has no key: the menu's switch turns it.
   await pressed(page,'toggleNight',false)
   await option(page,'toggleNight').click()
@@ -799,6 +871,25 @@ async function desktop(page,responses){
   await press('Escape')
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'))
   log('Big map opened and closed from its key, in play and paused')
+  // The row's Multiplayer and course open their pages straight from play,
+  // each with an X back to the game and no Back (Back is for a page reached
+  // from the menu); Escape and the X both resume.
+  for(const [pill,shown] of [['.ink-live.on','.crowd-card'],['.ink-city.on .toggle','.map-page']]){
+    await page.locator(pill).click()
+    const there=page.locator('dialog[open] article.panel '+shown)
+    await there.waitFor()
+    await stepsBack(page,'Opened from '+pill)
+    await placed(page,'The page from '+pill)
+    assert(await there.locator('[data-act="close"]').isVisible(),'No X on a page opened from play')
+    assert.equal(await there.locator('[data-act="back"]').count(),0,'Back on a page opened from play')
+    await press('Escape')
+    await page.waitForFunction(()=>!document.querySelector('dialog[open]'))
+    await page.locator(pill).click()
+    await there.waitFor()
+    await there.locator('[data-act="close"]').click()
+    await page.waitForFunction(()=>!document.querySelector('dialog[open]'))
+  }
+  log('Multiplayer and the course open their pages straight from play, with an X alone: X and Escape resume')
   // The sound comes back with the first frames of play, which a slow
   // machine can take a moment over.
   assert.equal(await page.evaluate(()=>qa.skyNight),1)
@@ -907,8 +998,10 @@ async function mobile(page){
   await page.waitForFunction(()=>qa.audible())
   await page.locator('.pause').tap()
   await page.locator('dialog[open] .settings').waitFor()
-  // On a touch screen too the paused Pause button is named Resume.
-  assert.equal(await page.locator('.corner .pause').getAttribute('aria-label'),'Resume')
+  // On a touch screen too the HUD steps back, and the card stands in the
+  // middle of the screen.
+  await stepsBack(page,'Paused on a touch screen')
+  await placed(page,'The pause card on a touch screen')
   // The camera assist shows on every device, and vibration on a touch
   // screen where the device has it.
   assert(await option(page,'toggleAssist').isVisible())
@@ -943,7 +1036,17 @@ async function mobile(page){
   await buttons()
   // Pause is the one button in the corner: Restart in Pause's menu puts the player on the tower.
   assert.equal(await page.locator('.play>button').count(),0)
-  assert.equal(await page.locator('.corner button').count(),1,'Pause should be the only button over the play')
+  assert.equal(await page.locator('.corner>button:not(.ink-live)').count(),1,'Pause should be the only button of the corner\'s own over the play')
+  await page.locator('.pause').tap()
+  await placed(page,'The pause card on its side')
+  // The course opens Map straight from play, in the middle, with an X back to the game.
+  await option(page,'resume').tap()
+  await page.waitForFunction(()=>!document.querySelector('dialog').open)
+  await page.locator('.ink-city.on .toggle').tap()
+  await page.locator('dialog[open] .map-page').waitFor()
+  await placed(page,'The Map page on its side')
+  await page.locator('dialog[open] .map-page [data-act="close"]').tap()
+  await page.waitForFunction(()=>!document.querySelector('dialog').open)
   await page.locator('.pause').tap()
   await option(page,'reset').tap()
   await page.waitForFunction(()=>!document.querySelector('dialog').open&&qa.eye[1]>459)
@@ -1008,7 +1111,7 @@ async function manhattan(touch=false){
       // the page asking the site for its crowd, and the X goes back to play.
       await page.locator('.ink-live.on').tap()
       await crowdIs(page,true)
-      assert.equal(await crowdCard(page,'close').getAttribute('aria-label'),'Close')
+      assert.equal(await crowdCard(page,'close').getAttribute('aria-label'),'Close, back to the game')
       await crowdCard(page,'solo').tap()
       await crowdIs(page,false)
       assert.equal(await page.evaluate(()=>localStorage.getItem('swing-multiplayer')),'off')
@@ -1029,7 +1132,7 @@ async function manhattan(touch=false){
     assert.deepEqual(crowdAsked(requested),[],'Multiplayer off, yet the crowd was asked for')
     // The count of players, with no number here, reads Multiplayer and
     // opens its panel over the game, which says this is single player.
-    const live=page.locator('.ink-live.on.named')
+    const live=page.locator('.ink-live.on:not(.counted)')
     await live.waitFor()
     assert.equal(await live.locator('.name').textContent(),'Multiplayer')
     assert.equal(await live.getAttribute('aria-label'),'Open multiplayer')
@@ -1071,12 +1174,13 @@ async function europe(){
     await press('h')
     await page.waitForFunction(()=>document.querySelector('.ink-radio')?.dataset.source==='score'&&
       document.querySelector('.ink-radio').dataset.status==='live')
-    assert.match(await page.locator('.ink-radio .radio-now').innerText(),/soundtrack/i)
+    assert.match(await page.locator('.ink-radio .radio-now').getAttribute('aria-label'),/Soundtrack: Live/)
     await page.waitForFunction(()=>qa.buffers.has(2)&&qa.audible())
     assert.equal(asked.filter(p=>/\/rooftops-\d+[^/]*\.mp3$/.test(p)).length,16)
     await press('m')
     await page.waitForFunction(()=>document.querySelector('.ink-radio').dataset.status==='off')
-    assert.match(await page.locator('.ink-radio .radio-now').innerText(),/music\s*off/i)
+    assert.match(await page.locator('.ink-radio .radio-now').getAttribute('aria-label'),/^Music: off, open the tuner$/)
+    assert.equal(await page.locator('.ink-radio .radio-switch').getAttribute('aria-label'),'Music: Off')
     await press('m')
     await page.waitForFunction(()=>document.querySelector('.ink-radio').dataset.status==='live')
     await press('u')

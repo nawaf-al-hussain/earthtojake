@@ -2,7 +2,9 @@
 // two batches (near in full, far as a few blocks for the distant view)
 // sharing one material, all cables and lamps in one more draw, and the
 // collision for decks, towers and cables handed to the game's static
-// solids. Past a piece's reach only its far batch draws.
+// solids. Past a piece's reach only its far batch draws, and the full
+// model of a bridge up the river is not held at all: it is made again as
+// the player nears it (late.js, ../approach.js).
 import {Mesh,Vector4} from 'three'
 import {aerial} from '../../render/aerial.js'
 import {strokeMesh} from './strokes.js'
@@ -20,6 +22,7 @@ import {boats,WAKES,FERRIES} from './boats.js'
 import {service} from '../../world/river/service.js'
 import {lanes} from '../../world/river/lines.js'
 import {mirror} from './mirror.js'
+import {LATE} from './late.js'
 
 // The island's air: past a kilometre it thickens more slowly, so the far
 // end of the island still reads.
@@ -43,6 +46,14 @@ vec3 air(vec3 rgb, vec3 worldPoint) {
 `
 
 export const pieces = () => [manhattanBridge(),williamsburg(),queensboro()]
+
+// Beyond a piece's own reach, how much further its full model shows.
+export const NEAR = 700
+
+// Whether a piece shows in full from a point: within its reach, and, where
+// its full model comes as the player nears it, once that is on the card
+// (its far blocks stand until then).
+export const close = (s,c) => Math.hypot(c.x-s.centre[0],c.z-s.centre[2]) < s.reach && (s.part?.up ?? true)
 
 // The Brooklyn Bridge is the city's own (world/bridge.js): its towers,
 // cables, roadway, promenade and approaches, its traffic, walkers, lamps and
@@ -93,7 +104,11 @@ export function harbour(ctx,{air=crossingAir,list=[...pieces(),isles(),liberty()
     far.visible = false
     for (const s of p.solids) ctx.solid(s.x,s.y,s.z,s.w,s.h,s.d,s)
     for (const m of p.meshes?.(ctx,{tier,build,collide}) ?? []) ctx.scene.add(m)
-    shown.push({near,far,centre:p.centre,reach:p.reach+700})
+    // Where the scenery comes as the player nears it (the island), the
+    // full model's vertices do: it is never shown past its reach.
+    const part = LATE[p.name] && ctx.approach?.({name:near.name,at:[p.centre[0],p.centre[2]],show:p.reach+NEAR,make:{maker:'crossing',piece:p.name}})
+    part?.hold(near)
+    shown.push({near,far,centre:p.centre,reach:p.reach+NEAR,part})
   }
   const lines = strokeMesh(ctx,list.flatMap(p => p.strokes),air)
   if (lines) ctx.scene.add(lines)
@@ -118,10 +133,9 @@ export function harbour(ctx,{air=crossingAir,list=[...pieces(),isles(),liberty()
   // Near or far by the camera's distance to each piece.
   ctx.tick((t,dt,camera) => {
     if (!camera) return
-    const c = camera.position
     for (const s of shown) {
-      const close = Math.hypot(c.x-s.centre[0],c.z-s.centre[2]) < s.reach
-      if (s.near.visible !== close) { s.near.visible = close; s.far.visible = !close }
+      const full = close(s,camera.position)
+      if (s.near.visible !== full) { s.near.visible = full; s.far.visible = !full }
     }
   })
   // The land the pieces draw at the street past the island's outline

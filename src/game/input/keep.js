@@ -8,8 +8,8 @@
 // to the screen, so it shows in the same place in either. back() closes
 // what a piece has open, if anything, and says whether one did; buttons()
 // are those of the pieces kept with `pad` (the default) while they are in
-// the dialog, for the gamepad's way round the card. Whether a piece shows
-// is its own affair.
+// the dialog, for the gamepad's way round the card, less any marked
+// data-nopad. Whether a piece shows is its own affair.
 export function keeper(dialog, page) {
   let kept = []
   // A move between the two closes what the piece had open: it opens
@@ -31,5 +31,6 @@ export function keeper(dialog, page) {
     },
     back: () => !!dialog.open && kept.reduce((done, piece) => piece.back() || done, false),
     buttons: () => kept.filter(piece => piece.pad && dialog.contains(piece.node))
-      .flatMap(piece => [...piece.node.matches?.('button') ? [piece.node] : [], ...piece.node.querySelectorAll('button')])}
+      .flatMap(piece => [...piece.node.matches?.('button') ? [piece.node] : [], ...piece.node.querySelectorAll('button')])
+      .filter(button => !button.closest?.('[data-nopad]'))}
 }

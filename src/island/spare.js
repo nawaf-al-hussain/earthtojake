@@ -19,6 +19,8 @@
 // region lingers in full outline too, but holds no more for it: its boxes
 // are let go while it does.)
 
+import {budget} from '../budget.js'
+
 // A part this few metres past the distance it is asked for at is never let
 // go for room: a player stepping back and forth across a ring's edge would
 // have it built and sent again each time.
@@ -44,22 +46,11 @@ export function surplus(spares,over) {
   return out
 }
 
-const MB = 1048576
 // The room a device gives the streamed city, in bytes: what index.js counts
-// of tiles, their layers and the far tier, its boxes included.
-// Asked for alone, standing still, the city is 180-200 MB at the median
-// place on the light tier and 240 MB on the full one, 250-280 MB and 355 MB
-// at one place in ten (with every region's boxes held: those under a full
-// outline have since been let go, 14 MB at the median place on the light
-// tier and 20 MB on the full one). The room leaves a phone about half of
-// what it kept behind the player, and a computer nearly all of it.
+// of tiles, their layers and the far tier, its boxes included. It is the
+// device's budget (budget.js), whose table says what each class holds.
 //   low     the light tier
 //   coarse  a phone or tablet
 //   memory  navigator.deviceMemory in GB, where the browser tells
-//   died    how many pages in a row the browser has ended in this tab
-//           (alive.js): each takes a quarter off, as the page that follows
-//           one that was ended should hold less than it did
-export function room({low = false,coarse = false,memory,died = 0} = {}) {
-  const base = !low ? 700 : !coarse ? 400 : memory <= 4 ? 260 : 300
-  return Math.round(base*MB*Math.pow(.75,Math.max(0,Math.min(2,died))))
-}
+// A page that follows one the browser ended holds the same.
+export const room = ({low = false,coarse = false,memory} = {}) => budget({low,coarse,memory}).bytes

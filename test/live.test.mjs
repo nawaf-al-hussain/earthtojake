@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {live,span,fresh} from '../worker/live.js'
 import worker from '../worker/index.js'
-import {floor,every,hold,least,worth,spoken,ask,poll,fold} from '../src/game/live.js'
+import {floor,every,hold,worth,spoken,ask,poll} from '../src/game/live.js'
 import {database} from './d1.mjs'
 
 const now=Date.UTC(2026,11,14,12)
@@ -132,19 +132,41 @@ test('pill: the number from 100 players, else the word Multiplayer, read aloud a
   for(const n of [null,0,99])assert.equal(spoken(n),'Open multiplayer',String(n))
 })
 
-test('pill: always there while the HUD is up, the word in full on any screen',()=>{
+test('pill: Multiplayer, always there while the HUD is up, the count beside the word from 100 players',()=>{
   const source=readFileSync(new URL('../src/game/live.js',import.meta.url),'utf8')
-  const pill=source.slice(source.indexOf('export function livePill'),source.indexOf('// The city switcher'))
-  // Shown from the first answer, whatever it is, and never folded to a bare dot.
+  const pill=source.slice(source.indexOf('export function livePill'),source.indexOf('// The course, the second button'))
+  // Shown from the first answer, whatever it is.
   assert.match(pill,/const show = on && answered/)
-  assert.match(pill,/root\.classList\.toggle\('named',!worth\(n\)\)/)
-  assert.match(pill,/if \(visible && worth\(count\) && !folding\.folded/)
-  assert.match(pill,/<span class="name">Multiplayer<\/span>/)
-  assert.match(source,/\.ink-live\.named :is\(\.n,\.word\) \{display:none\}/)
-  assert.match(source,/\.ink-live\.named \.name \{display:block\}/)
-  // The rules that hide the word on a phone or fold it reach only "Playing".
-  for(const rule of source.match(/^.*\.ink-live[^{]*\{[^}]*(display:none|max-width:0)[^}]*\}/gm))
-    assert(!/\.name\b/.test(rule)||/\.named \.name|\.ink-live \.name \{display:none\}/.test(rule),rule)
+  assert.match(pill,/root\.classList\.toggle\('counted',worth\(n\)\)/)
+  assert.match(pill,/\$\{people\}<span class="name">Multiplayer<\/span>/)
+  assert.match(source,/\.ink-live \.count \{display:none;/)
+  assert.match(source,/\.ink-live\.counted \.count \{display:flex\}/)
+  // On a phone the people stand for the word, and the button keeps its
+  // full name for a screen reader.
+  assert.match(source,/@media \(max-width:599px\) \{\n  \.ink-live \.name \{display:none\}\n\}/)
+  assert.match(pill,/root\.setAttribute\('aria-label',spoken\(n\)\)/)
+  assert.match(pill,/root\.setAttribute\('aria-haspopup','dialog'\)/)
+  // No word that folds away.
+  assert.doesNotMatch(source,/classList.add\('folded'\)|Playing</)
+})
+
+// Multiplayer and the course are pieces of one top-right row: they flow in
+// it, docked before Pause, and never set a place of their own. There is no
+// Discord in it: the stub's links have it.
+test('pill: Multiplayer and the course flow in the top-right row, before Pause',()=>{
+  const source=readFileSync(new URL('../src/game/live.js',import.meta.url),'utf8')
+  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8')
+  const overlay=readFileSync(new URL('../src/game/input/overlay.js',import.meta.url),'utf8')
+  assert.doesNotMatch(source,/position:fixed|--pills|ResizeObserver/)
+  assert.match(main,/ui\.menu\.dock\(playing\.node\)/)
+  assert.match(main,/ui\.menu\.dock\(course\.node\)/)
+  assert(main.indexOf('ui.menu.dock(playing.node)')<main.indexOf('ui.menu.dock(course.node)'),'Multiplayer comes before the course')
+  assert.match(overlay,/corner\.insertBefore\(node, corner\.querySelector\('\.pause'\)\)/)
+  assert.doesNotMatch(overlay,/discord/i)
+  // Each opens its page of the menu straight from play.
+  assert.match(main,/livePill\(\{open:\(\)=>page\('crowd'\)\}\)/)
+  assert.match(main,/courseButton\(\{open:\(\)=>page\('map'\)\}\)/)
+  assert.match(main,/ui\.menu\.openPanel\('play',at\)/)
 })
 
 test('pill: the count, or nothing when it cannot be had',async()=>{
@@ -217,31 +239,8 @@ test('pill: asks every thirty seconds while the tab is on show, and stops while 
   assert.equal(t.timers.size,0)
 })
 
-test('pill: folds a few seconds in, or sooner as the first-visit line goes or the race clock comes up',()=>{
+test('pill: a credit reads in full for four seconds before it folds to its mark',()=>{
   assert.equal(hold,4000)
-  // Nothing else on: after `hold` on show.
-  let f=fold(),shown=0
-  while(f.step(100,false,false))shown+=100
-  assert.equal(shown+100,hold)
-  assert.equal(f.folded,true)
-  assert.equal(f.step(16,true,false),false,'Folded stays folded')
-  // The first-visit line up the whole time: still after `hold`.
-  f=fold();shown=0
-  while(f.step(100,true,false))shown+=100
-  assert.equal(shown+100,hold)
-  // The line goes a couple of seconds in: the pill folds with it.
-  f=fold()
-  assert.equal(f.step(2000,true,false),true)
-  assert.equal(f.step(16,false,false),false)
-  // The line goes before the pill has been read: it waits for `least`.
-  f=fold()
-  assert.equal(f.step(200,true,false),true)
-  assert.equal(f.step(200,false,false),true)
-  assert.equal(f.step(least-400,false,false),false)
-  // The race clock comes up: at once.
-  f=fold()
-  assert.equal(f.step(100,false,false),true)
-  assert.equal(f.step(16,false,true),false)
 })
 
 test('live: those playing are everyone in the multiplayer rooms, paused ones included, where that is more',async()=>{

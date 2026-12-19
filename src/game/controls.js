@@ -180,7 +180,9 @@ export function controls(canvas, config) {
     delta.dx += (turn.x * 2.35 + pad.dx) * dt
     delta.dy += (turn.y * 1.38 + pad.dy) * dt
     delta.zoom += pad.zoom*dt
-    return delta
+    // The Controls page's camera settings: the vertical look the other way
+    // round, and a speed for every look (input/sense.js).
+    return config.sense ? config.sense.apply(delta) : delta
   }
 
   function dispose() {

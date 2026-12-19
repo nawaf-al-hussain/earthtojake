@@ -1,8 +1,9 @@
 // Tallies of the load funnel and of failures: how many pages reached each
 // stage, how long loading took, lost graphics contexts, error messages, the
-// frame rate pages kept in play and what they held on the graphics card, by
-// day, device class and GPU family. A request adds to counts and leaves no
-// row of its own, so nothing here describes one visit.
+// frame rate pages kept in play, what they held on the graphics card and
+// the budget their device gave them, by day, device class and GPU family. A
+// request adds to counts and leaves no row of its own, so nothing here
+// describes one visit.
 import {trouble} from './trouble.js'
 
 const devices=['phone','tablet','desktop']
@@ -53,8 +54,15 @@ const details={
   // followed it in the tab: its city, the last stage it reached, the
   // seconds since, the band of what it held at its last word where it had
   // told (h and the megabytes), whether it was with the crowd, and whether
-  // the page before it was ended too.
-  died:/^(?:manhattan|sunset) (?:start|page|scene|world|frame|input) (?:0|5|10|15|20|30|60|120|300|600)(?: h(?:0|200|300|400|500|600|700|800|1000|1500))?(?: crowd)?(?: again)?$/
+  // the page before it was ended too. b1 and b2 (steps down its device's
+  // budget had taken) come from a build that took such steps; no page
+  // sends them now, and they are still taken.
+  died:/^(?:manhattan|sunset) (?:start|page|scene|world|frame|input) (?:0|5|10|15|20|30|60|120|300|600)(?: h(?:0|200|300|400|500|600|700|800|1000|1500))?(?: b[12])?(?: crowd)?(?: again)?$/,
+  // The budget a page's device gave it, at its first frame, by city: the
+  // device's class, or only that the budget was asked for by hand. A class
+  // with -0, -1 or -2 (the steps down a build that took them had taken) is
+  // still taken; no page sends it now.
+  budget:/^(?:manhattan|sunset) (?:(?:full|light|phone|small|ipad|iphone)(?:-[0-2])?|asked)$/
 }
 // At most this many different error messages are kept per day. A flood of
 // invented messages cannot grow the table past it.

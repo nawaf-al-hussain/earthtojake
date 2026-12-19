@@ -1,0 +1,188 @@
+/* The stub (stub.js): Get Updates and the four links, in one dark band at
+   the foot of every card that waits for the player. It lays itself out by
+   its own width, wherever it is put: a column beside a card on a wide
+   screen, a band under it on an upright one, the foot of the loading
+   screen. Its colours are its own, so it reads the same on paper and on
+   the night of the loading screen. */
+.stub {
+  --stub-ink:#201b34;
+  --stub-paper:#ffedcf;
+  --stub-sun:#ffbd75;
+  --stub-soft:#c9b8a6;
+  --hole:var(--sheet,#ffedcf);
+  container:stub / inline-size;
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  box-sizing:border-box;
+  margin:0;
+  padding:18px 18px 10px;
+  background:var(--stub-ink);
+  color:var(--stub-paper);
+  font:500 14px/1.3 Barlow,sans-serif;
+  text-align:left;
+}
+.stub * {box-sizing:border-box}
+/* The line of holes it was torn along: across its top edge, or down its
+   left one when it stands beside the card (.side). */
+.stub::before {
+  content:'';
+  position:absolute;
+  inset:-1px 0 auto;
+  height:7px;
+  background:radial-gradient(circle at 6px 0,var(--hole) 3.2px,transparent 3.8px) 0 0 / 12px 7px repeat-x;
+  pointer-events:none;
+}
+.stub.side::before {
+  inset:0 auto 0 -1px;
+  width:7px;
+  height:auto;
+  background:radial-gradient(circle at 0 6px,var(--hole) 3.2px,transparent 3.8px) 0 0 / 7px 12px repeat-y;
+}
+.stub.side {padding:18px 16px 10px 20px}
+
+/* Get Updates: the label in the heading face, the field with Join, the
+   small line and a line for the answer. */
+.stub .news {position:relative}
+.stub .signup {position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin:0}
+.stub .signup label {
+  justify-self:start;
+  font:italic 800 26px/.95 'Barlow Condensed',sans-serif;
+  letter-spacing:-.01em;
+  text-transform:uppercase;
+  color:var(--stub-sun);
+  text-shadow:-1.4px 1px #ef6161;
+}
+.stub .signup .join {display:flex;gap:0}
+.stub form.signup input {
+  flex:1;
+  min-width:0;
+  height:44px;
+  margin:0;
+  padding:0 12px;
+  /* Sixteen pixels or more, or a phone zooms the page on focus. */
+  font:500 16px/1 Barlow,sans-serif;
+  letter-spacing:0;
+  color:var(--stub-ink);
+  background:#fff8e6;
+  border:0;
+  border-radius:0;
+  outline:none;
+  user-select:text;
+  -webkit-user-select:text;
+  pointer-events:auto;
+}
+.stub form.signup input:focus {box-shadow:inset 0 0 0 2px var(--stub-sun)}
+.stub form.signup input::placeholder {color:#73444b;opacity:.75}
+/* A field people never see or reach. */
+.stub form.signup .hp {
+  position:absolute;
+  width:1px;
+  height:1px;
+  margin:-1px;
+  padding:0;
+  border:0;
+  overflow:hidden;
+  clip-path:inset(50%);
+  opacity:0;
+  pointer-events:none;
+}
+.stub form.signup button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  height:44px;
+  min-height:44px;
+  margin:0;
+  padding:0 18px;
+  border:0;
+  border-radius:0;
+  color:var(--stub-ink);
+  background:var(--stub-sun);
+  font:italic 800 21px/1 'Barlow Condensed',sans-serif;
+  text-transform:uppercase;
+  cursor:pointer;
+  pointer-events:auto;
+  touch-action:manipulation;
+}
+.stub form.signup button:is(:hover,:active) {background:#ffd29f}
+.stub form.signup button:disabled {opacity:.6;cursor:default}
+.stub form.signup button:focus-visible {outline:2px solid var(--stub-paper);outline-offset:2px}
+.stub .signup small {font-size:12px;line-height:1.25;color:var(--stub-soft)}
+.stub .signup .said {font-size:14px;line-height:1.25;color:var(--stub-paper)}
+.stub .signup .said:empty {display:none}
+.stub .signup .said.bad {color:#ff9a8a}
+/* Once on the list: the same room as the field and the small line, so
+   nothing below moves. */
+.stub .signup .done {
+  display:flex;
+  align-items:center;
+  min-height:44px;
+  font:italic 800 21px/1.1 'Barlow Condensed',sans-serif;
+  text-transform:uppercase;
+  color:var(--stub-paper);
+}
+.stub .signup .done::before {content:'✓';margin-right:.4em;color:var(--stub-sun)}
+.stub .signup .done[hidden] {display:none}
+
+/* The four links: under a dotted line, two to a row in a narrow stub and
+   four in one row in a wider one, each a mark and a short name, the last
+   two read out in full. A thumb's height on a touch screen. */
+.stub .credit {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:0 4px;
+  margin:0 -6px;
+  padding-top:6px;
+  background:radial-gradient(circle,#ffedcf55 1px,transparent 1.4px) 0 0 / 6px 3px repeat-x;
+  font-size:14px;
+  line-height:1.05;
+}
+.stub .news:empty + .credit,.stub > .credit:first-child {background:none;padding-top:0}
+.stub .credit a {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:7px;
+  min-width:0;
+  height:36px;
+  margin:0;
+  padding:0 6px;
+  color:var(--stub-paper);
+  background:none;
+  border:0;
+  border-radius:6px;
+  font-weight:700;
+  text-decoration:none;
+  white-space:nowrap;
+  pointer-events:auto;
+  touch-action:manipulation;
+}
+@media (pointer:coarse) {
+  .stub .credit a {height:44px}
+}
+.stub .credit span {min-width:0;overflow:hidden;text-overflow:ellipsis}
+.stub .credit svg {flex:none;width:16px;height:16px;fill:var(--stub-sun)}
+.stub .credit .logo {width:19px;height:17px}
+.stub .credit a:is(:hover,:active) {background:#ffedcf14;text-decoration:underline;text-underline-offset:2px}
+.stub .credit a:focus-visible {outline:2px solid var(--stub-sun);outline-offset:-2px}
+/* A narrow column beside a card on a small phone: closer type. */
+@container stub (max-width:230px) {
+  .stub .credit {font-size:13px;gap:0 2px}
+  .stub .credit a {gap:5px;padding:0 4px}
+}
+@container stub (min-width:400px) {
+  .stub .credit {grid-template-columns:repeat(4,auto);justify-content:space-between}
+}
+/* Wide: the label beside the field, the small line under the field. */
+@container stub (min-width:520px) {
+  .stub .signup {grid-template-columns:auto minmax(0,1fr);column-gap:18px;align-items:center}
+  .stub .signup label {grid-row:1/span 2;align-self:center}
+  .stub .signup :is(.join,.done) {grid-column:2}
+  .stub .signup small {grid-column:2;margin-top:-2px}
+  .stub .signup .said {grid-column:1/-1}
+}
+@media (prefers-reduced-motion:reduce) {
+  .stub * {transition:none!important}
+}

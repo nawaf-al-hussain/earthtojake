@@ -6,6 +6,7 @@
 // single player it says so, with Play multiplayer.
 import {roomsOf,totals} from './rooms.js'
 import {MP_LABELS} from './prefs.js'
+import {head} from '../game/input/ink.js'
 
 const glyph = path=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+path+'</svg>'
 export const marks = {
@@ -20,7 +21,7 @@ const count = n=>Number(n).toLocaleString('en')
 const players = n=>count(n)+(n === 1 ? ' player' : ' players')
 
 // The facts: `on`, whether the player is in multiplayer; `from`, 'play' when the panel
-// was opened over the game (an X closes it) else Back; `live`, everyone
+// was opened straight from the game (an X returns to it beside Back); `live`, everyone
 // playing now (live.js), or null; `answer`, the rooms' counts
 // (/crowd/rooms), 'off' when the game has no crowd now, or null while
 // there is none; `here`, the room this page is in ({city, index, people,
@@ -31,16 +32,14 @@ const players = n=>count(n)+(n === 1 ? ' player' : ' players')
 // ({near, solid, webs}, crowd/prefs.js), or none to show none.
 export function card(f) {
   const label = name=>f.cities.find(c=>c.name === name)?.label ?? name
-  const head = '<header><h2 id="crowd-title">Multiplayer</h2>'+(f.from === 'play'
-    ? '<button type="button" class="close" data-act="close" aria-label="Close">'+marks.close+'</button>'
-    : '<button type="button" class="back" data-act="close">'+marks.back+'<span>Back</span></button>')+'</header>'
+  const top = head('crowd-title','Multiplayer',f.from === 'play')
   const say = '<p class="say" role="status">'+escape(f.say || '')+'</p>'
   const solo = '<button type="button" class="solo" data-act="solo">Single player</button>'
-  if (!f.on) return head+'<section class="off"><p>You’re playing single player: no one else is shown in the city, '+
+  if (!f.on) return top+'<section class="off"><p>You’re playing single player: no one else is shown in the city, '+
     'and no one sees you.</p><button type="button" class="go" data-act="multi">Play multiplayer</button></section>'+say
-  if (f.answer === 'off') return head+online(f,null,label)+
+  if (f.answer === 'off') return top+online(f,null,label)+
     '<section><p>Multiplayer is resting for now. Try again in a while.</p></section>'+say+solo
-  return head+online(f,f.answer,label)+room(f,label)+list(f,label)+invite(f)+settings(f)+say+solo
+  return top+online(f,f.answer,label)+room(f,label)+list(f,label)+invite(f)+settings(f)+say+solo
 }
 
 function online(f,answer,label) {

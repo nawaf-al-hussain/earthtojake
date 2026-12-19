@@ -2,17 +2,18 @@
 // game's own score. It loads once play has begun (main.js). Where the radio
 // is not offered (stations.js), it offers the score alone.
 //
-// A pill under the map is the music's one control. It says what is on: a
-// lamp, the station and its frequency, and its level; with the radio off,
-// Radio off, dimmed, the lamp dark. It stays through a pause, as the rest
-// of the HUD does (keep.js). A tap on it or U opens the tuner under it
-// (on a gamepad, the pill is on the pause menu's way round), turning the
-// radio on if it was off, and the game pauses while it is open: Escape, B,
-// a tap outside, the pill or U again close it and play goes on. Opened
-// from the pause menu, closing it returns there. The tuner: a power switch
-// (as M), a dial across the FM band, its needle dragged or tapped to a
-// station (on the dial, the arrow keys step), presets for each, and the
-// station's own site.
+// Under the map, as wide as it, the music's two controls: a switch that
+// turns it on and off (as M, and the pause menu's Radio), which says On or
+// Off and lights its lamp red on the air; and the tuner's button, which
+// says what is on: the station and its level, or Radio, dimmed, while off.
+// Paused, they step back with the rest of the HUD; the pause menu has the
+// switch. A tap on the tuner's button or U opens the tuner under it,
+// turning the radio on if it was off, and the game pauses while it is
+// open: Escape, B, a tap outside, the button or U again close it and play
+// goes on. Opened from the pause menu (U), closing it returns there. The
+// tuner: a power switch (as M), a dial across the FM band, its needle
+// dragged or tapped to a station (on the dial, the arrow keys step),
+// presets for each, and the station's own site.
 //
 // Beside the stations is the game's own score, the Soundtrack (sound.js):
 // chosen, it fades in as the station fades out, and its phrases are
@@ -205,12 +206,15 @@ export function radio({sound, paused, hold, music, keep}) {
   const root = document.createElement('nav')
   root.className = 'ink-radio'
   root.setAttribute('aria-label',list.length ? 'Radio' : 'Music')
-  root.innerHTML = `<button type="button" class="radio-now" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="U">`+
-    `<i class="lamp"></i><b></b><span class="mhz"></span><em></em>`+
-    `<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>`+
+  root.innerHTML = `<div class="radio-bar"><button type="button" class="radio-switch" aria-pressed="false" aria-keyshortcuts="M">`+
+    `<i class="lamp"></i><span></span></button>`+
+    `<button type="button" class="radio-now" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="U">`+
+    `${MARK}<b></b><span class="mhz"></span><em></em>`+
+    `<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></div>`+
     `<section class="radio-tuner" aria-label="Radio tuner" hidden></section>`
   document.body.append(root)
-  const pill = root.firstElementChild, bars = [...pill.querySelectorAll('.bars i')]
+  const pill = root.querySelector('.radio-now'), bars = [...pill.querySelectorAll('.bars i')]
+  const onOff = root.querySelector('.radio-switch')
   const tuner = root.lastElementChild
   const scale = Array.from({length:Math.round((band.high-band.low)/.5)+1},(_,i)=>{
     const f = band.low+i*.5, x = (at(f)*100).toFixed(2)
@@ -247,10 +251,15 @@ export function radio({sound, paused, hold, music, keep}) {
     root.dataset.source = tuner.dataset.source = score ? 'score' : 'radio'
     pill.querySelector('b').textContent = on ? tuned.name : name
     pill.querySelector('.mhz').textContent = on && !score ? mhz(tuned.mhz) : ''
-    pill.querySelector('em').textContent = look === 'live' || look === 'waiting' ? '' : WORD[look]
+    pill.querySelector('em').textContent = look === 'live' || look === 'waiting' || look === 'off' ? '' : WORD[look]
     pill.setAttribute('aria-label',(!on ? `${name}: off` : score ? `Music, the ${tuned.kind} ${tuned.name}: ${WORD[look]}` :
       `Radio, ${tuned.name} ${mhz(tuned.mhz)} FM: ${WORD[look]}`)+', open the tuner')
     pill.title = `${name}: open the tuner (U)`
+    // The switch beside it, in words as well as its lamp.
+    onOff.setAttribute('aria-pressed',String(on))
+    onOff.setAttribute('aria-label',`${name}: ${on ? 'On' : 'Off'}`)
+    onOff.title = `${name} on or off (M)`
+    onOff.querySelector('span').textContent = on ? 'On' : 'Off'
     // The tuner.
     tuner.dataset.status = look
     power.setAttribute('aria-pressed',String(on))
@@ -350,6 +359,11 @@ export function radio({sound, paused, hold, music, keep}) {
     if (!sound.music) music()
   })
   power.addEventListener('click',()=>music())
+  onOff.addEventListener('click',e=>{
+    music()
+    // The focus leaves after a tap, so Space jumps again; a key keeps it.
+    if (e.detail) onOff.blur()
+  })
 
   // ---- Opening and closing the tuner ----
   // From play it pauses the game, which shows the tuner alone over the still
@@ -445,5 +459,7 @@ export function radio({sound, paused, hold, music, keep}) {
   })
 
   paint()
-  return {sync, hear, show:reveal, toggle, get open(){ return opened }, get status(){ return status }, get station(){ return tuned.id }}
+  return {sync, hear, show:reveal, toggle, get open(){ return opened }, get status(){ return status }, get station(){ return tuned.id },
+    // Whether there are stations here, or the game's own score alone.
+    get offered(){ return list.length > 0 }}
 }

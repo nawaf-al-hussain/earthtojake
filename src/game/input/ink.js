@@ -27,13 +27,33 @@ const marks = {
   // The camera assist: a camera marked A, and struck through when off.
   auto: '<path class="line" d="M3.2 7.6 14.2 7.2l.3 9.8-11.3.2ZM14.6 10.9 20.8 8l-.2 8.4-5.8-2.8"/><path class="line" style="stroke-width:1.6" d="M6.5 14.5 8.8 9.6l2.3 4.9M7.4 12.9h2.8"/>',
   manual: '<path class="line" d="M3.2 7.6 14.2 7.2l.3 9.8-11.3.2ZM14.6 10.9 20.8 8l-.2 8.4-5.8-2.8M3 2.8l18 18.4"/><path class="line" style="stroke-width:1.6" d="M6.5 14.5 8.8 9.6l2.3 4.9M7.4 12.9h2.8"/>',
+  // Two people: Multiplayer.
+  people: '<circle cx="8.5" cy="7" r="3.6"/><circle cx="17" cy="8" r="3"/><path d="M1.5 20.5c.4-4.6 3.2-7.2 7-7.2s6.6 2.6 7 7.2zm14.8 0c-.1-2.4-.9-4.3-2.3-5.7.9-.5 1.9-.8 2.9-.8 3.3 0 5.4 2.2 5.8 6.5z"/>',
+  // A gamepad: Controls.
+  keys: '<path fill-rule="evenodd" d="M6.5 7.5h11c2.6 0 4.2 2 4.8 5.4l.7 4c.4 2.4-2.2 3.8-3.9 2.1l-2.6-2.5H7.5l-2.6 2.5C3.2 20.7.6 19.3 1 16.9l.7-4C2.3 9.5 3.9 7.5 6.5 7.5ZM5.6 11.4h1.7V9.7h1.6v1.7h1.7V13H8.9v1.7H7.3V13H5.6Zm11.1-1.3a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm2 2.4a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"/>',
+  // A small radio, and the same struck through: the music on and off.
+  radio: '<path fill-rule="evenodd" d="M2.4 9.6 21.4 8.8l-.3 11.4-18.5.5ZM11 14.8a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm3-2.6h4.6v1.4H14Zm0 3.2h4.6v1.4H14Z"/><path class="line" d="M5.6 8.8 17.8 2.6"/>',
+  quiet: '<path fill-rule="evenodd" d="M2.4 9.6 21.4 8.8l-.3 11.4-18.5.5ZM11 14.8a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm3-2.6h4.6v1.4H14Zm0 3.2h4.6v1.4H14Z"/><path class="line" d="M2.6 2.8l18.6 18.4"/>',
+  // The ways out of a page of the menu: Back to the menu, and an X back to the game.
+  back: '<path d="M10.4 4.3 12.6 6 8.3 10.6l12.6-.5.1 3.4-12.8.3 4.6 4.3-2 2.1L2.7 12z"/>',
+  close: '<path d="m4.8 3.2 7.4 7.1 7-7.4 2 2.1-6.9 7.4 7 7-2.4 2.3-6.8-7.2-7.2 7.3-2-2.3 6.9-7-7.3-7z"/>',
   pulse: '<path class="line" d="M8.2 3.4 16 3.2l-.3 17.6-7.4-.2ZM3.6 8.2l-.3 7.6M20.6 8l-.2 7.8"/>',
   still: '<path class="line" d="M8.2 3.4 16 3.2l-.3 17.6-7.4-.2ZM3 2.8l18 18.4"/>'
 }
 
 export const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24">'+marks[name]+'</svg>'
 
-// The game's Discord server: the corner's link, and the card's.
+// The head of every page of the menu: its name, and Back to the menu's
+// main page where it was reached from there; on a page opened straight from
+// play (the HUD's row, a key), an X back to the game instead. The page
+// calls the menu's way back on [data-act="back"] and its way out on
+// [data-act="close"] (overlay.js).
+export const head = (id, title, direct = false) => `<header><h2 id="${id}">${title}</h2><div class="ways">`+
+  (direct ? `<button type="button" class="close" data-act="close" aria-label="Close, back to the game">${icon('close')}</button>`
+    : `<button type="button" class="back" data-act="back">${icon('back')}<span>Back</span></button>`)+
+  '</div></header>'
+
+// The game's Discord server, one of the stub's four links.
 export const DISCORD = 'https://discord.gg/WaTgK5aXce'
 
 // The foot of the pause menu and the race card, a grid of four buttons
@@ -50,6 +70,11 @@ export const credit = '<small class="credit">'+
   link('server',DISCORD,icon('discord'),'Discord')+
   renderboy('made',true)+
   link('author','https://x.com/earthtojake',X,'earthtojake','Made by @earthtojake')+'</small>'
+
+// The stub (stub.js, stub.css): the same foot on every card that waits for
+// the player, a place for Get Updates in a build that has it, then the
+// four links above.
+export const stubMarkup = signup => `<footer class="stub">${signup ? '<div class="news"></div>' : ''}${credit}</footer>`
 
 export const ring = `<svg class="rim" aria-hidden="true" viewBox="0 0 80 80">
   <path d="M41 3C19 2 4 19 4 40 3 59 20 77 39 77 62 77 76 59 76.5 39 77 19 61 4 41 3Z" fill="#140f28" fill-opacity=".52"/>

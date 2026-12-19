@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
-import {tally,describe,family,refusal,stages,families,devices,times,rates,cities,rated,starts,splits,earlies,steps,sinces,deeds,stills,busies,views,fixeds,settled,phases,spans} from '../src/vitals.js'
+import {tally,describe,family,refusal,stages,families,devices,times,rates,cities,rated,starts,splits,earlies,steps,sinces,deeds,stills,busies,views,fixeds,settled,phases,spans,classes} from '../src/vitals.js'
+import {budget,CLASSES} from '../src/budget.js'
 import {vitals,sweep} from '../worker/vitals.js'
 import {life,key,room,reaches,lasted,beat,recent,helds,bandOf} from '../src/alive.js'
 
@@ -880,4 +881,84 @@ test('the note that a page is alive carries the band of what it holds, and the p
   for(const detail of ['manhattan input 5 h250','manhattan input 5 500','manhattan input 5 again h500','manhattan input h500',
     'manhattan input 5 h500 h500','manhattan input 5 h','manhattan input 5 h500 twice','manhattan input 5  h500','manhattan input 5 crowd h500'])
     assert.equal((await vitals(post(page([['died',detail]])),db,now,1)).status,400,detail)
+})
+
+test('the Worker counts a device\'s budget by class, and still takes the steps an older build sent',async()=>{
+  const {db,rows}=memory()
+  assert.deepEqual(classes,['full','light','phone','small','ipad','iphone'])
+  // Every class, in each city, and a budget asked for by hand; and every
+  // class with the steps an older build sent.
+  const budgets=cities.flatMap(city=>[...classes.flatMap(kind=>['','-0','-1','-2'].map(step=>city+' '+kind+step)),city+' asked'])
+  assert.equal(budgets.length,50)
+  for(const label of budgets)assert.equal((await vitals(post(page([['budget',label]])),db,now,1)).status,204,label)
+  assert.equal(rows().filter(r=>r.kind==='budget').length,50)
+  assert.equal((await vitals(post(page([['budget','manhattan iphone-1']])),db,now,1)).status,204)
+  assert.deepEqual(rows().filter(r=>r.detail==='manhattan iphone-1').map(r=>[r.device,r.gpu,r.kind,r.n]),[['phone','adreno','budget',2]])
+  for(const bad of ['manhattan','iphone-1','iphone','manhattan iphone-3','manhattan iphone-','manhattan iphone-01','manhattan iphone 1',
+    'manhattan watch-0','paris phone-0','manhattan asked-1','manhattan phone-1 asked','manhattan phone-0.75','manhattan 225','manhattan phone-1 b1'])
+    assert.equal((await vitals(post(page([['budget',bad]])),db,now,1)).status,400,bad)
+  // A page the browser ended: every label it took before, and each again
+  // with the step an older build sent, after the band and before the crowd.
+  const labels=new Set()
+  for(const city of cities)for(const stage of reaches)for(const band of lasted)for(const held of ['',...helds.map(edge=>' h'+edge)])
+    for(const step of ['',' b1',' b2'])for(const more of ['',' again',' crowd',' crowd again'])labels.add(city+' '+stage+' '+band+held+step+more)
+  assert.equal(labels.size,3*5280)
+  for(const label of labels)assert.equal((await vitals(post(page([['died',label]])),db,now,1)).status,204,label)
+  for(const detail of ['manhattan input 5 b0','manhattan input 5 b3','manhattan input 5 b','manhattan input 5 b1 b2','manhattan input 5 b1 h500',
+    'manhattan input 5 crowd b1','manhattan input 5 again b1','manhattan input b1','manhattan input 5 h500b1','manhattan input 5  b1','manhattan b1 input 5'])
+    assert.equal((await vitals(post(page([['died',detail]])),db,now,1)).status,400,detail)
+})
+
+test('a page counts its device\'s budget once at its first frame, on its own',async()=>{
+  const iphone={low:true,coarse:true,cores:6,gpu:'apple',screen:[390,844]}
+  const run=(tell,etc={})=>{
+    const sent=[]
+    const report=tally({send:d=>sent.push(d),device:'phone',city:'manhattan',now:()=>3000,...etc})
+    tell(report)
+    report.gpu(null)
+    for(const stage of ['page','scene','world','frame','frame','input'])report.stage(stage)
+    return sent.filter(d=>d.events.some(e=>e[0]==='budget'))
+  }
+  assert.deepEqual(run(r=>r.budget(budget(iphone))),[{version:1,device:'phone',gpu:'none',events:[['budget','manhattan iphone']]}])
+  assert.deepEqual(run(r=>r.budget(budget({cores:8})),{city:'sunset'}).map(d=>d.events[0][1]),['sunset full'])
+  // Asked for by hand: only that.
+  assert.deepEqual(run(r=>r.budget(budget({...iphone,ask:'150'}))).map(d=>d.events[0][1]),['manhattan asked'])
+  // Told twice: the last word counts, once.
+  assert.deepEqual(run(r=>{
+    r.budget(budget({...iphone,gpu:''}))
+    r.budget(budget(iphone))
+  }).map(d=>d.events[0][1]),['manhattan iphone'])
+  // Not told, told of nothing the page knows, not allowed, or in no city.
+  assert.equal(run(()=>{}).length,0)
+  for(const none of [null,undefined,{},{kind:'watch'},{kind:'Phone'}])
+    assert.equal(run(r=>r.budget(none)).length,0,JSON.stringify(none))
+  assert.equal(run(r=>r.budget(budget(iphone)),{allowed:()=>false}).length,0)
+  assert.equal(run(r=>r.budget(budget(iphone)),{city:'paris'}).length,0)
+  // The note that a page is alive carries no budget: an ended page is
+  // counted as it was.
+  const store=tab()
+  const first=life({store,city:'manhattan',cities,wall:()=>1e12})
+  first.stage('input')
+  assert.equal('b' in JSON.parse(store.getItem(key)),false)
+  // The page knows the classes the budget has, and the Worker counts every
+  // label they make.
+  assert.deepEqual(classes,Object.keys(CLASSES))
+  const {db,rows}=memory()
+  const devices={full:{},light:{low:true},phone:{low:true,coarse:true,memory:8},small:{low:true,coarse:true,memory:4},
+    ipad:{...iphone,screen:[820,1180]},iphone}
+  for(const city of cities)for(const [kind,device] of Object.entries(devices))for(const ask of [null,'200']){
+    const means=budget({...device,ask})
+    assert.equal(means.kind,kind)
+    const [packet]=run(r=>r.budget(means),{city})
+    assert.equal(packet.events[0][1],city+' '+(ask?'asked':kind))
+    assert.equal((await vitals(post(packet),db,now,1)).status,204,packet.events[0][1])
+  }
+  assert.deepEqual(rows().filter(r=>r.kind==='budget').map(r=>r.detail).sort(),
+    cities.flatMap(city=>[...classes.map(kind=>city+' '+kind),city+' asked']).sort())
+})
+
+test('the page tells the tally its budget once its card is known',()=>{
+  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8')
+  assert.equal(main.match(/report\?\.budget\(/g)?.length,1)
+  assert.match(main,/\n  report\?\.budget\(means\)\n/)
 })

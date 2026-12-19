@@ -20,6 +20,7 @@ import {grounds} from './ground/index.js'
 import {area,reverse} from './polygon.js'
 import {planFile} from './planFile.js'
 import {waterfront} from './water/walk.js'
+import {make} from './approach/makers.js'
 
 async function bytes(url) {
   const response = await fetch(url)
@@ -134,6 +135,9 @@ self.onmessage = async ({data}) => {
       // left as built where the page draws them plain.
       const r = buildFarBlocks(shoreBlocks(),{cell:data.cell,solid:true})
       send(id,data.plain ? r : {...r,...squared(r)},{ms:performance.now()-began})
+    } else if (kind === 'part') {
+      // A part of the scenery that comes as the player nears it (approach.js).
+      send(id,{geometry:make(data)},{ms:performance.now()-began})
     } else if (kind === 'base') {
       const shapes = decodeBase(await bytes(data.url))
       // Holes the registries cut in the land, wound against its outline.

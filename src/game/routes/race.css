@@ -1,30 +1,52 @@
-/* Results card and leaderboard, inside the pause dialog. */
-.ink-controls dialog:has(.race:not([hidden])) {width:404px;margin:auto}
-/* The leaderboard is the pause card's own, however it opens: from the
-   card, from the count of players or by Tab. It keeps the card's right
-   edge, as the card does on every screen (controls.css). Only the results
-   at a run's end stand in the middle, where the move to make is the player's. */
-.ink-controls dialog:has(.race:not([hidden]) .board:not([hidden])) {margin:auto clamp(10px,5vw,96px) auto auto}
-@media (max-width:720px) {
-  .ink-controls dialog:has(.race:not([hidden]) .board:not([hidden])) {margin:auto}
-}
-@media (max-height:575px) and (min-width:540px) {
-  .ink-controls dialog:has(.race:not([hidden]) .board:not([hidden])) {margin:auto calc((100% - var(--left) - var(--right) - min(600px,100% - var(--left) - var(--right) - 20px))/2) auto auto}
-}
+/* Results card and leaderboard, inside the pause dialog: the section on
+   show, then, under the results alone, the stub (input/stub.js), under them
+   on an upright screen and beside them on a wide one. The board has none,
+   and is a page as wide as the menu's others. */
+.ink-controls dialog:has(>.race:not([hidden])) {width:min(440px,calc(100% - var(--left) - var(--right) - 20px))}
 .ink-controls .race {outline:none}
 /* The card is never taller than the screen: only the board's list scrolls. */
 .ink-controls article.race:not([hidden]) {
   display:flex;
   flex-direction:column;
-  max-height:calc(100dvh - var(--top) - var(--above,0px) - var(--bottom) - var(--below,0px) - 36px);
+  padding:0;
+  max-height:calc(100dvh - var(--top) - var(--bottom) - 36px);
   overflow-y:auto;
 }
-.ink-controls .race section:not([hidden]) {display:flex;flex-direction:column;gap:10px;min-height:0;flex:1 1 auto}
+.ink-controls .race section:not([hidden]) {display:flex;flex-direction:column;gap:10px;min-height:0;flex:1 1 auto;padding:20px 22px 18px}
 .ink-controls .race section>* {flex:none}
-.ink-controls .race .credit {flex:none}
-/* The results never give up their own height to the credit under them: the
+.ink-controls .race>.stub {flex:none}
+.ink-controls .race>.stub[hidden] {display:none}
+/* The results never give up their own height to the stub under them: the
    buttons would sit under it. Short of room, the card scrolls instead. */
 .ink-controls .race .results:not([hidden]) {flex-shrink:0}
+@media (min-width:520px) and (min-aspect-ratio:1/1) {
+  .ink-controls dialog:has(>.race:not([hidden])) {width:min(800px,calc(100% - var(--left) - var(--right) - 20px))}
+  .ink-controls article.race:not([hidden]) {flex-direction:row;overflow:hidden}
+  .ink-controls .race section:not([hidden]) {flex:1 1 auto;min-width:0;overflow-y:auto}
+  .ink-controls .race .results:not([hidden]) {flex-shrink:1}
+  .ink-controls .race>.stub {flex:0 0 284px;padding:20px 16px 10px 22px;justify-content:center}
+  .ink-controls .race>.stub::before {inset:0 auto 0 -1px;width:7px;height:auto;
+    background:radial-gradient(circle at 0 6px,var(--sheet) 3.2px,transparent 3.8px) 0 0 / 7px 12px repeat-y}
+}
+@media (min-width:520px) and (max-width:719px) and (min-aspect-ratio:1/1) {
+  .ink-controls .race>.stub {flex-basis:224px;padding-inline:18px 12px}
+}
+.ink-controls dialog:has(>.race:not([hidden])>.stub[hidden]) {width:min(440px,calc(100% - var(--left) - var(--right) - 20px))}
+/* A frame (the X card): the links in a narrow column beside the results or
+   the board, which keep the rest of the card. */
+@media (max-height:300px) and (min-aspect-ratio:1/1) {
+  .ink-controls article.race:not([hidden]) {flex-direction:row;overflow:hidden}
+  .ink-controls .race section:not([hidden]) {flex:1 1 auto;min-width:0;overflow-y:auto}
+  .ink-controls .race .results:not([hidden]) {flex-shrink:1}
+  .ink-controls .race>.stub {flex:0 0 124px;justify-content:center}
+  .ink-controls .race>.stub::before {inset:0 auto 0 -1px;width:7px;height:auto;
+    background:radial-gradient(circle at 0 6px,var(--sheet) 3.2px,transparent 3.8px) 0 0 / 7px 12px repeat-y}
+  .ink-controls .race>.stub .credit {grid-template-columns:minmax(0,1fr);font-size:13px}
+  .ink-controls .race>.stub .credit a {height:38px;gap:5px;padding:0 4px}
+  /* Board as its mark alone, and the course's name cut short, beside it. */
+  .ink-controls .race header .trophy span {display:none}
+  .ink-controls .race h2 .where {overflow:hidden;text-overflow:ellipsis;font-size:14px}
+}
 /* Retry and Free roam stay in sight at the card's foot when it scrolls. */
 .ink-controls .race .results footer {position:sticky;bottom:0;z-index:1;background:var(--sheet);box-shadow:0 0 0 8px var(--sheet)}
 .ink-controls .race .unsent {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:#5a3340}
@@ -48,7 +70,10 @@
   text-shadow:-2px 1.5px #ff9f74;
 }
 /* One line, the same height whether the rank is in or on its way. */
-.ink-controls .race .standing {display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:34px;margin:0}
+.ink-controls .race .standing {display:flex;align-items:center;gap:12px;min-height:34px;margin:0}
+/* One line: the rank whole, the note beside it cut short if it must be. */
+.ink-controls .race .standing .place {flex:none}
+.ink-controls .race .standing .versus {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ink-controls .race .place,.ink-controls .race .versus {font:italic 800 19px/1 'Barlow Condensed',sans-serif;text-transform:uppercase}
 .ink-controls .race .place:empty {display:none}
 .ink-controls .race .place.rank {
@@ -142,15 +167,8 @@
 .ink-controls .race .say:empty {display:none}
 .ink-controls .race .say.bad {color:#b3262d}
 
-/* Get Updates, under the buttons. The label takes the card's own face. */
-.ink-controls .race .news {margin-top:2px}
-/* Clear of the pinned buttons' edge on short screens, so the separator shows. */
-@media (max-height:575px) {
-  .ink-controls .race .results>.news {margin-top:8px}
-}
-
-.ink-controls .race footer {display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ink-controls .race footer button,.ink-controls .race .tabs button {
+.ink-controls .race section footer {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ink-controls .race section footer button,.ink-controls .race .tabs button {
   display:flex;
   align-items:center;
   justify-content:center;
@@ -160,11 +178,11 @@
   font:italic 800 21px/1 'Barlow Condensed',sans-serif;
   text-transform:uppercase;
 }
-.ink-controls .race footer button {min-height:50px}
-.ink-controls .race footer .again {color:var(--sheet);background:var(--ink)}
-.ink-controls .race footer .again svg {color:var(--sun)}
-.ink-controls .race footer button:is(:hover,:active) {background:#db845b55}
-.ink-controls .race footer .again:is(:hover,:active) {background:#473150}
+.ink-controls .race section footer button {min-height:50px}
+.ink-controls .race section footer .again {color:var(--sheet);background:var(--ink)}
+.ink-controls .race section footer .again svg {color:var(--sun)}
+.ink-controls .race section footer button:is(:hover,:active) {background:#db845b55}
+.ink-controls .race section footer .again:is(:hover,:active) {background:#473150}
 
 /* Rows: rank, name, time and date. */
 .ink-controls .race ol {list-style:none;margin:0;padding:0}
@@ -214,28 +232,41 @@
 
 @media (max-width:420px) {
   .ink-controls .race .clock time {font-size:58px}
-  .ink-controls .race footer button {font-size:19px;padding:0 4px}
+  .ink-controls .race section footer button {font-size:19px;padding:0 4px}
   .ink-controls .race li {grid-template-columns:30px 1fr auto 46px;gap:6px}
 }
 /* Short screens. The time, the rank, the name with Change and both buttons
-   always show. What gives way first is the credit, then the rows around the
-   player, then spacing and type. If the card still overflows, its body
-   scrolls and the buttons stay pinned at the foot of it. */
+   always show. What gives way first is the rows around the player, then
+   spacing and type. If the card still overflows, its body scrolls and the
+   buttons stay pinned at the foot of it. */
+/* An upright phone of middling height: a little less air, and under 600
+   pixels the outfit line gives way, so the stub stays whole. */
+@media (max-height:700px) and (max-width:519px),(max-height:700px) and (max-aspect-ratio:1/1) {
+  .ink-controls .race section:not([hidden]) {gap:7px;padding:16px 18px 14px}
+  .ink-controls .race>.stub {gap:8px;padding-top:14px}
+}
+@media (max-height:600px) and (max-width:519px),(max-height:600px) and (max-aspect-ratio:1/1) {
+  .ink-controls .race .results>.prize {display:none}
+}
 @media (max-height:575px) {
-  .ink-controls .race .credit {display:none}
   .ink-controls .race .list {height:auto;flex:1 1 auto;min-height:64px}
   .ink-controls .race .board {gap:7px}
+  .ink-controls .race section:not([hidden]) {padding:12px 18px 12px}
+  .ink-controls .race>.stub {padding-block:14px 6px;gap:8px}
+}
+@media (max-height:370px) {
+  .ink-controls .race>.stub .signup small {display:none}
 }
 /* A phone on its side: the time, rank and name on the left, the rows around
-   the player on the right, the buttons across the foot. */
-@media (max-height:575px) and (min-width:540px) {
-  .ink-controls dialog:has(.race .slice:not([hidden])):has(.race .results:not([hidden])) {width:640px}
+   the player on the right, the buttons across the foot; the stub beside it
+   all (above). */
+@media (max-height:660px) and (min-width:600px) and (min-aspect-ratio:1/1) {
   .ink-controls .race .results:not([hidden]):has(>.slice:not([hidden])) {
     display:grid;
     grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-    grid-template-rows:auto auto auto auto 1fr auto auto;
-    grid-template-areas:"head head" "clock slice" "stand slice" "who slice" "say slice" "foot foot" "news news";
-    column-gap:20px;
+    grid-template-rows:auto auto auto auto 1fr auto;
+    grid-template-areas:"head head" "clock slice" "stand slice" "who slice" "say slice" "foot foot";
+    column-gap:18px;
     row-gap:8px;
   }
   .ink-controls .race .results>header {grid-area:head}
@@ -245,53 +276,60 @@
   .ink-controls .race .results>.who {grid-area:who}
   .ink-controls .race .results>.say {grid-area:say}
   .ink-controls .race .results>footer {grid-area:foot}
-  .ink-controls .race .results>.news {grid-area:news}
   .ink-controls .race .results {gap:9px}
-  .ink-controls .race .clock time {font-size:52px}
+  .ink-controls .race .clock time {font-size:50px}
   .ink-controls .race .results:not([hidden]):has(>.slice:not([hidden])):has(>.prize:not([hidden])) {
-    grid-template-rows:auto auto auto auto auto 1fr auto auto;
-    grid-template-areas:"head head" "clock slice" "stand slice" "prize slice" "who slice" "say slice" "foot foot" "news news";
+    grid-template-rows:auto auto auto auto auto 1fr auto;
+    grid-template-areas:"head head" "clock slice" "stand slice" "prize slice" "who slice" "say slice" "foot foot";
   }
   .ink-controls .race .results>.prize {grid-area:prize;margin:0}
+  .ink-controls .race .slice .far {display:none}
 }
 /* Lower than a large phone on its side, the outfit line gives way first. */
-@media (max-height:380px) and (min-width:540px) {
+@media (max-height:380px) and (min-width:520px) and (min-aspect-ratio:1/1) {
   .ink-controls .race .results>.prize {display:none}
 }
-@media (max-height:400px) and (min-width:540px) {
+@media (max-height:400px) and (min-width:520px) and (min-aspect-ratio:1/1) {
   .ink-controls .race header {padding-bottom:9px}
   .ink-controls .race h2 {font-size:34px}
   .ink-controls .race header button {height:36px;min-height:36px}
   .ink-controls .race .results:not([hidden]) {row-gap:6px}
-  .ink-controls .race .clock time {font-size:46px}
+  .ink-controls .race .clock time {font-size:44px}
   .ink-controls .race .standing {min-height:30px}
   .ink-controls .race .who:not([hidden]) {min-height:42px}
   .ink-controls .race :is(.who,.rename) input,.ink-controls .race :is(.who,.rename) .keep {height:42px}
   .ink-controls .race .who .change {min-height:42px}
-  .ink-controls .race footer button {min-height:44px}
+  .ink-controls .race section footer button {min-height:44px}
   .ink-controls .race .slice li {padding-block:3px}
 }
-/* A short, narrow frame: three rows around the player, then none. */
-@media (max-height:520px) and (max-width:539px) {
+/* An upright card on a short screen: three rows around the player, then
+   none, so the stub keeps Get Updates and the links in sight under it. */
+@media (max-height:700px) and (max-width:599px) {
   .ink-controls .race .slice .far {display:none}
   .ink-controls .race .slice:not([hidden]) {min-height:0}
+  .ink-controls .race>.stub .signup small {display:none}
 }
-@media (max-height:420px) and (max-width:539px) {
+@media (max-height:660px) and (max-width:519px),(max-height:660px) and (max-aspect-ratio:1/1) {
+  .ink-controls .race .slice {display:none}
+}
+@media (max-height:420px) and (max-width:599px) {
   .ink-controls .race .slice {display:none}
   .ink-controls .race .results {gap:8px}
   .ink-controls .race .clock time {font-size:48px}
 }
-/* Smaller still: the rank beside the time, everything tight. */
-@media (max-height:300px) and (max-width:539px) {
-  .ink-controls dialog:has(.race:not([hidden])) {padding:4px}
-  .ink-controls article.race:not([hidden]) {padding:8px 12px;max-height:calc(100dvh - var(--top) - var(--above,0px) - var(--bottom) - var(--below,0px) - 26px)}
+/* Smaller still (the X card): the rank beside the time, everything tight,
+   and the stub's links alone under it. */
+@media (max-height:300px) and (max-width:599px) {
+  .ink-controls dialog:has(>.race:not([hidden])) {padding:4px}
+  .ink-controls article.race:not([hidden]) {max-height:calc(100dvh - var(--top) - var(--bottom) - 26px)}
+  .ink-controls .race section:not([hidden]) {padding:8px 12px}
   .ink-controls .race header {margin-bottom:2px;padding-bottom:6px}
   .ink-controls .race h2 {font-size:26px}
   .ink-controls .race header button {height:32px;min-height:32px;padding:0 10px}
   .ink-controls .race .results:not([hidden]) {
     display:grid;
     grid-template-columns:auto minmax(0,1fr);
-    grid-template-areas:"head head" "clock stand" "who who" "say say" "foot foot" "news news";
+    grid-template-areas:"head head" "clock stand" "who who" "say say" "foot foot";
     gap:4px 12px;
   }
   .ink-controls .race .results>header {grid-area:head}
@@ -300,13 +338,13 @@
   .ink-controls .race .results>.who {grid-area:who}
   .ink-controls .race .results>.say {grid-area:say}
   .ink-controls .race .results>footer {grid-area:foot}
-  .ink-controls .race .results>.news {grid-area:news}
+  .ink-controls .race .results>.prize {display:none}
   .ink-controls .race .clock time {font-size:38px}
   .ink-controls .race .place.rank {font-size:18px;padding:3px 9px 4px}
   .ink-controls .race .who:not([hidden]) {min-height:38px}
   .ink-controls .race :is(.who,.rename) input,.ink-controls .race :is(.who,.rename) .keep {height:38px}
   .ink-controls .race :is(.who,.rename) .change {min-height:38px}
-  .ink-controls .race footer button {min-height:40px}
+  .ink-controls .race section footer button {min-height:40px}
   .ink-controls .race button {min-height:32px}
   .ink-controls .race .list {min-height:40px}
   /* The leaderboard: the total, the city tabs, the course line and the
@@ -318,32 +356,7 @@
   .ink-controls .race .list {min-height:22px}
   .ink-controls .race .list li {padding:3px 6px}
   .ink-controls .race .board>header {padding-bottom:4px;margin-bottom:0}
-}
-/* With Get Updates under the card, short frames give way in this order:
-   the rows around the player (to three, then none), the small line under
-   the field, and on the smallest frames the sign-up itself. */
-@media (max-height:600px) and (max-width:539px) {
-  .ink-controls .race .results:has(>.news:not([hidden])) .slice .far {display:none}
-  .ink-controls .race .results:has(>.news:not([hidden])) .slice:not([hidden]) {min-height:0}
-}
-/* A small phone on its side: three rows on the right, Get Updates under
-   them, beside the name. */
-@media (max-height:340px) and (min-width:540px) {
-  .ink-controls .race .results:not([hidden]):has(>.slice:not([hidden])):has(>.news:not([hidden])) {
-    grid-template-rows:auto auto auto auto 1fr auto;
-    grid-template-areas:"head head" "clock slice" "stand slice" "who news" "say news" "foot foot";
-  }
-  .ink-controls .race .results:has(>.news:not([hidden])) .slice .far {display:none}
-  .ink-controls .race .results:not([hidden]):has(>.slice:not([hidden])):has(>.news:not([hidden])):has(>.prize:not([hidden])) {
-    grid-template-rows:auto auto auto auto auto 1fr auto;
-    grid-template-areas:"head head" "clock slice" "stand slice" "prize slice" "who news" "say news" "foot foot";
-  }
-  .ink-controls .race .results>.news {align-self:end}
-  .ink-controls .race .news small {display:none}
-  .ink-controls .race .news .signup {grid-template-columns:minmax(0,1fr)}
-  .ink-controls .race .news .signup :is(.join,.done) {grid-column:auto;grid-row:auto}
-}
-@media (max-height:300px) and (max-width:539px) {
-  .ink-controls .race .results>.news {display:none}
-  .ink-controls .race .results>.prize {display:none}
+  .ink-controls .race>.stub {padding:12px 12px 4px}
+  .ink-controls .race>.stub .news {display:none}
+  .ink-controls .race>.stub .credit {background:none;padding-top:0}
 }

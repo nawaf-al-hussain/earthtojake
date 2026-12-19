@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {text,mode,modeWords} from '../src/game/routes/hud.js'
+import {readFileSync} from 'node:fs'
+import {text,timed,mapped} from '../src/game/routes/hud.js'
 
 // A label with the few parts of an element that text() touches.
 function label(words) {
@@ -45,14 +46,20 @@ test('a label still empties, fills, and leaves the same words alone', () => {
   assert.equal(mixed.kids.length,1)
 })
 
-// Where the clock sits in a run, out of one the HUD says which way the game
-// is played: free roam, or the start with the clock waiting.
-test('the corner shows the clock in a run and the mode out of one', () => {
-  for (const state of ['run','done','left']) assert.equal(mode({state}),'clock',state)
-  assert.equal(mode({state:'ready'}),'ready')
-  assert.equal(mode({state:'idle'}),'roam')
-  assert.equal(mode({state:'idle',roaming:true}),'roam')
-  assert.equal(modeWords('roam'),'Free roam')
-  assert.equal(modeWords('ready'),'Ready')
-  assert.equal(modeWords('clock'),'')
+// The clock shows by the map in a run, at its finish and as a run is called
+// off; out of one the map is alone, with no word for the mode.
+test('the clock shows in a run, and no mode is named out of one', () => {
+  for (const state of ['run','done','left']) assert.equal(timed({state}),true,state)
+  for (const state of ['ready','idle']) assert.equal(timed({state}),false,state)
+  const source=readFileSync(new URL('../src/game/routes/hud.js',import.meta.url),'utf8')
+  assert.doesNotMatch(source,/class="mode"|Free roam<\/b>|>Ready</)
+})
+
+// The corner map stays in free roam however it was reached: after a finish
+// (roaming), after Go here, and after a run is called off, which goes from
+// 'left' to 'idle'. Only the results card hides it.
+test('the corner map shows in every state but the results', () => {
+  for (const state of ['ready','run','left','idle']) assert.equal(mapped({state}),true,state)
+  assert.equal(mapped({state:'idle',roaming:true}),true)
+  assert.equal(mapped({state:'done'}),false)
 })

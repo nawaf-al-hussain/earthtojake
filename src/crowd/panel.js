@@ -23,7 +23,7 @@ export function multiplayerPanel({online,toggle,people,live = ()=>null,city,citi
   node.setAttribute('aria-labelledby','crowd-title')
   // `joining`: the room asked for and not yet in, given up on after a
   // while or when the crowd says why it is elsewhere.
-  let back = ()=>{}, from = 'menu', answer = null, cap = null, joining = null, joinedAt = 0, said = '', sayUntil = 0
+  let back = ()=>{}, close = ()=>{}, from = 'menu', answer = null, cap = null, joining = null, joinedAt = 0, said = '', sayUntil = 0
   let ticker = 0, asker = 0, asked = 0, last = ''
   // The fork's own switches (crowd/prefs.js): how the others show and play.
   const set = prefs()
@@ -70,7 +70,7 @@ export function multiplayerPanel({online,toggle,people,live = ()=>null,city,citi
     const again = kept && node.querySelector(kept)
     if (again) again.focus({preventScroll:true})
     // Single player and Play multiplayer hand the focus to each other.
-    else if (kept) node.querySelector(/solo|multi/.test(kept) ? '[data-act="multi"],[data-act="solo"]' : '[data-act="close"]')
+    else if (kept) node.querySelector(/solo|multi/.test(kept) ? '[data-act="multi"],[data-act="solo"]' : '[data-act="back"],[data-act="close"]')
       ?.focus({preventScroll:true})
   }
   const key = b=>b.dataset?.room !== undefined ? '[data-room="'+b.dataset.room+'"]'
@@ -102,7 +102,8 @@ export function multiplayerPanel({online,toggle,people,live = ()=>null,city,citi
     const hit = e.target.closest('[data-act]')
     if (!hit) return
     const act = hit.dataset.act
-    if (act === 'close') return back()
+    if (act === 'back') return back()
+    if (act === 'close') return close()
     if (act === 'solo' || act === 'multi') {
       if (online.on !== (act === 'multi')) toggle()
       answer = null
@@ -132,9 +133,10 @@ export function multiplayerPanel({online,toggle,people,live = ()=>null,city,citi
 
   return {node,label:'Multiplayer',
     // Into the menu's panel. `origin` is where it was opened from: 'play'
-    // when over the game, so the panel closes back to it.
-    open(panel,done,origin = 'menu') {
+    // when straight from the game, with an X back to it (`shut`).
+    open(panel,done,origin = 'menu',shut = done) {
       back = done
+      close = shut
       from = origin
       last = ''
       panel.append(node)
@@ -149,7 +151,7 @@ export function multiplayerPanel({online,toggle,people,live = ()=>null,city,citi
         paint()
       },1000)
       ask()
-      node.querySelector('[data-act="close"]')?.focus({preventScroll:true})
+      node.querySelector('[data-act="back"],[data-act="close"]')?.focus({preventScroll:true})
     },
     // A line for the player, such as a room that was full, shown here if
     // the panel is open.

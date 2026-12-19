@@ -19,6 +19,7 @@ import {Layer,lid,paint} from './build.js'
 import {heightAt} from './scale.js'
 import {landmarks} from './landmarks/index.js'
 import {late} from './landmarks/late.js'
+import {approaching} from './approach.js'
 import {kinds} from './dress/index.js'
 import {grounds} from './ground/index.js'
 import {facadeMaterials} from './facade/materials.js'
@@ -59,8 +60,10 @@ import {CLEAR,FAR} from './landmarks/down-air.js'
 import {dockPrint} from '../world/river/dock/press.js'
 import {pack} from '../render/pack.js'
 import {pool,hiring,regrowth} from './pool.js'
+import {crew} from '../budget.js'
 import {asks} from './asks.js'
 import {surplus,through,KEEP} from './spare.js'
+import {spend,sizes,worth,farther,account} from './reach.js'
 
 const path = name => new URL(name,location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'')+'island/')
 
@@ -100,6 +103,9 @@ export function refine(d,job,low,at = FINE,linger = LINGER) {
 // motion (at most AHEAD_MAX metres), so tiles arrive before they are
 // needed, and puts the tiles behind the camera last.
 export const LOOKAHEAD = 2.5, AHEAD_MAX = 640, BEHIND = 250
+// A device short of room spends its budget again (reach.js) no sooner than
+// this many milliseconds after the last time.
+export const RESPEND = 500
 // A far region within this of the player is drawn building by building in
 // full outline; farther regions as plain boxes, a building each.
 export const FAR_FULL = {high:2400,low:1300}, FAR_LINGER = 300
@@ -184,14 +190,12 @@ const air = keepAir([
 
 // A phone (the low tier) builds with two workers, not three: each holds its
 // own plan, far data and building heap, some 160 MB of the page's memory.
-// It loads with one, and lets it go before the traffic is made; both
-// start once play has begun (regrow below). An iPhone or iPad starts one
-// only (ctx.single): its browser ends a page that holds much more than the
-// city it has drawn, and did within a second or two of the second starting.
+// It loads with one, and lets it go before the traffic is made; they
+// start once play has begun (regrow below), as many as the device's budget
+// keeps in play (ctx.builders, budget.js): one on an iPhone or iPad.
 function staff(low) {
-  const cores = typeof navigator === 'undefined' ? 2 : navigator.hardwareConcurrency || 2
-  const workers = Math.max(1,Math.min(low ? 2 : 3,cores-1))
-  return pool(workers,low ? 1 : workers)
+  const {most,first} = crew({low,cores:typeof navigator === 'undefined' ? 2 : navigator.hardwareConcurrency})
+  return pool(most,first)
 }
 // A worker starts only once the page's own thread is free a moment after
 // its script has come, and the island's stages run long: started as the
@@ -263,10 +267,16 @@ export async function island(ctx,progress) {
   const planning = loadPlan(path('plan.json'))
   const {grid,bands} = index
   const low = !!ctx.low
-  const reach = low ? REACH.low : REACH.high
+  const stretch = farther(ctx.budget?.scale)
+  const reach = (low ? REACH.low : REACH.high)*stretch
   // The bytes the streamed city may hold on the card before it lets spare
   // parts go (spare.js). Without one it keeps all that lingers.
   const room = ctx.room > 0 ? ctx.room : Infinity
+  // A device with less room than its class's own asks for the city's parts
+  // by their bytes too, and so does one whose ring has grown (reach.js).
+  // Every other asks by distance alone.
+  const firm = room < Infinity && (ctx.budget?.scale < 1 || stretch > 1)
+  let spent = null, spentOn = 0, spentAt = 0
   // Whether this page started its workers with it and asks them for its
   // first jobs before its own stages (perf/early.js): then the workers it
   // hired (above); else they are made after the materials, as they were.
@@ -521,6 +531,10 @@ export async function island(ctx,progress) {
     plain.matrixWorldAutoUpdate = true
     return landMask(b.land,index.bounds)
   })
+  // Scenery that is drawn only from close by comes as the player nears it
+  // (approach.js), built by the workers, the nearest to showing first.
+  approaching(ctx,{low,bytes:low ? SEND_BYTES.low : SEND_BYTES.high,
+    build:(message,priority) => shop.run(message,{priority}).then(({parcel}) => unpack(parcel))})
   // Not started early: on a computer, the first plan's jobs now, beside
   // the grounds and the landmarks; on a phone, which holds less, when the
   // plan is made.
@@ -1248,11 +1262,12 @@ export async function island(ctx,progress) {
     owner.parts.length = 0
   }
   // Ask for, or let go, each of a shown tile's richer layers by its distance.
+  // Short of room, only those the budget reaches (afford below).
   function extras(tile,d) {
     for (const [name,at,linger] of EXTRAS) {
-      const want = refine(d,tile.extra[name],low,at,linger)
-      if (want === 'ask') requestExtra(tile,name)
-      else if (want === 'drop') dropExtra(tile,name)
+      const want = refine(d,tile.extra[name],low,at,linger), say = spent?.verdict.get(name+' '+tile.key)
+      if (want === 'drop' || say === 'shed') dropExtra(tile,name)
+      else if (want === 'ask' && (!spent || say === 'ask')) requestExtra(tile,name)
     }
   }
   function evict(tile) {
@@ -1359,22 +1374,82 @@ export async function island(ctx,progress) {
     planned.copy(p)
     plannedAhead.copy(ahead)
     farPlan(p)
+    if (firm) spent = afford(p)
+    const say = key => spent?.verdict.get('base '+key)
     for (const c of ahead.distanceToSquared(p) > 1 ? [p,ahead] : [p]) {
       const ci = Math.floor(c.x/TILE), cj = Math.floor(c.z/TILE), n = Math.ceil(reach/TILE)+1
       for (let i = ci-n; i <= ci+n; i++) for (let j = cj-n; j <= cj+n; j++) {
         const e = entries.get(i+','+j)
-        if (e && !tiles.has(i+','+j) && need(i,j) <= reach) request(e)
+        if (e && !tiles.has(i+','+j) && need(i,j) <= reach && (!spent || say(i+','+j) === 'ask')) request(e)
       }
     }
     // A tile's richer layers are asked for and let go by its distance.
     for (const tile of tiles.values()) if (tile.state === 'shown') extras(tile,distance(tile.i,tile.j,p))
-    for (const tile of [...tiles.values()]) if (need(tile.i,tile.j) > reach+LINGER) {
+    for (const tile of [...tiles.values()]) {
+      const past = need(tile.i,tile.j) > reach+LINGER
+      // A tile let go for room that the budget reaches again stays.
+      if (tile.shed && say(tile.key) === 'ask') tile.shed = false
+      if (!past && say(tile.key) !== 'shed') continue
       if (tile.state === 'loading') shop.drop(m => m.url?.endsWith(entries.get(tile.key)[2]))
       // A tile that stands takes a few milliseconds to take down: in turn, a frame each.
       if (tile.state !== 'shown') evict(tile)
-      else if (!tile.leaving) { tile.leaving = true; leaving.push(tile) }
+      else if (!tile.leaving) { tile.leaving = true; tile.shed = !past; leaving.push(tile) }
     }
     if (room < Infinity) trimTo(p)
+    spentOn = nearBytes+extraBytes+farBytes
+    spentAt = performance.now()
+  }
+  // Short of room (firm), what the budget reaches of the parts this plan
+  // would ask for or keep (reach.js): each tile within the ring and each of
+  // its richer layers within theirs, at the bytes it holds or is thought to
+  // come to. A part that stands is weighed a little past its ring as well
+  // (KEEP), where no room is made by letting spare parts go (trimTo). The
+  // far tier is held whatever is decided here.
+  const known = sizes({low,pads:!!ctx.pads})
+  const rings = {near:NEAR_RING,reach,sight:{mid:tier.mid+FADE+RESHOW,fine:tier.near+FADE+RESHOW}}
+  function afford(p) {
+    const parts = [], met = new Set()
+    const part = (kind,key,d,held,bytes) => parts.push({key:kind+' '+key,kind,d,held,bytes,worth:worth(kind,d,rings),must:kind === 'base' && d <= NEAR_RING})
+    const weigh = (e,tile) => {
+      const key = e[0]+','+e[1], stands = !!tile && !tile.leaving, far = need(e[0],e[1])
+      if (met.has(key)) return
+      met.add(key)
+      if (far > reach+(stands ? KEEP : 0)) return
+      if (tile?.state === 'shown') known.learn('base',key,e[3],tile.bytes)
+      part('base',key,far,stands,known.of('base',key,e[3]))
+      const d = distance(e[0],e[1],p)
+      for (const [name,at] of EXTRAS) {
+        const job = stands ? tile.extra[name] : null
+        if (d > (low ? at.low : at.high)+(job ? KEEP : 0)) continue
+        if (job?.state === 'shown') known.learn(name,key,e[3],job.bytes)
+        part(name,key,d,!!job,job?.state === 'failed' ? 0 : known.of(name,key,e[3]))
+      }
+    }
+    for (const tile of tiles.values()) weigh(entries.get(tile.key),tile)
+    for (const c of ahead.distanceToSquared(p) > 1 ? [p,ahead] : [p]) {
+      const ci = Math.floor(c.x/TILE), cj = Math.floor(c.z/TILE), n = Math.ceil(reach/TILE)+1
+      for (let i = ci-n; i <= ci+n; i++) for (let j = cj-n; j <= cj+n; j++) {
+        const e = entries.get(i+','+j)
+        if (e) weigh(e,tiles.get(i+','+j))
+      }
+    }
+    return spend(parts,room,{fixed:farBytes})
+  }
+  // The budget and what it is spent on now (reach.js), for whoever asks the
+  // page. Without a budget spent by worth, what one would not reach is
+  // worked out for the asking.
+  function tally() {
+    const held = {base:nearBytes,mid:0,fine:0,far:farBytes}, coming = {parts:0,bytes:0}
+    const wait = (kind,tile) => { coming.parts++; coming.bytes += known.of(kind,tile.key,entries.get(tile.key)[3]) }
+    for (const tile of tiles.values()) {
+      if (tile.state !== 'shown') wait('base',tile)
+      for (const [name] of EXTRAS) {
+        const job = tile.extra[name]
+        if (job?.state === 'shown') held[name] += job.bytes ?? 0
+        else if (job && job.state !== 'failed') wait(name,tile)
+      }
+    }
+    return account({budget:ctx.budget,room,firm,held,coming,back:(spent ?? afford(player)).back,card:ctx.held?.()})
   }
   // Over its room, the city lets spare parts go (spare.js): what it holds
   // past the distance each is asked for at, a tile's richer layers before
@@ -1410,7 +1485,8 @@ export async function island(ctx,progress) {
     for (let n = leaving.length; n > 0; n--) {
       const tile = leaving.shift()
       // Still gone? The player may have turned back.
-      if (tiles.get(tile.key) !== tile || need(tile.i,tile.j) <= reach+(tile.spared ? KEEP : LINGER)) {
+      // One the budget let go (plan) goes all the same.
+      if (tiles.get(tile.key) !== tile || !tile.shed && need(tile.i,tile.j) <= reach+(tile.spared ? KEEP : LINGER)) {
         tile.leaving = tile.spared = false
         if (tiles.get(tile.key) === tile && tile.state === 'shown') cover(tile,true)
         continue
@@ -1591,13 +1667,13 @@ export async function island(ctx,progress) {
   let frameWork = 0
   // A phone's workers start again (see retire above) one at a time, a few
   // seconds apart, once play has begun.
-  let regrow = low ? regrowth(shop,GROW_AFTER,ctx.single ? 1 : Infinity,stayed) : null
+  let regrow = low ? regrowth(shop,GROW_AFTER,ctx.builders ?? Infinity,stayed) : null
   ctx.island = {index,tiles,shop,get pending() { return shop.pending()+arrived.length+finer.length+(arriving ? 1 : 0) },
     get work() { return frameWork }, get bakes() { return bakes }, get shown() { return shown },
     get bytes() { return {near:nearBytes,far:farBytes,extra:extraBytes,room} }, get held() { return tiles.size }, ahead, velocity,
     // The bytes of answers that wait or are being built, and base tiles' part of them.
     get inbox() { return {bytes:inbox.held,bases:bases.held} },
-    get props() { return props.stats() },
+    get props() { return props.stats() }, get budget() { return tally() },
     plan:() => plan(player)}
   ctx.tick((t,dt,cam,p) => {
     if (!p) return
@@ -1615,6 +1691,9 @@ export async function island(ctx,progress) {
     ahead.copy(velocity).setY(0).multiplyScalar(LOOKAHEAD).clampLength(0,AHEAD_MAX).add(p)
     if (cam) { cam.getWorldDirection(facing); facing.y = 0; facing.normalize() }
     if (player.distanceToSquared(planned) > REPLAN*REPLAN || ahead.distanceToSquared(plannedAhead) > 48*48) plan(player)
+    // Short of room, the budget is spent again once what the city holds has
+    // changed: a part that came is then known at its true size.
+    else if (firm && nearBytes+extraBytes+farBytes !== spentOn && began-spentAt > RESPEND) plan(player)
     // What has arrived since the plan may have filled the city's room.
     else if (nearBytes+extraBytes+farBytes > Math.max(room,weighed)) trimTo(player)
     if (player.distanceToSquared(shownFrom) > RESHOW*RESHOW) reshow(player)

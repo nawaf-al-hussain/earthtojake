@@ -1,6 +1,6 @@
 import { Box3, DoubleSide, Frustum, InstancedMesh, Matrix4, Mesh } from 'three'
 import { Batch } from './batch.js'
-import { line, bents, west, east, schedule, along } from './el/plan.js'
+import { line, bents, west, east, schedule, along, longest } from './el/plan.js'
 import { bay, lastBent } from './el/steel.js'
 import { barns } from './el/barns.js'
 import { model } from './rail/train.js'
@@ -99,6 +99,38 @@ function turned(ctx, plan) {
   }
 }
 
+// A carriage's bodywork is drawn within this of its train (less on a
+// lighter crowd setting, never more): past it the distant carriage is.
+export const BODIES = 128
+// How far from its line's points a train can be: its own length past
+// either end, and its track's offset to one side.
+export const OVERRUN = longest+line.tracks
+
+// On a map's lines the bodywork comes as the player nears a line
+// (island/approach.js): each service's vertices, which its trains share,
+// stay off the card and the page far from every line. The part's mesh
+// only carries them: it is in no scene, and gives them to the trains as
+// they come and takes them back as they go. Returns whether a service's
+// trains hold theirs; until they do the distant carriage stands in.
+function nearing(ctx, plan, shapes, steel, running) {
+  const parts = shapes.map((shape,service) => {
+    if (!plan.lines || !ctx.approach) return null
+    const trains = running.filter(r => r.service === service)
+    const carrier = new Mesh(shape.body,steel)
+    carrier.name = 'Inland El • carriages '+(service+1)
+    carrier.userData.dynamic = true
+    shape.body = null
+    const part = ctx.approach({name:carrier.name,along:plan.lines.map(p => p.points),show:BODIES+OVERRUN,
+      make:{maker:'carriages',service},
+      raised:geometry => { for (const r of trains) r.fill(geometry) },
+      lowered:() => { for (const r of trains) r.clear() }})
+    part.hold(carrier)
+    if (!part.up) for (const r of trains) r.clear()
+    return part
+  })
+  return service => parts[service]?.up ?? true
+}
+
 function trains(ctx, plan) {
   const map = ctx.carriagePaint
   if (!map) return
@@ -108,7 +140,7 @@ function trains(ctx, plan) {
   const shapes = [model(0,false,line.floor),model(1,false,line.floor)]
   const running = plan.schedule(0).map(({line:service}) => {
     const shape = shapes[service]
-    const {geometry,cull} = shape.select()
+    const {geometry,cull,fill,clear} = shape.select()
     const body = new Mesh(geometry,steel)
     body.name = 'Inland El • carriage'
     body.visible = false
@@ -120,8 +152,9 @@ function trains(ctx, plan) {
     far.visible = far.frustumCulled = false
     far.userData.dynamic = true
     ctx.scene.add(far)
-    return {body,far,cull,slot:layers.push(shape)-1}
+    return {body,far,cull,fill,clear,service,slot:layers.push(shape)-1}
   })
+  const held = nearing(ctx,plan,shapes,steel,running)
   const effects = overlays(ctx,map,layers,line.floor,'Inland El')
   const frustum = new Frustum(), clip = new Matrix4(), box = new Box3(), at = new Matrix4()
   let frame = -1, boxes = []
@@ -138,7 +171,7 @@ function trains(ctx, plan) {
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const crowd = ctx.quality?.crowd ?? 1
     for (const [i,train] of ctx.inlandTrains(t).entries()) {
-      const {body,far,cull,slot} = running[i]
+      const {body,far,cull,slot,service} = running[i]
       body.visible = far.visible = false
       if (!train.inside) continue
       const {x,z,w} = train
@@ -147,7 +180,7 @@ function trains(ctx, plan) {
       const along = turn ? (p.x-x)*ux+(p.z-z)*uz : x-p.x, across = turn ? (p.z-z)*ux-(p.x-x)*uz : z-p.z
       const dx = Math.max(0,Math.abs(along)-w*.5)
       const d2 = dx*dx+across**2+(p.y-line.floor)**2
-      if (d2 < (128*crowd)**2) {
+      if (d2 < (BODIES*crowd)**2 && held(service)) {
         if (cull(x,z,box,frustum,p,ux,uz)) {
           body.position.set(x,line.floor,z)
           if (turn) body.rotation.y = train.yaw

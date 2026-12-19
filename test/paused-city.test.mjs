@@ -1,6 +1,7 @@
 // The HUD stays as it is in play through a pause: the menu's dialog keeps
-// the city's name, the count of players, the corner's buttons and "Made with
-// RenderBoy" above its backdrop while open (keep.js), each where it was.
+// the top-right row whole (the count of players, the course list, Discord
+// and Pause), the radio and "Made with RenderBoy" above its backdrop while
+// open (keep.js), each where it was.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -120,69 +121,56 @@ test('keep: each piece goes back to its own home, and only those marked for it j
   assert.equal(p.dialog.children.filter(child=>child===corner).length,1)
 })
 
-test('paused, the HUD is the one in play: kept, shown and undimmed',()=>{
+test('keep: a button marked data-nopad stays out of the gamepad\'s way round the card',()=>{
+  const p = page(), kept = keeper(p.dialog,p.body)
+  const button = (name, nopad) => ({name, closest:query => query === '[data-nopad]' && nopad ? {} : null})
+  const count = button('count'), pause = button('pause',true)
+  const row = node('row',[count,pause])
+  p.body.append(row)
+  kept.keep(row)
+  p.dialog.open = true
+  kept.place()
+  assert.deepEqual(kept.buttons(),[count])
+})
+
+test('paused, the HUD steps back: the menu has a way to all it offered',()=>{
   const main = read('src/main.js'), overlay = read('src/game/input/overlay.js')
-  const controls = read('src/game/input/controls.css'), hud = read('src/game/routes/hud.js'), screen = read('src/screen.css')
-  // The count, the city and the credit, kept with their own homes; the
-  // credit out of the card's gamepad way, the count in it, for it opens
-  // the Multiplayer panel.
-  assert.match(main,/ui\.menu\.keep\(playing\.node\)/)
-  assert.match(main,/ui\.menu\.keep\(madeWith,undefined,\{pad:false\}\)/)
-  assert.match(overlay,/keep\(corner, undefined, \{home:root, pad:false\}\)/)
+  const controls = read('src/game/input/controls.css')
+  // The row stays home, out of the dialog, and is not kept over the card;
+  // nor is the credit. The radio's tuner is the one piece the dialog holds.
+  assert.doesNotMatch(overlay,/keep\(corner/)
+  assert.doesNotMatch(main,/keep\(madeWith/)
+  assert.match(main,/keep:\(node,back\)=>ui\.menu\.keep\(node,back\)/)
   // The corner is no longer part of the play, which hides while paused.
-  assert(overlay.indexOf('<div class="corner">') > overlay.indexOf('<output></output>'))
+  assert(overlay.indexOf('<div class="corner"') > overlay.indexOf('<output></output>'))
   assert.match(overlay,/corner\.hidden = state\.hide\n/)
-  // Both pills are asked each frame, paused or not, before a paused frame returns.
+  // Both pills are asked each frame, before a paused frame returns.
   const paint = main.indexOf('if((state.paused||!elapsed)&&!refresh&&!resize)return')
-  for (const call of ['playing.show(!ui.hide)','switcher.show(!ui.hide)']) {
+  for (const call of ['playing.show(!ui.hide)','course.show(!ui.hide)']) {
     assert(main.includes(call),call)
     assert(main.indexOf(call) < paint,call)
   }
-  assert(!main.includes('playing.show(!state.paused'))
-  // The dim is under the HUD, not over it, and the HUD does not hide for the card.
+  // Paused, the map, the clock, the row, the radio (but an open tuner) and
+  // the credit step back, and the frame dims under the card.
+  assert.match(controls,/^body:has\(\.ink-controls dialog\[open\]\) :is\(\.ink-route,\.ink-controls \.corner,\.ink-live,\.ink-city,#made-with,\.ink-radio:not\(\.open\)\) \{display:none!important\}$/m)
   assert.match(controls,/\.ink-controls dialog::backdrop \{background:none\}/)
   assert.match(controls,/body:has\(\.ink-controls dialog\[open\]\)::after \{[^}]*position:fixed;[^}]*z-index:0;[^}]*pointer-events:none;/)
-  // Only the first-visit line, the pointer into the scene and the word for
-  // free roam, where the card stands, give way to the card.
-  assert.match(hud,/dialog\[open\]\) \.ink-route :is\(\.hint,\.tip,\.mode\) \{visibility:hidden\}/)
-  // On a desktop the card keeps clear of the row at the top and the credit at
-  // the foot; on a touch screen it stands in the middle, over the HUD.
-  assert.match(controls,/body:not\(:has\(>#open-full\)\) \.ink-controls:not\(\.touch\) dialog \{--above:60px;--below:50px\}/)
-  for (const rule of controls.match(/[^{}\n]*\{--above:[^}]*\}/g)) assert.match(rule,/\.ink-controls:not\(\.touch\) dialog/,rule)
-  assert.match(controls,/^\.ink-controls\.touch dialog>article \{z-index:5\}$/m)
-  assert.match(controls,/^body:has\(\.ink-controls\.touch\) \.ink-city\.open \{z-index:6\}$/m)
-  assert.doesNotMatch(screen,/dialog\[open\]\) #made-with/)
+  assert.match(controls,/^\.ink-controls dialog>article \{z-index:5\}$/m)
+  assert.doesNotMatch(controls,/--above|--below|--lid/)
 })
 
-test('paused, the Pause button shows the play mark and is named Resume',()=>{
-  const overlay = read('src/game/input/overlay.js'), ink = read('src/game/input/ink.js')
-  assert.match(ink,/^  play: '/m)
-  assert.match(overlay,/aria-label="Pause" title="Pause \(Esc\)"[^>]*>\$\{ring\}\$\{icon\('pause'\)\}<\/button>/)
-  assert.match(overlay,/pause\.setAttribute\('aria-label', lastPaused \? 'Resume' : 'Pause'\)/)
-  assert.match(overlay,/pause\.title = lastPaused \? 'Resume \(Esc\)' : 'Pause \(Esc\)'/)
-  assert.match(overlay,/outerHTML = icon\(lastPaused \? 'play' : 'pause'\)/)
-  // Painted on each update, as the dialog opens and closes.
-  const update = overlay.slice(overlay.indexOf('function update()'))
-  assert(update.indexOf('paintPause()') > update.indexOf('menu.showModal()'))
-})
-
-test('on a desktop of laptop height the whole pause card fits, clear of the keys\' strip',()=>{
+test('on a screen held sideways the whole pause card fits: the stub beside the page, a lower page when short',()=>{
   const css = read('src/game/input/controls.css'), race = read('src/game/routes/race.css')
-  // The strip's own room at the foot while the pause card is up.
-  assert.match(css,/@media \(min-height:576px\) \{\s*body:not\(:has\(>#open-full\)\) \.ink-controls:not\(\.touch\) dialog:has\(>article:first-child:not\(\[hidden\]\)\) \{--below:calc\(clamp\(14px,4vh,42px\) \+ 50px\)\}/)
-  // The strip sits clamp(14px,4vh,42px) up and is under 50px tall.
-  assert.match(css,/\.ink-controls \.cue,\.ink-controls output \{[^}]*bottom:calc\(var\(--bottom\) \+ clamp\(14px,4vh,42px\)\)/)
-  const at = css.indexOf('@media (min-height:576px) and (max-height:920px) and (min-width:960px) {')
+  const at = css.indexOf('@media (min-width:520px) and (min-aspect-ratio:1/1) {')
   assert(at > 0)
-  const block = css.slice(at, css.indexOf('\n}\n', at))
-  const A = '.ink-controls:not(.touch) dialog>article:first-child'
-  assert(block.includes('.ink-controls:not(.touch) dialog:has(>article:first-child:not([hidden])) {width:560px}'))
-  for (const rule of [' .actions[data-n="4"] {flex-wrap:nowrap}',' .settings[data-n] {--cols:var(--n)}',
-    ' .credit {margin-top:8px;padding-top:2px;grid-template-columns:repeat(4,minmax(0,1fr))}',
-    ' .news .signup :is(.join,.done) {grid-column:2;grid-row:1/span 2}'])
-    assert(block.includes(A+rule),rule)
-  // It keeps to the right: no margin of its own.
-  assert(!/margin:auto[;}]/.test(block))
+  const wide = css.slice(at, css.indexOf('\n}\n', at))
+  assert(wide.includes('.ink-controls dialog:has(>article:first-child:not([hidden])) {width:min(780px,calc(100% - var(--left) - var(--right) - 20px))}'))
+  const short = css.slice(css.indexOf('@media (max-height:575px) {\n  .ink-controls dialog>article:first-child>.page'))
+  const block = short.slice(0, short.indexOf('\n}\n'))
+  for (const rule of ['.ink-controls dialog>article:first-child h2 {font-size:32px}','.ink-controls .actions button {height:52px;'])
+    assert(block.includes(rule),rule)
+  // No keys' strip under the card: the Controls page has them.
+  assert.doesNotMatch(css,/dialog \.cue/)
   // The results' buttons stay pinned at the card's foot on every screen.
   assert.match(race,/^\.ink-controls \.race \.results footer \{position:sticky;bottom:0;z-index:1;background:var\(--sheet\);box-shadow:0 0 0 8px var\(--sheet\)\}$/m)
 })

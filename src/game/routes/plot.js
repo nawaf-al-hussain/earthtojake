@@ -149,14 +149,15 @@ export function howWords(roam,ending,kind) {
     kind === 'gamepad' ? 'B to close' : 'Click '+pick+' · drag · scroll to zoom'
 }
 
-// What the map's key, a click or tap on the corner map, the pause menu's
-// Map, Y on a gamepad, or the map's Close does: close
-// the map, back to play or to the pause menu it was opened from; open it
-// from play, which pauses the game, or from the pause menu; or nothing, on
-// the results card, the leaderboard or a panel, in the moment between a
-// finish and its card, or in a city with no map.
+// What the map's key, a click or tap on the corner map, Y on a gamepad, or
+// the map's Close does: close the map, back to play or to the page of the
+// pause menu it was opened from (`from`: 'menu', its main page, or 'map',
+// the Map page's View map); open it from play, which pauses the game, or
+// from the menu's main page; or nothing, on the results card, the
+// leaderboard or another page, in the moment between a finish and its
+// card, or in a city with no map.
 export function door({showing=false,from=null,paused=false,viewing=null,finished=false,able=true}) {
-  if (showing) return {close:from === 'menu' ? 'menu' : 'play'}
+  if (showing) return {close:from === 'play' || !from ? 'play' : from}
   if (!able || finished || paused && viewing !== 'menu') return null
   return {open:paused ? 'menu' : 'play'}
 }

@@ -1,11 +1,14 @@
 // RenderBoy: Blender files rendered on cloud GPUs. The game says "Made with
-// RenderBoy" in three places, the same way in each: its logo, then the words,
-// one link; on the cards' foot the name alone shows, the words read out. In the lower right corner from the first frame of loading through
-// play (index.html, screen.css), and at the foot of the pause menu and the
-// race card (input/ink.js). It opens in a tab of its own and is never part of
-// play: the game's pointer and touch handlers sit on the canvas and the thumb
-// pads, never on it, so a click or a tap on it neither looks, captures the
-// mouse, pauses nor resumes. `data-pad` puts it in a gamepad's reach on a card.
+// RenderBoy" in three kinds of place, the same way in each: its logo, then
+// the words, one link; in the stub the name alone shows, the words read out.
+// Under the loading screen's percentage and in the lower right corner through
+// play on a keyboard or gamepad (index.html, screen.css), and in the stub at
+// the foot of every card that waits for the player (input/ink.js,
+// input/stub.js). It opens in
+// a tab of its own and is never part of play: the game's pointer and touch
+// handlers sit on the canvas and the thumb pads, never on it, so a click or a
+// tap on it neither looks, captures the mouse, pauses nor resumes. `data-pad`
+// puts it in a gamepad's reach on a card.
 export const RENDERBOY = 'https://renderboy.dev/?ref=swingverse'
 
 // RenderBoy's own logo, as its site draws it: pixel art, 36 by 33.
