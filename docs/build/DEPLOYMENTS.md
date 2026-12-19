@@ -79,9 +79,16 @@ changed to make them green.
   them = a redeploy from a head that includes `5b85464` (for example
   after the animation line merges foundation `51ff13e`). Deliberately
   **not** done from here: the live URL is the animation line's verified
-  deployment, no owner Cloudflare token exists in this sandbox, and
+  deployment, no valid owner Cloudflare token exists here (the one
+  supplied 2026-12-20 fails the API's own verify), and
   redeploying over another agent's live deployment without coordination
   is exactly the clobbering the brief forbids.
+- Same day, later: the **edge chain is fully green on the foundation
+  head** — pack → edge build → real-config dry-run all pass with Carla
+  from legacy `main`'s committed scan (`docs/build/PRODUCTION-BUILD.md`
+  §2026-12-20). An isolated `swing-preview` deploy is one command away,
+  pending a valid owner Cloudflare token; the live `swing` worker remains
+  untouched either way.
 
 ## Security note (act on this one)
 

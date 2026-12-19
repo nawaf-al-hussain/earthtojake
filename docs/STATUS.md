@@ -47,12 +47,15 @@ Blockers and Next tasks, and note it in the session's commit message.
 - All Phase 2/3 work PUSHED: `foundation/agent-onboarding` fast-forwarded
   `694860a → 416c782` on origin (no force, no main push); every commit
   authored and committed as `nawaf-al-hussain`.
-- Build chain advanced one step in the asset-less environment:
-  `npm run sound` is green (FFmpeg 7.1.5 + libmp3lame, 17 MP3s) — the audio
-  half of the vite gate now passes; `npm run pack` remains the wall
-  (`Missing out/scans/Carla.glb`). The dev/serve path is gated too:
-  `npm run dev` runs a full gated build first (demonstrated 2026-12-18) —
-  no un-gated browser path exists by design.
+- Build chain GREEN through the edge dry-run in the asset-less environment
+  (2026-12-20): `npm run sound` (17 MP3s), `npm run pack` with
+  `out/scans/Carla.glb` sourced from legacy `main`'s committed scan (the
+  animation line's documented deploy input), `vite build --mode edge`, and
+  `wrangler deploy --dry-run` against the real config — the only step left
+  is `deploy` itself, blocked on a valid owner Cloudflare token
+  (`docs/build/PRODUCTION-BUILD.md` §2026-12-20). The dev/serve path is
+  gated the same way and now unblocked too: `npm run dev` runs a full gated
+  build first (demonstrated 2026-12-18).
 - Live room smoke green: `tools/crowd/server.mjs` (real worker module +
   `room.js`) with 3 bots answers `/crowd`; wire round-trip pass.
 - Vercel status checks investigated: `Vercel – prototype` and
@@ -87,16 +90,15 @@ Blockers and Next tasks, and note it in the session's commit message.
 
 ## Blockers
 
-- **Full client build is asset-blocked in asset-less environments:**
-  `npm run pack` needs `out/scans/Carla.glb` (licensed Renderpeople
-  archives + Blender 5.2 + ImageMagick — none available here, and the
-  archives cannot be downloaded without the license); every `vite build`
-  mode, the browser E2E suite and the wrangler dry-run's asset step are
-  downstream of it. Audio is no longer blocked (`npm run sound` green).
-  Exact requirements, what WAS validated without the assets (Node suite,
-  wire, worker-only wrangler dry-run, live room smoke, 1328-file syntax
-  sweep) and the owner's local steps: `docs/build/PRODUCTION-BUILD.md`.
-  Any release gate must run on an asset-equipped machine.
+- **Deploy is blocked on a valid owner Cloudflare API token** (the token
+  supplied 2026-12-20 fails `/user/tokens/verify` — "Invalid API Token",
+  code 1000; nothing deployed, nothing retried). Everything else the
+  deploy needs is green in this sandbox
+  (`docs/build/PRODUCTION-BUILD.md` §2026-12-20). Optional owner inputs
+  for full-figure parity: Renderpeople archives + Blender 5.2 (re-rig
+  new people), MPFB 2 source (Tam/Nia via `scripts/person.py`), the
+  SpiderFuser GLB (spidey's real character; the proxy falls back without
+  it), and the animation line's spider work still lives on their branch.
 - **Legacy `main` embeds a plaintext Vercel API token** in
   `scripts/wait_vercel.py` (foundation source verified clean; discovered
   2026-12-18 during the check investigation). The owner should revoke that
