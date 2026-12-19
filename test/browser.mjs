@@ -45,6 +45,13 @@ assert(blocks.length && blocks.every(path=>/^\/scene\/[a-f0-9]{16}-\d+$/.test(pa
 const prefix='/scene/'+sha(readFileSync(join(out,'pack.bin'))).slice(0,16)+'-'
 const first=blocks.filter(path=>path.startsWith(prefix))
 assert(first.length,'The build does not hold out/pack.bin')
+// Spider-Man loads with the scene: the rook slot plays him, fetched with
+// everything else (main.js). Every other person's blocks wait until they
+// are chosen.
+const spiderPrefix=existsSync(join(out,'people','spider.bin'))?
+  '/scene/'+sha(readFileSync(join(out,'people','spider.bin'))).slice(0,16)+'-':null
+const boot=spiderPrefix?blocks.filter(path=>path.startsWith(prefix)||path.startsWith(spiderPrefix)):first
+assert(boot.length>=first.length,'The build does not hold the spider pack')
 // Every file the build puts in assets/ goes out through the Worker, whole,
 // as its own type and kept for good: scripts, styles, fonts, music and the
 // people's small faces. A kind of file not named here fails the test.
@@ -151,7 +158,7 @@ async function checkDelivery(page,main,responses){
   assert.doesNotMatch(html,/\/scene\/|\.(?:glb|gltf|bin|fbx)\b/i)
   assert.equal(main.headers()['x-content-type-options'],'nosniff')
   const downloaded=responses.filter(res=>blocks.includes(pathOf(res)))
-  assert.deepEqual(downloaded.map(pathOf).sort(),first)
+  assert.deepEqual(downloaded.map(pathOf).sort(),boot)
   for(const res of downloaded){
     const req=res.request(),headers=res.headers()
     assert.equal(req.method(),'POST')
