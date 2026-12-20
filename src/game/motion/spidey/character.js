@@ -40,7 +40,7 @@ const FADE = 0.18
 // mirror the shared motor's readout: the release jogs at ~2, sprints at ~9
 // (data/params.json), so the walk band sits between them.
 const CLIP_FOR = {
-  sprint: ['Sprint', 'CombatRun', 'Run', 'Walk'],
+  sprint: ['CombatRun', 'Sprint', 'Run', 'Walk'],
   walk: ['Walk', 'Walk2', 'Walk1'],
   idle: ['Idle', 'Stand', 'Idle2', 'Idle2'],
   land: ['Land', 'HeroLand', 'RollLand'],
