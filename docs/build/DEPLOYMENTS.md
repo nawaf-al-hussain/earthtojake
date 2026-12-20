@@ -89,6 +89,19 @@ changed to make them green.
   §2026-12-20). An isolated `swing-preview` deploy is one command away,
   pending a valid owner Cloudflare token; the live `swing` worker remains
   untouched either way.
+- Same day, later still: visual + bundle re-check, and one correction. The
+  deployed entry bundle is byte-identical to the fingerprint above
+  (`index-DCa_033F.js`) and contains the `spider-native` runtime marker —
+  a string that exists in neither `bc89cc4` nor the foundation tree, only
+  from `6a6237c` ("Spider-Man re-rigged onto the game's own skeleton")
+  onward, on `main`. The attribution above to the 2026-12-18 deploy
+  (`bc89cc4`) is therefore wrong: the live build postdates `cb8f131`
+  (main's tip, 2026-12-19) and ships the native-rig Spider-Man. Confirmed
+  by rendering: a headless-Chromium screenshot of the URL shows the
+  character correctly suited and proportioned on the summit deck — the
+  black/deformed state the owner reported belongs to the older Biped-rig
+  build. Physics `"2.7"`, the 7/7 official-equal string probes, and
+  "extrapolation + spidey mode in no deployed bundle" all stand unchanged.
 
 ## Security note (act on this one)
 
