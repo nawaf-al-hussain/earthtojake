@@ -11,7 +11,7 @@
   "scripts": {
     "agent:context": "node scripts/agent-context.mjs",
     "pack": "node scripts/pack.mjs",
-    "native": "node scripts/gwen-native.mjs && node scripts/miles-native.mjs",
+    "native": "node scripts/gwen-native.mjs && node scripts/miles-native.mjs && node scripts/spider-native.mjs",
     "sound": "node scripts/sound/record.mjs",
     "build": "vite build",
     "dev": "npm run build && npm run preview --",
