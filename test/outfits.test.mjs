@@ -259,10 +259,14 @@ test('people: Rook first and by default, each named and kept with the outfit, ne
   assert.ok(!rook.look,'Rook comes with the scene, not a pack of their own')
   assert.equal(new Set(people.map(p=>p.id)).size,people.length)
   for(const p of people){
+    // A name is one word, or two joined by a space or a hyphen
+    // ("Miles Morales", "Spider-Gwen").
     assert.match(p.id,/^[a-z]+$/)
-    assert.match(p.name,/^[A-Z][a-z]+$/)
+    assert.match(p.name,/^[A-Z][a-z]+(?:[ -][A-Z][a-z]+)?$/)
     assert.equal(person(p.id),p)
-    if(p!==rook)assert.equal(typeof p.look,'function')
+    // Pack-borne bodies (Rook, the native spider characters) carry no
+    // look module; everyone else cuts their own.
+    if(p!==rook&&!p.native)assert.equal(typeof p.look,'function')
   }
   const store=storage()
   const c=closet({store})
@@ -282,8 +286,11 @@ test('people: Rook first and by default, each named and kept with the outfit, ne
   assert.equal((html.match(/data-person=/g)||[]).length,people.length)
   assert.equal((html.match(/aria-pressed="true"/g)||[]).length,1)
   assert.match(html,new RegExp('data-person="'+other.id+'" aria-pressed="true"'))
-  // Each with their own portrait, a small picture in this repository, loaded with the panel.
+  // Each with their own portrait, a small picture in this repository, loaded
+  // with the panel. The native spider characters carry none yet: the panel
+  // shows their name alone, so they skip this loop.
   for(const p of people){
+    if(!p.picture)continue
     assert.match(html,new RegExp('data-person="'+p.id+'"[^>]*><i><img src="'+p.picture.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'" alt="" width="56" height="56" loading="lazy"'))
     const file=fileURLToPath(p.picture)
     assert.match(file,new RegExp('/art/people/'+p.id+'\\.webp$'))

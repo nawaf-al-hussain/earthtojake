@@ -5,4 +5,7 @@ import { look as tam } from './tam.js'
 import { look as nia } from './nia.js'
 import { look as kai } from './kai.js'
 
-export const looks = {rook:{}, tam, nia, kai}
+// The native spider characters (docs/NATIVE-MODELS.md) ride their whole
+// packs at runtime, as Rook rides the scene: entries here say only that
+// they can play, with no look module of their own to cut.
+export const looks = {rook:{}, tam, nia, kai, gwen:{}, miles:{}}

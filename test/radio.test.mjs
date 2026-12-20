@@ -179,6 +179,7 @@ test('under the map, as wide as it: an On/Off switch for the radio and the tuner
   assert.match(radio, /if \(!sound\.music\) music\(\)/)
   assert.match(css, /\[data-status="off"\] \.radio-bar button::before \{background:/)
   assert.match(css, /\[data-status="off"\] \.lamp \{background:#262236/)
-  // The pause menu's settings end with the same switch.
-  assert.match(src('game/input/menu.js'), /\{do:'toggleMusic', name:'Radio', label:'Radio', show:onOff\('music','radio','quiet'\)\}\n\]/)
+  // The pause menu's settings carry the same switch (the SpiderFuser
+  // switch, docs/spidey/, closes the grid after it).
+  assert.match(src('game/input/menu.js'), /\{do:'toggleMusic', name:'Radio', label:'Radio', show:onOff\('music','radio','quiet'\)\},\n/)
 })
