@@ -1100,7 +1100,6 @@ async function start(){
     // its logo as the count of players does (game/live.js).
     setTimeout(()=>document.getElementById('made-with')?.classList.add('folded'),hold)
     realtime(ctx,game,wardrobe,spiderPack,spidey)
-    gfx.ready()
   }
 }
 

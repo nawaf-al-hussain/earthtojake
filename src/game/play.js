@@ -16,10 +16,22 @@ export const beat=1/60
 export function play(ctx,asset,first){
   const {scene,u,camera}=ctx
   // Each person is built once, when first chosen, and kept for a change back.
-  // The rook slot plays Spider-Man when the model handed in is his own
-  // Biped rig (player/spider/); the procedural character otherwise.
+  // The rook slot plays Spider-Man when the model handed in carries his
+  // native marker (player/spider/); the procedural character otherwise.
   const cast=new Map()
+  // A pack the page cannot play must never reach the cutting table
+  // (atelier.js): the table reads the game's own skeleton by name (`root`),
+  // and a rig without it — say an older pack kept for its textures, or a
+  // foreign model — died the whole boot there ("The scene could not load").
+  // The city's own character stands in instead, the documented automatic
+  // fallback, until the pack is rebuilt for the rig it claims.
+  const playable=model=>{
+    if(!model||isSpider(model)||isNative(model))return model
+    const mesh=model.scene?.getObjectByProperty('isSkinnedMesh',true)
+    return mesh?.skeleton?.bones?.some(b=>b.name==='root')?model:asset
+  }
   const build=(id,model,look,sewn=null)=>{
+    model=playable(model)
     // Spider-Man is rigged onto the game's own skeleton now
     // (scripts/spider-native.mjs), so the same procedural engine that moves
     // every other character moves him: makeSpiderPlayer builds the standard
@@ -34,11 +46,12 @@ export function play(ctx,asset,first){
   const others=new Set()
   const later=async(id,model,look)=>{
     if(!cast.has(id)){
+      model=playable(model)
       // Spider-Man's rig is played, not cut: no worker patterns to sew.
       if(isSpider(model)||isNative(model))return build(id,model,look)
-      const sewn=await away(model||asset,id)
+      const sewn=await away(model,id)
       if(!cast.has(id))others.add(id)
-      return build(id,model||asset,look,sewn)
+      return build(id,model,look,sewn)
     }
     return cast.get(id)
   }
