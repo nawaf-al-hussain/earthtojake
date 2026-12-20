@@ -27,7 +27,10 @@ import sharp from 'sharp'
 import * as T from 'three'
 import {tree,names} from '../src/crowd/rig-layout.js'
 
-const SOURCE='out/scans/spiderman/spiderman-animations.gltf'
+// Any source with the Biped skeleton and the suit mesh works: the owner's
+// archive (out/scans/spiderman/) or a GLTF extracted from an older pack
+// (scripts/extract_spider_gltf.mjs, SPIDER_SOURCE=/tmp/spider-restore/...).
+const SOURCE=process.env.SPIDER_SOURCE||'out/scans/spiderman/spiderman-animations.gltf'
 
 // Biped joint -> layout joint. Both forearm twists carry the forearm's
 // weights (the archive exports no separate forearm joint); the fingers'

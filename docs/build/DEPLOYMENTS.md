@@ -112,3 +112,41 @@ source was verified secret-free. Recommendation: revoke that token in the
 Vercel account settings, then — if the legacy line is still wanted —
 replace it with an environment variable. Do this before any other
 deployment work; a leaked dashboard token outranks a red status badge.
+
+## 2026-12-21 — the boot-crash fix is ready to ship (not yet deployed)
+
+The live worker still serves version `09173d4c` (entry
+`assets/index-JEpaZ2rk.js`), which crashes at boot on every visit —
+"The scene could not load." Root causes and fixes are recorded in
+`docs/agents/TESTING.md` (2026-12-21 row): the legacy Biped-rig
+`spider.bin` reaching the cutting table (`play.js` now stands unknown
+rigs down), and the orphaned `gfx.ready()` call our merge kept after
+upstream `#119` removed it. Beyond the fix, the native Spider-Man pack
+was rebuilt from the legacy pack's own bytes
+(`scripts/extract_spider_gltf.mjs` → `scripts/spider-native.mjs`, slug
+`076661bdbc1be28d`, 728 KiB, marker set, verified loading through the
+encrypted handshake in a real browser boot).
+
+Deployed state, checked this day: `/` 200 serving the crashing bundle;
+`/crowd` `on`; the scene handshake answers (400 on a malformed key, as
+designed). Build state in this sandbox: `out/pack.bin` (slug
+`e3816ec4da9bec41`, byte-identical to the approved scene),
+`out/people/{spider,tam,nia}.bin` current (gwen/miles/kai remain
+unbuildable here — owner archives), `out/spidey/*.glb` current,
+`out/edge/` built and boot-verified (`index-BtzQOSri.js` line, both
+modes reach `dawn=ready` with zero page errors under swiftshader).
+
+**The next deploy is one command, from a head that contains both
+branches (mp-port and main carry the same commit), with a valid owner
+Cloudflare token — this sandbox has none** (the owner-supplied token of
+2026-12-20 lived only in that session's environment):
+
+- with the owner archives present: `npm run edge && npx wrangler@4.173.1 deploy`
+- from the current sandbox state (packs already built):
+  `npx vite build --mode edge && node scripts/spidey-assets.mjs && npx wrangler@4.173.1 deploy`
+
+After deploy, verify: `/` 200 with a NEW entry hash; the browser boot
+reaches the ready state (no "The scene could not load"); classic mode
+shows the native Spider-Man; spidey default shows the SpiderFuser
+character; `/scene/076661bdbc1be28d-0` answers the handshake (the new
+pack rides `__PEOPLE__`).
