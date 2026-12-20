@@ -154,13 +154,15 @@ const VT=V.map(([x,y,z])=>[(x-cx)*s,(y-low)*s,(z-cz)*s])
 // centre. The arms sit just under the line and connect to the shoulders;
 // the head is central; only the cape matches.
 const cutCape=f=>{
-  // The cape and its strands are a few huge triangles; the body mesh is
-  // fine-grained. Any oversized edge is cape, not character.
+  // The cape and its strands read as degenerate triangles: huge edges, or
+  // long thin slivers chained into lines (the strands from the hands are
+  // many small triangles, so a per-face size test alone misses them). The
+  // body mesh is compact and near-equilateral.
   const pts=f.tri.map(([vi])=>[(V[vi][0]-cx)*s,(V[vi][1]-minY)*s,(V[vi][2]-cz)*s])
-  for(let i=0;i<3;i++)for(let j=i+1;j<3;j++){
-    const d=Math.hypot(pts[i][0]-pts[j][0],pts[i][1]-pts[j][1],pts[i][2]-pts[j][2])
-    if(d>.12)return false
-  }
+  const edge=(a,b)=>Math.hypot(pts[a][0]-pts[b][0],pts[a][1]-pts[b][1],pts[a][2]-pts[b][2])
+  const es=[edge(0,1),edge(1,2),edge(0,2)].sort((a,b)=>a-b)
+  if(es[2]>.12)return false
+  if(es[2]>Math.max(.04,es[0]*10))return false
   const ax=pts.reduce((a,p)=>a+Math.abs(p[0]),0)/3,
     ay=pts.reduce((a,p)=>a+p[1],0)/3
   return !(ax>.30&&ay>1.58)
