@@ -181,6 +181,11 @@ def main():
     # --- bind poses (49 x mat4) ---
     binds = [col_major_to_np(bp) for bp in mesh_d.m_BindPose]
     assert len(binds) == n_bones, f'bindposes {len(binds)} != bones {n_bones}'
+    # NOTE: these mirrored m_BindPose matrices disagree with the exported
+    # node tree (rest renders fine, any bone motion shreds the mesh). The
+    # shipped GLBs are corrected by tools/spidey/fix_fuser_binds.py --fix;
+    # run it after every re-export until the exporter computes the IBMs
+    # from the node tree itself.
     ibms = [np_to_col_major(mirror_mat4(b)) for b in binds]
 
     # --- bone node hierarchy from the SMR ---

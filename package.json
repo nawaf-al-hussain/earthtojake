@@ -26,7 +26,7 @@
     "capture": "vite build --mode capture",
     "island:fetch": "node tools/island/fetch.mjs",
     "island:data": "node tools/island/build.mjs",
-    "edge": "npm run pack && npm run native && vite build --mode edge",
+    "edge": "npm run pack && npm run native && vite build --mode edge && node scripts/spidey-assets.mjs",
     "deploy": "npm run edge && npx wrangler@4.173.1 deploy"
   },
   "dependencies": {

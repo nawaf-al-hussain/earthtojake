@@ -151,6 +151,7 @@ export function createSpideyMode({ player, geo = null, scene = null,
       action: ctx.action?.mode ?? null,
       speed: ctx.speed ?? 0,
       vy: ctx.vy ?? 0,
+      anchor: attached && web.anchor ? web.anchor : null,
     })
     pendingEnd = null
     character.update(dt)

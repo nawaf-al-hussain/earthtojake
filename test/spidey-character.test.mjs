@@ -1,24 +1,52 @@
-// Tests for the skinned character loader and its clip driver (character.js) —
-// Phase 3b. The loader is exercised through injected fetch/loader doubles, so
-// the real GLB is never needed here (it is owner-local); the driver runs on
-// real three AnimationClips with real durations.
+// Tests for the skinned character loader and its pose driver (character.js) —
+// the decompiled muscle-clip bake is shelved (its limb rotations land ~180
+// degrees off the rest frame; see the header there), so the driver poses the
+// rig directly: each state aims bones at world directions and the quats
+// slerp toward them. The loader is exercised through injected fetch/loader
+// doubles, so the real GLB is never needed here (it is owner-local); the
+// driver runs on a real three Bone hierarchy with real rest transforms.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, AnimationClip, LoopOnce, LoopRepeat } from 'three'
+import { Group, Bone, Vector3, Quaternion } from 'three'
 import { createCharacter, CHARACTER_PATHS } from '../src/game/motion/spidey/character.js'
 import { createSpideyMode } from '../src/game/motion/spidey/mode.js'
 
-// A GLB double: what GLTFLoader.parseAsync resolves to for this project.
-function fakeGltf(names, durations = {}) {
+// A bone chain: parent -> child, child offset along +Y (the rig's own
+// convention), so every bone's rest direction is its own +Y in world.
+function chain(parent, name, offset = 0.25) {
+  const b = new Bone()
+  b.name = name
+  b.position.set(0, offset, 0)
+  parent.add(b)
+  return b
+}
+
+// A GLB double with the arms of the rig the driver aims at. No skin — the
+// pose driver only moves bones.
+function fakeGltf({ withBones = true } = {}) {
   const scene = new Group()
-  const inner = new Group()
-  inner.name = 'Fuser_RigAvatar'
-  scene.add(inner)
-  return {
-    scene,
-    animations: names.map(n =>
-      new AnimationClip(n, durations[n] ?? (n === 'Idle' || n === 'Sprint' || n === 'Fall_Front' ? 1 : 1.5), [])),
+  if (withBones) {
+    const hips = new Bone()
+    hips.name = 'mixamorigHips'
+    hips.position.set(0, 1, 0)
+    scene.add(hips)
+    const spine = chain(hips, 'mixamorigSpine')
+    const lSho = chain(spine, 'mixamorigLeftShoulder')
+    const lArm = chain(lSho, 'mixamorigLeftArm')
+    chain(lArm, 'mixamorigLeftForeArm')
+    const rSho = chain(spine, 'mixamorigRightShoulder')
+    const rArm = chain(rSho, 'mixamorigRightArm')
+    chain(rArm, 'mixamorigRightForeArm')
+    const lUp = chain(hips, 'mixamorigLeftUpLeg')
+    chain(lUp, 'mixamorigLeftLeg')
+    const rUp = chain(hips, 'mixamorigRightUpLeg')
+    chain(rUp, 'mixamorigRightLeg')
+    // the T-pose: arms out along x — rotate the shoulder chains so the arms
+    // point sideways, like the real rig's rest
+    lSho.rotation.z = Math.PI / 2
+    rSho.rotation.z = -Math.PI / 2
   }
+  return { scene, animations: [] }
 }
 
 function loaderFor(gltf, log = null) {
@@ -53,20 +81,18 @@ test('no GLB on disk: the loader reports proxy and adds nothing visible', async 
   assert.equal(ch.root.position.x, 0)
 })
 
-test('the anim GLB loads: root visible, only baked clips get actions', async () => {
+test('the anim GLB loads: root visible, the rig measured, no mixer', async () => {
   const scene = new Group()
-  // Run and Jump never baked (0 frames in the manifest): a GLB that omits
-  // them must still load every other clip.
-  const gltf = fakeGltf(['Idle', 'Sprint', 'Fall_Start', 'Fall_Front', 'Land',
-    'Swing1', 'Swing7', 'SwingEnd1', 'SwingEnd8'])
+  const gltf = fakeGltf()
   const ch = createCharacter({ scene, fetchImpl: okFetch(), makeLoader: loaderFor(gltf) })
   const source = await ch.ready
   assert.equal(source, 'glb')
   assert.equal(ch.source, 'glb')
   assert.equal(ch.root.visible, true)
-  for (const n of ['Idle', 'Sprint', 'Fall_Start', 'Fall_Front', 'Land', 'Swing1', 'Swing7', 'SwingEnd1'])
-    assert.ok(ch.actions[n], n + ' missing from the actions')
-  assert.ok(ch.mixer, 'no mixer over the loaded rig')
+  // the decompiled clips are unplayed: the driver is procedural, so the
+  // action table stays empty and no mixer is built
+  assert.equal(Object.keys(ch.actions).length, 0)
+  assert.equal(ch.mixer, null)
 })
 
 test('the rig-only GLB is the second path when the anim GLB is absent', async () => {
@@ -76,91 +102,94 @@ test('the rig-only GLB is the second path when the anim GLB is absent', async ()
     return { ok: !url.includes('anim'), status: url.includes('anim') ? 404 : 200,
       arrayBuffer: async () => new ArrayBuffer(8) }
   }
-  const ch = createCharacter({ fetchImpl, makeLoader: loaderFor(fakeGltf(['Idle'])) })
+  const ch = createCharacter({ fetchImpl, makeLoader: loaderFor(fakeGltf()) })
   const source = await ch.ready
   assert.equal(source, 'glb')
   assert.equal(asked, 2, 'the anim path must be tried before the rig path')
 })
 
-test('the driver plays the picked style clip while the web holds the root', async () => {
-  const gltf = fakeGltf(['Idle', 'Sprint', 'Swing3', 'Swing9'])
-  const ch = createCharacter({ fetchImpl: okFetch(), makeLoader: loaderFor(gltf) })
+test('the driver aims the arms up while the web holds the root', async () => {
+  const ch = createCharacter({ fetchImpl: okFetch(), makeLoader: loaderFor(fakeGltf()) })
   await ch.ready
+  const arm = ch.root.getObjectByName('mixamorigLeftArm')
+  const restQ = arm.quaternion.clone()
   ch.drive({ attached: true, style: 'Swing3' })
-  const a = ch.actions.Swing3
-  assert.ok(a.isRunning(), 'the style clip is not playing')
-  assert.equal(a.loop, LoopRepeat, 'a held swing must loop the cycle')
-  // a different style crossfades in — the fade, not a hard cut
+  for (let i = 0; i < 6; i++) ch.update(1) // ease fully onto the swing target
+  const turned = restQ.angleTo(arm.quaternion)
+  assert.ok(turned > 0.5, 'the swing pose did not lift the arms from rest: ' + turned)
+  // the aim is world-direction driven, so a different style name cannot
+  // change the swing pose — the state machine picked it, not the clip table
+  // (the eased slerp still converges toward the same target, so allow the
+  // leftover easing distance, not just exact equality)
+  const swung = arm.quaternion.clone()
   ch.drive({ attached: true, style: 'Swing9' })
-  assert.ok(ch.actions.Swing9.isRunning())
-  ch.update(0.3) // past the crossfade window
-  assert.ok(ch.actions.Swing9.getEffectiveWeight() > 0.99, 'the new style did not take the body')
-  assert.ok(ch.actions.Swing3.getEffectiveWeight() < 0.01, 'the previous style kept its weight')
+  for (let i = 0; i < 6; i++) ch.update(1) // ease fully onto the target
+  assert.ok(swung.angleTo(arm.quaternion) < 0.02, 'the style name moved the pose')
 })
 
-test('release plays the style SwingEnd once and holds it through the fall', async () => {
-  const gltf = fakeGltf(['Idle', 'Sprint', 'Swing1', 'SwingEnd5', 'Fall_Front'])
-  const ch = createCharacter({ fetchImpl: okFetch(), makeLoader: loaderFor(gltf) })
+test('release eases the arms forward and the fall follows through', async () => {
+  const ch = createCharacter({ fetchImpl: okFetch(), makeLoader: loaderFor(fakeGltf()) })
   await ch.ready
+  const arm = ch.root.getObjectByName('mixamorigLeftArm')
+  const restQ = arm.quaternion.clone()
   ch.drive({ attached: true, style: 'Swing1' })
-  ch.update(0.2)
-  // the mode hands the release clip's name (from the serialized ends table)
+  for (let i = 0; i < 6; i++) ch.update(1)
+  const swung = arm.quaternion.clone()
+  // the mode hands the release: the end pose reaches forward, not up
   ch.drive({ attached: false, end: 'SwingEnd5', action: 'air' })
-  const end = ch.actions.SwingEnd5
-  assert.ok(end.isRunning(), 'the end clip did not start on release')
-  assert.equal(end.loop, LoopOnce)
-  assert.ok(end.clampWhenFinished)
-  // held through the fall: the air fall must not displace a running end
-  ch.update(0.2)
+  for (let i = 0; i < 6; i++) ch.update(1)
+  const reached = arm.quaternion.clone()
+  assert.ok(reached.angleTo(swung) > 0.2, 'the release did not change the pose')
+  // the follow-through fall then spreads the body — a pose transition, not
+  // a held clip: the air state takes the body over from the release reach
   ch.drive({ attached: false, action: 'air' })
-  assert.ok(end.isRunning())
-  assert.ok(!ch.actions.Fall_Front.isRunning(), 'the fall displaced the end clip')
-  // once the end has played out, the fall takes over
-  ch.update(1.6)
-  ch.drive({ attached: false, action: 'air' })
-  assert.ok(ch.actions.Fall_Front.isRunning())
-  assert.ok(!end.isRunning())
+  for (let i = 0; i < 6; i++) ch.update(1)
+  const spread = arm.quaternion.clone()
+  assert.ok(spread.angleTo(reached) > 0.05, 'the fall did not follow through from the reach')
+  assert.ok(restQ.angleTo(spread) > 0.3, 'the fall pose collapsed back to rest')
 })
 
-test('grounded states mirror the shared motor: Idle slow, Sprint fast, Land on landing', async () => {
-  const gltf = fakeGltf(['Idle', 'Sprint', 'Land'])
-  const ch = createCharacter({ fetchImpl: okFetch(), makeLoader: loaderFor(gltf) })
+test('grounded states mirror the shared motor: idle slow, run fast, crouch on landing', async () => {
+  const ch = createCharacter({ fetchImpl: okFetch(), makeLoader: loaderFor(fakeGltf()) })
   await ch.ready
+  const arm = ch.root.getObjectByName('mixamorigLeftArm')
   ch.drive({ attached: false, action: 'ground', speed: 1 })
-  assert.ok(ch.actions.Idle.isRunning())
+  ch.update(1)
+  const idleQ = arm.quaternion.clone()
   ch.drive({ attached: false, action: 'ground', speed: 9 })
-  assert.ok(ch.actions.Sprint.isRunning())
-  ch.update(0.3) // past the crossfade window
-  assert.ok(ch.actions.Sprint.getEffectiveWeight() > 0.99)
-  assert.ok(ch.actions.Idle.getEffectiveWeight() < 0.01, 'Idle kept its weight')
+  ch.update(1)
+  const runQ = arm.quaternion.clone()
+  assert.ok(idleQ.angleTo(runQ) > 0.05, 'the run pose did not swing the arms')
   ch.drive({ attached: false, action: 'land' })
-  assert.ok(ch.actions.Land.isRunning())
-  assert.equal(ch.actions.Land.loop, LoopOnce)
-  // a clamped one-shot asked for again replays, not freezes
-  ch.update(1.0) // past Land's 1.5s? no — advance fully below
-  ch.update(0.6) // 1.6 total: clamped at the end
-  ch.drive({ attached: false, action: 'land' })
-  assert.ok(ch.actions.Land.isRunning())
-  assert.ok(ch.actions.Land.time < 0.1, 'the replayed Land is clamped at its end')
+  ch.update(1)
+  const landQ = arm.quaternion.clone()
+  assert.ok(landQ.angleTo(runQ) > 0.05, 'the landing did not change the pose')
+  // easing, not snapping: a single small step moves part of the way
+  ch.drive({ attached: false, action: 'ground', speed: 1 })
+  const from = arm.quaternion.clone()
+  ch.update(0.05)
+  const k = from.angleTo(arm.quaternion) / Math.max(1e-9, from.angleTo(idleQ))
+  assert.ok(k > 0 && k < 0.9, 'the pose eased by ' + k + ' of the way in one small step')
 })
 
-test('missing clips walk the fallback chain (no Run in the bake)', async () => {
-  // Sprint exists; Run does not — the fast ground loop lands on Sprint
-  const gltf = fakeGltf(['Idle', 'Sprint', 'Air'])
-  const ch = createCharacter({ fetchImpl: okFetch(), makeLoader: loaderFor(gltf) })
+test('a rig without the expected bones is a safe no-op, and states still cycle', async () => {
+  // a GLB with no mixamorig bones at all: the driver must not throw and the
+  // mode's sync path stays intact
+  const ch = createCharacter({ fetchImpl: okFetch(), makeLoader: loaderFor(fakeGltf({ withBones: false })) })
   await ch.ready
+  assert.equal(ch.source, 'glb')
+  ch.drive({ attached: true, style: 'Swing1' })
+  ch.update(0.016)
+  ch.drive({ attached: false, action: 'air', vy: -3 })
+  ch.update(0.016)
   ch.drive({ attached: false, action: 'ground', speed: 9 })
-  assert.ok(ch.actions.Sprint.isRunning())
-  // no Fall clips at all: the air request keeps what is running (Air via airRise)
-  ch.drive({ attached: false, action: 'air', vy: 2 })
-  assert.ok(ch.actions.Air.isRunning())
-  ch.drive({ attached: false, action: 'air', vy: -3 }) // Fall_Front missing, Air is the next
-  assert.ok(ch.actions.Air.isRunning())
+  ch.update(0.016)
+  // the pose table never grew (nothing to aim at)
+  assert.equal(ch.root.children.length, 1)
 })
 
 test('follow rides the root: position always, yaw while the web does not hold', async () => {
-  const gltf = fakeGltf(['Idle'])
-  const ch = createCharacter({ fetchImpl: okFetch(), makeLoader: loaderFor(gltf) })
+  const ch = createCharacter({ fetchImpl: okFetch(), makeLoader: loaderFor(fakeGltf()) })
   await ch.ready
   ch.follow({ x: 5, y: 40, z: -7 }, 1.23)
   assert.equal(ch.root.position.x, 5)
@@ -170,7 +199,6 @@ test('follow rides the root: position always, yaw while the web does not hold', 
   ch.follow({ x: 6, y: 40, z: -8 }, null)
   assert.ok(Math.abs(ch.root.rotation.y - 1.23) < 1e-12)
 })
-
 test('the mode drives the character through attach, swing, release', async () => {
   // the mode gets the failing fetch: proxy — but syncCharacter still runs
   const player = { position: { x: 0, y: 40, z: 0 } }
