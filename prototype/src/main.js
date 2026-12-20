@@ -13,6 +13,7 @@ import { createSolar } from "./original/solar.js";
 import { createPost } from "./original/post.js";
 import { Coins } from "./systems/coins.js";
 import { Player } from "./player/player.js";
+import { CarlaAnim } from "./player/anim/carla.js";
 
 const canvas = document.getElementById("scene");
 const loaderEl = document.getElementById("loader");
@@ -103,9 +104,13 @@ let coinsTaken = 0;
 coins.update(0, player.pos, () => {});
 
 // ---- Carla rig ----
+// Animation is owned by CarlaAnim (src/player/anim/carla.js): stride-calibrated
+// walk phase on the fixed 1/60 pose clock, idle settle, root-motion
+// compensation, and the procedural pose layer. main.js only pins the root.
 let mixer = null;
 let walkAction = null;
 let carlaRoot = null;
+let anim = null;
 
 async function loadCarla() {
   const res = await fetch("/scene-container.bin");
@@ -154,11 +159,14 @@ loadCarla()
       if (clip) {
         walkAction = mixer.clipAction(clip);
         walkAction.play();
-        walkAction.timeScale = 1;
+        walkAction.timeScale = 1; // the mixer is only ever advanced by anim.step()
+        anim = new CarlaAnim({ root: carlaRoot, mixer, action: walkAction, clip, player });
+        anim.init(); // resolve bones, measure passing poses + natural stride speed
       }
       Object.assign(globalThis, {
-        __carla: () => ({ carlaRoot, mixer, walkAction, clip, gltf, camera, player, scene, u, post, renderer, city }),
+        __carla: () => ({ carlaRoot, mixer, walkAction, clip, gltf, camera, player, scene, u, post, renderer, city, anim }),
         __THREE: THREE,
+        __animHash: () => (anim ? anim.hashPose() : null),
       });
       loaderEl.classList.add("done");
     })
@@ -177,7 +185,16 @@ const SHOT = PARAMS.get("shot") || "spawn";
 
 function settle(seconds) {
   const steps = Math.round(seconds / FIXED);
-  for (let i = 0; i < steps; i++) player.step(FIXED, player.camYaw);
+  for (let i = 0; i < steps; i++) {
+    player.step(FIXED, player.camYaw);
+    if (carlaRoot) {
+      // the rig tracks the body within the same fixed step — pose-space world
+      // metrics (stride slide, rope reach) need this alignment every step
+      carlaRoot.position.set(player.pos.x, player.pos.y, player.pos.z);
+      carlaRoot.rotation.y = player.yaw + Math.PI;
+    }
+    anim && anim.step(FIXED); // poses advance on the same fixed clock
+  }
 }
 
 function renderOnce() {
@@ -192,12 +209,6 @@ function renderOnce() {
     coinsTaken++;
     coinHud.textContent = `COINS ${coinsTaken} / ${coins.count}`;
   });
-  if (carlaRoot) {
-    carlaRoot.position.set(player.pos.x, player.pos.y, player.pos.z);
-    carlaRoot.rotation.y = player.yaw + Math.PI;
-    if (walkAction) walkAction.timeScale = player.onGround ? 1 : 0.15;
-    mixer && mixer.update(FIXED);
-  }
   frameUniforms();
   if (!PARAMS.has("cam") && SHOT !== "city") followCamera();
   post.expose();
@@ -237,6 +248,11 @@ function tick() {
   acc += dt;
   while (acc >= FIXED) {
     player.step(FIXED, player.camYaw);
+    if (carlaRoot) {
+      carlaRoot.position.set(player.pos.x, player.pos.y, player.pos.z);
+      carlaRoot.rotation.y = player.yaw + Math.PI;
+    }
+    anim && anim.step(FIXED); // sub-steps internally at the 1/60 pose quantum
     acc -= FIXED;
   }
 
@@ -247,13 +263,8 @@ function tick() {
     setTimeout(() => coinHud.classList.remove("pop"), 220);
   });
 
-  if (carlaRoot) {
-    carlaRoot.position.set(player.pos.x, player.pos.y, player.pos.z);
-    carlaRoot.rotation.y = player.yaw + Math.PI;
-    const speed = Math.hypot(player.vel.x, player.vel.z);
-    if (walkAction) walkAction.timeScale = player.onGround ? THREE.MathUtils.clamp(speed / 3.4, 0.4, 2.2) : 0.15;
-    mixer && mixer.update(dt);
-  }
+  // position/rotation.y are pinned inside the fixed loop above; .x/.z
+  // (dive pitch, lean) belong to the pose layer
 
   frameUniforms();
   if (!PARAMS.has("cam")) followCamera();
@@ -296,9 +307,15 @@ if (FREEZE) {
       } else {
         settle(1.0);
       }
-      if (mixer && walkAction) {
-        mixer.setTime(0.8);
-        carlaRoot.updateMatrixWorld(true);
+      if (anim) {
+        const POSE = PARAMS.get("pose"); // swing|air|dive|land|idle — forced state
+        if (POSE) anim.debugPose(POSE);
+        settle(0.35); // let forced weights / grip ramp reach full strength
+        if (PARAMS.get("calibrate") === "stride") {
+          const metrics = anim.runStrideCalibration();
+          console.log(`CALIBRATE-JSON ${JSON.stringify(metrics)}`);
+        }
+        anim.reportReach();
       }
       renderOnce();
       console.log("FREEZE-DONE");
