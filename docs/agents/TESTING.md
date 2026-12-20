@@ -154,3 +154,15 @@ machine with the owner archives; from the current sandbox state
 `docs/build/DEPLOYMENTS.md` — worker version `e4e7caee`, entry
 `assets/index-HKDhJu-v.js`. Both modes boot to `dawn=ready` on the live
 URL with zero page errors; the boot crash is closed.
+
+## Deploy record (2026-06-20, the rescue session, follow-up)
+
+The boot-crash fix is confirmed live (a91bdcf; every mode and character
+boots with zero page errors). The convergence deploy had shipped only
+four of the seven packs — gwen, miles and kai rode the stand-down
+fallback as the classic spider. A full six-pack build (gwen, miles,
+spider native + tam, nia, kai scans, 7 scene parts, index-wLZm9MZx) is
+now deployed and verified in motion on the live URL: Gwen in her own
+suit, Miles in his, Kai and Tam as themselves, the spider intact, and
+SpiderFuser's default mode unharmed. The scan sources were rebuilt from
+MPFB 2 and the ICT FaceKit (the recipe in the status doc).
