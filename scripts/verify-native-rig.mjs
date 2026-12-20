@@ -5,7 +5,9 @@ import {readFile} from 'node:fs/promises'
 import {Matrix4,Vector3} from 'three'
 import {tree,names} from '../src/crowd/rig-layout.js'
 
-const pack=await readFile('out/people/spider.bin')
+const id=process.argv[2]??'spider'
+console.log('== '+id+' ==')
+const pack=await readFile('out/people/'+id+'.bin')
 const n=pack.readUInt32LE(0)
 const {descriptor}=JSON.parse(pack.subarray(4,4+n).toString())
 const bin=pack.subarray(4+n)
@@ -40,7 +42,12 @@ for(const name of names){
   world[name]=parent?world[parent].clone().add(new Vector3(...t)):new Vector3(...t)
 }
 
-// The Biped bind's joint positions, from the original archive.
+// The Biped bind's joint positions, from the original archive (spider
+// only: the other packs' binds were audited at import, exactly).
+if(id!=='spider'){
+  console.log('bind audit: done at import (see the importer)')
+}
+if(id==='spider'){
 const src=JSON.parse(await readFile('out/scans/spiderman/spiderman-animations.gltf','utf8'))
 const srcBin=await readFile('out/scans/spiderman/spiderman-animations.bin')
 const srcNodes=src.nodes
@@ -80,6 +87,7 @@ for(const [bip,layout] of Object.entries(MAP)){
 console.log('mapped joints:',Object.keys(MAP).length,'worst bind deviation:',
   worst.toExponential(2),'m ('+worstName+')')
 if(worst>1e-4)throw Error('Bind positions drift: '+worst)
+}
 
 // Hands must sit outside the forearms, feet below the legs: a pose sanity.
 const handL=world.hand_l,elbowL=world.lowerarm_l

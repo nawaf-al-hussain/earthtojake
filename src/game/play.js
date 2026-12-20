@@ -1,5 +1,6 @@
 import {makePlayer} from '../player/index.js'
 import {isSpider,makeSpiderPlayer} from '../player/spider/index.js'
+import {isNative,makeNativePlayer} from '../player/native/index.js'
 import {away} from '../player/cut.js'
 import {onSigns} from '../player/signs.js'
 import {createMotor} from './motor.js'
@@ -23,7 +24,8 @@ export function play(ctx,asset,first){
     // (scripts/spider-native.mjs), so the same procedural engine that moves
     // every other character moves him: makeSpiderPlayer builds the standard
     // surface on his suit mesh, look carries his height.
-    if(!cast.has(id))cast.set(id,isSpider(model)?makeSpiderPlayer(model,u,look):makePlayer(model,u,look,sewn))
+    if(!cast.has(id))cast.set(id,isSpider(model)?makeSpiderPlayer(model,u,look):
+      isNative(model)?makeNativePlayer(model,u,look):makePlayer(model,u,look,sewn))
     return cast.get(id)
   }
   // The same, with the costly cutting done in a worker first (player/cut.js):
@@ -33,7 +35,7 @@ export function play(ctx,asset,first){
   const later=async(id,model,look)=>{
     if(!cast.has(id)){
       // Spider-Man's rig is played, not cut: no worker patterns to sew.
-      if(isSpider(model))return build(id,model,look)
+      if(isSpider(model)||isNative(model))return build(id,model,look)
       const sewn=await away(model||asset,id)
       if(!cast.has(id))others.add(id)
       return build(id,model||asset,look,sewn)
