@@ -24,6 +24,12 @@ if (!existsSync('out/edge')) {
   process.exit(1)
 }
 mkdirSync(dest, {recursive: true})
+// The test build (out/test) serves the same site to the browser gate; the
+// character ships there too, so a gate run exercises the real figure instead
+// of 404ing into the proxy (the loader's honest fallback, but the 404s are
+// console errors the gate counts).
+const testDest = join('out/test', 'out/spidey')
+if (existsSync('out/test')) mkdirSync(testDest, {recursive: true})
 
 const files = readdirSync(src).filter(f => f.endsWith('.glb'))
 if (!existsSync(join(src, 'spider-fuser-anim.glb')) || !existsSync(join(src, 'spider-fuser.glb'))) {
@@ -37,6 +43,10 @@ const web = join(src, 'spider-fuser-anim-web.glb')
 if (existsSync(web)) copyFileSync(web, join(dest, 'spider-fuser-anim.glb'))
 else copyFileSync(join(src, 'spider-fuser-anim.glb'), join(dest, 'spider-fuser-anim.glb'))
 copyFileSync(join(src, 'spider-fuser.glb'), join(dest, 'spider-fuser.glb'))
+if (existsSync('out/test')) {
+  copyFileSync(existsSync(web) ? web : join(src, 'spider-fuser-anim.glb'), join(testDest, 'spider-fuser-anim.glb'))
+  copyFileSync(join(src, 'spider-fuser.glb'), join(testDest, 'spider-fuser.glb'))
+}
 let shipped = 0
 for (const f of readdirSync(dest)) {
   const size = statSync(join(dest, f)).size
