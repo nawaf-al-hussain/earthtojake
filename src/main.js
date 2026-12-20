@@ -49,6 +49,8 @@ const message=document.getElementById('dawn-message')
 const percent=document.getElementById('dawn-percent')
 const stageLine=document.getElementById('dawn-stage')
 const params=new URLSearchParams(location.search)
+// Who plays the rook slot: a native pack id from the address (?who=gwen).
+const who=params.get('who')
 const proof=__CAPTURE__&&params.has('proof')
 // The capture target can also run the real loop and menus, to test them step by step.
 const live=proof&&params.has('live')
@@ -819,8 +821,13 @@ async function start(){
   // fetched with everything else and played in the rook slot. Without the
   // pack — or in a capture build, whose replay measures the procedural rig —
   // the slot stays as before. Nobody waits on this twice.
-  const spider=!__CAPTURE__&&__PEOPLE__.spider?
-    person('spider').then(asset=>({asset})).catch(()=>null):null
+  // Any native pack (docs/NATIVE-MODELS.md) can take the rook slot: the
+  // address picks one with ?who=<id> (gwen, miles...); without it, Spider-Man
+  // plays, as before. The crowd's figures stay drawn as Spider-Man: their
+  // tone maps are his.
+  const whoId=(who&&!__CAPTURE__&&__PEOPLE__[who])?who:'spider'
+  const spider=!__CAPTURE__&&__PEOPLE__[whoId]?
+    person(whoId).then(asset=>({asset})).catch(()=>null):null
   let downloaded=0,built=0,loadError
   const loading=load(n=>{
     downloaded=.2*n

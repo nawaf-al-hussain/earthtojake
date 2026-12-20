@@ -16,7 +16,8 @@ async function build(kind){
     root.updateMatrixWorld(true)
     return {bones,bind:bones.map(b=>b.matrixWorld.clone().invert()),root}
   }
-  const pack=await readFile('out/people/spider.bin')
+  const id=process.argv[2]??'spider'
+  const pack=await readFile('out/people/'+id+'.bin')
   const n=pack.readUInt32LE(0)
   const {descriptor}=JSON.parse(pack.subarray(4,4+n).toString())
   const nodes=descriptor.nodes
@@ -64,7 +65,7 @@ const PHASES=[
   ['wall','wall',120,{speed:4}],
 ]
 
-for(const kind of ['standin','spider']){
+for(const kind of ['standin',process.argv[2]??'spider']){
   console.log('=== '+kind+' ===')
   const r=await rig(kind)
   let bad=0
