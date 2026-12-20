@@ -1,11 +1,14 @@
 // mode.js — SpiderFuser mode (task/spidey-mode).
 //
-// The mode is a separate game mode selected by `?mode=spidey` in the URL or
-// by the pause menu's Spider switch (which rewrites the address and reloads
-// — a boot-time choice, as a city is). Everything lives in this directory;
-// the hook into the shared start surface is applied in src/main.js and
-// documented in docs/spidey/MODE-ENTRY.md per the scope contract, whose
-// owner approved the mode-selection surface (docs/spidey/SCOPE-CONTRACT.md).
+// The mode is the game's front door: every address opens as the SpiderFuser
+// engine on the swingverse maps, and `?mode=classic` (or the pause menu's
+// switch, which rewrites the address and reloads — a boot-time choice, as a
+// city is) lands the shared actor instead. Everything lives in this
+// directory; the hook into the shared start surface is applied in
+// src/main.js and documented in docs/spidey/MODE-ENTRY.md per the scope
+// contract, whose owner approved the mode-selection surface
+// (docs/spidey/SCOPE-CONTRACT.md) — inverted to default-on by the owner's
+// 2026-12-20 call.
 //
 // Status (Phase 2 skeleton): the mode parses, builds, and drives the ported
 // swing math against a target Object3D. The skinned character GLB is the
@@ -24,25 +27,29 @@ import { Quaternion, Matrix4, Vector3 } from 'three'
 // character.js, which owns the paths and the loader.
 export { CHARACTER_PATHS }
 
-// True when the page URL asks for the SpiderFuser mode. Pure so the test
-// suite can pin the accepted spellings.
+// True when the page runs the SpiderFuser mode. The SpiderFuser engine on
+// the swingverse maps IS the game's front door now: every address opens as
+// SpiderFuser, and `?mode=classic` (case-insensitive) lands the shared
+// actor instead — the mode-selection surface the scope contract approved,
+// inverted by the owner's call ("all I wanted was the spider fuser gameplay
+// engine with the swingverse maps"). Pure so the test suite can pin the
+// accepted spellings.
 export function spideyRequested(search = '', hasLocation = typeof location !== 'undefined') {
   try {
     const q = new URLSearchParams(search || (hasLocation ? location.search : ''))
-    return (q.get('mode') || '').toLowerCase() === 'spidey'
+    return ((q.get('mode') || '').toLowerCase()) !== 'classic'
   } catch {
     return false
   }
 }
 
-// The menu switch flips the mode in the address; main.js assigns the result
-// to location.search, which reloads the page into the other mode. Pure for
-// the tests: the new search string, every other parameter preserved, and no
-// parameter at all when the default mode returns.
+// The menu switch flips between the SpiderFuser front door (the default:
+// no mode parameter at all) and the classic actor (`?mode=classic`); every
+// other parameter is preserved. Pure for the tests.
 export function spideyToggleSearch(search = '') {
   const q = new URLSearchParams(search)
-  if ((q.get('mode') || '').toLowerCase() === 'spidey') q.delete('mode')
-  else q.set('mode', 'spidey')
+  if (((q.get('mode') || '').toLowerCase()) === 'classic') q.delete('mode')
+  else q.set('mode', 'classic')
   const s = q.toString()
   return s ? '?' + s : ''
 }

@@ -6,12 +6,13 @@ import { viewForward, chordFromAnchor, createWebHook } from '../src/game/motion/
 import { SETTINGS, markup } from '../src/game/input/menu.js'
 import { icon } from '../src/game/input/ink.js'
 
-test('spideyRequested parses the ?mode=spidey entry', () => {
+test('spideyRequested: SpiderFuser is the front door, ?mode=classic opts out', () => {
   assert.equal(spideyRequested('?mode=spidey'), true)
   assert.equal(spideyRequested('?mode=Spidey&map=manhattan'), true) // case-insensitive
-  assert.equal(spideyRequested('?map=sunset'), false)
-  assert.equal(spideyRequested('?mode=swing'), false)
-  assert.equal(spideyRequested(''), false)
+  assert.equal(spideyRequested('?map=sunset'), true) // the default: no parameter at all
+  assert.equal(spideyRequested(''), true)
+  assert.equal(spideyRequested('?mode=classic'), false) // the explicit opt-out
+  assert.equal(spideyRequested('?mode=Classic&map=sunset'), false) // case-insensitive
 })
 
 test('createSpideyMode requires a player root', () => {
@@ -113,13 +114,16 @@ test('the applied hook — the motor is held neutral while the web holds the roo
 
 // --- the applied hook: the address flip ------------------------------------
 
-test('the Spider switch flips ?mode=spidey and preserves the rest of the address', () => {
-  assert.equal(spideyToggleSearch(''), '?mode=spidey')
-  assert.equal(spideyToggleSearch('?map=sunset'), '?map=sunset&mode=spidey')
-  assert.equal(spideyToggleSearch('?crowd=3&map=manhattan'), '?crowd=3&map=manhattan&mode=spidey')
-  // and back off, case-insensitively, with the others kept
-  assert.equal(spideyToggleSearch('?mode=spidey'), '')
-  assert.equal(spideyToggleSearch('?mode=Spidey&crowd=3'), '?crowd=3')
+test('the Spider switch flips between the front door and ?mode=classic, preserving the rest', () => {
+  assert.equal(spideyToggleSearch(''), '?mode=classic')
+  assert.equal(spideyToggleSearch('?map=sunset'), '?map=sunset&mode=classic')
+  assert.equal(spideyToggleSearch('?crowd=3&map=manhattan'), '?crowd=3&map=manhattan&mode=classic')
+  // a redundant spidey param is dropped when the page returns to the default
+  assert.equal(spideyToggleSearch('?mode=spidey'), '?mode=classic')
+  // and back to SpiderFuser, case-insensitively, with the others kept
+  assert.equal(spideyToggleSearch('?mode=classic'), '')
+  assert.equal(spideyToggleSearch('?mode=Classic&crowd=3'), '?crowd=3')
+  assert.equal(spideyToggleSearch('?mode=classic&map=sunset'), '?map=sunset')
   // toggling twice returns the page to where it was
   assert.equal(spideyToggleSearch(spideyToggleSearch('?map=sunset&early=0')), '?map=sunset&early=0')
 })
