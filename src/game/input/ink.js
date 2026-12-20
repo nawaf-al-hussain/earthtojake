@@ -38,7 +38,10 @@ const marks = {
   back: '<path d="M10.4 4.3 12.6 6 8.3 10.6l12.6-.5.1 3.4-12.8.3 4.6 4.3-2 2.1L2.7 12z"/>',
   close: '<path d="m4.8 3.2 7.4 7.1 7-7.4 2 2.1-6.9 7.4 7 7-2.4 2.3-6.8-7.2-7.2 7.3-2-2.3 6.9-7-7.3-7z"/>',
   pulse: '<path class="line" d="M8.2 3.4 16 3.2l-.3 17.6-7.4-.2ZM3.6 8.2l-.3 7.6M20.6 8l-.2 7.8"/>',
-  still: '<path class="line" d="M8.2 3.4 16 3.2l-.3 17.6-7.4-.2ZM3 2.8l18 18.4"/>'
+  still: '<path class="line" d="M8.2 3.4 16 3.2l-.3 17.6-7.4-.2ZM3 2.8l18 18.4"/>',
+  // Spider mode: a web, struck through while the mode is off.
+  web: '<path class="line" d="M12 2.6v18.8M2.6 12h18.8M5.2 5.2l13.6 13.6M18.8 5.2 5.2 18.8"/><circle class="line" cx="12" cy="12" r="6.6"/><circle class="line" cx="12" cy="12" r="2.6"/>',
+  weboff: '<path class="line" d="M12 2.6v18.8M2.6 12h18.8M5.2 5.2l13.6 13.6M18.8 5.2 5.2 18.8"/><circle class="line" cx="12" cy="12" r="6.6"/><circle class="line" cx="12" cy="12" r="2.6"/><path class="line" d="M3 2.8l18 18.4"/>'
 }
 
 export const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24">'+marks[name]+'</svg>'

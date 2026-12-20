@@ -60,9 +60,6 @@ import {movement} from '../player/movement.js'
 import {hairSpring} from '../player/hair.js'
 import {poseHold} from '../player/cadence.js'
 import {director} from '../player/phases.js'
-import {spiderAnimator} from '../player/spider/animator.js'
-import {stances as spiderPose} from '../player/spider/stances.js'
-import {mirrored} from './retarget.js'
 import {figures,lightest,worn} from './figure.js'
 
 // How much of a character is drawn by how tall it stands on screen, in
@@ -154,20 +151,6 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
   const now=()=>typeof performance==='undefined'?Date.now():performance.now()
 
   // A person once their pattern has come.
-  // Spider-Man's light-figure frames: his own recorded stances
-  // (player/spider/stances.js), decoded like the crowd's — metres, with the
-  // swing's right-handed frames mirrored for the left, as the page reads
-  // them.
-  const spiderStances=()=>{
-    const bytes=Uint8Array.from(atob(spiderPose.data),c=>c.charCodeAt(0))
-    const raw=new Int16Array(bytes.buffer,bytes.byteOffset)
-    const J=spiderPose.names.length,frames=raw.length/(J*3),swing=spiderPose.clips.swing
-    const joints=new Float32Array((frames+(swing?.n??0))*J*3)
-    for(let i=0;i<raw.length;i++)joints[i]=raw[i]/1000
-    for(let k=0;k<(swing?.n??0);k++)mirrored(joints,spiderPose.names,swing.at+k,joints,frames+k)
-    return {joints,names:spiderPose.names,frames:frames+(swing?.n??0),
-      other:swing?frames-swing.at:0,recorded:frames}
-  }
   // The figures' tones: white, and unused — the suit's fragment reads its
   // own map, which rides the pack at runtime and is never committed.
   const spiderTones=()=>new Float32BufferAttribute(2370*4,4)
@@ -262,7 +245,7 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
       try{
         made=timed(()=>figures(light.ctx??{},P,{pigments:tones??(P.kind==='spider'
           ?[spiderTones()]:looks.outfit.map((_,o)=>pigment(P,o))),
-          denim,stances:P.kind==='spider'?spiderStances():stances,
+          denim,stances,
           limit:light.most??50,cut}))
       }catch{}
       if(made){

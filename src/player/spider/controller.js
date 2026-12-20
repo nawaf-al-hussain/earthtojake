@@ -167,14 +167,17 @@ export function spiderController({available=null,pose=true}={}){
     }
     lastMode=action?action.mode:null
     // The clip that plays: the state's chain, with the by-speed picks for
-    // the takeoff and the landing.
+    // the takeoff and the landing — unless the state is posed (the bridge
+    // stands), in which case nothing plays and nothing overrides: a posed
+    // state answers no clip in any mode, any impact.
     // The entry read AFTER the pick: a state that changed this frame carries
     // its own clip, loop and fade, not the one it came from.
     const entry=state?states[state]:null
-    let wanted=state?resolve(state):null
-    if(state==='jump'&&has(bySpeed.jump.over)&&horizontal>bySpeed.jump.at)
+    const posed=!!entry?.pose&&pose
+    let wanted=posed?null:state?resolve(state):null
+    if(!posed&&state==='jump'&&has(bySpeed.jump.over)&&horizontal>bySpeed.jump.at)
       wanted=bySpeed.jump.over
-    if(state==='land'&&has(bySpeed.land.over)&&(action?.impact??0)>bySpeed.land.at)
+    if(!posed&&state==='land'&&has(bySpeed.land.over)&&(action?.impact??0)>bySpeed.land.at)
       wanted=bySpeed.land.over
     const pace=entry?.pace||0
     const timeScale=pace>0?Math.min(1.9,Math.max(.7,horizontal/pace)):1
@@ -186,7 +189,7 @@ export function spiderController({available=null,pose=true}={}){
     out.fade=entry?.fade??.2
     out.timeScale=timeScale
     out.changed=changed
-    out.pose=!!entry?.pose&&pose
+    out.pose=posed
     out.hold=action?.paused||wanted===null&&state!==null
     return out
   }

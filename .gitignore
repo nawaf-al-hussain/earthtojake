@@ -12,3 +12,10 @@ out/
 # Python and OS clutter
 __pycache__/
 .DS_Store
+
+dist/
+.env*
+*.log
+.vercel/
+.vercel
+core

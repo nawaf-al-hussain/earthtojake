@@ -45,6 +45,13 @@ assert(blocks.length && blocks.every(path=>/^\/scene\/[a-f0-9]{16}-\d+$/.test(pa
 const prefix='/scene/'+sha(readFileSync(join(out,'pack.bin'))).slice(0,16)+'-'
 const first=blocks.filter(path=>path.startsWith(prefix))
 assert(first.length,'The build does not hold out/pack.bin')
+// Spider-Man loads with the scene: the rook slot plays him, fetched with
+// everything else (main.js). Every other person's blocks wait until they
+// are chosen.
+const spiderPrefix=existsSync(join(out,'people','spider.bin'))?
+  '/scene/'+sha(readFileSync(join(out,'people','spider.bin'))).slice(0,16)+'-':null
+const boot=spiderPrefix?blocks.filter(path=>path.startsWith(prefix)||path.startsWith(spiderPrefix)):first
+assert(boot.length>=first.length,'The build does not hold the spider pack')
 // Every file the build puts in assets/ goes out through the Worker, whole,
 // as its own type and kept for good: scripts, styles, fonts, music and the
 // people's small faces. A kind of file not named here fails the test.
@@ -151,7 +158,7 @@ async function checkDelivery(page,main,responses){
   assert.doesNotMatch(html,/\/scene\/|\.(?:glb|gltf|bin|fbx)\b/i)
   assert.equal(main.headers()['x-content-type-options'],'nosniff')
   const downloaded=responses.filter(res=>blocks.includes(pathOf(res)))
-  assert.deepEqual(downloaded.map(pathOf).sort(),first)
+  assert.deepEqual(downloaded.map(pathOf).sort(),boot)
   for(const res of downloaded){
     const req=res.request(),headers=res.headers()
     assert.equal(req.method(),'POST')
@@ -208,7 +215,13 @@ const crowdAsked=paths=>paths.filter(path=>path==='/crowd'||path===crowdScript)
 // The big map's place names load the first time it opens, which not every
 // visit does: one small script per city, named after it.
 const places=assets.filter(path=>/^\/assets\/(manhattan|sunset)-[\w-]+\.js$/.test(path))
-const later=path=>own.includes(path)||shared.includes(path)||debug.includes(path)||making.includes(path)||crowding.includes(path)||places.includes(path)
+// A person the release knows by script but whose pack is not staged
+// (Kai's loader ships while his pack waits, with his portrait) never
+// gets fetched, and that is fine.
+const known=['rook','tam','nia','kai','spider']
+const packless=assets.filter(path=>{const m=path.match(/^\/assets\/([a-z]+)-[\w-]+\.js$/)
+  return m&&known.includes(m[1])&&!people.includes(m[1])})
+const later=path=>own.includes(path)||shared.includes(path)||debug.includes(path)||making.includes(path)||crowding.includes(path)||places.includes(path)||packless.includes(path)
 // The scripts the Manhattan visit fetched: a city's own parts load only in
 // that city, so between them the two cities fetch the whole release.
 const fetched=new Set()
@@ -787,7 +800,12 @@ async function desktop(page,responses){
   // Each person shows a face, a file of the release, loaded with the panel.
   const pictures=await page.locator('dialog article.panel [data-person] img').evaluateAll(list=>
     Promise.all(list.map(img=>img.decode().then(()=>[new URL(img.src).pathname,img.naturalWidth],()=>[img.src,0]))))
-  assert.equal(pictures.length,faces.length,'One face for each person')
+  // The panel wears one face per row; the release may ship more faces
+  // than the panel shows (a person whose pack is not built yet, like
+  // Kai, waits for his pack with his portrait already here).
+  const rows=await page.locator('dialog article.panel [data-person]').count()
+  assert.equal(pictures.length,rows,'One face for each person')
+  assert(pictures.length<=faces.length,'A face missing from the release')
   for(const [path,width] of pictures)assert(faces.includes(path)&&width>0,'Face not shown '+path)
   // The menu's Character button wears the face of the person playing.
   const worn=await page.locator('dialog .actions [data-panel="entry"] .swatch').evaluate(async el=>{

@@ -8,6 +8,7 @@ import {MeshoptDecoder} from 'meshoptimizer/meshopt_decoder.mjs'
 import {spiderAnimator} from '/src/player/spider/animator.js'
 import {spiderHands} from '/src/player/spider/hands.js'
 import {swingBridge} from '/src/player/spider/bridge.js'
+import {names,tree} from '/src/crowd/rig-layout.js'
 import {states} from '/src/player/spider/clips.js'
 import {spiderSkin,figureFragmentOf} from '/src/player/spider/index.js'
 
@@ -27,8 +28,8 @@ async function loadPack(url){
   return loader.parseAsync(descriptor,'')
 }
 
-// The scene pack carries its paintings between the index and the block:
-// skip them, the descriptor's buffer starts after the last one.
+// The scene pack: the index JSON (paintings' names and the descriptor),
+// the three paintings, then the embedded buffer, as src/load.js reads it.
 async function loadScenePack(url){
   const file=await (await fetch(url)).arrayBuffer()
   const size=new DataView(file).getUint32(0,true)
@@ -99,7 +100,7 @@ const grid=new T.GridHelper(6,30,.33,.22)
 scene.add(grid)
 
 let asset,mixer,actions,animator,current=null,manual=null
-let handLayer=null,bridge=null,bridgeWeight=0
+let handLayer=null,bridge=null,bridgeWeight=0,hipPrev=null
 let rate=1,paused=false
 let driftMax=0,driftHome=null,driftState=null
 const clock=new T.Clock()
@@ -171,28 +172,52 @@ loadPack('/spider.bin').then(async loaded=>{
     o.value=o.textContent=name
     clipPick.appendChild(o)
   }
-  animator=spiderAnimator({mixer,actions,available:new Set(clipNames)})
+  // Clip mode, as the game now runs him: every state walks the chains,
+  // no pose states, no bridge. The bridge still builds for comparison.
+  animator=spiderAnimator({mixer,actions,available:new Set(clipNames),pose:false})
   // The full player's own layers, on this rig too: the game poses the hands
   // (the pack ships no finger channels), and — with the scene pack loaded —
   // the swing bridge shadows the game's procedural rig and retargets it onto
   // the Biped bones while a pose state holds him.
   handLayer=spiderHands(mesh.skeleton)
-  loadScenePack('/out/pack.bin').then(rook=>{
-    const rookMesh=rook.scene.getObjectByProperty('isSkinnedMesh',true)
-    if(!rookMesh)return
+  // The scene pack's skeleton shadows the retarget; without the pack (the
+  // scans are not committed) the game rig's own layout builds the shadow —
+  // the same bones, turns identity, that the crowd's characters use.
+  const syntheticRook=()=>{
+    const shadowRoot=new T.Group()
+    const bones=names.map(name=>{const b=new T.Bone();b.name=name;return b})
+    bones.forEach(b=>{
+      const [parent,x,y,z]=tree[b.name]
+      ;(parent?bones[names.indexOf(parent)]:shadowRoot).add(b)
+      b.position.set(x,y,z)
+    })
+    shadowRoot.updateMatrixWorld(true)
+    return {bones,bind:bones.map(b=>b.matrixWorld.clone())}
+  }
+  function buildBridge(shadow,note){
     const nodes=[]
     asset.scene.traverse(o=>{if(/^Bip001/.test(o.name))nodes.push(o)})
     bridge=swingBridge({
-      shadow:{bones:rookMesh.skeleton.bones,bind:rookMesh.skeleton.boneInverses},
-      spider:{nodes},
+      shadow,
+      spider:{nodes,bind:mesh.skeleton.boneInverses,
+        bindNames:mesh.skeleton.bones.map(b=>b.name)},
       root:asset.scene,feet:[new T.Vector3(),new T.Vector3()],eyes:new T.Vector3(),
       uniforms:{look:{value:new T.Vector4()},motion:{value:new T.Vector4()},
         recognition:{value:new T.Vector3()},flow:{value:new T.Vector3()},
         curlLag:{value:new T.Vector3()},damp:{value:new T.Vector2(-1e4,0)},
         time:{value:0}},
     })
-    probe.innerHTML+=' · swing bridge on (the game rig shadows)'
-  }).catch(error=>{probe.innerHTML+=' · swing bridge off ('+(error.stack||error.message).slice(0,220)+')'})
+    probe.innerHTML+=' · swing bridge on ('+note+')'
+  }
+  loadScenePack('/out/pack.bin').then(rook=>{
+    const rookMesh=rook.scene.getObjectByProperty('isSkinnedMesh',true)
+    if(!rookMesh)return
+    buildBridge({bones:rookMesh.skeleton.bones,bind:rookMesh.skeleton.boneInverses},
+      'the game rig shadows')
+  }).catch(error=>{
+    console.error('scene pack:',error&&error.message||error)
+    buildBridge(syntheticRook(),'the layout rig shadows (no scene pack)')
+  })
   const hips=asset.scene.getObjectByName('Bip001')??mesh.skeleton.bones[0]
   driftHome=new T.Vector3().setFromMatrixPosition(hips.matrixWorld)
   feed('idle',true)
@@ -267,10 +292,11 @@ async function showFigures(mesh){
 function tick(){
   const dt=Math.min(.1,clock.getDelta())*rate
   let action=null
+  let decision=null
   if(!paused&&current&&!manual){
     const s=scenarios[current]
     action=s.action()
-    animator.update(dt,action,s.speed)
+    decision=animator.update(dt,action,s.speed)
   }else if(!paused){
     mixer.update(dt)
   }
@@ -291,6 +317,18 @@ function tick(){
     if(!paused&&bridgeWeight>.002)
       bridge.apply(clock.elapsedTime,paused?0:dt,scenarios[current]?.speed??0,false,
         action??scenarios[current]?.action(),Math.min(1,bridgeWeight))
+    // The game's contract: the root carries the character's travel and the
+    // rig's hips only sway. The rig hands its hip place out; the root
+    // follows the horizontal part of how it moved, so a walk crosses the
+    // stage instead of drifting the rig away from its own root.
+    if(bridge&&!paused&&bridgeWeight>.5){
+      const hp=bridge.hipPlace
+      if(hipPrev){
+        asset.scene.position.x+=hp.x-hipPrev.x
+        asset.scene.position.z+=hp.z-hipPrev.z
+      }
+      ;(hipPrev??=new T.Vector3()).copy(hp)
+    }
   }
   // The drift guard: the root bone's horizontal wander against where the
   // state began. Vertical motion is the pose itself (a crouch drops, a

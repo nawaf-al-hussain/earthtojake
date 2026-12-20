@@ -23,7 +23,7 @@ investigation). Decisions live in `docs/upstream/FEATURE-ADOPTION.md`.
 | 2 | HTTP fallback transport (ping-pong POST) | `prototype/api/mp.js`, `?mpnows` | — (solo fallback via `/crowd` probe) | Missing (by design) | **Deferred** on field evidence (revisited 2026-12-18) |
 | 3 | Snapshot cadence & latency behavior | `TICK_MS=120`/`TICK_WS_MS=50`, buffer 90–460 ms | `RATE=20`, delay 130–1400 ms | Implemented (better) | — |
 | 4 | Jitter-aware interpolation | `RENDER_FACTOR=1.6`, `JITTER_K=1.9/1.0`, slew 110/45 | `behind`/`ease`, `DELAY=130`, `EASE=.7` | Implemented (better) | — |
-| 5 | Swing-aware extrapolation (rope-sphere rotation) | `mp.js` motion section | `trace.js` linear carry, `FLY=1.2` | Partial | **P2** |
+| 5 | Swing-aware extrapolation (rope-sphere rotation) | `mp.js` motion section | `trace.js` `swung()` — Rodrigues rotation on the rope sphere, `FLY=1.2` | Implemented (2026-12-19, `5b85464`; swing half ported — see §5) | — |
 | 6 | Rope anchor & tension interpolation | anchor lerp across bracket | line serials hold anchor; tension lerps | Implemented (differently, stronger) | — |
 | 7 | Remote-player web rendering (real game actors) | `makeActor`/`makeWeb` hooks | `actors.js`, `figure.js`, `strands.js` | Implemented (better) | — |
 | 8 | Rope fallback rendering | 10-segment cream ribbon | n/a (no injected hooks to fail) | Missing (n/a) | Rejected — validated 2026-12-18 |
@@ -99,22 +99,36 @@ investigation). Decisions live in `docs/upstream/FEATURE-ADOPTION.md`.
 - **Assessment:** keep. The measured-tuning lesson (σ bounded server-side
   → smaller multiplier) is already embodied by the per-slot design.
 
-### 5. Swing-aware extrapolation — Partial, **P2 port candidate**
+### 5. Swing-aware extrapolation — Implemented (swing half), 2026-12-19
 - **Legacy:** past the newest snapshot, a swinging ghost continues as a
   **rotation on the rope sphere** (never drifts off its arc; snaps back
   cleanly when a snapshot lands); non-swinging motion extrapolates with
   decaying velocity (`EX_TAU=0.7 s`).
-- **Foundation:** `src/crowd/trace.js` extrapolates past the newest state
-  with the reported velocity: airborne falls under `G` until the state's
-  touchdown (good), **swinging continues linearly** up to `FLY=1.2 s`, so
-  a swinging ghost can drift off the rope arc between snapshots at high
-  latency. Anchors do not detach (line serials), but the body can leave
-  the arc.
-- **Tests needed for a port:** a pure unit test on `trace.js` — feed a
-  swing pair (position/velocity/anchor/tension) and assert extrapolated
-  positions lie on the sphere of radius |p−anchor|; verify the snap-back
-  when the next sample lands; run the full crowd suite; visually verify on
-  simulated latency (port a legacy probe if needed).
+- **Foundation, ported (`5b85464`):** `src/crowd/trace.js` `swung()` — past
+  the newest state a swinging player (mode `SWING`, line serial live) turns
+  on the rope's sphere: the heard radius (body to anchor) rotates by
+  Rodrigues at the heard angular speed `sqrt(|r×v|)/|r|²`, in the plane the
+  rope and the speed make; the velocity turns with it, speed kept, so the
+  position stays exactly on the sphere however late the next state is, and
+  the next state finds the ghost where the arc said. Backwards in time
+  rotates back along the same arc. Where the rope says nothing — radius
+  under a millimetre, or a speed that only slides along the rope — the
+  straight carry serves, as before. Paused holds at once; the `FLY=1.2 s`
+  carry limit is unchanged. Golden tests first (sphere invariant, speed
+  kept, rope plane kept, snap-back continuity, degenerate fallbacks,
+  pause): 4 new tests in `test/crowd-trace.test.mjs`; one old linear-carry
+  assertion corrected to the arc — that assertion was the defect.
+- **Deliberate divergence:** the legacy's decaying-velocity carry for
+  non-swinging motion (`EX_TAU=0.7 s`) is NOT ported. The foundation holds
+  non-swinging ghosts after `STEP=0.3 s` by design (an edge ahead is not
+  known), airborne already falls under `G` to the heard touchdown. Changing
+  the hold design would alter every non-swinging ghost's feel — a bigger
+  blast radius than this bounded task. Revisit trigger: visible sliding or
+  popping on non-swinging ghosts at high latency in the browser pass.
+- **Still open from the port checklist:** the visual check on simulated
+  latency — a browser claim, asset-blocked here
+  (`docs/build/PRODUCTION-BUILD.md`); the Node-side checks (sphere,
+  snap-back, full suite) are all green.
 
 ### 6. Rope anchor & tension interpolation — Implemented (differently, stronger)
 - **Legacy:** anchor/hand/tension lerp across the snapshot bracket to stop

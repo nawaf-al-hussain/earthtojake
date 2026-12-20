@@ -31,7 +31,7 @@ export function markup(list, worn) {
 // playing pressed. The portraits load once the panel is on show.
 export function personMarkup(list, playing) {
   return list.map(p=>`<button type="button" class="swatch person" data-person="${p.id}" aria-pressed="${p.id === playing}"`+
-    ` aria-label="${p.name}" title="${p.name}"><i><img src="${p.picture}" alt="" width="56" height="56" loading="lazy" decoding="async"></i><b>${p.name}</b></button>`).join('')
+    ` aria-label="${p.name}" title="${p.name}"><i>${p.picture?`<img src="${p.picture}" alt="" width="56" height="56" loading="lazy" decoding="async">`:''}</i><b>${p.name}</b></button>`).join('')
 }
 
 // The rope colors: one button each, named, the one in use pressed.
@@ -202,6 +202,6 @@ export function outfitPanel({wardrobe, name = null}) {
     // For the menu's entry: its words, and the portrait of the person playing.
     label:'Account',
     swatch() {
-      return `center/cover url("${wardrobe.person.picture}")`
+      return wardrobe.person.picture?`center/cover url("${wardrobe.person.picture}")`:''
     }}
 }

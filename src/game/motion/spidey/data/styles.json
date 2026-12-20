@@ -1,0 +1,865 @@
+{
+ "source": "SwingAnimationData (SpideyReverseEng)",
+ "styles": [
+  {
+   "name": "Swing1",
+   "fallBack": false,
+   "startTransition": 2,
+   "playHandStart": true,
+   "swapHand": false,
+   "swapTime": [
+    0.4,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd1",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd3",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd4",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd5",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd7",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd8",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd9",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd10",
+     "fallType": 2,
+     "mirror": false
+    }
+   ]
+  },
+  {
+   "name": "Swing10",
+   "fallBack": false,
+   "startTransition": 0,
+   "playHandStart": true,
+   "swapHand": false,
+   "swapTime": [
+    0.0,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.5,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd1",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd2",
+     "fallType": 0,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd3",
+     "fallType": 0,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd4",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd5",
+     "fallType": 1,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd7",
+     "fallType": 2,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd8",
+     "fallType": 2,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd9",
+     "fallType": 2,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd10",
+     "fallType": 2,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Swing11",
+   "fallBack": true,
+   "startTransition": 1,
+   "playHandStart": true,
+   "swapHand": false,
+   "swapTime": [
+    0.0,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd2",
+     "fallType": 0,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd3",
+     "fallType": 0,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd4",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd5",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd6",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd8",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd9",
+     "fallType": 2,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd10",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd11",
+     "fallType": 0,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Swing12",
+   "fallBack": false,
+   "startTransition": 2,
+   "playHandStart": false,
+   "swapHand": false,
+   "swapTime": [
+    0.0,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd1",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd3",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd4",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd5",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd8",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd10",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd11",
+     "fallType": 0,
+     "mirror": false
+    }
+   ]
+  },
+  {
+   "name": "Swing13",
+   "fallBack": false,
+   "startTransition": 1,
+   "playHandStart": false,
+   "swapHand": false,
+   "swapTime": [
+    0.0,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd2",
+     "fallType": 0,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd5",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd9",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd11",
+     "fallType": 0,
+     "mirror": false
+    }
+   ]
+  },
+  {
+   "name": "Swing14",
+   "fallBack": false,
+   "startTransition": 0,
+   "playHandStart": true,
+   "swapHand": true,
+   "swapTime": [
+    0.33,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd2",
+     "fallType": 0,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd3",
+     "fallType": 0,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd6",
+     "fallType": 0,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd7",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd8",
+     "fallType": 2,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd10",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd11",
+     "fallType": 0,
+     "mirror": true
+    }
+   ]
+  },
+  {
+   "name": "Swing16",
+   "fallBack": false,
+   "startTransition": 0,
+   "playHandStart": true,
+   "swapHand": true,
+   "swapTime": [
+    0.4,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd1",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd3",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd5",
+     "fallType": 1,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd6",
+     "fallType": 0,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd8",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd9",
+     "fallType": 2,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd10",
+     "fallType": 2,
+     "mirror": false
+    }
+   ]
+  },
+  {
+   "name": "Swing2",
+   "fallBack": false,
+   "startTransition": 2,
+   "playHandStart": true,
+   "swapHand": false,
+   "swapTime": [
+    0.4,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.5,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd2",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd3",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd4",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd6",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd8",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd9",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd10",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd11",
+     "fallType": 0,
+     "mirror": false
+    }
+   ]
+  },
+  {
+   "name": "Swing3",
+   "fallBack": false,
+   "startTransition": 1,
+   "playHandStart": true,
+   "swapHand": false,
+   "swapTime": [
+    0.4,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd3",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd4",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd5",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd6",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd8",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd9",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd10",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd11",
+     "fallType": 0,
+     "mirror": false
+    }
+   ]
+  },
+  {
+   "name": "Swing4",
+   "fallBack": false,
+   "startTransition": 2,
+   "playHandStart": true,
+   "swapHand": false,
+   "swapTime": [
+    0.4,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.5,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd3",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd5",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd6",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd8",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd10",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd11",
+     "fallType": 0,
+     "mirror": false
+    }
+   ]
+  },
+  {
+   "name": "Swing5",
+   "fallBack": false,
+   "startTransition": 2,
+   "playHandStart": true,
+   "swapHand": true,
+   "swapTime": [
+    0.65,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd1",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd4",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd5",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd7",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd8",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd9",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd10",
+     "fallType": 2,
+     "mirror": false
+    }
+   ]
+  },
+  {
+   "name": "Swing6",
+   "fallBack": false,
+   "startTransition": 1,
+   "playHandStart": true,
+   "swapHand": false,
+   "swapTime": [
+    0.0,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.5,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd5",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd6",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd7",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd8",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd9",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd10",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd11",
+     "fallType": 0,
+     "mirror": false
+    }
+   ]
+  },
+  {
+   "name": "Swing7",
+   "fallBack": false,
+   "startTransition": 1,
+   "playHandStart": true,
+   "swapHand": false,
+   "swapTime": [
+    0.0,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.5,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd1",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd3",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd5",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd6",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd8",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd9",
+     "fallType": 2,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd10",
+     "fallType": 2,
+     "mirror": false
+    }
+   ]
+  },
+  {
+   "name": "Swing8",
+   "fallBack": false,
+   "startTransition": 1,
+   "playHandStart": true,
+   "swapHand": false,
+   "swapTime": [
+    0.0,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.5,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd4",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd5",
+     "fallType": 0,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd9",
+     "fallType": 2,
+     "mirror": false
+    }
+   ]
+  },
+  {
+   "name": "Swing9",
+   "fallBack": false,
+   "startTransition": 0,
+   "playHandStart": false,
+   "swapHand": false,
+   "swapTime": [
+    0.0,
+    1.0
+   ],
+   "handIK": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0
+    ]
+   ],
+   "ends": [
+    {
+     "clip": "SwingEnd3",
+     "fallType": 0,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd4",
+     "fallType": 1,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd5",
+     "fallType": 1,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd8",
+     "fallType": 2,
+     "mirror": true
+    },
+    {
+     "clip": "SwingEnd9",
+     "fallType": 2,
+     "mirror": false
+    },
+    {
+     "clip": "SwingEnd10",
+     "fallType": 2,
+     "mirror": true
+    }
+   ]
+  }
+ ]
+}

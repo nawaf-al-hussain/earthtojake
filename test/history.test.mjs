@@ -12,8 +12,12 @@ import {database} from './d1.mjs'
 import {bucket} from './r2.mjs'
 
 const origin='https://example.com'
-const start=Date.UTC(2026,11,12,12)
 const day=86400000,minute=60000
+// The scenario must sit inside the fold horizon (history.sql folds attempts
+// that waited for the last seven days back from real "now"): anchor the
+// base day to the current date, noon UTC three days back, so the fixtures
+// never age out of that horizon however late this runs.
+const start=Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth(),new Date().getUTCDate(),12)-3*day
 const uuid=()=>crypto.randomUUID()
 const date=ms=>new Date(ms).toISOString().slice(0,10)
 const history=readFileSync(new URL('../worker/history.sql',import.meta.url),'utf8')
@@ -99,7 +103,7 @@ test('play sessions and race attempts are kept, however old',async()=>{
   await recount(db,start+minute)
   for(let i=0;i<5;i++)await post(start+365*day+i*1000)
   assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM play_sessions').get().n,10)
-  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM play_sessions WHERE day='2026-12-12'").get().n,5)
+  assert.equal(sql.prepare(`SELECT COUNT(*) AS n FROM play_sessions WHERE day='${date(start)}'`).get().n,5)
   // Without an archive, nothing leaves the database.
   assert.deepEqual(await archive(db,undefined,start+365*day),[])
   assert.deepEqual(await recount(db,start+365*day+minute),{players:10,racers:0})
@@ -283,21 +287,21 @@ test('old days move to the archive, checked before they leave the database, and 
   // Each pass moves the oldest day of each, past 60 days.
   const moved=await archive(db,r2,now)
   assert.deepEqual(moved.map(m=>[m.table,m.day,m.part,m.rows,m.deleted]),
-    [['play_sessions','2026-12-14',0,30,30],['race_attempts','2026-12-14',0,30,30]])
-  const name=archiveKey('play_sessions','2026-12-14',0)
-  assert.equal(name,'history/play_sessions/2026-12-14.ndjson.gz')
+    [['play_sessions',date(start+2*day),0,30,30],['race_attempts',date(start+2*day),0,30,30]])
+  const name=archiveKey('play_sessions',date(start+2*day),0)
+  assert.equal(name,'history/play_sessions/'+date(start+2*day)+'.ndjson.gz')
   const object=await r2.get(name)
   const lines=(await gunzip(await object.arrayBuffer())).trim().split('\n').map(l=>JSON.parse(l))
   assert.equal(lines.length,30)
   assert.equal(object.customMetadata.rows,'30')
   assert.deepEqual(Object.keys(lines[0]),sql.prepare('PRAGMA table_info(play_sessions)').all().map(c=>c.name))
   assert.deepEqual(lines.map(l=>l.session_id).sort(),Array.from({length:30},(_,i)=>'s2-'+i).sort())
-  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM play_sessions WHERE day='2026-12-14'").get().n,0)
+  assert.equal(sql.prepare(`SELECT COUNT(*) AS n FROM play_sessions WHERE day='${date(start+2*day)}'`).get().n,0)
   assert.deepEqual(sql.prepare('SELECT tbl,day,part,key,rows FROM history_archive ORDER BY tbl').all().map(r=>Object.values(r)),
-    [['play_sessions','2026-12-14',0,name,30],['race_attempts','2026-12-14',0,'history/race_attempts/2026-12-14.ndjson.gz',30]])
+    [['play_sessions',date(start+2*day),0,name,30],['race_attempts',date(start+2*day),0,'history/race_attempts/'+date(start+2*day)+'.ndjson.gz',30]])
   // The day 25 days in is under 60 days old at `now`: it stays. The next
   // pass takes the day 5 days in.
-  assert.deepEqual((await archive(db,r2,now+10*minute)).map(m=>[m.table,m.day]),[['play_sessions','2026-12-17'],['race_attempts','2026-12-17']])
+  assert.deepEqual((await archive(db,r2,now+10*minute)).map(m=>[m.table,m.day]),[['play_sessions',date(start+5*day)],['race_attempts',date(start+5*day)]])
   assert.deepEqual(await archive(db,r2,now+20*minute),[])
   // The totals and the counts are untouched, and the passes go on.
   await recount(db,now+30*minute)
@@ -317,16 +321,16 @@ test('old days move to the archive, checked before they leave the database, and 
   // the same object again and finishes, once.
   const dying={...r2,get:async key=>{await r2.get(key);throw new Error('gone')}}
   await assert.rejects(archive(db,dying,later))
-  assert(r2.store.has('history/play_sessions/2027-01-06.ndjson.gz'))
-  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM play_sessions WHERE day='2027-01-06'").get().n,10)
+  assert(r2.store.has('history/play_sessions/'+date(start+25*day)+'.ndjson.gz'))
+  assert.equal(sql.prepare(`SELECT COUNT(*) AS n FROM play_sessions WHERE day='${date(start+25*day)}'`).get().n,10)
   assert.deepEqual((await archive(db,r2,later)).map(m=>[m.table,m.part,m.rows,m.deleted]),[['play_sessions',0,9,9],['race_attempts',0,10,10]])
-  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM play_sessions WHERE day='2027-01-06'").get().n,1)
+  assert.equal(sql.prepare(`SELECT COUNT(*) AS n FROM play_sessions WHERE day='${date(start+25*day)}'`).get().n,1)
   assert.deepEqual(await archive(db,r2,later+minute),[])
   session(sql,{id:'fresh',player:'p9',at:later+10*minute})
   await recount(db,later+20*minute)
   const part=await archive(db,r2,later+21*minute)
-  assert.deepEqual(part.map(m=>[m.table,m.day,m.part,m.rows,m.deleted]),[['play_sessions','2027-01-06',1,1,1]])
-  assert(r2.store.has('history/play_sessions/2027-01-06.1.ndjson.gz'))
+  assert.deepEqual(part.map(m=>[m.table,m.day,m.part,m.rows,m.deleted]),[['play_sessions',date(start+25*day),1,1,1]])
+  assert(r2.store.has('history/play_sessions/'+date(start+25*day)+'.1.ndjson.gz'))
   assert.deepEqual(await archive(db,r2,later+31*minute),[])
 })
 
@@ -364,7 +368,7 @@ test('a day of more records than one file holds goes in parts, each checked',asy
   assert.deepEqual((await archive(db,r2,later)).map(m=>[m.table,m.part,m.rows,m.deleted]),[['play_sessions',0,most,most]])
   assert.deepEqual((await archive(db,r2,later)).map(m=>[m.table,m.part,m.rows,m.deleted]),[['play_sessions',1,30,30]])
   assert.deepEqual(await archive(db,r2,later),[])
-  assert.deepEqual([...r2.store.keys()].sort(),['history/play_sessions/2026-12-12.1.ndjson.gz','history/play_sessions/2026-12-12.ndjson.gz'])
+  assert.deepEqual([...r2.store.keys()].sort(),['history/play_sessions/'+date(start)+'.1.ndjson.gz','history/play_sessions/'+date(start)+'.ndjson.gz'])
   assert.deepEqual(await recount(db,later+20*minute),{players:51,racers:0})
 })
 

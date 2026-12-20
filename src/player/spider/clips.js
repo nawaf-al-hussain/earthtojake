@@ -21,31 +21,46 @@
 //
 // Fallbacks are separate: when a clip is missing from the pack, the
 // controller walks down `chains` until it finds one that exists.
+// Every state is the game's own procedural rig (bridge.js): the same
+// movement()/acrobat() that drives the scene character poses Spider-Man in
+// all of them — the gait, the air, the wall, the vault, the zip — so the
+// whole feel is the game's own, not a clip library's. `pose` on each entry
+// answers no clip while the bridge stands. The clip fields stay: they are
+// the pack-only fallback (a build without the scene rig walks `chains` down
+// to these, exactly the release-era machine), and `fade` still times the
+// bridge weight's ease.
+//
+//   loop     the state lasts as long as its mode does (fall, walk)
+//   pose     no clip: the state is posed by the swing bridge, never the mixer
+//   span     seconds a state lasts on its own (a release holds while the rig
+//            hands the body over; a one-shot beat — a landing, a vault —
+//            holds its beat's length, which the clip once measured)
+//   pace     metres a second the fallback clip's stride was calibrated for
+//   fade     the ease into this state, in seconds; a landing snaps
 export const states = {
-  idle:        {clip:'idle', loop:true, fade:.25},
-  walk:        {clip:'walk', loop:true, pace:2.0, fade:.25},
-  run:         {clip:'run', loop:true, pace:6.8, fade:.2},
-  stop:        {clip:'run_stop', fade:.1},
-  crouch:      {clip:'crouch_basic', loop:true, fade:.22},
-  jump:        {clip:'jump_from_idle_start', alt:'jump_from_run_start', fade:.14},
-  rise:        {clip:'jump_from_idle', alt:'jump_from_run', fade:.18},
-  fall:        {clip:'jump_from_idle_high', loop:true, pace:0, fade:.25},
-  dive:        {clip:'swing_dive', loop:true, fade:.22},
-  land:        {clip:'parkour_land_small', alt:'parkour_land_big', fade:.08},
-  vault:       {clip:'jump_over_obstacle1', fade:.1},
-  wallIn:      {clip:'idle_to_wall_idle', fade:.15},
-  wall:        {clip:'wall_idle', loop:true, fade:.2},
-  wallRun:     {clip:'wall_run', loop:true, pace:6.0, fade:.18},
-  wallOut:     {clip:'wall_move_to_ground', fade:.15},
-  // Swinging is the game's own procedural system (bridge.js): no original
-  // clip plays on the web — the catch, the loop, the dive fold and the
-  // release all come from the same rig every other character swings with.
-  swingStart:  {pose:true, span:.5, fade:.24},
-  swing:       {pose:true, loop:true, fade:.2},
-  swingHead:   {pose:true, loop:true, fade:.3},
-  swingQuit:   {pose:true, span:.34, fade:.16},
-  zip:         {clip:'grapple_to_run', fade:.12},
-  swim:        {clip:'idle', loop:true, fade:.3},
+  idle:        {clip:'idle', loop:true, pose:true, fade:.25},
+  walk:        {clip:'walk', loop:true, pose:true, pace:2.0, fade:.25},
+  run:         {clip:'run', loop:true, pose:true, pace:6.8, fade:.2},
+  stop:        {clip:'run_stop', pose:true, span:.8, fade:.1},
+  crouch:      {clip:'crouch_basic', loop:true, pose:true, fade:.22},
+  jump:        {clip:'jump_from_idle_start', alt:'jump_from_run_start', pose:true, span:.5, fade:.14},
+  rise:        {clip:'jump_from_idle', alt:'jump_from_run', loop:true, pose:true, fade:.18},
+  fall:        {clip:'jump_from_idle_high', loop:true, pose:true, pace:0, fade:.25},
+  dive:        {clip:'swing_dive', loop:true, pose:true, fade:.22},
+  land:        {clip:'parkour_land_small', alt:'parkour_land_big', pose:true, span:.6, fade:.08},
+  vault:       {clip:'jump_over_obstacle1', pose:true, span:.9, fade:.1},
+  wallIn:      {clip:'idle_to_wall_idle', pose:true, span:.7, fade:.15},
+  wall:        {clip:'wall_idle', loop:true, pose:true, fade:.2},
+  wallRun:     {clip:'wall_run', loop:true, pose:true, pace:6.0, fade:.18},
+  wallOut:     {clip:'wall_move_to_ground', pose:true, span:.8, fade:.15},
+  // Swinging was the first state the rig took over (the catch, the loop,
+  // the dive fold, the release); the others followed it.
+  swingStart:  {clip:'swing_start_basic', pose:true, span:.5, fade:.24},
+  swing:       {clip:'swing_basic_idle', loop:true, pose:true, fade:.2},
+  swingHead:   {clip:'swing_basic_headdown', loop:true, pose:true, fade:.3},
+  swingQuit:   {clip:'swing_quit', pose:true, span:.34, fade:.16},
+  zip:         {clip:'grapple_to_run', loop:true, pose:true, fade:.12},
+  swim:        {clip:'idle', loop:true, pose:true, fade:.3},
 }
 
 // What plays instead, closest intent first, when a clip did not make the

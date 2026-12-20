@@ -73,6 +73,10 @@ README's "Build it yourself".
 
 ## What is NOT validated here — say so in any report
 
+(2026-12-20: the first bullet below is **superseded** — the pack/edge/dry-run
+chain now passes here; see the dated section at the bottom. The browser
+bullets still stand.)
+
 - `vite build` in any mode (the `out/pack.bin` gate throws): no production
   client bundle, no edge assets, no browser E2E, no capture replays, and
   no wrangler dry-run against the real asset directory.
@@ -115,3 +119,49 @@ dev-only define in the vite config — used only for local browser
 debugging, never for a release. Until then, the Node suite plus the
 worker-only wrangler dry-run is the asset-less validation surface, which
 is enough for development that does not touch rendering.
+
+## 2026-12-20 — the pack wall fell in this sandbox (edge chain fully green)
+
+The 2026-12-18 "wall" assumed `out/scans/Carla.glb` could only come from
+`scripts/rig.py` (Blender + the licensed archives). The animation line's
+deploy (`bc89cc4`, `feature/character-animation-system`) documented a
+second source: legacy `main`'s **committed** scan. Reproduced here on the
+foundation head (`51ff13e`, working tree only — nothing committed to
+`out/`):
+
+- `git cat-file blob origin/main:extracted/scene-uncompressed.glb`
+  → `out/scans/Carla.glb` (1,697,444 bytes, valid glTF; the blob is
+  committed in the owner's own `main`, so using it locally introduces no
+  new exposure).
+- `npm run pack` — **Pass**: sundown 421 KiB, east 357 KiB, flight
+  942 KiB, Scene 3151 KiB → `out/pack.bin` 3,226,451 bytes. pack.mjs's
+  structural rig validation (mesh `Carla`, `Walk` animation, color map,
+  meshopt) accepted the committed scan.
+- `npx vite build --mode edge` — **Pass** (28.3 s): `out/edge/` with 1001
+  files; entry `assets/index-4EnODrSe.js` 1529.49 kB / 519.54 kB gzip,
+  world 3175.19 kB, pack chunk 1604.76 kB, island 802.16 kB.
+- `npx wrangler@4.173.1 deploy --dry-run` against the **real**
+  `wrangler.jsonc` — **Pass**: worker 121.35 KiB / 35.65 KiB gzip;
+  CROWD_ROOM DO, PLAY D1 (`swing-play`), ASSETS, CROWD="on" all resolve.
+
+Honest deltas of this build vs the live site: no Tam/Nia people
+(`out/scans/people/` empty — README: "the game still builds, with Rook
+alone"), no SpiderFuser GLB (owner-local; spidey mode falls back to the
+proxy figure), and none of the animation line's `src/player/spider/`
+work (that lives on their branch, not merged here).
+
+**Deploy recipe once a valid owner Cloudflare API token exists** (the
+token supplied 2026-12-20 failed `GET /user/tokens/verify` with
+`Invalid API Token`, code 1000 — nothing was deployed, nothing retried):
+
+```bash
+# Preview, isolated from production state: copy wrangler.jsonc to
+# wrangler.preview.jsonc with the d1_databases block commented out
+# (/play then 404s and the race keeps best times on the device — no
+# production writes), and keep the CROWD_ROOM DO — its namespaces are
+# per-script, so preview rooms stay separate from live rooms:
+npx wrangler@4.173.1 deploy --config wrangler.preview.jsonc --name swing-preview
+# The LIVE worker (`swing`, the animation line's deployment) is never
+# touched by the preview name. Redeploying `swing` itself remains a
+# coordinated owner/animation-line decision, not a sandbox one.
+```

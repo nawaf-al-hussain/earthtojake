@@ -1,0 +1,43 @@
+// Minified names used by the original bundle -> three.js equivalents.
+import * as THREE from "three";
+export const K0 = THREE.Texture;
+export const ef = THREE.DataTexture;
+export const E61 = THREE.DepthTexture;
+export const Ig = THREE.WebGLRenderTarget;
+export const pe = THREE.Vector4;
+export const G = THREE.Vector3;
+export const F0 = THREE.Vector2;
+export const Xv1 = THREE.Data3DTexture;
+export const wY = THREE.DataArrayTexture;
+export const je = THREE.Color;
+export const Te = THREE.ShaderMaterial;
+export const ie = THREE.Mesh;
+export const dm = THREE.PlaneGeometry;
+export const cy1 = THREE.SphereGeometry;
+export const se1 = THREE.OrthographicCamera;
+export const pS = THREE.Scene;
+export const z0 = THREE.BufferAttribute;
+export const s4 = THREE.Float32BufferAttribute;
+export const fr = THREE.InstancedMesh;
+export const dh = THREE.PerspectiveCamera;
+export const ont = THREE.WebGLRenderer;
+export const Kv1 = THREE.Scene;
+export const B4 = THREE.LinearFilter;
+export const b61 = THREE.LinearMipmapLinearFilter;
+export const v9 = THREE.NearestFilter;
+export const Yc = THREE.RepeatWrapping;
+export const Qn = THREE.FrontSide;
+export const J2 = THREE.DoubleSide;
+export const nu = THREE.BackSide;
+export const yY = THREE.HalfFloatType;
+export const lk = THREE.UnsignedByteType;
+export const b$ = THREE.UnsignedIntType;
+export const Dh = THREE.FloatType;
+export const LN = THREE.UnsignedShortType;
+export const S61 = THREE.RedFormat;
+export const Gv1 = THREE.LessEqualDepth;
+export const Jv1 = THREE.SkinnedMesh;
+export const i9 = THREE.LinearMipmapLinearFilter; // 1008 alias used by weave
+export const Cb = THREE.NoColorSpace; // empty colorspace alias used by weave
+export const Uy = (v) => ({ value: v });
+export function Mat() { this.array = null; }
