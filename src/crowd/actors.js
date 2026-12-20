@@ -329,6 +329,7 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
     if(figures)for(const f of figures){f.mesh.visible=true;f.mesh.geometry.instanceCount=1}
     const active=renderer.getRenderTarget()
     let compiled
+    light.ctx?.act?.('others')
     try{
       renderer.setRenderTarget(target)
       compiled=renderer.compileAsync(pass,camera,scene)

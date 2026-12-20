@@ -1,13 +1,17 @@
 // Tallies of the load funnel and of failures: how many pages reached each
 // stage, how long loading took, lost graphics contexts, error messages, the
 // frame rate pages kept in play, what they held on the graphics card and
-// the budget their device gave them, by day, device class and GPU family. A
-// request adds to counts and leaves no row of its own, so nothing here
-// describes one visit.
+// the budget their device gave them, by day, device class and GPU family;
+// from iPhones and iPads also by screen and Safari. A request adds to
+// counts and leaves no row of its own, so nothing here describes one visit.
 import {trouble} from './trouble.js'
 
 const devices=['phone','tablet','desktop']
 const families=['apple','adreno','mali','powervr','xclipse','intel','nvidia','amd','software','other','none']
+// A city, one of Apple's screens by its short side in CSS pixels (s0: none
+// of them) and Safari's major version (v0: another; vapp: the user agent
+// named none, as inside another app or another browser on iOS).
+const which=/^(?:manhattan|sunset) s(?:0|320|360|375|390|393|402|414|420|428|430|440|744|768|810|820|834|1024|1032) v(?:0|15|16|17|18|19|26|27|28|app)$/
 const details={
   stage:/^(?:page|scene|world|frame|input|failed)$/,
   time:/^(?:5|10|20|40|80|more)$/,
@@ -54,15 +58,21 @@ const details={
   // followed it in the tab: its city, the last stage it reached, the
   // seconds since, the band of what it held at its last word where it had
   // told (h and the megabytes), whether it was with the crowd, and whether
-  // the page before it was ended too. b1 and b2 (steps down its device's
-  // budget had taken) come from a build that took such steps; no page
-  // sends them now, and they are still taken.
-  died:/^(?:manhattan|sunset) (?:start|page|scene|world|frame|input) (?:0|5|10|15|20|30|60|120|300|600)(?: h(?:0|200|300|400|500|600|700|800|1000|1500))?(?: b[12])?(?: crowd)?(?: again)?$/,
+  // the page before it was ended too. b0 to b4: its arm of the comparison
+  // of budgets on iPhones and iPads (src/budget.js, ARMS). Last, from a
+  // page that had drawn: the heavy thing it was about to do within two
+  // seconds of its last word (src/alive.js, acts), or idle.
+  died:/^(?:manhattan|sunset) (?:start|page|scene|world|frame|input) (?:0|5|10|15|20|30|60|120|300|600)(?: h(?:0|200|300|400|500|600|700|800|1000|1500))?(?: b[0-4])?(?: crowd)?(?: again)?(?: (?:size|tile|light|others|grow|sound|drop|idle))?$/,
   // The budget a page's device gave it, at its first frame, by city: the
   // device's class, or only that the budget was asked for by hand. A class
-  // with -0, -1 or -2 (the steps down a build that took them had taken) is
-  // still taken; no page sends it now.
-  budget:/^(?:manhattan|sunset) (?:(?:full|light|phone|small|ipad|iphone)(?:-[0-2])?|asked)$/
+  // with -0 to -4 is a page in that arm of the comparison.
+  budget:/^(?:manhattan|sunset) (?:(?:full|light|phone|small|ipad|iphone)(?:-[0-4])?|asked)$/,
+  // From an iPhone or iPad, to tell which of them and which browsers lose
+  // their pages: a page's first frame (drew), and a page the browser ended,
+  // told by the page that followed it (gone), each by city, screen and
+  // Safari.
+  drew:which,
+  gone:which
 }
 // At most this many different error messages are kept per day. A flood of
 // invented messages cannot grow the table past it.

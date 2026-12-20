@@ -25,6 +25,7 @@ import {base as plinth} from './base.js'
 import {oriels} from './oriels.js'
 import {quoins} from './quoins.js'
 import {Layer} from '../build.js'
+import {free} from '../../render/free.js'
 import {WALKUP,PREWAR,SETBACK,MODERN,SUPERTALL,LOFT,CIVIC,HOUSING} from '../classify.js'
 
 // Bands of the island (see the index): 0 Financial District, 1 Tribeca and
@@ -144,17 +145,21 @@ export function facades({low = false,walls,tiers}) {
       return {lots,crowned:crowned(top,street)}
     },
     // The coarse drawing joins the tile's trim; the rest become layers
-    // shown within their reach.
+    // shown within their reach. Every batch is done with here, and what is
+    // copied into a layer is given back as it is copied: a tile draws many
+    // times the bytes it sends.
     finish(solid) {
       const layers = []
       const names = new Set([...kit.batches.keys(),...kit.layers.keys()])
+      kit.drop()
       for (const name of names) {
         const b = kit.batches.get(name)
-        const geometry = b?.indexCount ? b.geometry() : null
+        const geometry = b?.indexCount ? b.geometry(true) : null
+        b?.drop()
         if (name === 'coarse') {
-          if (geometry) into(solid,geometry)
+          if (geometry) into(solid,geometry,true)
           const direct = kit.layers.get(name)
-          if (direct) append(solid,direct)
+          if (direct) { append(solid,direct); direct.drop() }
           continue
         }
         if (name === 'market' || name === 'posters') {
@@ -164,7 +169,7 @@ export function facades({low = false,walls,tiers}) {
           continue
         }
         const layer = kit.layers.get(name) ?? new Layer()
-        if (geometry) into(layer,geometry)
+        if (geometry) into(layer,geometry,true)
         const g = layer.geometry(true)
         if (g) layers.push({name:'fine',geometry:g,reach:reach[name] ?? reach.near,shadow:false})
       }
@@ -187,8 +192,14 @@ function append(layer,from) {
   layer.n += n
 }
 
-// Append a Batch geometry to an island Layer.
-export function into(layer,g) {
+// A Batch geometry nothing reads again: its arrays given back now.
+export function spent(g) {
+  for (const a of [g.index,...Object.values(g.attributes)]) free(a.array)
+}
+
+// Append a Batch geometry to an island Layer. last: the geometry is not
+// read again, and its arrays are given back once they are copied.
+export function into(layer,g,last = false) {
   const p = g.attributes.position.array, nr = g.attributes.normal.array, c = g.attributes.color.array
   const s = g.attributes.surface.array, uv = g.attributes.uv.array, index = g.index.array
   const n = p.length/3, base = layer.n
@@ -203,4 +214,5 @@ export function into(layer,g) {
   for (let i = 0; i < index.length; i++) layer.idx[layer.ni+i] = index[i]+base
   layer.ni += index.length
   layer.n += n
+  if (last) spent(g)
 }

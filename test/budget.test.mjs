@@ -196,3 +196,27 @@ test('a scan decoded through an image element is brought within the light tier\'
   }
   assert.equal(capped(plan,undefined,1024,shrink),false)
 })
+
+test('an arm of the comparison sends every kind of sheet at no more than its share',() => {
+  const plan = sheetBudget({low:true,longest:2556})
+  assert.equal(plan.idle,true)
+  plan.atMost(.5)
+  assert.equal(plan.idle,false)
+  for (const kind of Object.keys(KINDS)) assert.equal(plan.shares[kind],.5,kind)
+  assert.equal(plan.share('El • paint'),.5)
+  assert.equal(plan.share('Crowd names'),1,'the name plates keep their size')
+  // A share already smaller stays, and none goes under the smallest a visit may ask for.
+  const small = sheetBudget({low:true,longest:761})
+  small.atMost(.75)
+  assert.deepEqual([small.shares.sky,small.shares.sheet],[.5,.75])
+  small.atMost(.01)
+  assert.equal(small.shares.sheet,1/8)
+  // Nothing to do at 1 or with nothing said, and ?textures keeps what it asked for.
+  for (const none of [1,2,0,null,undefined,NaN]) { const p = sheetBudget({low:true}); p.atMost(none); assert.equal(p.idle,true,String(none)) }
+  const whole = sheetBudget({low:true,ask:'full'})
+  whole.atMost(.5)
+  assert.equal(whole.shares.sheet,1)
+  const some = sheetBudget({low:true,ask:'ground:0.25'})
+  some.atMost(.5)
+  assert.deepEqual([some.shares.ground,some.shares.sheet],[.25,1])
+})

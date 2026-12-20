@@ -12,7 +12,7 @@ import {style,random,dye} from './style.js'
 import {SMALL} from './classify.js'
 import {heightAt} from './scale.js'
 import {suppressor,parkFilter,dressTile,PAVEMENT} from './seams.js'
-import {facades,dressed} from './facade/index.js'
+import {facades,dressed,spent} from './facade/index.js'
 import {covers,gaps} from './facade/neighbors.js'
 import {massing,frame} from './facade/massing.js'
 import {crownSite} from './facade/crowns.js'
@@ -458,6 +458,7 @@ export function buildTile(t,bands,{parks = [],low = false,plain = false,detail =
   if (added) {
     // Only the richer layers; what they stand on is already there.
     const layers = extra.layers.filter(l => l.name === 'fine' || l.name === 'iron' || sheetLayer(l.name))
+    for (const l of extra.layers) if (!layers.includes(l)) spent(l.geometry)
     for (const l of [L.walls,L.decks,L.solid]) l.drop()
     return {layers,vertices:layers.reduce((n,l) => n+l.geometry.attributes.position.count,0)}
   }

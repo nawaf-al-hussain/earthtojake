@@ -7,9 +7,10 @@
 // player is nowhere near, and in the grid each is a prepared shape in three
 // or four squares, tens of megabytes in all for good. Those wait (wait) as
 // the numbers they came as, filed by patches of the grid, and a patch's
-// boxes join the first time a box asked about touches it, and stay. Whoever
-// asks is handed the shapes it would have been handed had they all joined
-// on arrival: the same ids, in the same squares, in the same order.
+// boxes join the first time a box asked about touches it, and go back to
+// waiting once the player is far from it (evict). Whoever asks is handed
+// the shapes it would have been handed had they all joined on arrival: the
+// same ids, in the same squares, in the same order.
 import {prepare} from '../../game/motion/geometry.js'
 import {cell,hold,slot} from './cell.js'
 
@@ -34,8 +35,9 @@ export function grid(first = 1 << 26) {
   let made = 0
   const waiting = [], lots = [], was = new Map()
 
-  // The squares a shape reaches, each made if it is not there yet.
-  function place(owner,shape,put) {
+  // The squares a shape reaches, each made if it is not there yet. keep:
+  // whether the owner is told them (not again for a box that joins again).
+  function place(owner,shape,put,keep = true) {
     const i0 = Math.floor(shape.minX/CELL), i1 = Math.floor(shape.maxX/CELL)
     const j0 = Math.floor(shape.minZ/CELL), j1 = Math.floor(shape.maxZ/CELL)
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -43,7 +45,7 @@ export function grid(first = 1 << 26) {
       let bucket = cells.get(key)
       if (!bucket) cells.set(key,bucket = cell(made++))
       put(bucket,shape)
-      owner.cells.push(key)
+      if (keep) owner.cells.push(key)
     }
   }
   // A collider joins: x,y,z,w,h,d,yaw,r,slope (a building's, unless it
@@ -112,8 +114,10 @@ export function grid(first = 1 << 26) {
   function wait(owner,boxes) {
     const count = Math.floor(boxes.length/7)
     if (!count) return
-    const lot = {owner,base:unused,count,stamp:made++,boxes:boxes.slice(0,7*count),inside:new Uint8Array(count),left:count,
-      patches:new Map(),from:null,list:null}
+    // patches: those still waiting to be opened; all: every patch, opened
+    // or not; been: the boxes that have joined at some time.
+    const lot = {owner,base:unused,count,stamp:made++,boxes:boxes.slice(0,7*count),inside:new Uint8Array(count),been:new Uint8Array(count),left:count,
+      patches:new Map(),all:null,from:null,list:null}
     unused += count
     // The patches each box touches: counted, then written side by side, a
     // patch's boxes in the order of their ids. Its squares are kept as
@@ -146,6 +150,7 @@ export function grid(first = 1 << 26) {
       for (let I = Math.floor(spans[4*k]/PATCH); I <= I1; I++) for (let J = Math.floor(spans[4*k+2]/PATCH); J <= J1; J++)
         list[at[lot.patches.get(keyOf(I,J))]++] = k
     }
+    lot.all = new Map(lot.patches)
     lots.push(lot)
     waiting.push(lot)
   }
@@ -156,7 +161,8 @@ export function grid(first = 1 << 26) {
     lot.left--
     const shape = prepare({},read(lot.boxes,k),lot.base+k,false)
     lot.owner.shapes.push(shape)
-    place(lot.owner,shape,slot)
+    place(lot.owner,shape,slot,!lot.been[k])
+    lot.been[k] = 1
   }
   // The patches a run of squares touches are opened: every box filed under
   // one joins, once.
@@ -164,7 +170,7 @@ export function grid(first = 1 << 26) {
     const I0 = Math.floor(i0/PATCH), I1 = Math.floor(i1/PATCH), J0 = Math.floor(j0/PATCH), J1 = Math.floor(j1/PATCH)
     let done = false
     for (const lot of waiting) {
-      for (let I = I0; I <= I1; I++) for (let J = J0; J <= J1; J++) {
+      if (lot.patches.size) for (let I = I0; I <= I1; I++) for (let J = J0; J <= J1; J++) {
         const key = keyOf(I,J), p = lot.patches.get(key)
         if (p === undefined) continue
         lot.patches.delete(key)
@@ -186,6 +192,7 @@ export function grid(first = 1 << 26) {
   // squares that lot would have made, box by box; the rest are in theirs.
   function settle() {
     for (const lot of waiting) for (let k = 0; k < lot.count; k++) if (!lot.inside[k]) enter(lot,k)
+    for (const lot of waiting) lot.boxes = lot.inside = lot.been = lot.list = lot.all = null
     const rows = []
     for (const [key,bucket] of cells) {
       let stamp = bucket.born, id = 0
@@ -208,6 +215,60 @@ export function grid(first = 1 << 26) {
     waiting.length = lots.length = 0
     was.clear()
   }
+
+  // The patches of waiting lots that have joined and lie more than far
+  // metres from x, z go back to waiting: their boxes leave the grid, but a
+  // box that also lies in a patch still open, and a square left empty goes
+  // with them. Asked about again, a patch joins again as it did the first
+  // time, and the walk of the squares is put back in order (settle) before
+  // it is ever needed. Returns how many boxes left.
+  function evict(x,z,far) {
+    let gone = 0
+    for (const lot of waiting) {
+      const closing = []
+      for (const [key,p] of lot.all) {
+        if (lot.patches.has(key)) continue
+        const I = Math.floor(key/65536)-32768, J = key%65536-32768
+        const dx = Math.max(I*SIDE-x,x-(I+1)*SIDE,0), dz = Math.max(J*SIDE-z,z-(J+1)*SIDE,0)
+        if (dx*dx+dz*dz > far*far) closing.push([key,p])
+      }
+      if (!closing.length) continue
+      for (const [key,p] of closing) lot.patches.set(key,p)
+      // Each box of those patches that no open patch holds, by its squares.
+      const leaving = new Map(), ids = new Set()
+      for (const [,p] of closing) for (let e = lot.from[p]; e < lot.from[p+1]; e++) {
+        const k = lot.list[e]
+        if (!lot.inside[k]) continue
+        const [i0,i1,j0,j1] = reach(lot.boxes,k)
+        let open = false
+        for (let I = Math.floor(i0/PATCH); I <= Math.floor(i1/PATCH) && !open; I++)
+          for (let J = Math.floor(j0/PATCH); J <= Math.floor(j1/PATCH) && !open; J++) open = !lot.patches.has(keyOf(I,J))
+        if (open) continue
+        lot.inside[k] = 0
+        lot.left++
+        ids.add(lot.base+k)
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) leaving.set(keyOf(i,j),true)
+      }
+      if (!ids.size) continue
+      gone += ids.size
+      for (const key of leaving.keys()) {
+        const bucket = cells.get(key)
+        if (!bucket) continue
+        const kept = bucket.shapes.filter(s => !ids.has(s.id))
+        if (kept.length === bucket.shapes.length) continue
+        if (!kept.length) { cells.delete(key); continue }
+        bucket.shapes = []
+        bucket.at = new Float32Array(6)
+        for (const shape of kept) hold(bucket,shape)
+      }
+      const own = lot.owner.shapes
+      let n = 0
+      for (const shape of own) if (!ids.has(shape.id)) own[n++] = shape
+      own.length = n
+    }
+    return gone
+  }
+  const SIDE = CELL*PATCH
 
   // The solids in a box (x0 <= x1, z0 <= z1; any height unless y0 and
   // y1 are given), a cell at a time: of each cell only the shapes in
@@ -239,7 +300,7 @@ export function grid(first = 1 << 26) {
     }
   }
 
-  return {cells,admit,leave,wait,query,
+  return {cells,admit,leave,wait,query,evict,
     // How many boxes wait outside the grid.
     get waiting() { let n = 0; for (const lot of waiting) n += lot.left; return n }}
 }

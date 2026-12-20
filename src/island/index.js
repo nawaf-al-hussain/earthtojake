@@ -153,6 +153,10 @@ const GROW_AFTER = 4000
 const REPLAN = 24
 // Which layers are within reach is looked at again this often (metres).
 const RESHOW = 8
+// The far shores' colliders that have joined the grid go back to waiting
+// once the player is this many metres from their patch (perf/grid.js,
+// evict), looked at again each time the player has moved a quarter of it.
+const LET_GO = 1024
 // Milliseconds a frame may spend sorting the props into their levels of
 // detail (perf/pool.js): the kinds take turns over the frames that follow.
 const SORT_MS = 1.2
@@ -205,11 +209,12 @@ function staff(low) {
 const hired = hiring(staff)
 export const hire = hired.hire, dismiss = hired.dismiss
 
-// Bytes a geometry holds on the graphics card.
+// Bytes a geometry holds on the graphics card: a buffer that two fields
+// read (render/pad.js, folded) once.
 const bytesOf = g => {
   if (!g) return 0
   let n = g.index?.array?.byteLength ?? 0
-  for (const a of Object.values(g.attributes)) n += a.array?.byteLength ?? 0
+  for (const b of new Set(Object.values(g.attributes).map(bufferOf))) n += b.array?.byteLength ?? 0
   return n
 }
 
@@ -344,12 +349,16 @@ export async function island(ctx,progress) {
   // The tiles whose far blocks the far indices leave out (the mask hides
   // them at once; the indices follow, see cover()).
   const covered = new Uint8Array(grid.cols*grid.rows)
+  // The tile cell a far vertex hides with: its own field, or folded into
+  // the padding where the fields are padded (render/pad.js, folded; read
+  // in render/wash.vert with FOLDED_CELL).
+  const cellDecl = '#ifndef USE_COLOR_ALPHA\nattribute float cell;\n#endif\nuniform sampler2D nearMask;'
   const hide = `{int c=int(cell+.5);if(texelFetch(nearMask,ivec2(c%${grid.cols},c/${grid.cols}),0).r>.5)wp=vec3(0.,-1e5,0.);}`
   function facade(name,far) {
     const masked = far
     const m = ctx.material({name,side:T.FrontSide,aerial:air,
       bendDecl:'attribute vec4 bay, house, coat; attribute vec2 family; flat out vec4 vBay, vHouse, vCoat; flat out vec2 vFamily;'+
-        (masked ? 'attribute float cell; uniform sampler2D nearMask;' : ''),
+        (masked ? '\n'+cellDecl+'\n' : ''),
       bend:'vBay=bay; vHouse=house; vCoat=coat; vFamily=family;'+(masked ? hide : ''),
       uniforms:{rooms:{value:rooms},figures:{value:people},...masked ? {nearMask:{value:mask}} : {}},
       finish:wallFinish()+glazing})
@@ -357,7 +366,10 @@ export async function island(ctx,progress) {
     // Lit rooms from all sixteen of the sheet's pictures (uptown/glazing.js),
     // not the city's three: Midtown's walls are seen close and whole.
     m.defines.ROOM_PICTURES = '16.'
-    if (far) Object.assign(m.defaultAttributeValues,{coat:[1,1,1,0],family:[0,0]})
+    if (far) {
+      m.defines.FOLDED_CELL = 1
+      Object.assign(m.defaultAttributeValues,{coat:[1,1,1,0],family:[0,0]})
+    }
     return m
   }
   // The trim's look, shared with the detail layers that end at a reach.
@@ -371,12 +383,13 @@ export async function island(ctx,progress) {
     // The far tier is drawn as the near tiles are, hidden under near tiles.
     farWalls:facade('Island far walls',true),
     farDecks:ctx.material({name:'Island far roofs',side:T.FrontSide,finish:membrane,aerial:air,
-      bendDecl:'attribute float cell; uniform sampler2D nearMask;',bend:hide,uniforms:{nearMask:{value:mask}}}),
+      bendDecl:cellDecl,bend:hide,uniforms:{nearMask:{value:mask}}}),
     ground:ctx.material({name:'Island ground',side:T.FrontSide,aerial:air,finish:lawnFinish()}),
     // The roadway: the city's road sheet, its one-way streets without a
     // centre line, in the shade the island's ground keeps.
     road:Object.assign(sheetMaterial(ctx,{oneWay:true,aerial:air,shade:ROAD_SHADE}),surfaceOffset(ctx))
   }
+  material.farDecks.defines.FOLDED_CELL = 1
   // Extra tile layers (storefronts, signs, fine relief), each with its own material.
   const extra = facadeMaterials(ctx,{air,low,walls:material.walls,decks:material.decks,solid:material.solid})
   // A layer seen only within a reach wears a material that ends there,
@@ -760,8 +773,10 @@ export async function island(ctx,progress) {
   // the job until the answer's owner, a tile or a job of its richer
   // layers, has sent it on or let it go: repaid(owner) then gives them
   // back. Base tiles are counted in both, and wait for room in bases only.
-  const inbox = gate(low ? WAITING.low : WAITING.high)
-  const bases = gate((low ? WAITING.low : WAITING.high)/2,inbox)
+  // ctx.tight: fewer of them, in an arm of the comparison (budget.js, ARMS).
+  const waits = ctx.tight > 0 ? ctx.tight : low ? WAITING.low : WAITING.high
+  const inbox = gate(waits)
+  const bases = gate(waits/2,inbox)
   const repaid = owner => {
     const done = owner?.spent
     if (!done) return
@@ -776,8 +791,9 @@ export async function island(ctx,progress) {
   // The grounds' colliders never leave.
   const fixed = {shapes:[],cells:[]}
   for (const c of still) admit(fixed,c)
-  // Nor do the far shores': theirs wait outside the grid, and join it where
-  // a box asked about first touches them (fixed.shapes has those that have).
+  // Nor do the far shores': theirs wait outside the grid, join it where a
+  // box asked about touches them, and wait again once the player is far
+  // (LET_GO; fixed.shapes has those in the grid).
   collide = shapes => { solids.wait(fixed,shapes); version++ }
   for (const shapes of held.splice(0)) collide(shapes)
   // A tile's build is asked again once if it fails; failing again, the
@@ -976,7 +992,7 @@ export async function island(ctx,progress) {
   // How far p is from the ground x0 z0 x1 z1, across the ground.
   const away = (p,x0,z0,x1,z1) => Math.hypot(Math.max(x0-p.x,0,p.x-x1),Math.max(z0-p.z,0,p.z-z1))
   // Which layers and squares are on, looked at again every RESHOW metres.
-  const shownFrom = new T.Vector3(Infinity,0,0)
+  const shownFrom = new T.Vector3(Infinity,0,0), lettingGo = new T.Vector3()
   function reshow(p) {
     shownFrom.copy(p)
     for (const tile of tiles.values()) if (tile.state === 'shown') {
@@ -1472,6 +1488,7 @@ export async function island(ctx,progress) {
       }
     }
     for (const {tile,name} of surplus(spares,held-room)) {
+      ctx.act?.('drop')
       if (name) dropExtra(tile,name)
       else { tile.leaving = tile.spared = true; leaving.push(tile) }
     }
@@ -1635,7 +1652,8 @@ export async function island(ctx,progress) {
       showFiner()
       await step(.66+.1*Math.max(0,1-left()/before))
     }
-    stayed = !shop.retire()
+    // ctx.keep: the load's worker stays in play (budget.js, ARMS).
+    if (!ctx.keep) stayed = !shop.retire()
   }
   islandTraffic(ctx,streets)
   await progress?.(.78)
@@ -1667,7 +1685,7 @@ export async function island(ctx,progress) {
   let frameWork = 0
   // A phone's workers start again (see retire above) one at a time, a few
   // seconds apart, once play has begun.
-  let regrow = low ? regrowth(shop,GROW_AFTER,ctx.builders ?? Infinity,stayed) : null
+  let regrow = low && !ctx.keep ? regrowth(shop,GROW_AFTER,ctx.builders ?? Infinity,stayed) : null
   ctx.island = {index,tiles,shop,get pending() { return shop.pending()+arrived.length+finer.length+(arriving ? 1 : 0) },
     get work() { return frameWork }, get bakes() { return bakes }, get shown() { return shown },
     get bytes() { return {near:nearBytes,far:farBytes,extra:extraBytes,room} }, get held() { return tiles.size }, ahead, velocity,
@@ -1677,7 +1695,7 @@ export async function island(ctx,progress) {
     plan:() => plan(player)}
   ctx.tick((t,dt,cam,p) => {
     if (!p) return
-    if (regrow?.(performance.now())) regrow = null
+    if (regrow?.(performance.now(),ctx.act)) regrow = null
     const began = performance.now()
     player.copy(p)
     // The player's motion, smoothed, and where it leads.
@@ -1697,6 +1715,7 @@ export async function island(ctx,progress) {
     // What has arrived since the plan may have filled the city's room.
     else if (nearBytes+extraBytes+farBytes > Math.max(room,weighed)) trimTo(player)
     if (player.distanceToSquared(shownFrom) > RESHOW*RESHOW) reshow(player)
+    if (player.distanceToSquared(lettingGo) > LET_GO*LET_GO/16) { lettingGo.copy(player); solids.evict(player.x,player.z,LET_GO) }
     // Tiles join the scene a little a frame.
     const before = version
     advance(ARRIVE_MS)

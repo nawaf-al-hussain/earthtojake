@@ -230,4 +230,20 @@ test('workers kept because they had work are let go at the first step that finds
   kept.done()
   assert.equal(kept.shop.size,2,'not let go later, in the middle of play')
   assert.equal(kept.made.length,2)
+  // Told `grow` just before the workers are let go and before each is
+  // started, and at no step before or between.
+  const told = busy(), heard = [], sizes = []
+  const tell = name => { heard.push(name); sizes.push(told.shop.size) }
+  const each = regrowth(told.shop,4000,Infinity,true)
+  assert.equal(each(1000,tell),false)
+  assert.deepEqual(heard,[],'at work: nothing is let go')
+  told.done()
+  assert.equal(each(3000,tell),false)
+  assert.deepEqual([heard,sizes],[['grow'],[1]],'before they are let go')
+  assert.equal(each(6999,tell),false)
+  assert.equal(heard.length,1)
+  assert.equal(each(7000,tell),false)
+  assert.deepEqual([heard,sizes],[['grow','grow'],[1,0]],'before one is started')
+  assert.equal(each(11000,tell),true)
+  assert.deepEqual([heard,sizes],[['grow','grow','grow'],[1,0,1]])
 })

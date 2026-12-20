@@ -184,6 +184,69 @@ export function written(spans,at,boxes,held,columns) {
   return new Float32Array(out)
 }
 
+// A layer of a tile sorted by square (cells, below) that has more vertices
+// than a 16-bit index can name, as layers of fewer, each the squares of a
+// run of the sorted ones, with an index of 16 bits: half the bytes of the
+// one of 32, for a draw more each. A square keeps its triangles in their
+// order, from the same values, and its numbers but where its run starts;
+// the squares of each ground the layer is judged in reach by (judge) stay
+// together. limit: vertices a piece may hold (65535 is no vertex: it ends
+// a strip). Returns [layer] where it cannot be cut so.
+export function pieces(layer,limit = 65535) {
+  const g = layer.geometry, c = layer.cells, index = g?.index?.array
+  if (!c || !index || g.attributes.position.count < limit || Object.values(g.attributes).some(a => !ArrayBuffer.isView(a.array) ||
+    a.isInterleavedBufferAttribute)) return [layer]
+  const judge = layer.judge ?? 0, count = c.length/SQUARE
+  const ground = k => judge ? Math.floor(c[k*SQUARE+10]*CELL/judge)+','+Math.floor(c[k*SQUARE+11]*CELL/judge) : k
+  // The squares in runs of whole grounds, each run's vertices under the limit.
+  const seen = new Int32Array(g.attributes.position.count).fill(-1), runs = []
+  let first = 0, used = 0
+  for (let k = 0; k < count;) {
+    // The ground that follows: its squares, and the vertices it adds to this run.
+    let end = k+1
+    while (end < count && ground(end) === ground(k)) end++
+    let more = 0
+    for (let t = c[k*SQUARE], last = c[(end-1)*SQUARE]+c[(end-1)*SQUARE+1]; t < last; t++)
+      if (seen[index[t]] !== runs.length) { seen[index[t]] = runs.length; more++ }
+    if (used+more >= limit) {
+      if (k === first) return [layer]
+      runs.push([first,k])
+      first = k
+      used = 0
+      continue
+    }
+    used += more
+    k = end
+  }
+  runs.push([first,count])
+  if (runs.length < 2) return [layer]
+  const names = Object.keys(g.attributes)
+  return runs.map(([from,to]) => {
+    const start = c[from*SQUARE], stop = c[(to-1)*SQUARE]+c[(to-1)*SQUARE+1]
+    const remap = new Map(), order = [], corners = new Uint16Array(stop-start)
+    for (let t = start; t < stop; t++) {
+      let at = remap.get(index[t])
+      if (at === undefined) { at = order.length; remap.set(index[t],at); order.push(index[t]) }
+      corners[t-start] = at
+    }
+    const part = new BufferGeometry()
+    for (const name of names) {
+      const src = g.attributes[name], n = src.itemSize
+      // A 16-bit float field copies what it is given: it is given a length.
+      const attribute = src.isFloat16BufferAttribute ? new src.constructor(order.length*n,n,src.normalized) :
+        new src.constructor(new src.array.constructor(order.length*n),n,src.normalized), array = attribute.array
+      order.forEach((old,k) => { for (let i = 0; i < n; i++) array[k*n+i] = src.array[old*n+i] })
+      attribute.gpuType = src.gpuType
+      part.setAttribute(name,attribute)
+    }
+    part.setIndex(new BufferAttribute(corners,1))
+    part.computeBoundingSphere()
+    const squares = c.slice(from*SQUARE,to*SQUARE)
+    for (let k = 0; k < squares.length; k += SQUARE) squares[k] -= start
+    return {...layer,geometry:part,cells:squares}
+  })
+}
+
 export function cells(geometry,size,least = CELLS.triangles) {
   const index = geometry.index?.array, position = geometry.attributes.position?.array
   if (!index || !position || !(size > 0) || index.length/3 < least) return null

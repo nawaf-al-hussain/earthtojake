@@ -36,7 +36,8 @@ import {turned} from './lots.js'
 import {trades} from './shoplights.js'
 import {crownSite} from './crowns.js'
 import {tier} from './kit.js'
-import {into} from './index.js'
+import {into,spent} from './index.js'
+import {free} from '../../render/free.js'
 
 // The families the engine draws; the uptown adapter (index.js) keeps the
 // setback, modern and supertall towers, the civic and housing blocks.
@@ -293,23 +294,24 @@ export function blockEngine({walls,direct,tiers,reach,plan = null,streetAt = () 
       const sections = out.layers.decks?.sections ?? []
       if (sections.length === masses.length) sections.forEach((s,i) => { if (!masses[i].lidded) keep.push(s) })
       if (wanted.has('coarse')) {
-        const g = out.layers.decks?.b.indexCount ? out.layers.decks.b.geometry() : null
+        const g = out.layers.decks?.b.indexCount ? out.layers.decks.b.geometry(true) : null
         if (g) {
-          const index = g.index.array, list = []
-          for (const s of keep) for (let i = s.start; i < s.end; i++) list.push(index[i])
+          const index = g.index, list = []
+          for (const s of keep) for (let i = s.start; i < s.end; i++) list.push(index.array[i])
           g.setIndex(list)
+          free(index.array)
           const from = decks.n
-          into(decks,g)
+          into(decks,g,true)
           // The roof's felt is the island's: no flashing distance in its corners.
           decks.uv.fill(.5,2*from,2*decks.n)
         }
         const s = out.layers.solid?.b
-        if (s?.indexCount) into(solid,s.geometry())
+        if (s?.indexCount) into(solid,s.geometry(true),true)
         // The decorators' own sheets seen as far as the tile.
         for (const [layer,name] of Object.entries(sheets)) {
           const b = out.layers[layer]?.b
           if (!b?.indexCount) continue
-          const g = b.geometry()
+          const g = b.geometry(true)
           g.computeBoundingSphere()
           layers.push({name,geometry:g,reach:Infinity,shadow:false})
         }
@@ -344,17 +346,19 @@ export function blockEngine({walls,direct,tiers,reach,plan = null,streetAt = () 
           atticTank(far,{m:{color:0x7a5a50},district:'',shade:null},t.j,Infinity)
           far.pop()
         }
-        if (far.indexCount) into(solid,far.geometry())
+        if (far.indexCount) into(solid,far.geometry(true),true)
+        far.drop()
       }
       for (const p of out.blocks) for (const pre of own.get(p)?.prebuilt ?? []) {
         const name = tier(pre.range)
-        if (pre.range !== Infinity && !wanted.has(name)) continue
-        if (pre.range === Infinity) { if (wanted.has('coarse')) into(solid,pre.geometry); continue }
-        into(direct(name),pre.geometry)
+        // Drawn with every part of the tile; given back where this part
+        // leaves it out.
+        if (pre.range === Infinity ? !wanted.has('coarse') : !wanted.has(name)) { spent(pre.geometry); continue }
+        into(pre.range === Infinity ? solid : direct(name),pre.geometry,true)
       }
       for (const [key,b] of batches) {
-        if (!b.indexCount) continue
-        const g = b.geometry()
+        if (!b.indexCount) { b.drop(); continue }
+        const g = b.geometry(true)
         // The page sends a layer's buffers before it first culls it: its
         // sphere goes with it.
         g.computeBoundingSphere()
@@ -362,8 +366,11 @@ export function blockEngine({walls,direct,tiers,reach,plan = null,streetAt = () 
           const [,layer,name] = key.split(' ')
           layers.push({name:sheets[layer],geometry:g,reach:reach[name],shadow:false})
         } else if (key.startsWith('iron')) layers.push({name:'iron',geometry:g,reach:key.endsWith('close') ? reach.close : reach.near,shadow:false})
-        else into(direct(key),g)
+        else into(direct(key),g,true)
       }
+      // The engine's own sheets are copied by now, or not this part's to
+      // send: their chunks go back (world/batch.js).
+      for (const l of Object.values(out.layers)) l?.b?.drop()
       return {solids,lights,contacts,markers}
     }
   }
@@ -593,7 +600,8 @@ export function blockEngine({walls,direct,tiers,reach,plan = null,streetAt = () 
         shared:false,street:true,escape:!!f.landing,letter:null})
       pre.pop()
     }
-    if (pre.indexCount) local.prebuilt.push({range:430,geometry:pre.geometry()})
+    if (pre.indexCount) local.prebuilt.push({range:430,geometry:pre.geometry(true)})
+    pre.drop()
   }
 
   // The timber tank roof (world/blocks/tanks.js), drawn once in the
@@ -621,7 +629,7 @@ export function blockEngine({walls,direct,tiers,reach,plan = null,streetAt = () 
     for (const draw of pending) draw()
     pre.pop()
     pre.pop()
-    const g = pre.geometry()
+    const g = pre.geometry(true)
     const part = (a,e) => {
       const q = g.clone()
       q.setIndex(Array.from(g.index.array.subarray(a,e)))
@@ -648,6 +656,8 @@ export function blockEngine({walls,direct,tiers,reach,plan = null,streetAt = () 
         seed:(o.b.id*2654435761+towers.size) >>> 0,core:false,painted:false}})
     }
     if (pre.indexCount > cut) local.prebuilt.push({range:145,geometry:part(cut,pre.indexCount)})
+    // Each part is its own copy.
+    spent(g)
   }
 }
 

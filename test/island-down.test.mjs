@@ -362,10 +362,79 @@ test('the rivers mirror the waterfront, the far shores and the bridges in one sm
   const {MIRROR} = await import('../src/island/water/mirror-data.js')
   assert.ok(MIRROR.length/6 > 1000)
   const g = silhouettes()
-  assert.ok(g.attributes.position.count/3 <= 70000)
+  assert.ok(g.index.count/3 <= 70000)
   // Every wall stands on the water line or above, to be flipped about it.
   const p = g.attributes.position
   for (let i = 0; i < p.count; i += 97) assert.ok(p.getY(i) >= -22.2-1e-3)
+})
+
+test('the mirror\'s boxes share their corners and draw the same triangles as when each had its own', async () => {
+  const {silhouettes} = await import('../src/island/water/mirror.js')
+  const {MIRROR} = await import('../src/island/water/mirror-data.js')
+  const {SITES,TOWERS} = await import('../src/island/water/shores-data.js')
+  const {STREET,WATER} = await import('../src/island/water/kit.js')
+  const T = await import('three')
+  // The silhouettes as they were made before, a triangle's three vertices
+  // its own, for the comparison.
+  const PALETTE = [0x874c44,0xbb876b,0xc8b8a0,0x56708a,0x6c6478,0x9a6a58,0x3f4f6a].map(c => new T.Color(c))
+  const before = extra => {
+    const xyz = [], face = [], dye = []
+    const box = (x,z,w,d,yaw,base,top,seed,tall) => {
+      const c = Math.cos(yaw), s = Math.sin(yaw)
+      const P = (u,v) => [x+u*c+v*s,z-u*s+v*c]
+      const ring = [P(-w/2,-d/2),P(w/2,-d/2),P(w/2,d/2),P(-w/2,d/2)]
+      const col = PALETTE[Math.floor((seed*.618034%1)*(tall ? 7 : 6)) % 7]
+      let run = 0
+      for (let i = 0; i < 4; i++) {
+        const [ax,az] = ring[i], [bx,bz] = ring[(i+1)%4], L = Math.hypot(bx-ax,bz-az)
+        const quad = [[ax,base,az,run,0],[bx,base,bz,run+L,0],[bx,top,bz,run+L,top-base],[ax,base,az,run,0],[bx,top,bz,run+L,top-base],[ax,top,az,run,top-base]]
+        for (const [px,py,pz,fu,fv] of quad) {
+          xyz.push(px,py,pz); face.push(fu,fv)
+          dye.push(col.r*255,col.g*255,col.b*255,(seed*97)%255)
+        }
+        run += L
+      }
+    }
+    for (let i = 0; i < MIRROR.length; i += 6) {
+      const [x,z,w,d,yaw,h] = MIRROR.slice(i,i+6)
+      box(x,z,w,d,yaw/100,WATER,STREET+h,i/6+1,h > 100)
+    }
+    for (let i = 0; i < SITES.length; i += 6) {
+      const [x,z,w,d,yaw,h] = SITES.slice(i,i+6)
+      if (h < 14) continue
+      box(x,z,w,d,yaw/100,WATER,STREET+h,i/6+7001,h > 100)
+    }
+    for (let i = 0; i < TOWERS.length; i += 4) {
+      const [x,z,h,w] = TOWERS.slice(i,i+4)
+      box(x,z,w,w*1.15,.15,WATER,STREET+h,i/4+9001,true)
+    }
+    for (const g of extra) {
+      const p = g.attributes.position, col = g.attributes.color
+      for (const k of g.index.array) {
+        xyz.push(p.getX(k),p.getY(k),p.getZ(k)); face.push(0,-1)
+        dye.push(col.getX(k)*255,col.getY(k)*255,col.getZ(k)*255,0)
+      }
+    }
+    return {position:new Float32Array(xyz),face:new Float32Array(face),dye:new Uint8Array(dye)}
+  }
+  // A bridge's far form stands in for the extras: an indexed geometry with colours.
+  const bridge = new T.BoxGeometry(30,8,400,3,2,9)
+  bridge.translate(1200,-10,300)
+  bridge.setAttribute('color',new T.BufferAttribute(Float32Array.from({length:bridge.attributes.position.count*3},(_,k) => (k*37%101)/100),3))
+  const old = before([bridge]), g = silhouettes({extra:[bridge]}), index = g.index.array
+  assert.equal(index.length*3,old.position.length)
+  // Vertex by vertex of every triangle in turn, every field's exact value.
+  for (const [name,size] of [['position',3],['face',2],['dye',4]]) {
+    const now = g.attributes[name].array, was = old[name]
+    assert.equal(now.constructor,was.constructor,name)
+    for (let k = 0; k < index.length; k++) for (let c = 0; c < size; c++)
+      if (!Object.is(now[index[k]*size+c],was[k*size+c])) assert.fail(`${name} differs at corner ${k}`)
+  }
+  // And a good deal less to hold.
+  const bytes = a => a.array.byteLength
+  const held = Object.values(g.attributes).reduce((n,a) => n+bytes(a),bytes(g.index))
+  const was = old.position.byteLength+old.face.byteLength+old.dye.byteLength
+  assert.ok(held < .6*was,`${held} of ${was}`)
 })
 
 test('the city\'s ferries run the island\'s lanes and lie at the slips', async () => {

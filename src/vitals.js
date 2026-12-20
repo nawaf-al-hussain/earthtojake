@@ -1,6 +1,7 @@
 // Anonymous load funnel and failure counts. Each page reports the stages it
 // reaches and any failure as a tally: no session, browser or network ID, no
-// user agent, only a coarse device class and GPU family.
+// user agent, only a coarse device class and GPU family; and from an iPhone
+// or iPad, which of Apple's screens it has and which Safari (below).
 import {mapName} from './map.js'
 import {life,beat,helds,bandOf} from './alive.js'
 import {CLASSES} from './budget.js'
@@ -24,6 +25,27 @@ export {helds}
 // frame with the city (kind `budget`): its class, the same on every visit,
 // or `asked` where ?budget chose.
 export const classes=Object.keys(CLASSES)
+// The browser ends about half the pages an iPhone opens in Manhattan. To
+// tell which iPhones and which browsers, a page of the iphone or ipad class
+// counts twice more, each time with a city, its screen and its browser:
+//   drew  at its first frame, with its own city
+//   gone  for the page before it in the tab, if the browser ended it, with
+//         that page's city: the same device and browser as the page that
+//         tells of it
+// So `manhattan s390 v18` under gone, over the same under drew, is how often
+// that iPhone with that Safari loses its page. The screen is its short side
+// in CSS pixels where that is one of Apple's, else s0. The browser is
+// Safari's major version, v0 for one off the list, and vapp where the user
+// agent names no version: a page inside another app, or another browser on
+// iOS. No more of the user agent than that leaves the page.
+export const sides=[320,360,375,390,393,402,414,420,428,430,440,744,768,810,820,834,1024,1032]
+export const safaris=[15,16,17,18,19,26,27,28]
+export const side=short=>'s'+(sides.includes(short)?short:0)
+export function safari(agent){
+  const version=/Version\/(\d+)/.exec(String(agent??''))
+  return !version?'vapp':'v'+(safaris.includes(Number(version[1]))?Number(version[1]):0)
+}
+const apples=['iphone','ipad']
 // Where Auto chose its own start (graphics.js): from the step kept in this
 // browser, from a measure that started lower, or one that left the top.
 export const starts=['kept','lower','top']
@@ -157,9 +179,10 @@ export function refusal(reason){
 // input. A failure goes out at once, and a page left while loading sends
 // what it reached as it is hidden.
 // life: the page's note that it is alive, and what the note before it told
-// (alive.js).
+// (alive.js). narrow and agent: the screen's short side in CSS pixels and
+// the user agent, of which an iPhone or iPad counts a screen and a Safari.
 export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>performance.now(),
-  sight=()=>'seen',life=null}){
+  sight=()=>'seen',life=null,narrow=0,agent=''}){
   const reached=new Set(),seen=new Set()
   // The phase the load is in, since when, and the time each has taken; the
   // time before this tally, the page's own script, is download.
@@ -175,6 +198,17 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
   let held=null
   // The device's budget as it is counted, once the page has told it.
   let means=null
+  // On an iPhone or iPad (apple), the screen and browser the page counts
+  // with, and whether the page before it has been counted with them: once
+  // the GPU family and the class are both known, in a request of its own
+  // for the same reason as below.
+  const which=side(narrow)+' '+safari(agent)
+  let apple=false,told=false
+  const gone=()=>{
+    if(told||!known||!apple||!life?.died||!allowed())return
+    told=true
+    send({version:1,device,gpu,events:[['gone',life.died.split(' ')[0]+' '+which]]})
+  }
   // The early arm this page drew, if it drew one, and whether the GPU
   // family is known.
   let arm=null,known=false
@@ -220,6 +254,7 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
       // request of its own, as above.
       if(!known&&life?.died&&allowed())send({version:1,device,gpu,events:[['died',life.died]]})
       known=true
+      gone()
     },
     stage(name){
       if(reached.has(name)||!stages.includes(name))return
@@ -239,6 +274,8 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
         early('frame '+band)
         // In a request of its own, for the same reason.
         if(means&&cities.includes(city)&&allowed())send({version:1,device,gpu,events:[['budget',city+' '+means]]})
+        // An iPhone or iPad, with its screen and browser: the same way.
+        if(apple&&cities.includes(city)&&allowed())send({version:1,device,gpu,events:[['drew',city+' '+which]]})
         if(saved)save('drawn')
         if(after&&cities.includes(city)&&allowed())send({version:1,device,gpu,events:[['loss',city+' returned']]})
       }
@@ -283,6 +320,9 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
       }
       turned=t
     },
+    // One of the page's heavy acts is about to begin (alive.js, acts): it
+    // goes in the page's note that it is alive, at once.
+    act(name){life?.act?.(name)},
     // One of deeds is about to be done.
     did(name){
       if(!deeds.includes(name))return
@@ -349,7 +389,12 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
     // once, at the first frame.
     budget(given){
       if(!classes.includes(given?.kind))return
-      means=given.asked?'asked':given.kind
+      // An arm of the comparison (budget.js, TRIAL) goes with the class,
+      // and into the page's note that it is alive.
+      means=given.asked?'asked':given.kind+(given.arm==null?'':'-'+given.arm)
+      life?.arm?.(given.arm)
+      apple=apples.includes(given.kind)
+      gone()
     },
     // How Auto started, if it chose: sent with the rate, in a request of
     // its own after it, as the rate and that start together.
@@ -425,6 +470,7 @@ export function vitals(){
     life:note,
     sight:()=>document.hidden?'hidden':performance.now()-shown<fresh*1000?'back':'seen',
     device:!coarse?'desktop':Math.min(screen.width,screen.height)<600?'phone':'tablet',city:mapName,
+    narrow:Math.min(screen.width,screen.height),agent:navigator.userAgent,
     allowed:()=>current&&!navigator.webdriver,
     send(data){
       fetch('/vitals',{method:'POST',headers:{'Content-Type':'application/json'},

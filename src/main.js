@@ -32,7 +32,7 @@ import {usernameSection} from './game/routes/username.js'
 import {island,remember,linkedMap,mapName,cities} from './map.js'
 import {multiplayerPanel} from './crowd/panel.js'
 import {invited} from './crowd/rooms.js'
-import {budget} from './budget.js'
+import {armOf,budget,TRIAL} from './budget.js'
 import {splitMode,wideMode} from './island/perf/runs.js'
 import {earlyMode,androidPhone} from './island/perf/early.js'
 import {livePill,courseButton,mapPanel,hold} from './game/live.js'
@@ -97,6 +97,9 @@ const TRIP=14
 // In Manhattan a phone's High stays within the light tier's pixels and samples.
 const gfx=graphics(params,proof,{capPhoneHigh:island,city:mapName}),{low,quality,portions}=gfx
 const report=proof?null:vitals()
+// A step of the level of detail is told before anything is made again for
+// it (alive.js, acts): this hears of it first.
+quality.on(()=>report?.act('size'))
 // Whether the island starts its workers with the page (island/perf/early.js):
 // chosen once, here, before they could be: always on an Android phone, else
 // half of pages each way, counted.
@@ -242,7 +245,6 @@ function realtime(ctx,game,wardrobe,spider=null,spidey=null){
   spidey?.character.ready.then(source=>{
     if(source==='glb')game.actor.root.visible=false
   })
-  const sound=createSound()
   const assist=cameraAssist(),pulse=haptics(),sense=lookSettings()
   // Sound and the radio are on by default. Browsers let them start on the first key or tap.
   for(const type of ['keydown','pointerdown','pointerup','touchend'])addEventListener(type,()=>{sound.start()},{capture:true})
@@ -597,7 +599,7 @@ function realtime(ctx,game,wardrobe,spider=null,spidey=null){
 
   let prev=performance.now(),lastStep=prev,pending=0,refresh=false,resize=false,moved=false
   // A streamed city is arriving while it has tiles or layers on their way in.
-  const pace=gfx.pace(ctx.renderer,()=>{resize=true},()=>ctx.island?.pending>0)
+  const pace=gfx.pace(ctx.renderer,()=>{resize=true},()=>ctx.island?.pending>0,{still:ctx.still,frees:ctx.frees})
 
   function fit(){
     const {clientWidth:w,clientHeight:h,width,height}=canvas
@@ -814,6 +816,9 @@ function realtime(ctx,game,wardrobe,spider=null,spidey=null){
   else if(invite&&!online.on)setTimeout(playSolo,3000)
 }
 
+// The sound, made with the page. Nothing of it plays before a key or tap.
+const sound=createSound({act:name=>report?.act(name)})
+
 async function start(){
   progress(.018)
   stage('Downloading city…')
@@ -877,18 +882,48 @@ async function start(){
   // light capture build ?pads asks for it.
   const apple=!proof&&family(opened.renderer.getContext())==='apple'
   const pads=portions&&(apple||!!proof&&params.has('pads'))
-  const ctx=makeStage(opened.renderer,{sky,art,low,portions,pads,quality,sheets})
   // What this device gives the city to hold (budget.js), now that its card
   // is known: the same on every visit, whatever pages before it went
   // through. ?budget=N asks for N MB.
-  const means=ctx.budget=budget({low,coarse:matchMedia('(pointer:coarse)').matches,memory:navigator.deviceMemory,
+  const means=budget({low,coarse:matchMedia('(pointer:coarse)').matches,memory:navigator.deviceMemory,
     cores:navigator.hardwareConcurrency,gpu:apple?'apple':'',screen:[window.screen.width,window.screen.height],
-    ask:params.get('budget')})
+    ask:params.get('budget'),pick:params.get('arm'),arm:proof?null:()=>{
+      let store=null
+      try{store=localStorage}catch{/* Storage can be refused. */}
+      return armOf(store)
+    }})
+  // The city's sounds are fetched and decoded from here, behind the scene's
+  // own download and waited for by nothing: decoding them takes the most
+  // memory the sound ever does, and here the page holds almost none. At the
+  // first key or tap, where they were decoded before, the city is coming in
+  // round the player and the page holds most. A capture leaves them to its
+  // first key, as it did. An arm of the comparison makes no sound at all,
+  // which is why they wait for the budget: the card is opened as the page
+  // starts, and nothing is downloaded by then.
+  // Not on an iPhone or iPad. There the load lost its graphics twice as
+  // often once the sounds were decoded during it (one page in seventeen, from
+  // one in thirty-five), and one page in ten failed to open where one in
+  // twenty-five had: their sounds are decoded at the first touch again.
+  if(means.silent)sound.silence()
+  else if(!proof&&!TRIAL.includes(means.kind))sound.ahead()
+  // An arm of the comparison sends the island's painted sheets smaller:
+  // said before the stage paints its own and before any reaches the card.
+  if(island&&means.sheets)sheets.atMost(means.sheets)
+  const ctx=makeStage(opened.renderer,{sky,art,low,portions,pads,quality,sheets})
+  ctx.budget=means
   // Counted at the first frame (vitals.js).
   report?.budget(means)
   // How many of the city's workers stay in play (island/index.js): one on
   // an iPhone or iPad. ?single=1 or 0 asks for one or for all.
   ctx.builders=params.has('single')?params.get('single')!=='0'?1:Infinity:means.workers
+  // An arm of the comparison (budget.js): the load's builder stays, fewer
+  // of its answers wait on the page, and the governor leaves the picture's
+  // size and level alone in play, for good or for its first seconds
+  // (graphics.js, pace).
+  ctx.keep=means.keep
+  ctx.tight=means.tight
+  ctx.still=means.still
+  ctx.frees=means.frees
   // The bytes of the streamed city the page keeps on the card before it
   // lets go of what is behind the player (island/spare.js). ?room=N asks
   // for N MB, and the capture builds keep all unless it or ?budget does.
@@ -900,16 +935,21 @@ async function start(){
   // Where the load's time goes (vitals.js): what goes to the card while the
   // city is built counts as uploads.
   if(report){
+    // What the page is about to do that is heavy, told before it begins
+    // (alive.js, acts).
+    ctx.act=report.act
     ctx.phase=name=>report.phase(name)
     const send=ctx.send
     ctx.send=meshes=>{
       const was=report.phase('uploads')
       report.did('tile')
+      report.act('tile')
       try{send(meshes)}finally{report.phase(was)}
     }
     const {rebake}=ctx
     ctx.rebake=part=>{
       report.did('bake')
+      report.act('light')
       rebake(part)
     }
   }
@@ -1028,7 +1068,9 @@ async function start(){
     else report?.probe(firstView(render,gl,size,w*factor,h*factor))
     ctx.cut?.()
   }
-  if(!proof)gfx.measure(()=>game.render(0),ctx.renderer.getContext(),w,h)
+  // An arm of the comparison starts at the plainest the tier draws.
+  if(!proof&&means.bare)gfx.barest(w,h)
+  else if(!proof)gfx.measure(()=>game.render(0),ctx.renderer.getContext(),w,h)
   report?.started(gfx.started)
   if(lost)return
   started=true

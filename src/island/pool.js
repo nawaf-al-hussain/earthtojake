@@ -236,12 +236,15 @@ export function keyOf(message,skip = null) {
 // every worker it will start has started. late: the pool had work when
 // it was to let them go, and kept them: they are let go at the first
 // step that finds it with none, and the wait counted from then; with
-// work at every step of a whole wait, they are kept after all.
+// work at every step of a whole wait, they are kept after all. act: given
+// with the time, it is told `grow` just before a worker is started or the
+// workers are let go (alive.js, acts).
 export function regrowth(shop,after,most = Infinity,late = false) {
   let at = null
-  return now => {
+  return (now,act = null) => {
     at ??= now+after
     if (late) {
+      if (shop.idle) act?.('grow')
       if (shop.retire()) at = now+after
       else if (now < at) return false
       late = false
@@ -249,6 +252,7 @@ export function regrowth(shop,after,most = Infinity,late = false) {
     if (now < at) return false
     at = now+after
     if (shop.size >= most) return true
+    act?.('grow')
     return shop.grow(true) || shop.size >= most
   }
 }

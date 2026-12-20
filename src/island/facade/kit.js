@@ -131,12 +131,14 @@ export function islandKit({low = false,walls,tiers = ['coarse','wide','mid','nea
         // into a sheet thrown away: some leave window hardware for the near
         // tiers or draw from random numbers the finer ones go on with, and
         // the finer layers must come out as they do in a whole build.
+        // Nothing reads the sheet: its chunks go back for other drawings
+        // (world/batch.js) before it has grown large.
         if (!kit.tiers.has('coarse')) {
           const b = scratch ??= new Batch()
           b.push(kit.frame.x,kit.lift,kit.frame.z,kit.frame.yaw)
           fn(b)
           b.pop()
-          if (b.indexCount > 1e6) scratch = null
+          if (b.indexCount > 1e5) kit.drop()
         }
         return
       }
@@ -184,6 +186,11 @@ export function islandKit({low = false,walls,tiers = ['coarse','wide','mid','nea
       // The island's wall layer winds its quads the other way round.
       kit.walls.quad(at(w,base),at(-w,base),at(-w,top),at(w,top),[Math.sin(ny),0,Math.cos(ny)],
         {color:rgb,kind:kinds[lotLine ? lotLine.kind : f.kind ?? kind]},extra,[1,0,0,0,0,1,1,1])
+    },
+    // The sheet thrown away is done with.
+    drop() {
+      scratch?.drop()
+      scratch = null
     },
     // What the generators drew, by layer name.
     batches,layers

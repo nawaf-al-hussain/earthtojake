@@ -15,23 +15,33 @@ const PALETTE = [0x874c44,0xbb876b,0xc8b8a0,0x56708a,0x6c6478,0x9a6a58,0x3f4f6a]
 
 // Box sides (no roofs: from the water a mirrored roof is seldom seen).
 // Each vertex: x, y, z; and along-the-face metres and height for windows.
+// A box's sides share their corners, foot and head, but the first: it is
+// met again at the end of the run, so ten vertices a box draw its four
+// faces, as twenty-four did when each triangle had its own.
 export function silhouettes({boxes = MIRROR,sites = SITES,towers = TOWERS,extra = []} = {}) {
-  const xyz = [], face = [], dye = []
+  const xyz = [], face = [], dye = [], index = []
+  let n = 0
   const box = (x,z,w,d,yaw,base,top,seed,tall) => {
     const c = Math.cos(yaw), s = Math.sin(yaw)
     const P = (u,v) => [x+u*c+v*s,z-u*s+v*c]
     const ring = [P(-w/2,-d/2),P(w/2,-d/2),P(w/2,d/2),P(-w/2,d/2)]
     const col = PALETTE[Math.floor((seed*.618034%1)*(tall ? 7 : 6)) % 7]
+    const tint = [col.r*255,col.g*255,col.b*255,(seed*97)%255]
     let run = 0
-    for (let i = 0; i < 4; i++) {
-      const [ax,az] = ring[i], [bx,bz] = ring[(i+1)%4], L = Math.hypot(bx-ax,bz-az)
-      const quad = [[ax,base,az,run,0],[bx,base,bz,run+L,0],[bx,top,bz,run+L,top-base],[ax,base,az,run,0],[bx,top,bz,run+L,top-base],[ax,top,az,run,top-base]]
-      for (const [px,py,pz,fu,fv] of quad) {
-        xyz.push(px,py,pz); face.push(fu,fv)
-        dye.push(col.r*255,col.g*255,col.b*255,(seed*97)%255)
+    // Each corner along the run, its foot and its head.
+    for (let i = 0; i <= 4; i++) {
+      const [ax,az] = ring[i%4]
+      xyz.push(ax,base,az,ax,top,az)
+      face.push(run,0,run,top-base)
+      dye.push(...tint,...tint)
+      if (i < 4) {
+        const [bx,bz] = ring[(i+1)%4]
+        run += Math.hypot(bx-ax,bz-az)
+        const a = n+2*i
+        index.push(a,a+2,a+3,a,a+3,a+1)
       }
-      run += L
     }
+    n += 10
   }
   for (let i = 0; i < boxes.length; i += 6) {
     const [x,z,w,d,yaw,h] = boxes.slice(i,i+6)
@@ -46,18 +56,24 @@ export function silhouettes({boxes = MIRROR,sites = SITES,towers = TOWERS,extra 
     const [x,z,h,w] = towers.slice(i,i+4)
     box(x,z,w,w*1.15,.15,WATER,STREET+h,i/4+9001,true)
   }
-  // Other geometry (the bridges' far forms): plain pigment, no windows.
+  // Other geometry (the bridges' far forms): plain pigment, no windows,
+  // each vertex once, in the order its triangles first use it.
   for (const g of extra) {
-    const p = g.attributes.position, col = g.attributes.color, idx = g.index.array
-    for (const k of idx) {
-      xyz.push(p.getX(k),p.getY(k),p.getZ(k)); face.push(0,-1)
-      dye.push(col.getX(k)*255,col.getY(k)*255,col.getZ(k)*255,0)
+    const p = g.attributes.position, col = g.attributes.color, at = new Map()
+    for (const k of g.index.array) {
+      if (!at.has(k)) {
+        at.set(k,n++)
+        xyz.push(p.getX(k),p.getY(k),p.getZ(k)); face.push(0,-1)
+        dye.push(col.getX(k)*255,col.getY(k)*255,col.getZ(k)*255,0)
+      }
+      index.push(at.get(k))
     }
   }
   const g = new BufferGeometry()
   g.setAttribute('position',new BufferAttribute(new Float32Array(xyz),3))
   g.setAttribute('face',new BufferAttribute(new Float32Array(face),2))
   g.setAttribute('dye',new BufferAttribute(new Uint8Array(dye),4,true))
+  g.setIndex(new BufferAttribute(n > 65535 ? new Uint32Array(index) : new Uint16Array(index),1))
   return g
 }
 

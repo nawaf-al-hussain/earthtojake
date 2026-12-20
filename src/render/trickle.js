@@ -31,7 +31,7 @@ function weight(o,seen,read) {
   if (!seen.has(g)) {
     seen.add(g)
     n += g.index?.array?.byteLength ?? 0
-    for (const a of Object.values(g.attributes)) n += a.array?.byteLength ?? a.data?.array?.byteLength ?? 0
+    for (const b of new Set(Object.values(g.attributes).map(bufferOf))) n += b.array?.byteLength ?? 0
   }
   for (const m of [o.material].flat()) for (const t of read(m)) {
     if (seen.has(t)) continue

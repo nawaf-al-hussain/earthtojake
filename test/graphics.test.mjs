@@ -401,3 +401,60 @@ test('where Auto ends: its last level at that level\'s lowest scale, only where 
   browser()
   assert.equal(open('quality=low').bottom(1920,1080),null)
 })
+
+test('an arm of the comparison starts at the plainest step and its governor keeps still',()=>{
+  // Slow frames with nothing arriving: the light tier's governor sheds, a still one does not.
+  const play=(g,options)=>{
+    let resized=0
+    const pace=g.pace(null,()=>{resized++},()=>false,options)
+    pace.size(393,852)
+    const before=[g.quality.level,g.quality.scale]
+    for(let i=0;i<600;i++)pace.frame(.05,5,i*50)
+    return {resized,moved:before[0]!==g.quality.level||before[1]!==g.quality.scale}
+  }
+  browser({coarse:true})
+  assert(play(open('climb=off')).resized>0,'the governor of the class\'s own steps')
+  browser({coarse:true})
+  assert.deepEqual(play(open('climb=off'),{still:true}),{resized:0,moved:false})
+  // barest: Auto's last level at that level's lowest scale, whatever was kept.
+  const b=browser({coarse:true})
+  const g=open()
+  const bottom=g.bottom(393,852)
+  g.barest(393,852)
+  assert.deepEqual([g.quality.level,g.quality.scale],[bottom.level,bottom.scale])
+  assert.equal(g.lowest(393,852),true)
+  assert.deepEqual(play(g,{still:true}),{resized:0,moved:false})
+  // And a still page keeps no step for other visits.
+  assert.deepEqual(Object.keys(b.saved()).filter(k=>k!=='swing-quality'),[])
+})
+
+test('a bare start keeps still for its first seconds, then climbs as the tier does',()=>{
+  // Fast frames, 60 a second, with nothing arriving: stamps are the frames' own.
+  const play=(g,pace,from,seconds)=>{
+    let resized=0
+    for(let i=0;i<seconds*60;i++)pace.frame(1/60,3,(from+i/60)*1000)
+    return [g.quality.level,g.quality.scale]
+  }
+  browser({coarse:true})
+  const g=open()
+  g.barest(393,852)
+  const bottom=[g.quality.level,g.quality.scale]
+  let resized=0
+  const pace=g.pace(null,()=>{resized++},()=>false,{still:true,frees:60})
+  pace.size(393,852)
+  assert.deepEqual(play(g,pace,100,59.9),bottom)
+  assert.equal(resized,0)
+  // Let go at 60 s after its first frame: up a step at a time to the top.
+  play(g,pace,160,4)
+  assert(resized<=1)
+  const top=play(g,pace,164,120)
+  assert.deepEqual(top,[g.quality.range[0],1])
+  assert(resized>=3)
+  // With no such time it stays for the whole visit.
+  browser({coarse:true})
+  const h=open()
+  h.barest(393,852)
+  const stay=h.pace(null,()=>{throw new Error('resized')},()=>false,{still:true})
+  stay.size(393,852)
+  assert.deepEqual(play(h,stay,100,240),bottom)
+})

@@ -170,7 +170,9 @@ async function checkDelivery(page,main,responses){
     // P-256 public point, IV and authentication tag add 65 + 12 + 16 bytes.
     assert.equal((await res.body()).length,sizes.get(pathOf(res))+93)
   }
-  assert.equal(responses.filter(r=>pathOf(r).endsWith('.mp3')).length,0,'Audio was fetched before the first input')
+  // The city's sheet of sounds comes as the page starts; the score waits
+  // for its turn on the radio.
+  assert.equal(responses.filter(r=>/\/rooftops-\d+[^/]*\.mp3$/.test(pathOf(r))).length,0,'The score was fetched before the first input')
   if(edge){
     assert.equal(await page.locator('script[src^="https://static.cloudflareinsights.com/beacon.min.js"]').count(),1)
     assert.equal(responses.filter(r=>isBeacon(new URL(r.url()))).length,1)

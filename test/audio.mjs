@@ -8,13 +8,43 @@ import {lengths} from '../src/sound/scene.js'
 // audio.hold: true keeps decodes waiting until audio.release().
 // audio.extra: seconds a decoder without gapless support leaves in a file.
 // audio.broken: a phrase whose file will not decode.
-export function fakeAudio({rate=48000,time=5}={}){
-  const audio={started:[],decodes:[],fetched:[],hold:false,extra:0,broken:null,warnings:[],ctx:null}
+// audio.asked: how each fetch was to be ranked beside the others, or undefined;
+// audio.benches: the rate of every context made only to decode, in order;
+// audio.rates: the rate of the context each decode was asked of.
+// audio.refused: true and no context that only decodes can be made.
+// audio.missing: true and no file can be fetched.
+// offline: false for a browser with no context that only decodes.
+export function fakeAudio({rate=48000,time=5,offline=true}={}){
+  const audio={started:[],decodes:[],fetched:[],hold:false,extra:0,broken:null,warnings:[],ctx:null,
+    asked:[],benches:[],rates:[],refused:false,missing:false}
   const waiting=[]
   audio.release=()=>{for(const go of waiting.splice(0))go()}
   const param=node=>({value:1,setTargetAtTime(){},setValueAtTime(v,when){if(!v)node.fade=when},linearRampToValueAtTime(){}})
   const node=extra=>({connect(to){this.out=to;return to},disconnect(){},...extra})
   const gain=()=>{const made=node({});made.gain=param(made);return made}
+  // A file is known by its size: the city's sheet one byte, phrase n of the
+  // score n+2. Decoding takes the bytes away, as a browser does, and what is
+  // decoded is at the rate of the context asked.
+  function decode(at,file){
+    const phrase=file.byteLength-2
+    structuredClone(file,{transfer:[file]})
+    audio.decodes.push(phrase)
+    audio.rates.push(at.sampleRate)
+    const decoded=()=>{
+      if(phrase===audio.broken)throw Error('Unable to decode')
+      return {duration:phrase<0?0:lengths.music+audio.extra,phrase,sampleRate:at.sampleRate}
+    }
+    return audio.hold?new Promise(done=>waiting.push(done)).then(decoded):Promise.resolve().then(decoded)
+  }
+  // A context that only decodes: it has no clock to start and makes no source.
+  class OfflineAudioContext{
+    constructor(channels,frames,rate){
+      if(audio.refused)throw Error('NotSupportedError')
+      this.sampleRate=rate
+      audio.benches.push(rate)
+    }
+    decodeAudioData(file){return decode(this,file)}
+  }
   class AudioContext{
     currentTime=time
     sampleRate=rate
@@ -23,18 +53,7 @@ export function fakeAudio({rate=48000,time=5}={}){
     constructor(){audio.ctx=this}
     resume(){return Promise.resolve()}
     suspend(){return Promise.resolve()}
-    // A file is known by its size: the city's sheet one byte, phrase n of the
-    // score n+2. Decoding takes the bytes away, as a browser does.
-    decodeAudioData(file){
-      const phrase=file.byteLength-2
-      structuredClone(file,{transfer:[file]})
-      audio.decodes.push(phrase)
-      const decoded=()=>{
-        if(phrase===audio.broken)throw Error('Unable to decode')
-        return {duration:phrase<0?0:lengths.music+audio.extra,phrase}
-      }
-      return audio.hold?new Promise(done=>waiting.push(done)).then(decoded):Promise.resolve().then(decoded)
-    }
+    decodeAudioData(file){return decode(this,file)}
     createGain(){return gain()}
     createChannelMerger(){return node()}
     createBufferSource(){
@@ -50,12 +69,15 @@ export function fakeAudio({rate=48000,time=5}={}){
   }
   // Sets the stand-in in place of the browser's; the function returned puts back what was there.
   audio.install=()=>{
-    const names=['AudioContext','document','fetch'], before=names.map(name=>globalThis[name]), warn=console.warn
+    const names=['AudioContext','OfflineAudioContext','document','fetch'], before=names.map(name=>globalThis[name]), warn=console.warn
     globalThis.AudioContext=AudioContext
+    globalThis.OfflineAudioContext=offline?OfflineAudioContext:undefined
     globalThis.document={hidden:false,addEventListener(){}}
-    globalThis.fetch=async url=>{
+    globalThis.fetch=async (url,options)=>{
       const name=String(url).split('/').pop(), phrase=/^rooftops-(\d+)\.mp3$/.exec(name)
       audio.fetched.push(name)
+      audio.asked.push(options?.priority)
+      if(audio.missing)return {ok:false,status:503}
       return {ok:true,arrayBuffer:async()=>new ArrayBuffer(phrase?2+Number(phrase[1]):1)}
     }
     console.warn=(...words)=>audio.warnings.push(words)

@@ -131,6 +131,9 @@ function pair(first) {
     admit(name,list) { const [p,q] = both(name); for (const c of list) { a.admit(p,c); b.admit(q,c) } },
     leave(name) { const [p,q] = both(name); a.leave(p); b.leave(q); owners.delete(name) },
     wait(name,boxes) { const [p,q] = both(name); a.wait(p,boxes); b.wait(q,boxes) },
+    // The far patches go back to waiting in the one, and join again as
+    // new shapes: the same ids and numbers, other objects.
+    evict(x,z,far) { const n = b.evict(x,z,far); if (n) seen.clear(); return n },
     ask(box) {
       const want = ask(a,box), got = ask(b,box)
       assert.equal(got.length,want.length,`The box ${box} is handed shapes for as many squares`)
@@ -439,4 +442,54 @@ test('the movement code is answered the same with boxes waiting',() => {
   }
   assert(hits > 500 && found > 3000,`${hits} rays stopped, ${found} solids found`)
   assert(p.b.waiting > 0)
+})
+
+test('patches the player has left go back to waiting, and a box asked about is handed the same as ever',() => {
+  let gone = 0, again = 0
+  for (const seed of [51,52,53]) {
+    const rand = random(seed), {p,round,tile,live,X0,Z0,X1,Z1} = play(seed,{each:40})
+    // A walk over the shores and back, the far patches let go as it goes,
+    // with boxes asked round the walker, a few anywhere, and tiles coming
+    // and going.
+    let x = X0, z = Z0
+    for (let step = 0; step < 120; step++) {
+      x = Math.min(X1+1200,Math.max(X0,x+(rand()-.3)*400)); z = Math.min(Z1,Math.max(Z0,z+(rand()-.5)*400))
+      const left = p.b.waiting
+      gone += p.evict(x,z,rand() < .5 ? 600 : 1100)
+      for (const box of boxes(rand,30,x-300,z-300,x+300,z+300)) p.ask(box)
+      if (step%10 === 3) round(15)
+      if (step%15 === 7) { tile(); p.leave(live.shift()) }
+      if (p.b.waiting < left) again++
+    }
+    for (const box of odd) p.ask(box)
+    for (const box of whole) p.ask(box)
+    p.same()
+    assert.equal(p.b.evict(x,z,10),0,'nothing waits once everything has joined')
+  }
+  assert(gone > 2000 && again > 30,`${gone} boxes let go, ${again} walks brought some back`)
+})
+
+test('a box that also lies in an open patch stays, and a patch let go joins again whole',() => {
+  const g = grid(96), fixed = owner()
+  for (const x of [-880,-784,-688,-592]) g.admit(owner(),[x,0,-880,4,4,4,0])
+  // 300 m long across x = 256, one well inside each patch, and one far off
+  // that no box asks about.
+  g.wait(fixed,Float32Array.from([256,10,40,300,20,10,0, 112,10,112,10,20,10,0, 432,10,112,10,20,10,0, 3000,10,112,10,20,10,0]))
+  const squares = g.cells.size
+  ask(g,[110,110,114,114])
+  ask(g,[430,110,434,114])
+  assert.equal(g.waiting,1)
+  // Standing in the first patch: the second's own box goes, the long one stays.
+  assert.equal(g.evict(112,112,100),1)
+  assert.deepEqual(fixed.shapes.map(s => s.id),[100,101])
+  assert.equal(g.waiting,2)
+  assert.equal(g.cells.get((13+32768)*65536+(3+32768)),undefined,'its square goes with it')
+  // Far from both: all of it.
+  assert.equal(g.evict(-5000,0,200),2)
+  assert.equal(fixed.shapes.length,0)
+  assert.equal(g.cells.size,squares,'only the grounds\' squares are left')
+  assert.equal(fixed.cells.length,10+1+1,'an owner is told a square once')
+  assert.deepEqual(idsOf(ask(g,[430,110,434,114])),[[102]])
+  assert.deepEqual(fixed.shapes.map(s => s.id),[100,102],'with the long one, which lies there too')
+  assert.equal(fixed.cells.length,10+1+1)
 })

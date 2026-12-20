@@ -103,6 +103,14 @@ export function sheetBudget({low = false, longest = Infinity, ask = null} = {}) 
     share:label => shares[kindOf(label)] ?? 1,
     // Nothing to cut: every sheet goes to the card as it is.
     idle:Object.values(shares).every(share => share === 1),
+    // No kind at more than this share from here on, unless ?textures asked
+    // for its own: said before the first sheet is painted or sent, since
+    // one already on the card stays as it is.
+    atMost(share) {
+      if (forced || !(share > 0) || share >= 1) return
+      for (const kind in shares) shares[kind] = Math.min(shares[kind],Math.max(LEAST,share))
+      this.idle = false
+    },
     // Sources already cut, and the cuts themselves: neither is cut twice.
     cut:new WeakMap(),small:new WeakSet(),
     // Canvases this page drew in a source's place, to let go once sent

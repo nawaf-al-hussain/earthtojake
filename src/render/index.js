@@ -88,6 +88,7 @@ export function makeStage(renderer,{sky,art={},low=false,portions=false,pads=fal
   // A streamed world bakes its light again as it moves.
   ctx.rebake=part=>lightPass(shadow.bake,part)
   ctx.resize=(w,h)=>{
+    ctx.act?.('size')
     w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h))
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
     camera.aspect=w/h

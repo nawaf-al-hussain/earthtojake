@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
-import {tally,describe,family,refusal,stages,families,devices,times,rates,cities,rated,starts,splits,earlies,steps,sinces,deeds,stills,busies,views,fixeds,settled,phases,spans,classes} from '../src/vitals.js'
+import {tally,describe,family,refusal,stages,families,devices,times,rates,cities,rated,starts,splits,earlies,steps,sinces,deeds,stills,busies,views,fixeds,settled,phases,spans,classes,sides,safaris,side,safari} from '../src/vitals.js'
 import {budget,CLASSES} from '../src/budget.js'
 import {vitals,sweep} from '../worker/vitals.js'
-import {life,key,room,reaches,lasted,beat,recent,helds,bandOf} from '../src/alive.js'
+import {life,key,room,reaches,lasted,beat,recent,helds,bandOf,acts,near,often} from '../src/alive.js'
 
 const origin='https://example.com'
 const now=Date.UTC(2026,11,12,8)
@@ -618,13 +618,13 @@ test('a page in sight keeps a note that it is alive, and takes it away when hidd
   const page=life({store,city:'manhattan',cities,wall:()=>wall})
   assert.equal(page.died,null,'no page before it')
   assert.equal(page.ended,0)
-  assert.deepEqual(JSON.parse(store.getItem(key)),{city:'manhattan',stage:'start',at:1e12,t:1e12,n:0})
+  assert.deepEqual(JSON.parse(store.getItem(key)),{city:'manhattan',stage:'start',at:1e12,t:1e12,n:0,a:'',w:0})
   wall+=3000
   page.stage('page')
   page.stage('nowhere')
   wall+=beat
   page.beat()
-  assert.deepEqual(JSON.parse(store.getItem(key)),{city:'manhattan',stage:'page',at:1e12+3000,t:1e12+3000+beat,n:0})
+  assert.deepEqual(JSON.parse(store.getItem(key)),{city:'manhattan',stage:'page',at:1e12+3000,t:1e12+3000+beat,n:0,a:'',w:0})
   page.hid()
   assert.equal(store.getItem(key),null,'hidden: a page ended now is not counted')
   page.beat()
@@ -632,7 +632,7 @@ test('a page in sight keeps a note that it is alive, and takes it away when hidd
   assert.equal(store.getItem(key),null,'nor while it stays hidden')
   wall+=60000
   page.seen()
-  assert.deepEqual(JSON.parse(store.getItem(key)),{city:'manhattan',stage:'scene',at:1e12+3000+beat,t:wall,n:0})
+  assert.deepEqual(JSON.parse(store.getItem(key)),{city:'manhattan',stage:'scene',at:1e12+3000+beat,t:wall,n:0,a:'',w:0})
   page.stage('failed')
   page.end()
   page.beat()
@@ -673,7 +673,7 @@ test('a page that finds the note of the one before it counts it once, with where
   // The tab opens the game again.
   wall+=3000
   const second=open()
-  assert.equal(second.died,'manhattan input 5')
+  assert.equal(second.died,'manhattan input 5 idle')
   assert.equal(second.ended,1)
   assert.equal(JSON.parse(store.getItem(key)).n,1)
   // Ended again, while loading.
@@ -683,6 +683,17 @@ test('a page that finds the note of the one before it counts it once, with where
   const third=open()
   assert.equal(third.died,'manhattan page 0 again')
   assert.equal(third.ended,2,'two in a row')
+  // In an arm of the comparison of budgets, the page after it tells
+  // which; no arm tells nothing.
+  third.arm(4)
+  third.stage('page')
+  wall+=500
+  const armed=open()
+  assert.equal(armed.died,'manhattan page 0 b4 again')
+  armed.arm(0)
+  wall+=500
+  assert.equal(open().died,'manhattan start 0 b0 again')
+  third.arm(null)
   // Left as any page is: the one after it finds nothing.
   third.hid()
   const fourth=open()
@@ -716,11 +727,11 @@ test('a page that finds the note of the one before it counts it once, with where
   // Ended there: the page after it tells it, and is not with the crowd by
   // the mark it found, whatever it goes on to write.
   const after=enter()
-  assert.equal(after.died,'manhattan input 5 crowd')
+  assert.equal(after.died,'manhattan input 5 crowd idle')
   after.stage('frame')
   assert.equal(JSON.parse(town.getItem(key)).c,undefined)
   wall+=1000
-  assert.equal(enter().died,'manhattan frame 0 again')
+  assert.equal(enter().died,'manhattan frame 0 again idle')
   // Out of the room before it ended: not with the crowd.
   town.removeItem(room)
   town.removeItem(key)
@@ -731,7 +742,7 @@ test('a page that finds the note of the one before it counts it once, with where
   wall+=beat
   guest.beat()
   const last=enter()
-  assert.equal(last.died,'manhattan input 0')
+  assert.equal(last.died,'manhattan input 0 idle')
   // And one ended in the room, after another: both words, in that order.
   town.setItem(room,'in')
   last.beat()
@@ -817,7 +828,7 @@ test('the note that a page is alive carries the band of what it holds, and the p
     bytes=held*MB
     wall+=beat
     first.beat()
-    assert.deepEqual(JSON.parse(store.getItem(key)),{city:'manhattan',stage:'world',at:1e12,t:wall,n:0,h:band})
+    assert.deepEqual(JSON.parse(store.getItem(key)),{city:'manhattan',stage:'world',at:1e12,t:wall,n:0,h:band,a:'',w:0})
   }
   // What is not a number of bytes leaves the note without a band.
   for(const read of [()=>NaN,()=>-5,()=>undefined,()=>{throw Error('lost')},null]){
@@ -832,7 +843,7 @@ test('the note that a page is alive carries the band of what it holds, and the p
   // Ended without a word; the tab opens the game again.
   wall+=3000
   const second=open()
-  assert.equal(second.died,'manhattan input 5 h500')
+  assert.equal(second.died,'manhattan input 5 h500 idle')
   second.holds(()=>250*MB)
   second.stage('page')
   wall+=700
@@ -842,9 +853,9 @@ test('the note that a page is alive carries the band of what it holds, and the p
   store.setItem(room,'in')
   third.holds(()=>610*MB)
   third.stage('frame')
-  assert.deepEqual(JSON.parse(store.getItem(key)),{city:'manhattan',stage:'frame',at:wall,t:wall,n:1,h:'600',c:1})
+  assert.deepEqual(JSON.parse(store.getItem(key)),{city:'manhattan',stage:'frame',at:wall,t:wall,n:1,h:'600',c:1,a:'',w:0})
   wall+=100
-  assert.equal(open().died,'manhattan frame 0 h600 crowd again')
+  assert.equal(open().died,'manhattan frame 0 h600 crowd again idle')
   store.removeItem(room)
   // A note without a band, as pages wrote before, counts as it did; one
   // with a band off the list counts without it.
@@ -888,23 +899,23 @@ test('the Worker counts a device\'s budget by class, and still takes the steps a
   assert.deepEqual(classes,['full','light','phone','small','ipad','iphone'])
   // Every class, in each city, and a budget asked for by hand; and every
   // class with the steps an older build sent.
-  const budgets=cities.flatMap(city=>[...classes.flatMap(kind=>['','-0','-1','-2'].map(step=>city+' '+kind+step)),city+' asked'])
-  assert.equal(budgets.length,50)
+  const budgets=cities.flatMap(city=>[...classes.flatMap(kind=>['','-0','-1','-2','-3','-4'].map(step=>city+' '+kind+step)),city+' asked'])
+  assert.equal(budgets.length,74)
   for(const label of budgets)assert.equal((await vitals(post(page([['budget',label]])),db,now,1)).status,204,label)
-  assert.equal(rows().filter(r=>r.kind==='budget').length,50)
+  assert.equal(rows().filter(r=>r.kind==='budget').length,74)
   assert.equal((await vitals(post(page([['budget','manhattan iphone-1']])),db,now,1)).status,204)
   assert.deepEqual(rows().filter(r=>r.detail==='manhattan iphone-1').map(r=>[r.device,r.gpu,r.kind,r.n]),[['phone','adreno','budget',2]])
-  for(const bad of ['manhattan','iphone-1','iphone','manhattan iphone-3','manhattan iphone-','manhattan iphone-01','manhattan iphone 1',
+  for(const bad of ['manhattan','iphone-1','iphone','manhattan iphone-5','manhattan iphone-','manhattan iphone-01','manhattan iphone 1',
     'manhattan watch-0','paris phone-0','manhattan asked-1','manhattan phone-1 asked','manhattan phone-0.75','manhattan 225','manhattan phone-1 b1'])
     assert.equal((await vitals(post(page([['budget',bad]])),db,now,1)).status,400,bad)
   // A page the browser ended: every label it took before, and each again
   // with the step an older build sent, after the band and before the crowd.
   const labels=new Set()
   for(const city of cities)for(const stage of reaches)for(const band of lasted)for(const held of ['',...helds.map(edge=>' h'+edge)])
-    for(const step of ['',' b1',' b2'])for(const more of ['',' again',' crowd',' crowd again'])labels.add(city+' '+stage+' '+band+held+step+more)
-  assert.equal(labels.size,3*5280)
+    for(const step of ['',' b0',' b1',' b2',' b3',' b4'])for(const more of ['',' again',' crowd',' crowd again'])labels.add(city+' '+stage+' '+band+held+step+more)
+  assert.equal(labels.size,6*5280)
   for(const label of labels)assert.equal((await vitals(post(page([['died',label]])),db,now,1)).status,204,label)
-  for(const detail of ['manhattan input 5 b0','manhattan input 5 b3','manhattan input 5 b','manhattan input 5 b1 b2','manhattan input 5 b1 h500',
+  for(const detail of ['manhattan input 5 b5','manhattan input 5 b','manhattan input 5 b1 b2','manhattan input 5 b1 h500',
     'manhattan input 5 crowd b1','manhattan input 5 again b1','manhattan input b1','manhattan input 5 h500b1','manhattan input 5  b1','manhattan b1 input 5'])
     assert.equal((await vitals(post(page([['died',detail]])),db,now,1)).status,400,detail)
 })
@@ -923,6 +934,8 @@ test('a page counts its device\'s budget once at its first frame, on its own',as
   assert.deepEqual(run(r=>r.budget(budget({cores:8})),{city:'sunset'}).map(d=>d.events[0][1]),['sunset full'])
   // Asked for by hand: only that.
   assert.deepEqual(run(r=>r.budget(budget({...iphone,ask:'150'}))).map(d=>d.events[0][1]),['manhattan asked'])
+  // An arm of the comparison of budgets goes with the class, as the Worker takes it.
+  assert.deepEqual(run(r=>r.budget(budget({...iphone,arm:0}))).map(d=>d.events[0][1]),['manhattan iphone-0'])
   // Told twice: the last word counts, once.
   assert.deepEqual(run(r=>{
     r.budget(budget({...iphone,gpu:''}))
@@ -961,4 +974,286 @@ test('the page tells the tally its budget once its card is known',()=>{
   const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8')
   assert.equal(main.match(/report\?\.budget\(/g)?.length,1)
   assert.match(main,/\n  report\?\.budget\(means\)\n/)
+})
+
+test('a screen is one of Apple\'s short sides or none, a browser a Safari on the list, another, or none named',()=>{
+  assert.deepEqual(sides,[320,360,375,390,393,402,414,420,428,430,440,744,768,810,820,834,1024,1032])
+  assert.deepEqual(safaris,[15,16,17,18,19,26,27,28])
+  for(const short of sides)assert.equal(side(short),'s'+short)
+  for(const short of [0,1,319,321,376,389,412,600,1023,1033,1366,-390,390.5,NaN,Infinity,null,undefined,'390','s390',[390]])
+    assert.equal(side(short),'s0',String(short))
+  const iphone=version=>'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/'+version+' Mobile/15E148 Safari/604.1'
+  for(const major of safaris){
+    assert.equal(safari(iphone(major+'.0')),'v'+major)
+    assert.equal(safari(iphone(major+'.3.1')),'v'+major)
+    assert.equal(safari(iphone(String(major))),'v'+major)
+  }
+  // An iPad that asks for the desktop site names its Safari the same way.
+  assert.equal(safari('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15'),'v26')
+  // A version off the list is only that.
+  for(const other of ['4.0','9.3','14.1','20.0','25.9','29.0','100.2','180','1.8','0'])assert.equal(safari(iphone(other)),'v0',other)
+  // No version named: inside another app, or another browser on iOS.
+  for(const none of ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.7339.101 Mobile/15E148 Safari/604.1',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/143.0 Mobile/15E148 Safari/605.1.15',
+    'Version/','Version/x','version/18.0','Version 18','',null,undefined,18])assert.equal(safari(none),'vapp',String(none))
+  // Whatever it is given, each is a label the Worker takes.
+  for(const short of [390,391,NaN,null])assert.match(side(short),/^s(?:0|390)$/)
+})
+
+test('an iPhone or iPad counts its screen and its Safari at its first frame, and again for a page the browser ended',async()=>{
+  const iphone={low:true,coarse:true,cores:6,gpu:'apple',screen:[390,844]}
+  const ipad={...iphone,screen:[820,1180]}
+  const agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
+  const apple={getExtension:()=>({UNMASKED_RENDERER_WEBGL:1}),getParameter:()=>'Apple GPU'}
+  const note=died=>({died,stage(){},end(){}})
+  // As the page does: the GPU family, then the budget, then the stages.
+  const run=(means,etc={},order=['gpu','budget'])=>{
+    const sent=[]
+    const report=tally({send:d=>sent.push(d),device:'phone',city:'manhattan',now:()=>3000,narrow:390,agent,...etc})
+    for(const step of order)step==='gpu'?report.gpu(apple):report.budget(means)
+    const before=sent.length
+    for(const stage of ['page','scene','world','frame','frame','input'])report.stage(stage)
+    const own=kind=>sent.filter(d=>d.events.some(e=>e[0]===kind))
+    return {drew:own('drew'),gone:own('gone'),died:own('died'),budget:own('budget'),early:sent.slice(0,before)}
+  }
+  // The first frame: once, in a request of its own, beside the budget,
+  // which is as it was.
+  const first=run(budget(iphone))
+  assert.deepEqual(first.drew,[{version:1,device:'phone',gpu:'apple',events:[['drew','manhattan s390 v18']]}])
+  assert.deepEqual(first.budget,[{version:1,device:'phone',gpu:'apple',events:[['budget','manhattan iphone']]}])
+  assert.deepEqual(first.gone,[],'no page before it')
+  assert.deepEqual(first.early,[],'nothing before the first frame')
+  assert.deepEqual(run(budget(ipad),{device:'tablet',narrow:820,city:'sunset'}).drew.map(d=>[d.device,d.events[0][1]]),[['tablet','sunset s820 v18']])
+  // In an arm of the comparison or with a budget asked for by hand, the
+  // same: the screen and the browser are the device's.
+  assert.deepEqual(run(budget({...iphone,arm:3})).drew.map(d=>d.events[0][1]),['manhattan s390 v18'])
+  assert.deepEqual(run(budget({...iphone,ask:'150'})).drew.map(d=>d.events[0][1]),['manhattan s390 v18'])
+  // A screen that is none of Apple's, and a page inside another app.
+  assert.deepEqual(run(budget(iphone),{narrow:400,agent:'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148'}).drew.map(d=>d.events[0][1]),['manhattan s0 vapp'])
+  assert.deepEqual(run(budget(iphone),{narrow:undefined,agent:undefined}).drew.map(d=>d.events[0][1]),['manhattan s0 vapp'])
+  // The page before it, ended by the browser: once, in a request of its
+  // own, with that page's city, as soon as the family and the class are
+  // both known, whichever comes first. `died` is as it was.
+  for(const order of [['gpu','budget'],['budget','gpu'],['gpu','gpu','budget','budget'],['budget','gpu','budget','gpu']]){
+    const after=run(budget(iphone),{life:note('manhattan input 5 h500 b2 crowd again')},order)
+    assert.deepEqual(after.gone,[{version:1,device:'phone',gpu:'apple',events:[['gone','manhattan s390 v18']]}],order.join())
+    assert.deepEqual(after.died,[{version:1,device:'phone',gpu:'apple',events:[['died','manhattan input 5 h500 b2 crowd again']]}],order.join())
+    assert.equal(after.early.length,2,order.join())
+    assert.equal(after.drew.length,1,order.join())
+  }
+  assert.deepEqual(run(budget(ipad),{device:'tablet',narrow:1024,city:'manhattan',life:note('sunset start 0')}).gone.map(d=>d.events[0][1]),['sunset s1024 v18'])
+  // Every other class counts neither, and tells of an ended page as before.
+  const others={full:{cores:8},light:{low:true},phone:{low:true,coarse:true,memory:8},small:{low:true,coarse:true,memory:4}}
+  for(const [kind,device] of Object.entries(others)){
+    const means=budget(device)
+    assert.equal(means.kind,kind)
+    const other=run(means,{life:note('manhattan input 5')})
+    assert.deepEqual([other.drew.length,other.gone.length,other.died.length,other.budget.length],[0,0,1,1],kind)
+  }
+  // Nor does a page that was told no budget, one not allowed, or one in no city;
+  // a page in no city still tells of the one before it.
+  for(const none of [null,undefined,{},{kind:'watch'},{kind:'iPhone'}]){
+    const quiet=run(none,{life:note('manhattan input 5')})
+    assert.deepEqual([quiet.drew.length,quiet.gone.length,quiet.died.length],[0,0,1],JSON.stringify(none))
+  }
+  const barred=run(budget(iphone),{life:note('manhattan input 5'),allowed:()=>false})
+  assert.deepEqual([barred.drew.length,barred.gone.length,barred.died.length],[0,0,0])
+  const lobby=run(budget(iphone),{life:note('manhattan input 5'),city:'paris'})
+  assert.deepEqual([lobby.drew.length,lobby.gone.map(d=>d.events[0][1]).join()],[0,'manhattan s390 v18'])
+  // A class told again as another: the last word counts at the first frame.
+  assert.equal(run(budget({...iphone,gpu:''}),{},['gpu','budget']).drew.length,0)
+  const sent=[]
+  const report=tally({send:d=>sent.push(d),device:'phone',city:'manhattan',now:()=>3000,narrow:390,agent})
+  report.budget(budget(iphone))
+  report.budget(budget({...iphone,gpu:''}))
+  for(const stage of ['page','scene','world','frame'])report.stage(stage)
+  assert.equal(sent.filter(d=>d.events.some(e=>e[0]==='drew')).length,0)
+
+  // The Worker counts every label the two make, and refuses what is off
+  // the lists.
+  const {db,rows}=memory()
+  const labels=cities.flatMap(city=>[0,...sides].flatMap(short=>[0,...safaris,'app'].map(version=>city+' s'+short+' v'+version)))
+  assert.equal(labels.length,2*19*10)
+  for(const kind of ['drew','gone'])for(const label of labels)
+    assert.equal((await vitals(post(page([[kind,label]])),db,now,1)).status,204,kind+' '+label)
+  assert.equal(rows().filter(r=>r.kind==='drew').length,380)
+  assert.equal(rows().filter(r=>r.kind==='gone').length,380)
+  for(const short of [390,400,null])for(const text of [agent,'',null,'Version/99.1','Version/26.0'])for(const city of cities)
+    assert.equal((await vitals(post(page([['drew',city+' '+side(short)+' '+safari(text)]])),db,now,1)).status,204)
+  for(const packet of [...first.drew,...run(budget(iphone),{life:note('sunset frame 0')}).gone])
+    assert.equal((await vitals(post(packet),db,now,1)).status,204)
+  assert.deepEqual(rows().filter(r=>r.device==='phone'&&r.gpu==='apple').map(r=>[r.kind,r.detail,r.n]).sort(),
+    [['drew','manhattan s390 v18',1],['gone','sunset s390 v18',1]])
+  for(const kind of ['drew','gone'])for(const bad of ['manhattan','manhattan s390','manhattan v18','s390 v18','paris s390 v18','manhattan s391 v18',
+    'manhattan s390 v14','manhattan s390 v18.5','manhattan s390 vApp','manhattan s390 v','manhattan s v18','manhattan 390 18','manhattan s390 v18 again',
+    'manhattan s390  v18','manhattan v18 s390','manhattan s0390 v18','manhattan s390 v018','manhattan iphone s390 v18','manhattan s390 v18 b1'])
+    assert.equal((await vitals(post(page([[kind,bad]])),db,now,1)).status,400,kind+' '+bad)
+})
+
+test('the page gives the tally its screen\'s short side and its user agent',()=>{
+  const source=readFileSync(new URL('../src/vitals.js',import.meta.url),'utf8')
+  assert.match(source,/\n    narrow:Math\.min\(screen\.width,screen\.height\),agent:navigator\.userAgent,\n/)
+})
+
+
+test('a page tells the heavy thing it is about to do before it begins, and the page after it counts it',async()=>{
+  assert.deepEqual(acts,['size','tile','light','others','grow','sound','drop'])
+  assert.equal(near,2000)
+  assert.equal(often,250)
+  const kept=tab(),writes=[]
+  const store={...kept,setItem:(k,v)=>{if(k===key)writes.push(JSON.parse(v));kept.setItem(k,v)}}
+  let wall=1e12
+  const open=()=>life({store,city:'manhattan',cities,wall:()=>wall})
+  const note=()=>JSON.parse(store.getItem(key))
+  const first=open()
+  first.stage('input')
+  assert.deepEqual([note().a,note().w],['',0],'none yet')
+  // Written at once, before the act: with when, and as the page's last word.
+  wall+=1000
+  let n=writes.length
+  first.act('tile')
+  assert.equal(writes.length,n+1)
+  assert.deepEqual(note(),{city:'manhattan',stage:'input',at:1e12,t:1e12+1000,n:0,a:'tile',w:1e12+1000})
+  // The same one again, soon: not written, and the note still tells of it.
+  wall+=100
+  first.act('tile')
+  wall+=often-101
+  first.act('tile')
+  assert.equal(writes.length,n+1)
+  assert.equal(note().w,1e12+1000)
+  // Once the last writing is `often` old, written again.
+  wall+=1
+  first.act('tile')
+  assert.equal(writes.length,n+2)
+  assert.deepEqual([note().a,note().w,note().t],['tile',1e12+1000+often,1e12+1000+often])
+  // Another is written at once, however soon, and so is the first after it.
+  wall+=1
+  first.act('light')
+  assert.deepEqual([writes.length,note().a,note().w],[n+3,'light',wall])
+  first.act('tile')
+  assert.deepEqual([writes.length,note().a,note().w],[n+4,'tile',wall])
+  // A beat writes the note too: the same act within `often` of it waits.
+  wall+=1000
+  first.beat()
+  wall+=often-1
+  first.act('tile')
+  assert.deepEqual([writes.length,note().w],[n+5,wall-1000-often+1])
+  // What is not an act is not kept.
+  for(const none of ['bake','Tile','idle','crowd','',null,undefined,3,['tile']])first.act(none)
+  assert.deepEqual([writes.length,note().a],[n+5,'tile'])
+  // The page after it counts the act, last of all.
+  assert.equal(open().died,'manhattan input 0 tile')
+
+  // Each act, as the last thing begun before the page ended; after any other.
+  for(const act of acts){
+    const page=open()
+    page.stage('frame')
+    page.act(acts[(acts.indexOf(act)+1)%acts.length])
+    wall+=10
+    page.act(act)
+    assert.equal(open().died,'manhattan frame 0 again '+act,act)
+  }
+  // Begun no more than `near` before the page's last word, it is counted;
+  // older than that, the page was idle.
+  store.removeItem(key)
+  for(const [later,told] of [[0,'grow'],[1,'grow'],[near,'grow'],[near+1,'idle'],[60000,'idle']]){
+    const page=open()
+    page.stage('input')
+    page.act('grow')
+    wall+=later
+    page.beat()
+    assert.equal(open().died,'manhattan input '+lasted.findLast(edge=>later>=Number(edge)*1000)+' '+told,String(later))
+    store.removeItem(key)
+  }
+  // Only a page that had drawn tells of one: the load does these too.
+  for(const stage of reaches){
+    const page=open()
+    page.stage(stage)
+    page.act('tile')
+    assert.equal(open().died,'manhattan '+stage+' 0'+(['frame','input'].includes(stage)?' tile':''),stage)
+    store.removeItem(key)
+  }
+  // Hidden, a page writes nothing; seen again, its note has its last act.
+  const hidden=open()
+  hidden.stage('input')
+  hidden.hid()
+  n=writes.length
+  hidden.act('size')
+  assert.equal(writes.length,n)
+  assert.equal(store.getItem(key),null)
+  hidden.seen()
+  assert.deepEqual([note().a,note().w,note().t],['size',wall,wall])
+  hidden.end()
+  hidden.act('tile')
+  assert.equal(store.getItem(key),null,'nor one that failed')
+
+  // After every other word of the note, in this order.
+  const full={city:'manhattan',stage:'input',at:wall-6000,t:wall,n:1,h:'500',b:2,c:1,a:'others',w:wall-500}
+  store.setItem(key,JSON.stringify(full))
+  assert.equal(open().died,'manhattan input 5 h500 b2 crowd again others')
+  // A note as pages wrote before has no word of an act; one whose act is
+  // off the list, or begun at no time the note could have, was idle.
+  const {a,w,...old}=full
+  for(const [more,told] of [[{},''],[{w:wall-500},''],[{a:5,w:wall-500},''],[{a:null,w:wall-500},''],[{a:'',w:0},' idle'],[{a:'tile'},' idle'],
+    [{a:'tile',w:'soon'},' idle'],[{a:'tile',w:wall+1},' idle'],[{a:'tile',w:wall-near-1},' idle'],[{a:'walk',w:wall},' idle'],[{a:'idle',w:wall},' idle'],
+    [{a:'tile',w:wall},' tile'],[{a:'tile',w:wall-near},' tile']]){
+    store.setItem(key,JSON.stringify({...old,...more}))
+    assert.equal(open().died,'manhattan input 5 h500 b2 crowd again'+told,JSON.stringify(more))
+  }
+
+  // The tally hands an act to the note, and does without a note or with
+  // one that keeps none.
+  const heard=[]
+  tally({send(){},city:'manhattan',life:{died:null,stage(){},end(){},act:name=>heard.push(name)}}).act('light')
+  assert.deepEqual(heard,['light'])
+  tally({send(){},city:'manhattan',life:{died:null,stage(){},end(){}}}).act('light')
+  tally({send(){},city:'manhattan'}).act('light')
+  // And it sends what the note before told as it is.
+  const sent=[]
+  tally({send:d=>sent.push(d),device:'phone',city:'manhattan',life:{died:'manhattan input 5 h500 b2 crowd again others',stage(){},end(){}}}).gpu(null)
+  assert.deepEqual(sent,[{version:1,device:'phone',gpu:'none',events:[['died','manhattan input 5 h500 b2 crowd again others']]}])
+
+  // The Worker takes every label with an act or idle after it, and each as
+  // it was without; and refuses an act that is off the list or out of place.
+  const {db,rows}=memory()
+  for(const packet of sent)assert.equal((await vitals(post(packet),db,now,1)).status,204)
+  assert.deepEqual(rows().map(r=>[r.device,r.gpu,r.kind,r.detail,r.n]),[['phone','none','died','manhattan input 5 h500 b2 crowd again others',1]])
+  const labels=new Set()
+  for(const city of cities)for(const stage of reaches)for(const band of lasted)for(const held of ['',' h0',' h1500'])for(const step of ['',' b0',' b4'])
+    for(const more of ['',' again',' crowd',' crowd again'])for(const last of ['',...acts.map(act=>' '+act),' idle'])labels.add(city+' '+stage+' '+band+held+step+more+last)
+  assert.equal(labels.size,2*6*10*3*3*4*9)
+  for(const label of labels)assert.equal((await vitals(post(page([['died',label]])),db,now,1)).status,204,label)
+  assert.equal(rows().filter(r=>r.kind==='died').length,labels.size+1)
+  for(const bad of ['manhattan input 5 walk','manhattan input 5 bake','manhattan input 5 Tile','manhattan input 5 tile idle','manhattan input 5 tile tile',
+    'manhattan input 5 tile again','manhattan input 5 tile crowd','manhattan input 5 idle b1','manhattan input 5 tile h500','manhattan input tile',
+    'manhattan tile input 5','manhattan input 5  tile','manhattan input 5 tile ','manhattan input 5tile','manhattan input 5 crowd crowd'])
+    assert.equal((await vitals(post(page([['died',bad]])),db,now,1)).status,400,bad)
+})
+
+test('each heavy act is told where it begins',()=>{
+  const read=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8')
+  const main=read('main.js'),stage=read('render/index.js'),crowd=read('crowd/index.js'),figures=read('crowd/actors.js'),
+    city=read('island/index.js'),sound=read('sound.js')
+  // The level of detail, ahead of whoever makes anything again for it.
+  assert.match(main,/\nconst report=proof\?null:vitals\(\)\n(?:\/\/.*\n)*quality\.on\(\(\)=>report\?\.act\('size'\)\)\n/)
+  assert.ok(main.indexOf("quality.on(()=>report?.act('size'))")<main.indexOf('makeStage(opened.renderer'))
+  // The picture's size, first in what makes it again.
+  assert.match(stage,/\n  ctx\.resize=\(w,h\)=>\{\n    ctx\.act\?\.\('size'\)\n/)
+  // A tile on its way to the card, and the light baked again: before each.
+  assert.match(main,/\n    ctx\.act=report\.act\n/)
+  assert.match(main,/report\.act\('tile'\)\n      try\{send\(meshes\)\}/)
+  assert.match(main,/report\.act\('light'\)\n      rebake\(part\)/)
+  // The others: before their lines and names are compiled, before they are
+  // made, and before each lot of them is compiled.
+  assert.equal(crowd.match(/\n\s+ctx\.act\?\.\('others'\)\n/g)?.length,2)
+  assert.match(crowd,/ctx\.act\?\.\('others'\)\n  try\{\n    renderer\.setRenderTarget\(target\)\n    compiled=renderer\.compileAsync\(/)
+  assert.match(crowd,/ctx\.act\?\.\('others'\)\n    characters=actors\(/)
+  assert.match(figures,/light\.ctx\?\.act\?\.\('others'\)\n    try\{\n      renderer\.setRenderTarget\(target\)\n      compiled=renderer\.compileAsync\(/)
+  // A builder started or let go in play, and parts of the city let go.
+  assert.match(city,/\n    if \(regrow\?\.\(performance\.now\(\),ctx\.act\)\) regrow = null\n/)
+  assert.match(city,/surplus\(spares,held-room\)\) \{\n      ctx\.act\?\.\('drop'\)\n/)
+  // The audio clock, before it is made or started.
+  assert.match(sound,/\n    act\?\.\('sound'\)\n    ctx \?\?= new AudioContext\(/)
+  assert.match(main,/\nconst sound=createSound\(\{act:name=>report\?\.act\(name\)\}\)\n/)
 })
