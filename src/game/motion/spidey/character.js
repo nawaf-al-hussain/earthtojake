@@ -1,29 +1,27 @@
-// character.js — the SpiderFuser character: the owner-local skinned GLB,
-// loaded when it is present, driven by a procedural pose layer. IP posture
-// (PLAN.md): no SpiderFuser art is committed — the GLB lives at the
-// gitignored drop point below and is fetched at runtime; the loader reports
-// 'proxy' honestly when it is absent, and the mode runs on the shared actor
-// as before.
+// character.js — the SpiderFuser character: the baked clip driver.
 //
-// Why poses and not the baked clips: the decompiled Unity muscle clips were
-// converted to a 338-clip GLB (tools/spidey/bake_clips_glb.py), but the
-// muscle->bone math is closed-source Unity internals and the conversion's
-// approximations land the limbs ~180 degrees off the rest frame — playing
-// any baked clip flings the skeleton into shards (measured 2026-12-20:
-// RightUpLeg 178.2 degrees, LeftForeArm 159.1, Hips 150.7 off rest at Idle
-// frame 0; no quaternion convention change recovers it). The GLB's skin
-// itself is sound once its inverseBindMatrices match the exported node tree
-// (tools/spidey/fix_fuser_binds.py rewrites them; rest pose and arbitrary
-// posed bones render and measure clean). So the driver poses the rig
-// directly: each state aims a handful of bones at world directions in the
-// character's own frame and the quats slerp toward them — correct by
-// construction, and the swing reads as the body hanging off its web line.
+// The decompiled clips are RECONSTRUCTED now (bake v2, scripts/bake_v2.py):
+// the game's own baked 6D hand/foot IK targets anchor an exact per-frame
+// limb solve, the spine rides the avatar's runtime axes (preQ*R*postQ^-1),
+// and every pose transfers to glTF through the verified F*R*F mirror
+// (validated against the exported GLB's own rests). The driver plays those
+// clips through a three AnimationMixer — the SpiderFuser animation system,
+// mutually exclusive from the classic game's procedural one (which stays
+// untouched on the classic path).
 //
-// The GLBs come from tools/spidey/export_fuser_glb.py (rig) and
-// bake_clips_glb.py (clips, currently unplayed). The anim GLB is still the
-// primary fetch (it carries the same mesh), the rig-only GLB the fallback.
+// Why clips and not the old procedural pose layer: the previous bake's
+// muscle->bone math was wrong in three compounding ways (value mapping,
+// composition, mirror), so the clips shattered the rig and the driver
+// shelved them, posing bones by hand — a different animation system than
+// SpiderFuser's. The v2 bake removes every approximated layer, so the
+// character now moves exactly as the release moves.
+//
+// IP posture (PLAN.md): no SpiderFuser art is committed — the GLB lives at
+// the gitignored drop point below and is fetched at runtime; the loader
+// reports 'proxy' honestly when it is absent, and the mode runs on the
+// shared actor as before.
 
-import { Group, Quaternion, Vector3 } from 'three'
+import { Group, AnimationMixer, LoopOnce, LoopRepeat } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 // Where the owner drops the locally exported character (never committed;
@@ -34,74 +32,47 @@ export const CHARACTER_PATHS = [
   'out/spidey/spider-fuser.glb',
 ]
 
-// How fast the posed bones ease toward their targets (1/s). The game's own
-// figures read at similar rates; the slerp weight is rate * dt clamped.
-const POSE_RATE = 8
+// How fast clip changes crossfade (s). Short enough to keep the action
+// readable, long enough to hide the state-machine seams.
+const FADE = 0.18
 
-// The aim targets per state, in the character's frame (x right, y up,
-// z toward the character's back; the root's quaternion carries the facing).
-// Each entry aims a bone so its rest direction turns onto the target.
-const V = (x, y, z) => new Vector3(x, y, z).normalize()
-const AIM = {
-  swing: {
-    LeftArm: V(0.3, 1, 0), RightArm: V(-0.3, 1, 0),
-    LeftForeArm: V(0.12, 1, 0), RightForeArm: V(-0.12, 1, 0),
-    LeftUpLeg: V(0.1, -1, 0.12), RightUpLeg: V(-0.25, -1, 0),
-    LeftLeg: V(0.1, -0.9, -0.25), RightLeg: V(-0.1, -0.95, -0.1),
-    Spine: V(0, 1, 0.12),
-  },
-  air: {
-    LeftArm: V(0.8, 0.45, 0), RightArm: V(-0.8, 0.45, 0),
-    LeftForeArm: V(0.9, 0.3, 0), RightForeArm: V(-0.9, 0.3, 0),
-    LeftUpLeg: V(0.3, -0.9, 0.1), RightUpLeg: V(-0.45, -0.8, -0.05),
-    LeftLeg: V(0.3, -0.8, -0.3), RightLeg: V(-0.45, -0.8, -0.2),
-  },
-  idle: {
-    LeftArm: V(0.55, -0.75, 0), RightArm: V(-0.55, -0.75, 0),
-    LeftForeArm: V(0.5, -0.8, 0.15), RightForeArm: V(-0.5, -0.8, 0.15),
-  },
-  run: {
-    LeftArm: V(0.6, -0.6, 0.35), RightArm: V(-0.6, -0.6, -0.35),
-    LeftForeArm: V(0.55, -0.7, 0.4), RightForeArm: V(-0.55, -0.7, -0.4),
-    LeftUpLeg: V(0.15, -0.95, 0.4), RightUpLeg: V(-0.15, -0.95, -0.4),
-    LeftLeg: V(0.1, -0.9, -0.3), RightLeg: V(-0.1, -0.9, -0.3),
-  },
-  land: {
-    LeftArm: V(0.7, -0.5, 0.3), RightArm: V(-0.7, -0.5, 0.3),
-    LeftUpLeg: V(0.55, -0.55, 0.15), RightUpLeg: V(-0.55, -0.55, 0.15),
-    LeftLeg: V(0.35, -0.75, -0.5), RightLeg: V(-0.35, -0.75, -0.5),
-    Spine: V(0, 0.45, 0.7),
-  },
-  end: {
-    LeftArm: V(0.65, 0.25, 0.8), RightArm: V(-0.65, 0.25, 0.8),
-    LeftForeArm: V(0.7, 0.2, 0.85), RightForeArm: V(-0.7, 0.2, 0.85),
-    LeftUpLeg: V(0.2, -0.95, 0), RightUpLeg: V(-0.35, -0.85, -0.1),
-  },
+// The state -> candidate clip chains (first present wins). Grounded speeds
+// mirror the shared motor's readout: the release jogs at ~2, sprints at ~9
+// (data/params.json), so the walk band sits between them.
+const CLIP_FOR = {
+  sprint: ['Sprint', 'CombatRun', 'Run', 'Walk'],
+  walk: ['Walk', 'Walk2', 'Walk1'],
+  idle: ['Idle', 'Stand', 'Idle2', 'Idle2'],
+  land: ['Land', 'HeroLand', 'RollLand'],
+  rise: ['Jump_Low', 'Jump_High', 'Fall_Start', 'Air'],
+  fall: ['Fall_Front', 'Fall_Back', 'AirDown', 'Air'],
 }
-// The run cycle swaps the limb aims by phase; the swing of each limb around
-// the idle stance. `phase` is the run cycle's own time (speed-accumulated).
-function runPose(phase) {
-  const s = Math.sin(phase * 9)
-  const c = Math.cos(phase * 9)
-  return {
-    LeftArm: V(0.55 - 0.25 * s, -0.75, 0.3 * s),
-    RightArm: V(-0.55 + 0.25 * s, -0.75, -0.3 * s),
-    LeftForeArm: V(0.5, -0.8, 0.15 + 0.3 * s),
-    RightForeArm: V(-0.5, -0.8, 0.15 - 0.3 * s),
-    LeftUpLeg: V(0.1, -0.95, 0.35 * s),
-    RightUpLeg: V(-0.1, -0.95, -0.35 * s),
-    LeftLeg: V(0.1, -0.9, -0.3 * Math.max(0, -s)),
-    RightLeg: V(-0.1, -0.9, -0.3 * Math.max(0, s)),
+const SWING_FALLBACK = ['Swing14', 'Swing1', 'Swing2', 'Swing3']
+
+const isSwing = s => /^Swing\d+$/.test(s || '')
+const isEnd = s => /^SwingEnd/.test(s || '')
+
+// Which state drives which clip this tick. Pure so the tests can pin the
+// mapping without a GLB: attached rides the picked style's own swing clip,
+// the release rides the picked end, grounded states mirror the motor.
+export function clipFor(state = {}, has = () => true) {
+  const pick = names => names.find(has) || null
+  if (state.end && isEnd(state.end) && has(state.end)) return state.end
+  if (state.attached) {
+    if (state.style && isSwing(state.style) && has(state.style)) return state.style
+    return pick(SWING_FALLBACK)
   }
-}
-
-function pickPose(state) {
-  if (state.attached) return 'swing'
-  if (state.end) return 'end'
-  if (state.action === 'land') return 'land'
-  if (state.action === 'air') return (state.vy ?? 0) > 1 ? 'air' : 'air'
-  if (state.action === 'ground') return (state.speed ?? 0) > 4.5 ? 'run' : 'idle'
-  return 'idle'
+  if (state.action === 'land') return pick(CLIP_FOR.land)
+  if (state.action === 'air' || state.action === 'jump') {
+    return (state.vy ?? 0) > 1 ? pick(CLIP_FOR.rise) : pick(CLIP_FOR.fall)
+  }
+  if (state.action === 'ground') {
+    const speed = state.speed ?? 0
+    if (speed > 6) return pick(CLIP_FOR.sprint)
+    if (speed > 1.2) return pick(CLIP_FOR.walk)
+    return pick(CLIP_FOR.idle)
+  }
+  return pick(CLIP_FOR.idle)
 }
 
 export function createCharacter({ scene = null, fetchImpl = null,
@@ -123,101 +94,30 @@ export function createCharacter({ scene = null, fetchImpl = null,
     face() {}, // the proxy turns nothing: the shared actor keeps its own facing
   }
 
-  // The pose driver's state, closed over and rebound once a GLB lands.
-  const rig = {
-    bones: new Map(), // name -> Bone
-    rest: new Map(), // name -> rest local quaternion
-    dir0: new Map(), // name -> the bone's rest direction, in root space
-    parentW: new Map(), // name -> the parent's rest world quaternion
-    targets: new Map(), // name -> local quaternion it eases toward
-    runPhase: 0,
-  }
-  let lastRootQuat = null
-  let lastRootPos = null
+  let mixer = null
+  let current = null
+  const byName = new Map()
 
-  function measureRig() {
-    rig.bones.clear(); rig.rest.clear(); rig.dir0.clear()
-    rig.parentW.clear(); rig.targets.clear()
-    root.traverse(o => {
-      if (o.isBone) rig.bones.set(o.name.replace(/^mixamorig:?/, ''), o)
-    })
-    root.updateMatrixWorld(true)
-    for (const b of rig.bones.values()) {
-      const name = b.name.replace(/^mixamorig:?/, '')
-      rig.rest.set(name, b.quaternion.clone())
-      const kids = (b.children || []).filter(c => c.isBone)
-      const from = new Vector3(); const to = new Vector3()
-      b.getWorldPosition(from)
-      if (kids.length) kids[0].getWorldPosition(to)
-      else to.copy(from).add(new Vector3(0, 1, 0)
-        .applyQuaternion(b.getWorldQuaternion(new Quaternion())))
-      rig.dir0.set(name, to.sub(from).normalize())
-      rig.parentW.set(name, b.parent
-        ? b.parent.getWorldQuaternion(new Quaternion())
-        : new Quaternion())
-    }
-  }
-
-  function aimTarget(name, targetWorld) {
-    // the local quaternion that turns the bone's rest direction onto
-    // targetWorld (root space), composed with its rest local rotation
-    const d0 = rig.dir0.get(name)
-    const P = rig.parentW.get(name)
-    if (!d0 || !P) return null
-    const dq = new Quaternion().setFromUnitVectors(d0, targetWorld)
-    const restW = P.clone().multiply(rig.rest.get(name))
-    const newW = dq.clone().multiply(restW)
-    return P.clone().invert().multiply(newW)
+  function playImpl(name, { once = false } = {}) {
+    if (!mixer || !name || name === current) return
+    const next = byName.get(name)
+    if (!next) return
+    next.reset()
+    next.setLoop(once ? LoopOnce : LoopRepeat, once ? 1 : Infinity)
+    next.clampWhenFinished = once
+    if (current && byName.has(current)) next.crossFadeFrom(byName.get(current), FADE, false)
+    next.play()
+    current = name
   }
 
   function driveImpl(state = {}) {
-    if (typeof process !== 'undefined' && process.env.SPIDEY_DEBUG) {
-      console.log('[pose-debug] driveImpl called, rig.bones.size =', rig.bones.size,
-        'keys', [...rig.bones.keys()].slice(0, 12).join(','))
-    }
-    if (!rig.bones.size) return
-    const poseName = pickPose(state)
-    const table = poseName === 'run'
-      ? runPose(rig.runPhase)
-      : AIM[poseName]
-    const weight = poseName === 'run' ? 1 : 0.9
-    // While attached, the arms aim at the actual web anchor when the mode
-    // hands one over — the body hangs off its own line, whatever the arc.
-    let anchorDir = null
-    if (state.attached && state.anchor && lastRootQuat && lastRootPos) {
-      anchorDir = new Vector3().copy(state.anchor).sub(lastRootPos)
-      if (anchorDir.lengthSq() > 1e-6) {
-        anchorDir.applyQuaternion(lastRootQuat.clone().invert()).normalize()
-      } else anchorDir = null
-    }
-    for (const [name, target] of Object.entries(table)) {
-      let aim = target
-      if (anchorDir && (name === 'LeftArm' || name === 'RightArm')) {
-        aim = anchorDir
-      }
-      const local = aimTarget(name, aim)
-      if (typeof process !== 'undefined' && process.env.SPIDEY_DEBUG) {
-        console.log('[pose-debug]', name, 'dir0', rig.dir0.get(name)?.toArray().map(v=>v.toFixed(2)).join(','),
-          'local', local ? local.toArray().map(v=>v.toFixed(2)).join(',') : 'NULL')
-      }
-      if (local) rig.targets.set(name, { local, weight })
-    }
-    // Bones not in the current table ease back to rest.
-    for (const name of [...rig.targets.keys()]) {
-      if (!table[name]) {
-        const local = rig.rest.get('mixamorig' + name)
-        if (local) rig.targets.set(name, { local, weight: 0.9 })
-      }
-    }
+    if (!mixer) return
+    const has = n => byName.has(n)
+    playImpl(clipFor(state, has))
   }
 
   function updateImpl(dt = 0) {
-    if (!rig.bones.size) return
-    const k = Math.max(0, Math.min(1, POSE_RATE * dt))
-    for (const [name, { local, weight }] of rig.targets) {
-      const b = rig.bones.get(name)
-      if (b) b.quaternion.slerp(local, Math.min(1, k * weight))
-    }
+    mixer?.update(dt)
   }
 
   async function load() {
@@ -230,20 +130,22 @@ export function createCharacter({ scene = null, fetchImpl = null,
         const loader = makeLoader ? makeLoader() : new GLTFLoader()
         const gltf = await loader.parseAsync(buf, '')
         root.add(gltf.scene)
-        root.traverse(o => {
-          if (o.isBone) rig.bones.set(o.name.replace(/^mixamorig:?/, ''), o)
-        })
-        measureRig()
+        if (gltf.animations?.length) {
+          mixer = new AnimationMixer(gltf.scene)
+          for (const clip of gltf.animations) {
+            byName.set(clip.name, mixer.clipAction(clip))
+          }
+          character.actions = Object.fromEntries(byName)
+          character.mixer = mixer
+          character.drive = driveImpl
+        }
         character.source = 'glb'
         root.visible = true
-        character.drive = driveImpl
         character.update = updateImpl
         character.follow = (position, yaw = null, quaternion = null) => {
           root.position.copy(position)
           if (quaternion) root.quaternion.copy(quaternion)
           else if (yaw != null && Number.isFinite(yaw)) root.rotation.y = yaw
-          lastRootPos = root.position.clone()
-          lastRootQuat = root.quaternion.clone()
         }
         // The swing facing: slerp the root toward the arc's target at the
         // weight the mode computes (moveBlend * 7 * dt, UpdateSwing). three
@@ -251,7 +153,6 @@ export function createCharacter({ scene = null, fetchImpl = null,
         // this slerp hand the same field over cleanly.
         character.face = (targetQuat, weight) => {
           root.quaternion.slerp(targetQuat, Math.max(0, Math.min(1, weight)))
-          lastRootQuat = root.quaternion.clone()
         }
         return 'glb'
       } catch {
@@ -268,4 +169,4 @@ export function createCharacter({ scene = null, fetchImpl = null,
   return character
 }
 
-export default { createCharacter, CHARACTER_PATHS }
+export default { createCharacter, CHARACTER_PATHS, clipFor }
