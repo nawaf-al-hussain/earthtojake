@@ -36,7 +36,7 @@ const FLOOR=.045,POWER=3,NEAREST=4
 // half, accessories' in the right.
 // Atlas regions: weapon [0,.25]u, body [.25,.5]u, accessories [.5,.75]u.
 const REGION={MFF_iOS_HER_MMO_ULT_W:0,MFF_iOS_HER_MMO_ULT_B:.25,
-  MFF_iOS_HER_MMO_ULT_A:.5}
+  MFF_iOS_HER_MMO_ULT_A:.5}  // A kept only for the remap; its faces are dropped
 const remap=(mat,u,v)=>{
   const base=REGION[mat]??0
   return [base+u*.25,v]  // this rip's UVs already run v-down
@@ -58,11 +58,13 @@ for(const l of obj.split('\n')){
 }
 console.log('obj: verts',V.length,'uvs',UV.length,'tris',faces.length,'mats',mats.join(','))
 // The three materials are layers of ONE suit with misnamed textures: the
-// 'weapon' texture covers head and arms, 'accessories' a full second
-// layer, 'body' the lower body. All of them stay; their textures merge
-// into one atlas, three regions side by side.
+// 'weapon' texture covers head and web-cape, 'accessories' the arms and
+// web strands, 'body' the lower body. All stay for now; after the fit the
+// floating web-cape is cut by geometry (below): it spans high and wide —
+// above the arm line, off centre — and auto-weighted it follows the
+// barely-moving torso bones instead of anything it touches.
 const keep=faces
-console.log('kept tris',keep.length,'of',faces.length,'(all layers)')
+console.log('tris',keep.length)
 if(!keep.length)throw Error('Nothing kept')
 
 // --- Atlas: body [0,.5]u, accessories [.5,1]u, one texture. ---
@@ -148,7 +150,23 @@ if(!(crotchY>minY+H*.3&&crotchY<minY+H*.65&&neckY>minY+H*.7&&neckY<maxY*.93))
   throw Error('Implausible landmarks: crotch '+((crotchY-minY)/H).toFixed(2)+
     ' neck '+((neckY-minY)/H).toFixed(2))
 const VT=V.map(([x,y,z])=>[(x-cx)*s,(y-low)*s,(z-cz)*s])
+// Cut the floating web-cape: faces high above the arm line and far off
+// centre. The arms sit just under the line and connect to the shoulders;
+// the head is central; only the cape matches.
+const cutCape=f=>{
+  // The cape and its strands are a few huge triangles; the body mesh is
+  // fine-grained. Any oversized edge is cape, not character.
+  const pts=f.tri.map(([vi])=>[(V[vi][0]-cx)*s,(V[vi][1]-minY)*s,(V[vi][2]-cz)*s])
+  for(let i=0;i<3;i++)for(let j=i+1;j<3;j++){
+    const d=Math.hypot(pts[i][0]-pts[j][0],pts[i][1]-pts[j][1],pts[i][2]-pts[j][2])
+    if(d>.12)return false
+  }
+  const ax=pts.reduce((a,p)=>a+Math.abs(p[0]),0)/3,
+    ay=pts.reduce((a,p)=>a+p[1],0)/3
+  return !(ax>.30&&ay>1.58)
+}
 const meshReach=(maxX-minX)/2*s
+
 // Piecewise fit of the tree onto the measured landmarks: legs scale to the
 // crotch, torso to the neck, head to the top — each segment independently.
 const base={}
@@ -268,6 +286,8 @@ const spineWeights=pt=>{
     .filter(([,w],)=>w>0).sort((a,b)=>b[1]-a[1])
 }
 let torsoPath=0,segPath=0
+const kept=keep.filter(cutCape)
+console.log('cape cut:',keep.length-kept.length,'faces of',keep.length)
 const srcW=VT.map((p,v)=>{
   const pt=new T.Vector3(...p)
   const ds=segList.map((S,i)=>[distSeg(pt,S),i]).sort((a,b)=>a[0]-b[0]).slice(0,NEAREST)
@@ -280,7 +300,7 @@ const srcW=VT.map((p,v)=>{
 
 // --- Normals: area-weighted, accumulated per source vertex. ---
 const nrm=new Float32Array(V.length*3)
-for(const {tri} of keep){
+for(const {tri} of kept){
   const p0=VT[tri[0][0]],p1=VT[tri[1][0]],p2=VT[tri[2][0]]
   const ux=p1[0]-p0[0],uy=p1[1]-p0[1],uz=p1[2]-p0[2]
   const vx=p2[0]-p0[0],vy=p2[1]-p0[1],vz=p2[2]-p0[2]
@@ -294,7 +314,7 @@ for(let v=0;v<V.length;v++){
 
 // --- Unweld: one mesh vertex per (source vertex, atlas uv) pair. ---
 const slotOf=new Map(),P2=[],N2=[],U2=[],IX=[],posOf=[]
-for(const {mat,tri} of keep)for(const [vi,ti] of tri){
+for(const {mat,tri} of kept)for(const [vi,ti] of tri){
   const [mu,mv]=remap(mat,UV[ti][0],UV[ti][1])
   const key=vi+'/'+mu.toFixed(4)+'/'+mv.toFixed(4)
   let slot=slotOf.get(key)
