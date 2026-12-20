@@ -41,8 +41,8 @@ import {dancer} from './game/dances.js'
 import {atlas} from './game/routes/atlas.js'
 import {door} from './game/routes/plot.js'
 import {free,ends,aim,landing,arrived,grounds} from './game/routes/travel.js'
-import {spideyRequested,createSpideyMode,spideyToggleSearch} from './game/motion/spidey/mode.js'
-import {createWebHook} from './game/motion/spidey/attach.js'
+import {spideyRequested,spideyToggleSearch} from './game/motion/spidey/mode.js'
+import {createSpideyEngine} from './game/motion/spidey/engine.js'
 
 let canvas=document.getElementById('scene')
 const screen=document.getElementById('dawn')
@@ -236,10 +236,12 @@ function castOf(game,wardrobe,spider=null){
 }
 
 function realtime(ctx,game,wardrobe,spider=null,spidey=null){
-  // Spider mode (docs/spidey/): the per-tick web work — offer, aim, steer,
-  // and the input the shared motor step sees — sits in motion/spidey/;
-  // realtime only hands it the tick.
-  const webTick=spidey?createWebHook(spidey):null
+  // Spider mode (docs/spidey/): the SpiderFuser engine owns the gameplay.
+  // Its tick runs before the shared step, its apply re-asserts after; the
+  // neutral input keeps the classic motor spectating without touching it.
+  const engineNeutral={x:0,y:0,jump:false,jumpDown:false,grip:false,gripDown:false,
+    gripUp:false,walk:false,run:false,dive:false,whip:0,aim:false}
+  const engineTick=spidey?((input,dt,now)=>spidey.tick(input,dt,now,ctx.camera)):null
   // The skinned SpiderFuser (character.js) rides the root once its GLB has
   // landed; the shared actor stands down for the whole mode then.
   spidey?.character.ready.then(source=>{
@@ -712,13 +714,16 @@ function realtime(ctx,game,wardrobe,spider=null,spidey=null){
       }
       const look=ui.look(beat)
       look.span=due-n
-      // Spider mode: the swing input drives the web, the arc owns the root
-      // while it holds it, and the motor gets the ticks the web leaves
-      // (attach.js). The motor itself is handed over — the search reads its
-      // geometry (motor.geo) and street height; without the mode this is the
-      // shared step, untouched.
-      const driven=spidey?webTick(input,beat,game.t,ctx.camera,game.motor):input
-      game.step(driven,look)
+      // Spider mode (docs/spidey/): the two engines are mutually exclusive.
+      // The SpiderFuser engine (motion/spidey/engine.js) owns the root, the
+      // swing, the launch and the clips; the shared motor steps on a neutral
+      // input so its own systems (camera lens, routes, sound) keep running
+      // untouched, and the engine re-asserts its state over the readouts the
+      // camera and the HUD see. Without the mode this is the shared step,
+      // byte-identical.
+      if(engineTick)engineTick(input,beat,game.t)
+      game.step(spidey?engineNeutral:input,look)
+      if(spidey)spidey.apply(game)
       // A dance ended by a step, a jump or a swing takes its note with it.
       dancing.watch()
       ui.feel?.(game.motor.action)
@@ -1011,7 +1016,7 @@ async function start(){
   // position is the adapter's position) and the grapple search reads the
   // motor's own collision surface (motor.geo, grapple.js); without the
   // request nothing of the mode is built and the page is the shared game.
-  const spidey=spideyRequested()?createSpideyMode({player:{position:game.motor.position},geo:game.motor.geo,scene:ctx.scene}):null
+  const spidey=spideyRequested()?createSpideyEngine({motor:game.motor,scene:ctx.scene,camera:ctx.camera}):null
   // Spider mode: when the owner-local character GLB is present (out/spidey/,
   // docs/spidey/MODE-ENTRY.md) the skinned SpiderFuser takes over the visible
   // body and the shared actor stands down. Without the GLB the loader
