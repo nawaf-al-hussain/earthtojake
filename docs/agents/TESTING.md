@@ -149,3 +149,38 @@ sandbox has none): `npm run edge && npx wrangler@4.173.1 deploy` (on a
 machine with the owner archives; from the current sandbox state
 `npx vite build --mode edge && node scripts/spidey-assets.mjs` suffices —
 `out/pack.bin` and `out/people/*.bin` are current).
+
+2026-12-21 (foundation, task/native-variants): two more Spider-Man Unlimited
+variants imported on the native line — Ghost Spider and Iron Spider (Battle
+Mode, Infinity War), both owner-uploaded Collada rips committed under
+`extracted/` like Gwen's. Both share Gwen's `Clown001*` skeleton (57 joints
+here: a third finger phalanx and a ribcage that Gwen's file lacked), so the
+recipe is `scripts/gwen-native.mjs` widened: every digit folds into the
+hand, the ribcage folds into `spine_03`, and the polygons ride `<polylist>`
+blocks (per-polygon counts, quads fan-triangulated) instead of Gwen's
+`<triangles>`. Iron Spider's file carries a second 4-quad submesh under a
+128px glow map (an additive eye halo); the character shader is opaque and
+the diffuse already paints the lenses, so the halo drops the way a prop
+does — guarded loudly (`>8 polys or >6 bones` stops the build) in case a
+later file hides real geometry under a glow material. Evidence:
+`verify-native-rig` passes both (88 joints, hierarchy exact, 23 slots = 22
+mapped + root); `native-phases` sane for every motor phase on both;
+`native-skin-probe` prints the same inflated census the shipped gwen/miles
+packs print in Node (worst vertex ~38 km — the Node probe's convention, not
+a pack defect; the page is the authority). On the page
+(`npm run build`, `serve.mjs`, headless Chromium): `?who=ghost` and
+`?who=iron` both boot to gameplay with the native player mounted
+(`?nativeprobe=1` slots census = the pack's own 22), Ghost Spider rendered
+in her pale webbed suit and Iron Spider in red/navy/gold with the four
+back tentacles riding the spine — screenshots inspected frame by frame;
+the Character panel lists both names (portrait-less, `native:true`,
+`aria-pressed` correct) via the `outfits` markup. Node gate 1261/1261 with
+the roster additions. The browser gate (`test/browser.mjs --local`) fails
+in this sandbox on pre-existing environment gaps only: the owner-local
+`out/spidey/*.glb` 404s (provisioned as local fixtures from the copies
+kept earlier) and then a `.ink-route .watch` visibility timeout that the
+stashed-changes baseline reproduces identically on clean `d7b0c3b` —
+software-rendered headless is too slow for that step; not this branch.
+`out/people/*.bin` stay artifacts (`npm run native` rebuilds all five;
+the chain now runs ghost+iron after gwen/miles/spider). Roster ids append
+only (`ghost`, `iron` after `miles`) so no recorded place shifts.

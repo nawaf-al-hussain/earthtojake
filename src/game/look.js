@@ -7,7 +7,9 @@ import { webs } from './fiber/webs.js'
 // The people's ids, as a plain list the Worker can read without the people
 // themselves (a test keeps it equal to people/index.js).
 export const looks = {
-  person:['rook','tam','nia','kai','gwen','miles'],
+  // Appended in order — the list's places ride the room's records, so the
+  // native characters only ever join at the end (never shifts a place).
+  person:['rook','tam','nia','kai','gwen','miles','ghost','iron'],
   outfit:outfits.map(set=>set.id),
   rope:webs.map(r=>r.id),
 }

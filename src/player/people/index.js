@@ -15,6 +15,8 @@ export const people = [
   // marks the pack-borne body: no look to fetch, nothing for the cutter.
   {id:'gwen', name:'Spider-Gwen', outfit:'tide', native:true},
   {id:'miles', name:'Miles Morales', outfit:'tide', native:true},
+  {id:'ghost', name:'Ghost Spider', outfit:'tide', native:true},
+  {id:'iron', name:'Iron Spider', outfit:'tide', native:true},
 ]
 export const rook = people[0]
 export const person = id => people.find(p => p.id === id)

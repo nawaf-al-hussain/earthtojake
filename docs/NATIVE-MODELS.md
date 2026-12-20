@@ -173,6 +173,18 @@ following the position index. The file frame fixes with one rotation
 (Gwen: −90°X takes Z-up/facing-−Y to the game's Y-up/facing-+Z, left
 staying +X), and Collada V flips to glTF V.
 
+Later Spider-Man Unlimited rips (scripts/ghost-native.mjs,
+scripts/iron-native.mjs — Ghost Spider, Iron Spider Battle Mode) carry the
+same `Clown001*` skin with 57 joints (a third finger phalanx and a
+ribcage; the ribcage folds into `spine_03` like a twist bone) and hold
+their polygons in `<polylist>` blocks — per-polygon counts in `<vcount>`,
+quads fan-triangulated on the way in — instead of Gwen's `<triangles>`.
+Iron Spider's file adds a second 4-quad submesh under a small glow map:
+an additive eye halo the opaque character shader cannot replay (§6), so
+the overlay drops when it carries no body geometry (guarded: more than 8
+polys or 6 bones under the glow material stops the build) and the body's
+own diffuse ships alone.
+
 ## 5. The player module (`src/player/spider/index.js`, the reference)
 
 `play.js` picks the player builder by `isSpider(asset)` (the marker node),
