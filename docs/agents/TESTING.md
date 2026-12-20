@@ -166,3 +166,25 @@ now deployed and verified in motion on the live URL: Gwen in her own
 suit, Miles in his, Kai and Tam as themselves, the spider intact, and
 SpiderFuser's default mode unharmed. The scan sources were rebuilt from
 MPFB 2 and the ICT FaceKit (the recipe in the status doc).
+
+## Miles, the deformation (2026-06-20, the rescue session)
+
+Diagnosed to the bone: his source is a mobile-game chibi (big head,
+short legs), and miles-native.mjs fits the 88-joint tree TO that mesh —
+hip 0.72, legs 0.33+0.33 against the standard body's 0.92 and 0.42. The
+shared motion system poses a standard body (world-space aim targets,
+crouch constants), so Miles folds double at the waist. The rig itself
+verifies; the deformity is a proportions mismatch, not a broken pack.
+
+Four rebuild attempts put the tree back to canonical (hip 0.900, legs
+0.420, verifier green) and stretched the mesh onto it — every variant
+tore the mesh at rest (symmetric streaks: the stretched thighs sit
+equidistant from both leg chains, and the nearest-segment auto-weights
+cross sides; side-aware filtering and shoulder-line anchoring did not
+clear it). Reverted to the fitted pack: folded pose, intact mesh.
+
+The two real paths forward: (1) band-aware weight reconstruction with
+smoothed falloff for the stretched mesh — a focused re-rigging task, not
+a knob; (2) a standard-proportioned Miles source, which rides the proven
+Gwen pipeline as-is and is the cleanest fix. Do not ship a torn bind to
+avoid a folded pose.
