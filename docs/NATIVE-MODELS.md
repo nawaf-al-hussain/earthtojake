@@ -136,6 +136,43 @@ a failed check.
    marker node added to the scene, then the gltf-transform
    `prune → dedup → unpartition → meshopt` pass, and write the `.bin`.
 
+## 4b. Sources without a skeleton (scripts/miles-native.mjs, the reference)
+
+An OBJ (or any static mesh) has no rig — build one:
+
+1. **Materials are layers, not props.** Ripped meshes split one suit across
+   misnamed materials (Miles's 'weapon' texture covered head and arms, the
+   'accessories' a full second layer). Keep every layer that carries body
+   geometry; drop only true props. Check each group's vertex bounds before
+   deciding.
+2. **One atlas.** Compose the layers' diffuse maps side by side into a
+   single texture and remap each layer's UVs into its region
+   (`u' = region + u·width`). Mind the V convention: OBJ/Collada V runs
+   bottom-up, glTF V runs top-down — but rips vary; verify visually and
+   flip only if the suit reads wrong.
+3. **Fit the skeleton to the mesh's own landmarks.** A uniform height scale
+   bends the mesh where its chest is not (mobile-game proportions are not
+   the layout tree's). Measure from geometry: the crotch is where the two
+   legs stop being separate columns (the central-gap fraction per Y band);
+   the neck sits just under the T-pose arm line (the global width maximum —
+   a big head is wider than the shoulders, so a windowed max finds the head
+   instead). Then scale legs, torso and head segments piecewise.
+4. **Weights from geometry.** Per vertex, the four nearest bone segments,
+   inverse-cube falloff, normalized. Torso vertices whose nearest segments
+   are all spine ones get a smooth along-spine blend instead — nearest-
+   segment alone piles the bend into one joint (the classic hunch) because
+   mid-spine joints often win no vertices at all.
+5. **Normals.** OBJ rips carry no normals: accumulate area-weighted face
+   normals per vertex.
+
+Collada sources (scripts/gwen-native.mjs) parse differently: inputs point
+at `<source>` elements whose accessor wraps the array; the skin's `<v>`
+entries are `(joint, weight)` PAIRS indexed `cursor + k×stride + offset`;
+mesh vertices unweld per (position, normal, uv) corner with the weights
+following the position index. The file frame fixes with one rotation
+(Gwen: −90°X takes Z-up/facing-−Y to the game's Y-up/facing-+Z, left
+staying +X), and Collada V flips to glTF V.
+
 ## 5. The player module (`src/player/spider/index.js`, the reference)
 
 `play.js` picks the player builder by `isSpider(asset)` (the marker node),
@@ -155,7 +192,11 @@ so the model needs a module that mirrors `makePlayer`'s surface:
   `wind`, `night`, `lit`, `look`, `motion`, `recognition`, `flow`,
   `curlLag`, `damp`) — start from the literal block in the spider module.
 - Keep the `window.__spider` probe (behind `?spiderprobe=1`) — `info()` and
-  `bindCheck()` are the production diagnostics used in §7.
+  `bindCheck()` are the production diagnostics used in §7. Further native
+  models need no new module: `src/player/native/index.js` wraps
+  `makeSpiderPlayer` for any pack carrying the `native-person` marker, and
+  `?who=<id>` plays it in the rook slot (default `spider`, unchanged). The
+  crowd's figures stay drawn as Spider-Man: their tone maps are his.
 
 ## 6. Shading rules — read this before writing any fragment shader
 
@@ -232,6 +273,16 @@ the fourth needs the page.
 - **meshopt and hand decoders disagree** (§7.4) — quantized accessors are
   normalized shorts; when in doubt, trust the page's loader, not the
   script's.
+- **The bundle was stale during a probe** (§3) — regenerating a pack and
+  rebuilding the bundle must both complete before any page test; check the
+  asset hash changed, not just the build banner.
+- **A weight-cursor stride bug** (Collada `<v>` pairs) shifts every vertex
+  after the first: joint indices read weight values, names come out
+  undefined, and `-1` slots (65535 as u16) corrupt the skin. Assert the
+  in-memory slot max is below the joint count before writing.
+- **Uniform-fit chibi proportions** (§4b.3) — the engine bends the spine at
+  the skeleton's chest; if the mesh's chest is elsewhere, the model folds.
+  Always landmark-fit non-standard proportions.
 
 ## 9. Checklist
 
