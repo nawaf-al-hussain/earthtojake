@@ -9,6 +9,11 @@ export const people = [
   {id:'tam', picture:new URL('../../../art/people/tam.webp',import.meta.url).href, name:'Tam', outfit:'tide', look:()=>import('./tam.js').then(m=>m.look)},
   {id:'nia', picture:new URL('../../../art/people/nia.webp',import.meta.url).href, name:'Nia', outfit:'chalk', look:()=>import('./nia.js').then(m=>m.look)},
   {id:'kai', picture:new URL('../../../art/people/kai.webp',import.meta.url).href, name:'Kai', outfit:'moss', look:()=>import('./kai.js').then(m=>m.look)},
+  // The native spider characters (docs/NATIVE-MODELS.md): their whole body
+  // is their pack, so like Rook they carry no look module of their own, and
+  // no painted portrait yet — the panel shows their name alone.
+  {id:'gwen', name:'Spider-Gwen', outfit:'tide'},
+  {id:'miles', name:'Miles Morales', outfit:'tide'},
 ]
 export const rook = people[0]
 export const person = id => people.find(p => p.id === id)
