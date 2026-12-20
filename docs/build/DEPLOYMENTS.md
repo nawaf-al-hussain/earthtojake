@@ -150,3 +150,34 @@ reaches the ready state (no "The scene could not load"); classic mode
 shows the native Spider-Man; spidey default shows the SpiderFuser
 character; `/scene/076661bdbc1be28d-0` answers the handshake (the new
 pack rides `__PEOPLE__`).
+
+## 2026-12-21 — deployed: the boot-crash fix is live (worker version `e4e7caee`)
+
+The owner supplied a fresh Cloudflare token this day and the rescue session
+deployed from `mp-port` @ `d7b0c3b`, following the recipe above: `npx vite
+build --mode edge` (reproducible — entry `assets/index-HKDhJu-v.js`,
+byte-identical hash to the 2026-12-20 18:13 build, so this file's earlier
+`index-BtzQOSri.js` mention named an intermediate build and is corrected
+here) + `node scripts/spidey-assets.mjs` + `npx wrangler@4.173.1 deploy`.
+Worker version `e4e7caee-9817-4754-88d2-2d458cbae1a3`; 16 files uploaded,
+986 reused; bindings unchanged (`CROWD_ROOM` DO, `PLAY` D1, `ASSETS`,
+`CROWD` "on").
+
+Verified after deploy, all from the live URL:
+
+- `/` answers 200 serving entry `assets/index-HKDhJu-v.js`; the crashing
+  `index-JEpaZ2rk.js` / version `09173d4c` is retired.
+- Live boot (headless Chromium, swiftshader) on `/` **and** `/?mode=classic`:
+  both reach `dawn=ready` with zero page errors and zero console errors,
+  HUD up over Manhattan — "The scene could not load" is gone, including on
+  the retries that surfaced it.
+- The native spider pack rides the encrypted handshake as
+  `/scene/076661bdbc1be28d-0`; a keyless GET answers 404 exactly like the
+  scene pack's block does — the designed handshake surface, not a missing
+  asset. The clean boots are the end-to-end proof the packs load through
+  the production protocol.
+- `/out/spidey/spider-fuser.glb` 526,294 B and
+  `/out/spidey/spider-fuser-anim.glb` 16,738,832 B serve 200; `/crowd`
+  answers; a screenshot shows the suited Spider-Man standing on the summit
+  deck over Manhattan (minimap, checkpoint banner, controls card all
+  present).

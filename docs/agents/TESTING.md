@@ -149,3 +149,8 @@ sandbox has none): `npm run edge && npx wrangler@4.173.1 deploy` (on a
 machine with the owner archives; from the current sandbox state
 `npx vite build --mode edge && node scripts/spidey-assets.mjs` suffices —
 `out/pack.bin` and `out/people/*.bin` are current).
+
+**Closed 2026-12-21:** deployed as recorded in
+`docs/build/DEPLOYMENTS.md` — worker version `e4e7caee`, entry
+`assets/index-HKDhJu-v.js`. Both modes boot to `dawn=ready` on the live
+URL with zero page errors; the boot crash is closed.
