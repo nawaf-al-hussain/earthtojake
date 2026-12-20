@@ -17,9 +17,11 @@
 //
 // Past the newest state, when the next is late, a player in the air falls
 // as the game's gravity has them fall, until the ground they were to meet;
-// one swinging goes on as they were going, as before; one standing on
-// something, or in the air on a line not yet swung from, goes on only a
-// moment, then holds, rather than walk on over an edge that is not known.
+// one swinging keeps round the rope's sphere, at the speed heard along the
+// rope, in the plane the rope and the speed make, so the arc is kept
+// however late the next state is; one standing on something, or in the air
+// on a line not yet swung from, goes on only a moment, then holds, rather
+// than walk on over an edge that is not known.
 import {GROUND,LAND,SWIM,WALL,VAULT,SWING,AIR,JUMP,LONG} from './wire.js'
 import {G} from '../game/motor.js'
 
@@ -98,6 +100,30 @@ function moving(R,c,past,o){
   o.move=R[c+MOVE];o.moveAge=Math.max(0,R[c+MOVEAGE]+past);o.wall=R[c+WALLS]
 }
 
+// A swinging player carried past their newest state: the radius heard
+// (body to anchor) turns at the speed heard along the rope, in the plane
+// the rope and the speed make — a rotation on the rope's sphere, which the
+// straight carry leaves. Where the rope says nothing — no radius, or a
+// speed that only slides along the rope — the straight carry serves, and
+// that is said with false.
+function swung(R,c,dt,o){
+  const dx=R[c+X]-R[c+AX],dy=R[c+X+1]-R[c+AX+1],dz=R[c+X+2]-R[c+AX+2]
+  const rho2=dx*dx+dy*dy+dz*dz
+  let nx=dy*R[c+VX+2]-dz*R[c+VX+1],ny=dz*R[c+VX]-dx*R[c+VX+2],nz=dx*R[c+VX+1]-dy*R[c+VX]
+  const n2=nx*nx+ny*ny+nz*nz
+  if(rho2<1e-6||n2<1e-6)return false
+  // A radian a second for every metre a second along a metre of rope.
+  const spin=Math.sqrt(n2),th=spin/rho2*dt,ct=Math.cos(th),st=Math.sin(th),im=1/spin
+  nx*=im;ny*=im;nz*=im
+  // Rodrigues' turn: the radius and the speed both stand at right angles
+  // to the axis, so nothing of the axis sticks to either.
+  const rx=dx*ct+(ny*dz-nz*dy)*st,ry=dy*ct+(nz*dx-nx*dz)*st,rz=dz*ct+(nx*dy-ny*dx)*st
+  const vx=R[c+VX],vy=R[c+VX+1],vz=R[c+VX+2]
+  o.x=R[c+AX]+rx;o.y=R[c+AX+1]+ry;o.z=R[c+AX+2]+rz
+  o.vx=vx*ct+(ny*vz-nz*vy)*st;o.vy=vy*ct+(nz*vx-nx*vz)*st;o.vz=vz*ct+(nx*vy-ny*vx)*st
+  return true
+}
+
 // The player at local time r, into o: x,y,z, vx,vy,vz, yaw; mode and age;
 // hand, serial (the line's number, 0 for none), ax,ay,az (its anchor) and
 // dye; touchdown, impact, clearance, tension, quality; move, moveAge and
@@ -117,8 +143,10 @@ export function read(tr,r,o){
     const dt=paused?0:clamp((r-R[a+T])/1000,-.2,air?Math.min(FLY,Math.max(0,R[a+FALL])):swing?FLY:STEP)
     // Falling only forwards, and only while it lasts.
     const fall=air&&dt>0?dt:0
-    o.x=R[a+X]+R[a+VX]*dt;o.y=R[a+X+1]+R[a+VX+1]*dt-G/2*fall*fall;o.z=R[a+X+2]+R[a+VX+2]*dt
-    o.vx=R[a+VX];o.vy=R[a+VX+1]-G*fall;o.vz=R[a+VX+2]
+    if(!(swing&&swung(R,a,dt,o))){
+      o.x=R[a+X]+R[a+VX]*dt;o.y=R[a+X+1]+R[a+VX+1]*dt-G/2*fall*fall;o.z=R[a+X+2]+R[a+VX+2]*dt
+      o.vx=R[a+VX];o.vy=R[a+VX+1]-G*fall;o.vz=R[a+VX+2]
+    }
     o.yaw=R[a+YAW]
     state(R,a,dt,o);held(R,a,o);moving(R,a,dt,o)
     o.clearance=R[a+ROOM];o.tension=R[a+TENSION]

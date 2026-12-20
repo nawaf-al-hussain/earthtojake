@@ -1,16 +1,14 @@
 # STATUS — current development state
 
-**Updated:** 2026-12-18 · **Foundation:** `foundation/agent-onboarding` @
-`79d560d` (merged into the feature branch) ·
-**Feature branch:** `feature/character-animation-system` @ the
-stabilization head — foundation synced, Spider-Man animation system
-stabilized: light figures for phones/low tiers implemented (the size-0
-pool regression fixed and regression-tested), crouch documented as a
-contextual animation (the game has no crouch control), suite 1083/1083,
-the 18-state headless sweep green, the figure pose-scale calibration
-wanting the in-game pass (report: `docs/plans/SPIDER-ANIMATION.md`;
-Vercel check failures are the legacy prototype's pipelines,
-`docs/build/DEPLOYMENTS.md`).**
+**Updated:** 2026-12-20 · **Integration line:** `main` @ this merge — the
+spider lines and the foundation line are one: `feature/character-
+animation-system` (TASM2 Spider-Man on the game's own rig, suite
+1083/1083, live on the Worker) + PR #2's spidey mode (SpiderFuser on
+the ported swing engine: the swing-math port, grapple search, skinned
+character, facing slerp — `docs/spidey/`) + the swing-sphere
+extrapolation (`5b85464`) + the foundation docs sessions; foundation @
+`b86568e`, main @ `cb8f131`. The spidey mode is additive and opt-in
+(`?mode=spidey`), the default game is untouched.**
 
 Keep this file short and current — `npm run agent:context` reads it verbatim
 into its report. An agent finishing a session should update the phase line,
@@ -37,26 +35,29 @@ Blockers and Next tasks, and note it in the session's commit message.
   this phase, per brief).
 - Friend locator implemented client-side (`src/crowd/locator.js` +
   `overlays.js`), wire/room/worker untouched; eight new tests.
+- Swing-sphere extrapolation implemented (`5b85464`): a swinging ghost
+  carried past the newest state turns on the rope's sphere (Rodrigues,
+  `src/crowd/trace.js` `swung()`) instead of drifting straight off the
+  arc; 4 golden tests first, gate **1062/1062**; the legacy's
+  decaying-velocity carry for non-swinging motion deliberately not ported
+  (`docs/migration/LEGACY-FEATURE-PARITY.md` §5); visual latency check
+  pending the asset chain.
 - All Phase 2/3 work PUSHED: `foundation/agent-onboarding` fast-forwarded
-  `694860a → 416c782 → 79d560d` on origin (no force, no main push); every
+  `694860a → 416c782 → 79d560d → 5b85464/648c89a → PR #2 (51ff13e) →
+  b86568e` on origin (no force, no main push); every
   commit authored and committed as `nawaf-al-hussain`.
-- Build chain advanced one step in the asset-less environment:
-  `npm run sound` is green (FFmpeg 7.1.5 + libmp3lame, 17 MP3s) — the audio
-  half of the vite gate now passes; `npm run pack` remains the wall
-  (`Missing out/scans/Carla.glb`). The dev/serve path is gated too:
-  `npm run dev` runs a full gated build first (demonstrated 2026-12-18) —
-  no un-gated browser path exists by design.
-  **Update, later on 2026-12-18: the wall is down in this environment.**
-  The scan the pack wants is committed on legacy `main`
-  (`extracted/scene-uncompressed.glb`: node `Carla`, 88-joint skin, a
-  `Walk` clip) — copied to `out/scans/Carla.glb` unmodified, `npm run pack`
-  passed, and the **full `vite build --mode edge` passed for the first
-  time here**. Person bodies: Tam and Nia rebuilt with the repo's own
-  `scripts/person.py` from MPFB 2's CC0 data (sparse clone, src/mpfb/data),
-  giving real `out/scans/people/{tam,nia}.glb`; Kai stays unbuilt (his
-  `face` entry needs ICT FaceKit, whose GitHub repository no longer
-  exists). Local headless Chromium: Spider-Man plays on the summit; a
-  booted-as-Tam client renders Tam (beanie, hood) cleanly.
+- Build chain GREEN through the edge dry-run in the asset-less environment
+  (2026-12-20): `npm run sound` (17 MP3s), `npm run pack` with
+  `out/scans/Carla.glb` sourced from legacy `main`'s committed scan (the
+  animation line's documented deploy input), `vite build --mode edge`, and
+  `wrangler deploy --dry-run` against the real config — the only step left
+  is `deploy` itself, blocked on a valid owner Cloudflare token
+  (`docs/build/PRODUCTION-BUILD.md` §2026-12-20). The dev/serve path is
+  gated the same way and now unblocked too: `npm run dev` runs a full gated
+  build first (demonstrated 2026-12-18). Person bodies: Tam and Nia rebuilt
+  with the repo's own `scripts/person.py` from MPFB 2's CC0 data; Kai stays
+  unbuilt (his `face` entry needs ICT FaceKit, whose GitHub repository no
+  longer exists).
 - Live room smoke green: `tools/crowd/server.mjs` (real worker module +
   `room.js`) with 3 bots answers `/crowd`; wire round-trip pass.
 - **The game is deployed to the real Worker** (owner-supplied Cloudflare
@@ -97,27 +98,39 @@ Blockers and Next tasks, and note it in the session's commit message.
   recorded); rope fallback Rejection **re-validated**. All 16 audited
   legacy features carry explicit statuses.
 - Every commit authored as `nawaf-al-hussain` (standing order, AGENTS.md).
+- SpiderFuser mode task branch `task/spidey-mode` (private-study scope, no
+  game art committed): the 1:1 swing-math port, the clip-bake pipeline, the
+  applied entry (`?mode=spidey` + the pause card's Spider switch), and Phase
+  3's three steps — the real grapple search on the city's own collision
+  (building-top corners, serialized grappleSearch gates, occlusion budget),
+  the skinned character loader (owner-local GLB, 246 usable baked actions,
+  the serialized SwingEnd tables driving release, Idle/Sprint/Fall/Land
+  mirrored off the shared motor), and the facing slerp (`LookRotation *
+  roll` banked at `moveBlend * 7 * dt`, no snap) — `docs/spidey/` for the
+  full ledger. Gate on that branch: **1107/1107**
+  (`docs/agents/TESTING.md`). Browser pass still asset-blocked; character
+  GLB stays owner-local.
+- Multi-agent merge verified (2026-12-20): the spidey agent's PR #2 merged
+  onto the extrapolation head with zero touches under `src/crowd/` or the
+  migration/plan docs, append-only rows on both sides — gate on the merged
+  head **1111/1111**. Live-deployment fingerprint
+  (`https://swing.ghostcity-mp.workers.dev`, the animation line's
+  2026-12-18 Worker deploy): the **friend locator is live** (lazy crowd
+  chunk); the **extrapolation (`5b85464`) and spidey mode are in no
+  deployed bundle** — shipping them takes a coordinated redeploy
+  (`docs/build/DEPLOYMENTS.md` §2026-12-20).
 
 ## Blockers
 
-- **Full client build is asset-blocked in asset-less environments:**
-  `npm run pack` needs `out/scans/Carla.glb` (licensed Renderpeople
-  archives + Blender 5.2 + ImageMagick — none available here, and the
-  archives cannot be downloaded without the license); every `vite build`
-  mode, the browser E2E suite and the wrangler dry-run's asset step are
-  downstream of it. Audio is no longer blocked (`npm run sound` green).
-  Exact requirements, what WAS validated without the assets (Node suite,
-  wire, worker-only wrangler dry-run, live room smoke, 1328-file syntax
-  sweep) and the owner's local steps: `docs/build/PRODUCTION-BUILD.md`.
-  Any release gate must run on an asset-equipped machine. The Spider-Man
-  pack itself is independent of that gate (`scripts/spider.mjs` + the
-  dev-only preview run without Carla).
-  **Update, later on 2026-12-18: for builds in THIS environment the block
-  is lifted by legacy `main`'s committed `extracted/scene-uncompressed.glb`
-  (the owner's own artifact, already in the repository) used as
-  `out/scans/Carla.glb`, and Tam/Nia by `scripts/person.py` + MPFB's CC0
-  data. Regenerating the scan from the Renderpeople FBX sources still
-  needs the license; Kai needs ICT FaceKit, whose repository is gone.**
+- **Deploy is blocked on a valid owner Cloudflare API token** (the token
+  supplied 2026-12-20 fails `/user/tokens/verify` — "Invalid API Token",
+  code 1000; nothing deployed, nothing retried). Everything else the
+  deploy needs is green in this sandbox
+  (`docs/build/PRODUCTION-BUILD.md` §2026-12-20). Optional owner inputs
+  for full-figure parity: Renderpeople archives + Blender 5.2 (re-rig
+  new people), MPFB 2 source (Tam/Nia via `scripts/person.py`), the
+  SpiderFuser GLB (spidey's real character; the proxy falls back without
+  it), and the animation line's spider work still lives on their branch.
 - **Legacy `main` embeds a plaintext Vercel API token** in
   `scripts/wait_vercel.py` (foundation source verified clean; discovered
   2026-12-18 during the check investigation). The owner should revoke that
@@ -136,10 +149,13 @@ Blockers and Next tasks, and note it in the session's commit message.
    the game's gait anchors in play (estimates in `clips.js`); record light
    figures from the Spider-Man clips so distant players keep the suit;
    extend swing lean with `swing_basic_up`/tension; vault and swim polish
-   (no swim clips shipped with the asset).
-4. Swing-sphere extrapolation (parity #5, P2) or shared room clock (#10,
-   P3) — one scoped task each, per `docs/agents/WORKFLOW.md`; still gated
-   behind the browser-validation milestone (brief §7).
+   (no swim clips shipped with the asset); the spidey mode's browser pass
+   on an asset-equipped machine (the SpiderFuser GLB stays owner-local).
+4. Shared room clock (parity #10, P3) — one scoped task per
+   `docs/agents/WORKFLOW.md`; contract-changing (wire), so it needs the
+   owner note and approval first. Swing-sphere extrapolation is done
+   (`5b85464`); the fake WS peer probe (task 4) is a low-risk alternative
+   that needs no contract change.
 5. Phase 4 identity/deployment review (branding strings, `wrangler.jsonc`
    D1 id, domain assumptions) before any production cutover; revoke the
    legacy Vercel token (`docs/build/DEPLOYMENTS.md`).

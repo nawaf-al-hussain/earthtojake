@@ -390,8 +390,10 @@ body:has(.ink-controls dialog[open])::after {
   margin:12px -5px 0;
 }
 /* Six names such as Vibrate and Fullscreen do not fit side by side in the
-   card: two rows of three. */
+   card: two rows of three. Seven (a gamepad's, with Spider) take two rows
+   of four and three. */
 .ink-controls .settings[data-n="6"] {--cols:3}
+.ink-controls .settings[data-n="7"] {--cols:4}
 .ink-controls .settings button {
   flex-direction:column;
   gap:0;
