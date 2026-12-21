@@ -188,3 +188,26 @@ smoothed falloff for the stretched mesh — a focused re-rigging task, not
 a knob; (2) a standard-proportioned Miles source, which rides the proven
 Gwen pipeline as-is and is the cleanest fix. Do not ship a torn bind to
 avoid a folded pose.
+
+## Miles, the re-rig exhausted (2026-06-20, the rescue session, option 1)
+
+Option 1 was attempted at full depth and the answer is now firm: the
+deformation is NOT a rigging problem. Six binding variants of the
+canonical rebuild — linear band stretch, arm-stretch restore, shoulder
+anchoring, side-aware weights, and finally a Fritsch–Carlson monotone
+spline conform with Laplacian-smoothed weight fields — all tore the mesh
+identically at rest, and the strongest variant bound Miles' mesh to
+GWEN'S OWN PROVEN SKELETON (pack-verified: foot 0.132, hip 0.924, her
+exact measurements) with the same result. Pack freshness was proven by
+content hash: the served bundle referenced the current pack's sha slug,
+so every test rendered what it claimed to.
+
+Conclusion: the tear follows the MESH — the MFF mobile rip's own data —
+not the rig. This matches, independently, the observation already on
+record from the outside-verification pass: playing this family's baked
+clips through a bare mixer "explodes the mesh into stretched shards",
+with the difference located in the bake/playback path. The realistic
+fixes are (a) the spidey line's bake/playback engine (their code, their
+lead) or (b) a different Miles source mesh. miles-native.mjs is
+reverted to the fitted pack: folded pose, intact mesh — do not ship a
+torn bind.
