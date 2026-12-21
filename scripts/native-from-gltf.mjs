@@ -298,16 +298,22 @@ for(const s of ['l','r']){
 for(const n of names)LW[n].makeTranslation(W[n].x,W[n].y,W[n].z)
 
 // --- Unpose matrices: source rest frame -> layout rest frame. ---
-// Every joint uses its own frame only while the map stays under a hand's
-// width — a larger translation means the frame is flipped or foreign
-// (this export's whole limb chain reads metres off), and the vertices —
-// which already sit right, wherever their joints claim they are — stay
-// put instead. That keeps the bake in the natural source pose the motion
-// system was tuned against.
+// Vertices blend weights across each chain, so a neighbour's unpose
+// drags every mixed vertex by weight x translation: the feet tore
+// because foot verts carry calf-twist weight against their own identity
+// frames — half a pose left, half stayed, and the soles ripped into
+// flaps. So the whole leg chain stays identity outright (the mesh is
+// authored where it should be, the pivots are reseated onto it), and
+// any other slot whose frame displaces further than a third of a hand
+// also stays put — no blend anywhere can pull more than a couple of
+// centimetres. That keeps the bake in the natural source pose the
+// motion system was tuned against.
+const LEGSLOT=/^(upperleg|lowerleg|foot|ball)(_|$)/
 const U=joints.map((_,i)=>{
+  if(LEGSLOT.test(MAP[i]))return new T.Matrix4()
   const rest=rawWorld[rawJoints[i]]
   const u=LW[MAP[i]].clone().multiply(rest.clone().invert())
-  if(Math.hypot(u.elements[12],u.elements[13],u.elements[14])>=.35)
+  if(Math.hypot(u.elements[12],u.elements[13],u.elements[14])>=.12)
     return new T.Matrix4()
   return u
 })
