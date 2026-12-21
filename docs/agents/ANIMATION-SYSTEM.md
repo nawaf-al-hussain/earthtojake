@@ -188,10 +188,12 @@ can pass through the zenith without elbow flips. Its primitives —
 
 - **`swing()` (≈350 lines) is the centrepiece.** From the anchor's local
   direction, the body's velocity, the line's tension and the catch
-  moment it computes ~20 pose angles in degrees, then **four named
+  moment it computes ~20 pose angles in degrees, then **six named
   styles** re-author them: a fast low pendulum, knees-gather-then-kick,
-  a running exchange under the strand, and a shoulder-bank with hip
-  unwind on release. Chained casts carry the last release's momentum
+  a running exchange under the strand, a shoulder-bank with hip
+  unwind on release, the speed line laid out along the chord (family 5),
+  and a lazy hang with soft knees (6) — the last two offered only
+  off a line, never on the ground. Chained casts carry the last release's momentum
   into a bigger gesture; `corner` banks into the turn.
 - `zip()/dash()` (the web-pull burst), `point()` arrival into the perch,
   `spring()` (perch launch), `wall()/wallrun()/vault()/plant()/ascend()`
