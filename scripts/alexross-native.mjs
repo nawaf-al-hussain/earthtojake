@@ -184,6 +184,63 @@ for(const side of ['l','r']){
   }
   console.log('arm stretch',side,(k*100).toFixed(0)+'%')
 }
+// The bind's arm chain carries the same relax droop the Biped-sourced packs
+// bake from their source rests: gwen/ghost/iron all hold upperarm ~7.7°
+// under the arm line, forearm ~33°, hand ~31° (measured off their baked
+// binds: [0.163,-0.022], [0.176,-0.115], [0.22,-0.133] over their segment
+// lengths). Their SOURCE meshes rest in that relaxed A-pose, so the bind
+// and the mesh agree and the pose vocabulary's small bind-relative deltas
+// read arms-down at idle. This rip is authored in a straight T-pose, so two
+// things follow, both fixed below: the droop is authored into the bind as
+// POSITIONS (identity local rotations, §2 — each arm-side joint slides
+// along its segment direction at its fitted length), and the MESH itself is
+// reposed onto the drooped bind by a bind-to-bind LBS blend, so the suit's
+// rest reads relaxed arms the way every other pack's does. Miles's fit
+// skipped both and idles half-raised — masked there by chibi arms; noted
+// in TESTING.md.
+// The T-pose fit's own worlds — the bind the authored mesh rests in —
+// snapshotted before the droop moves anything.
+const oldLocal={}
+for(const n of names){
+  const [parent]=tree[n]
+  oldLocal[n]=base[n].slice()
+  if(parent)for(let i=0;i<3;i++)oldLocal[n][i]-=base[parent][i]
+}
+const oldWorld=names.map(name=>{
+  const chain=[];let c=name
+  while(c){chain.unshift(c);c=tree[c][0]}
+  const m=new T.Matrix4().identity()
+  for(const b of chain)m.multiply(new T.Matrix4().makeTranslation(...oldLocal[b]))
+  return m
+})
+const DROPE={UP:7.7,FORE:33.2,HAND:31.2},RADD=Math.PI/180
+const segLen=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])
+// Snapshot every arm-side joint's true offset length from its tree parent
+// BEFORE anything moves (the reposition walks parents first, so measuring
+// live would compound the parent's own move into the child's length).
+const armLen={}
+for(const n of names){
+  if(!/(upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/.test(n))continue
+  const [parent]=tree[n]
+  armLen[n]=segLen(base[parent],base[n])
+}
+for(const side of ['l','r']){
+  const sx=side==='l'?1:-1
+  const dir=deg=>{const a=deg*RADD;return [Math.cos(a)*sx,-Math.sin(a),0]}
+  for(const n of names){
+    if(!n.endsWith('_'+side))continue
+    if(armLen[n]===undefined)continue
+    const b=n.slice(0,-2)  // the segment INTO this joint decides its droop line
+    let deg
+    if(/^upperarm/.test(b))deg=DROPE.UP
+    else if(/^lowerarm/.test(b))deg=DROPE.FORE
+    else if(/^(hand|thumb|index|middle|ring|pinky)/.test(b))deg=DROPE.HAND
+    else continue
+    const from=base[tree[n][0]]
+    const d=dir(deg)
+    base[n]=[from[0]+d[0]*armLen[n],from[1]+d[1]*armLen[n],from[2]+d[2]*armLen[n]]
+  }
+}
 const local={}
 for(const n of names){
   const [parent]=tree[n]
@@ -321,13 +378,47 @@ const slots=new Set(newIdx)
 console.log('weighted',count,'vertices; slots now',slots.size,':',
   [...slots].map(i=>order[i]).join(' '))
 
+// --- Repose: blend the authored T-pose mesh onto the drooped bind. ---
+// Per vertex p' = Σ w·(newBind × oldBind⁻¹)·p — the standard bind-to-bind
+// blend, weighted by the skin this build just wrote, so the arms fold down
+// along the same smooth falloff that will animate them. Normals ride the
+// blend's rotation (transformDirection) and renormalize. Torso and leg
+// bones did not move between the two binds, so their vertices pass through
+// untouched; only arm-weighted vertices move.
+const oldInv=oldWorld.map(m=>m.clone().invert())
+const bind2bind=order.map((name,i)=>newWorld[i].clone().multiply(oldInv[i]))
+const VP=new Float32Array(P2.length),VN=new Float32Array(N2.length)
+const pv=new T.Vector3(),nv=new T.Vector3(),acc=new T.Matrix4()
+const el=new Array(16).fill(0)
+for(let v=0;v<count;v++){
+  el.fill(0)
+  for(let k=0;k<4;k++){
+    const w=newWt[v*4+k]
+    if(w<=0)continue
+    const m=bind2bind[newIdx[v*4+k]].elements
+    for(let j=0;j<16;j++)el[j]+=w*m[j]
+  }
+  acc.fromArray(el)
+  VP[v*3]=pv.fromArray(P2,v*3).applyMatrix4(acc).x
+  VP[v*3+1]=pv.y;VP[v*3+2]=pv.z
+  nv.fromArray(N2,v*3).transformDirection(acc)
+  VN[v*3]=nv.x;VN[v*3+1]=nv.y;VN[v*3+2]=nv.z
+}
+let moved=0
+for(let v=0;v<count;v++){
+  if(Math.abs(VP[v*3]-P2[v*3])>.01||Math.abs(VP[v*3+1]-P2[v*3+1])>.01||
+    Math.abs(VP[v*3+2]-P2[v*3+2])>.01)moved++
+}
+console.log('reposed',moved,'of',count,'vertices onto the relaxed bind')
+if(!moved)throw Error('The repose moved nothing — the arm droop did not reach the mesh')
+
 // --- Assemble the glTF document. ---
 await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready])
 const doc=new Document()
 const root=doc.getRoot()
 const buffer=doc.createBuffer('data')
-const accPos=doc.createAccessor('pos').setType('VEC3').setArray(new Float32Array(P2)).setBuffer(buffer)
-const accNrm=doc.createAccessor('nrm').setType('VEC3').setArray(new Float32Array(N2)).setBuffer(buffer)
+const accPos=doc.createAccessor('pos').setType('VEC3').setArray(VP).setBuffer(buffer)
+const accNrm=doc.createAccessor('nrm').setType('VEC3').setArray(VN).setBuffer(buffer)
 const accUv=doc.createAccessor('uv').setType('VEC2').setArray(new Float32Array(U2)).setBuffer(buffer)
 const accIdx=doc.createAccessor('idx').setType('SCALAR')
   .setArray(count<65536?new Uint16Array(IX):new Uint32Array(IX)).setBuffer(buffer)

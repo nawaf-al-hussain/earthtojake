@@ -186,7 +186,7 @@ polys or 6 bones under the glow material stops the build) and the body's
 own diffuse ships alone.
 
 Alex Ross (scripts/alexross-native.mjs — Spider-Man: The Movie, Xbox) is
-the second static OBJ on this recipe, with three notes for the next one.
+the second static OBJ on this recipe, with four notes for the next one.
 Its two materials are texture-island atlases, not body parts — 'legs'
 paints the forearm islands too, so check connected components, not object
 names, before dropping a layer; and its faces ride bigger panels than
@@ -200,6 +200,20 @@ vertices you can identify in world space (mask front, chest emblem) at
 both row=(1−v)H and row=vH, and software-bake the exact shipped UVs
 front and back — the bake is the render, so island by island it settles
 the flip, the atlas regions and the layer bounds at once.
+The fourth note is the rest pose. Every Biped-sourced pack bakes its
+source's relaxed A-pose twice: into the bind (upperarm ~7.7° under the
+arm line, forearm ~33°, hand ~31°, measured off gwen/ghost/iron) and
+into the mesh, which is authored in that same relaxed stance. A static
+OBJ rip is authored T-posed, and the layout tree's arm chain is a
+straight horizontal line — leave both as they come and the character
+stands frozen in a T while every driven pose still works, which reads
+as a broken rig. Give the bind the family's droop as POSITIONS (identity
+local rotations, §2) and then REPOSE the mesh onto it: per vertex,
+p' = Σ w·(newBind × oldBind⁻¹)·p with the skin the build just wrote —
+the standard bind-to-bind blend — normals riding the blend's rotation.
+Mesh rest and bone bind agree again, and the idle reads arms-down like
+the shipped packs. Miles's fit skipped both and idles half-raised to
+this day, masked only by chibi arms.
 
 ## 5. The player module (`src/player/spider/index.js`, the reference)
 

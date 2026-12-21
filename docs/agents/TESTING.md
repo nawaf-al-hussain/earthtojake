@@ -229,3 +229,35 @@ probe). `npm run native` on this checkout stops at `spider-native.mjs`
 pre-existing: the same failure on a stashed clean tree); alexross builds
 standalone and the chain now runs alexross after ghost+iron. Roster ids
 append only (`alexross` after `iron`) so no recorded place shifts.
+
+2026-12-22 (foundation, task/native-variants, amendment): the user flagged
+the alexross screenshots as deformed — arms stretched wide — and they
+were right. Diagnosis, paid for in stills: two things stacked. (1) The
+static-OBJ fit left the bind's arm chain on the layout tree's straight
+horizontal line, while every Biped-sourced pack (gwen/ghost/iron, and the
+spider his Biped source) bakes its source's relaxed A-pose into the bind
+— upperarm ~7.7° under the arm line, forearm ~33°, hand ~31° — and the
+pose vocabulary's small bind-relative deltas are tuned against that
+shape. (2) The rip's mesh is authored in a straight T-pose, while their
+meshes rest in the A-pose — so even with a drooped bind the rendered
+rest stayed a T until the first pose write. Both fixed in
+`scripts/alexross-native.mjs`: the droop authored into the bind as
+positions (identity local rotations, §2 — each arm-side joint slides
+along its segment direction at its snapshotted parent length; measuring
+live instead compounded the parent's own move into the child and blew
+the phase envelope to 1.43 m before the fix), and the mesh reposed onto
+the drooped bind by the bind-to-bind blend
+p' = Σ w·(newBind × oldBind⁻¹)·p — 574 of 1459 vertices moved, normals
+riding the blend's rotation. Recipe written into NATIVE-MODELS.md §4b as
+the fourth note. Re-verification: bind audit verified; phases swing/dive
+1.36 m — the shipped-pack class (miles 1.38, gwen 1.16 in this Node
+probe); skin probe worst vertex 38.9 km (was 43); node gate untouched by
+the pack bytes. On the page, with the intro dismissed by a key tap (a
+harness lesson worth keeping: stills taken while the intro banner is up
+show the authored rest, not the driven stance — dismiss the intro before
+judging a stance), the idle now reads arms-down at ~60° under the arm
+line, side by side with gwen at the same epoch; live jump frames pose
+and settle like hers. The served bundle was checked to carry the fix:
+decoded arm vertices span y 0.11..0.72 against the drooped hand bone at
+0.078. Miles's pack still carries the half-raised idle (same two skips,
+masked by chibi arms) — his lane, not touched from here.
