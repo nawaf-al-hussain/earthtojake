@@ -321,3 +321,36 @@ the served bundle. Feet close-up clean; idle/fall/swing in-game clean;
 production playable. The first boot after the deploy hit a cold asset
 edge and showed "The scene could not load" once — later boots stable;
 the full 1009-file asset manifest redeployed to be sure.
+
+## 2026-12-21 (fourth record) — spidey mode out, glide in: built and validated, one owner token from serving
+
+Two changes wait for the next `npm run deploy` (the sandbox holds no
+Cloudflare token; the deploy itself is one owner-token away, as before):
+
+- **mp-port `3e1138d`** — the SpiderFuser engine leaves the game entirely
+  (spidey mode, its engine and data, bake tools, asset copier, the
+  `?mode=spidey` boot choice and the pause card's Spider switch, its
+  tests and docs). The spidey line works in its own separate deployment
+  now; this game is the classic one plus the native character line
+  (Spider-Man, Gwen, Miles, Miles-Fortnite), whose packs, pipeline and
+  panel entries all stay. The browser gate's faces assertion moved with
+  the Character panel's portraits-optional contract.
+- **mp-port `66d1eb0`** — the glide family and the web wings: the pose
+  layer draws what the motor has published since physics 2.9
+  (`action.gliding`, `action.glide`). glide.js (the pose: level taut
+  arms for the web, chest into the wind, trailing legs, bank into the
+  steer, fuel sag, landing brace), wings.js (two bind-space membranes on
+  the arm and spine bones, drawn-only, deployed by the weight the air
+  solver publishes, sagging out of fuel), the director's glide move row
+  and `?rehearse=glide`.
+
+Validated before the record: test:activity 1225/1225 (1217 after the
+removal + 8 glide tests); the browser keyboard half passed locally on
+the removal state (manhattan, summit, rings, radio, fullscreen, big map,
+multiplayer/course pages, pause/mute/visual, paces 2.54/7.94/14.52 m/s,
+desktop, europe — one earlier run's stall at the pace step did not
+reproduce and is read as a swiftshader flake); the capture build's proof
+harness shows the wings deploying at weight 1 with mirrored fuel sag,
+folding on release, and every bone finite through flight and landing.
+The two deploys in one: `npm run edge` carries no spidey assets step
+anymore, so the next deploy serves the classic game with the glide.
