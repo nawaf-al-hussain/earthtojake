@@ -41,8 +41,6 @@ import {dancer} from './game/dances.js'
 import {atlas} from './game/routes/atlas.js'
 import {door} from './game/routes/plot.js'
 import {free,ends,aim,landing,arrived,grounds} from './game/routes/travel.js'
-import {spideyRequested,spideyToggleSearch} from './game/motion/spidey/mode.js'
-import {createSpideyEngine} from './game/motion/spidey/engine.js'
 
 let canvas=document.getElementById('scene')
 const screen=document.getElementById('dawn')
@@ -235,18 +233,7 @@ function castOf(game,wardrobe,spider=null){
   }
 }
 
-function realtime(ctx,game,wardrobe,spider=null,spidey=null){
-  // Spider mode (docs/spidey/): the SpiderFuser engine owns the gameplay.
-  // Its tick runs before the shared step, its apply re-asserts after; the
-  // neutral input keeps the classic motor spectating without touching it.
-  const engineNeutral={x:0,y:0,jump:false,jumpDown:false,grip:false,gripDown:false,
-    gripUp:false,walk:false,run:false,dive:false,whip:0,aim:false}
-  const engineTick=spidey?((input,dt,now)=>spidey.tick(input,dt,now,ctx.camera)):null
-  // The skinned SpiderFuser (character.js) rides the root once its GLB has
-  // landed; the shared actor stands down for the whole mode then.
-  spidey?.character.ready.then(source=>{
-    if(source==='glb')game.actor.root.visible=false
-  })
+function realtime(ctx,game,wardrobe,spider=null){
   const assist=cameraAssist(),pulse=haptics(),sense=lookSettings()
   // Sound and the radio are on by default. Browsers let them start on the first key or tap.
   for(const type of ['keydown','pointerdown','pointerup','touchend'])addEventListener(type,()=>{sound.start()},{capture:true})
@@ -317,10 +304,6 @@ function realtime(ctx,game,wardrobe,spider=null,spidey=null){
       sync()
     },
     toggleHaptics(){pulse.set(!pulse.on);sync()},
-    // The Spider switch (docs/spidey/): the mode is chosen at boot, so
-    // turning it rewrites the address and reloads, the way choosing a city
-    // does. In the mode the same switch takes it off.
-    toggleSpider(){location.search=spideyToggleSearch(location.search)},
     board(){tabbed=false;panel.board('menu')},
     // Tab, from play or the pause menu: the leaderboard, and Tab again to leave it.
     leaderboard(){
@@ -636,7 +619,6 @@ function realtime(ctx,game,wardrobe,spider=null,spidey=null){
   }
   function sync(){
     ui.sync({...state,sound:sound.on,music:sound.music,assist:assist.on,haptics:pulse.on,multiplayer:online.on,
-      spidey:!!spidey,
       boundary:game.motor.action.boundary,quality:quality.mode,board:board.available})
     sound.update(game.listen())
     radio?.sync()
@@ -714,16 +696,7 @@ function realtime(ctx,game,wardrobe,spider=null,spidey=null){
       }
       const look=ui.look(beat)
       look.span=due-n
-      // Spider mode (docs/spidey/): the two engines are mutually exclusive.
-      // The SpiderFuser engine (motion/spidey/engine.js) owns the root, the
-      // swing, the launch and the clips; the shared motor steps on a neutral
-      // input so its own systems (camera lens, routes, sound) keep running
-      // untouched, and the engine re-asserts its state over the readouts the
-      // camera and the HUD see. Without the mode this is the shared step,
-      // byte-identical.
-      if(engineTick)engineTick(input,beat,game.t)
-      game.step(spidey?engineNeutral:input,look)
-      if(spidey)spidey.apply(game)
+      game.step(input,look)
       // A dance ended by a step, a jump or a swing takes its note with it.
       dancing.watch()
       ui.feel?.(game.motor.action)
@@ -1010,17 +983,6 @@ async function start(){
   // always wins over him.
   const spiderPack=first?null:await spider
   const game=play(ctx,asset,first??(spiderPack?{id:'rook',asset:spiderPack.asset,look:{}}:null))
-  // The SpiderFuser mode (docs/spidey/): chosen by ?mode=spidey in the
-  // address, or by the pause menu's Spider switch, which rewrites the
-  // address and reloads. The mode drives the same root the motor does (its
-  // position is the adapter's position) and the grapple search reads the
-  // motor's own collision surface (motor.geo, grapple.js); without the
-  // request nothing of the mode is built and the page is the shared game.
-  const spidey=spideyRequested()?createSpideyEngine({motor:game.motor,scene:ctx.scene,camera:ctx.camera}):null
-  // Spider mode: when the owner-local character GLB is present (out/spidey/,
-  // docs/spidey/MODE-ENTRY.md) the skinned SpiderFuser takes over the visible
-  // body and the shared actor stands down. Without the GLB the loader
-  // reports 'proxy' and the page keeps the shared actor everywhere.
   // The outfit and rope color this browser chose, on before the first frame.
   game.actor.wear(wardrobe.worn)
   game.web(wardrobe.web)
@@ -1097,14 +1059,14 @@ async function start(){
     window.study=study(ctx,game)
     if(live){
       game.summit()
-      realtime(ctx,game,wardrobe,spiderPack,spidey)
+      realtime(ctx,game,wardrobe,spiderPack)
     }
   }else{
     screen.classList.add('ready')
     // "Made with RenderBoy" reads in full through loading, then folds to
     // its logo as the count of players does (game/live.js).
     setTimeout(()=>document.getElementById('made-with')?.classList.add('folded'),hold)
-    realtime(ctx,game,wardrobe,spiderPack,spidey)
+    realtime(ctx,game,wardrobe,spiderPack)
   }
 }
 
