@@ -7,13 +7,16 @@
 // with one new step in front: the mesh is UNPOSED onto the game's own
 // layout tree through the source's own skin — each vertex rides its mapped
 // joints from the source rest frame to the layout rest frame — so an
-// A-pose source lands T-posed on the standard skeleton. Two repairs this
-// source forced: its hand-chain rest frames are corrupt (2.3 m off), so an
-// untrusted joint inherits the nearest trusted ancestor's unpose and the
-// wing cut's reach test only ever touches accessory-weighted geometry —
-// bare hands survive; and the standard leg chain overstretches his real
-// proportions, so the leg joints reseat to the source's own lengths
-// (same names, his metres, feet planted) before any unpose.
+// A-pose source lands on the standard skeleton with its natural pose kept
+// (the motion system's poses are tuned around that rest). Three repairs
+// this source forced: the wing cut's reach test only ever touches
+// accessory-weighted geometry — bare hands survive it; corrupt rest
+// frames (the whole hand chain reads 2.3 m off) keep their vertices in
+// place instead of trusting the frames; and the standard leg chain
+// overstretches his real proportions, so the leg joints reseat to the
+// source's own lengths (same names, his metres, feet planted). The hand
+// NODES reseat to the measured hand centroids, so wrists pivot at the
+// true hands in play without moving the natural bake.
 //
 // The source weights are used ONLY for the unpose; the pack's weights are
 // the same source weights folded onto the mapped layout joints — Epic's
@@ -231,57 +234,49 @@ const centroid=k=>{
 console.log('centroid samples:',[...Cn.entries()]
   .filter(([,n])=>n>=10).map(([k,n])=>k+':'+n).slice(0,20).join(' '))
 
-// --- The arm chain reseated and swung rigidly. The source A-pose angles
-// the arms out, and no node frame of this export survives trust, so the
-// whole arm+hand subtree moves as ONE rigid piece: measured pivot at the
-// upper-arm centroid, measured direction swung onto the layout's ±x
-// axis, arm segment lengths reseated to the source's own — the arm lands
-// exactly on its skeleton and the hands bend at their true wrists. ---
-const ARMSLOT=/^(upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)(_|$)/
-const swing={}
+// --- The hands reseat their NODES, not their vertices. The game's
+// procedural poses are tuned around the standard rest — the natural
+// arms-down bake the first pack shipped with — so the arm mesh stays
+// baked at the source pose (identity unpose for its corrupt frames, the
+// old accepted behaviour) and the hands come back whole inside it. What
+// the old pack never had is hand joints that sit where the hands ARE:
+// the hand node moves to the measured hand centroid (fingers shifted
+// with it), so a wrist rotation in play pivots at the true hand instead
+// of swinging it on a half-metre lever. ---
+const HANDSLOT=/^hand_([lr])$/
 for(const s of ['l','r']){
-  const cu=centroid('upperarm_'+s),cl=centroid('lowerarm_'+s),
-    ch=centroid('hand_'+s)
-  if(!cu||!cl||!ch){console.log('arm swing',s+': centroids missing — frames only');continue}
-  const a2=cu.distanceTo(cl),a3=cl.distanceTo(ch)
-  if(!(a2>.1&&a2<.45&&a3>.08&&a3<.4)){
-    console.log('arm swing',s+': implausible segments',a2.toFixed(2),a3.toFixed(2))
+  const S=s==='l'?1:-1
+  const ch=centroid('hand_'+s),std=W['hand_'+s]
+  // the A-pose hand hangs inward-down of the standard spot — accept the
+  // measured centroid only when it moved that way and stayed plausible
+  const ok=ch&&ch.distanceTo(std)<.9&&S*ch.x<S*std.x&&ch.y<std.y
+  if(!ok){
+    console.log('hand reseat',s+': centroid',
+      ch?ch.toArray().map(x=>+x.toFixed(2)).join(','):'missing',
+      'vs node',std.toArray().map(x=>+x.toFixed(2)).join(','),
+      '— standard kept')
     continue
   }
-  const S=s==='l'?1:-1,sh=W['shoulder_'+s]
-  const handOldX=W['hand_'+s].x,handOldY=W['hand_'+s].y,handOldZ=W['hand_'+s].z
-  // reseat the arm chain on the ±x axis at his own lengths
-  W['upperarm_'+s].set(sh.x+S*.13,sh.y,0)
-  W['upperarm_twist_'+s].set(sh.x+S*.2,sh.y,0)
-  W['lowerarm_'+s].set(sh.x+S*(.13+a2),sh.y,0)
-  W['lowerarm_twist_'+s].set(sh.x+S*(.13+a2*.48),sh.y,0)
-  W['hand_'+s].set(sh.x+S*(.13+a2+a3),sh.y,0)
-  const d=sh.x+S*(.13+a2+a3)-handOldX
+  const d=ch.clone().sub(std)
+  W['hand_'+s].copy(ch)
   for(const f of ['thumb','index','middle','ring','pinky'])
     for(const p of ['_01','_02','_03','_end']){
-      const w=W[f+p+'_'+s];if(w){w.x+=d;w.y+=sh.y-handOldY;w.z+=-handOldZ}
+      const w=W[f+p+'_'+s];if(w)w.add(d)
     }
-  // the swing: pivot at the measured upper arm, rotate onto ±x
-  const dir=ch.clone().sub(cu).normalize()
-  const q=new T.Quaternion().setFromUnitVectors(dir,new T.Vector3(S,0,0))
-  swing[s]=new T.Matrix4().makeTranslation(W['upperarm_'+s].x,W['upperarm_'+s].y,W['upperarm_'+s].z)
-    .multiply(new T.Matrix4().makeRotationFromQuaternion(q))
-    .multiply(new T.Matrix4().makeTranslation(-cu.x,-cu.y,-cu.z))
-  console.log('arm swing',s+': segments',a2.toFixed(3),a3.toFixed(3),
-    'swing onto ±x, chain reseated')
+  console.log('hand reseat',s+': node at',ch.toArray().map(x=>+x.toFixed(2)).join(','),
+    '(was',std.toArray().map(x=>+x.toFixed(2)).join(',')+')')
 }
 
 // --- Unpose matrices: source rest frame -> layout rest frame. ---
-// Arm-chain slots ride their side's rigid swing; every other joint uses
-// its own frame only while the map stays under a hand's width — a larger
-// translation means the frame is flipped or foreign (this export has many),
-// and the vertices — which already sit right — stay put instead.
+// Every joint uses its own frame only while the map stays under a hand's
+// width — a larger translation means the frame is flipped or foreign
+// (this export's whole limb chain reads metres off), and the vertices —
+// which already sit right, wherever their joints claim they are — stay
+// put instead. That keeps the bake in the natural source pose the motion
+// system was tuned against.
 const U=joints.map((_,i)=>{
-  const slot=MAP[i]
-  const m=slot.match(/_([lr])$/)
-  if(m&&ARMSLOT.test(slot)&&swing[m[1]])return swing[m[1]]
   const rest=rawWorld[rawJoints[i]]
-  const u=LW[slot].clone().multiply(rest.clone().invert())
+  const u=LW[MAP[i]].clone().multiply(rest.clone().invert())
   if(Math.hypot(u.elements[12],u.elements[13],u.elements[14])>=.35)
     return new T.Matrix4()
   return u
@@ -298,7 +293,6 @@ const U=joints.map((_,i)=>{
 // Calibration: a joint whose unpose displaces its own vertices further than
 // a hand's width carries a frame this file never honoured (flipped or
 // foreign rotation) — identity for those, same as the far-translation case.
-// Arm slots are exempt: the swing's half-metre carry is the point.
 {
   const samples=joints.map(()=>[])
   for(const mesh of srcRoot.listMeshes())
@@ -321,7 +315,6 @@ const U=joints.map((_,i)=>{
     }
   let fixed=0
   joints.forEach((j,i)=>{
-    if(ARMSLOT.test(MAP[i]))return
     const s=samples[i]
     if(!s.length)return
     s.sort((a,b)=>a-b)
