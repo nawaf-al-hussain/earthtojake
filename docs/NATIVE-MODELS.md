@@ -165,6 +165,56 @@ An OBJ (or any static mesh) has no rig — build one:
 5. **Normals.** OBJ rips carry no normals: accumulate area-weighted face
    normals per vertex.
 
+**The geometric weights in 4b.4 are the floor, not the finish** (scripts/
+alexross-native.mjs, the reference for the upgrade). Nearest-segment
+inverse-cube weights tore under pose: the arm-to-torso boundary measured
+9–13x edge stretch against gwen's authored 1.0–1.6x (scripts/
+native-stretch-audit.mjs — loads a pack through the page's own GLTFLoader
+path, poses it with explicit bind-relative rotations AND with the game's
+real `movement()`, and counts per-edge length ratios; edge ratios are
+translation-invariant, so the skin probe's root flight cannot touch them).
+The user asked why the OBJ pair (miles, alexross) deforms while the DAE
+trio (gwen, ghost, iron) never did: the Collada rips carry an authored
+3ds Max Biped skin — bind pose, weights, relaxed rest — so their builders
+retarget. An OBJ carries none of it, and no file-format conversion changes
+that; what the DAE trio has that the OBJ pair lacks is a real skinning
+solve. Get one: Blender's bone-heat solver, pointed at a mirror of the
+game's own fitted skeleton:
+
+1. `ALEXROSS_DUMP=1 node scripts/alexross-native.mjs` writes the fit —
+   the fitted 88-joint skeleton in raw obj space, the normalization, the
+   landmark lines (crotch/neck/shoulder) — to out/people/alexross-fit.json.
+2. `blender -b -P scripts/alexross-blender-weights.py` (Blender 4.3 runs
+   headless from a tarball, no root) imports the obj, mirrors the skeleton
+   as an armature, parents with automatic weights — the bone-heat equation,
+   the same solver class a Mixamo upload or a Rigify conversion wraps — and
+   writes per-source-vertex weights to extracted/alexross/
+   weights-blender.json, committed so clean clones never fall back to 4b.4.
+3. The builder consumes the bake when present; the geometric path stays
+   the fallback.
+
+Traps the bake hit, in order: the OBJ importer keeps obj-space vertex data
+but carries its Y-up→Z-up conversion on the OBJECT MATRIX — heat then
+solves a standing mesh against a flat armature and dumps everything onto
+the tiny end bones; reset `obj.matrix_world` to identity, never
+`transform_apply` (which bakes the rotation into the data and breaks the
+source-vertex position match). Heat spreads crease verts across overlapping
+volumes (hip vs upperlegs, neck vs head, arms up into the traps); a HARD
+partition by the landmark lines made tearing WORSE (sharper boundaries tear
+harder) — the rigger's order is heat → ring-average smoothing of the whole
+weight field over the mesh edge graph (3×50%) → soft dominance caps
+(minority families capped at 0.05–0.3 in rigid zones and pivot bands:
+mask face rides the head, mittens the hand, feet the foot, knee and crease
+verts follow the child limb) → renormalize, top-4. Face and finger bones
+stay out of the bake armature entirely: a mask face and mitten hands are
+one rigid volume each, and bones the solver never sees cannot steal their
+vertices. Measured end state, same audit: the game's own ground pose went
+6.37x worst / 34 stretched edges to 2.87x / 30, arms-forward 13.1x to 1.9x;
+gwen measures 1.01x / 0 — the residual gap is the 1159-vertex mesh's
+gradient budget, not a wrong solve. Miles (his lane) measures the same
+disease under the same audit — 6.07x worst at the knees — the recipe
+transfers unchanged.
+
 Collada sources (scripts/gwen-native.mjs) parse differently: inputs point
 at `<source>` elements whose accessor wraps the array; the skin's `<v>`
 entries are `(joint, weight)` PAIRS indexed `cursor + k×stride + offset`;

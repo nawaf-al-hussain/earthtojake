@@ -261,3 +261,44 @@ and settle like hers. The served bundle was checked to carry the fix:
 decoded arm vertices span y 0.11..0.72 against the drooped hand bone at
 0.078. Miles's pack still carries the half-raised idle (same two skips,
 masked by chibi arms) — his lane, not touched from here.
+
+2026-12-22 — alexross weights: the user's format diagnosis (the OBJ pair
+deforms, the DAE trio never does) verified against the repo and answered
+with a real skinning solve. The DAE rips (gwen/ghost/iron, `extracted/*/
+*.dae`) carry authored 3ds Max Biped skins; the OBJ rips (miles, alexross)
+carry none, and the geometric nearest-segment weights of 4b.4 tore at
+weight boundaries: the new scripts/native-stretch-audit.mjs (pack decoded
+through the page's own GLTFLoader path, posed explicitly AND by the real
+`movement()`; per-edge length ratios, translation-invariant) measured the
+arm-to-torso boundary at 9-13x against gwen's 1.0-1.6x, and the game's own
+ground pose at 6.37x worst / 34 stretched edges against gwen's 1.01x / 0.
+The user's suggested route (convert + rig via Mixamo or Rigify) taken at
+its substance, not its letter: Mixamo is a login-gated web service (not
+automatable here, and it would rig a Mixamo skeleton, not the game's
+88-joint line), and a Rigify control rig has no player in this engine —
+what both would deliver is a real skinning solve, and Blender delivers
+that directly: standalone 4.3.2 (tarball, no root) ran
+scripts/alexross-blender-weights.py headless — obj imported, the builder's
+fitted skeleton mirrored as an armature (ALEXROSS_DUMP=1 dumps it raw-
+space with the landmark lines), automatic-weights parenting = the bone-
+heat equation, then 3x50% ring smoothing of the weight field over the
+edge graph and soft dominance caps (hard partitions measured WORSE:
+15.6x), face/finger bones excluded (mask face + mitten hands are rigid
+volumes). Output committed as extracted/alexross/weights-blender.json so
+clean clones never fall back to the geometric path; the builder consumes
+it when present. Traps recorded in NATIVE-MODELS.md 4b fifth note: the
+importer's Y-up->Z-up lives on the object matrix (heat solved a standing
+mesh against a flat armature and piled everything onto foot_end/jaw_end —
+reset matrix_world, never transform_apply). End state, same audit: real
+ground pose 2.87x worst / 30 edges (from 6.37x / 34), arms-forward 1.9x
+(from 13.1x), arms-down55 1.75x; gwen baseline 1.01x / 0 — the residual
+is the 1159-vertex mesh's gradient budget. Harness lesson: the served
+bundle carries `__PEOPLE__` INLINE at vite build time — a rebuilt pack
+without a rebuilt bundle shows the old skin on the page (today's first
+"still deformed" screenshots were a Dec 21 bundle). On the page, banner
+hidden via DOM (the checkpoint banner is persistent), the idle reads
+arms-down symmetric both sides, live jump frames swing and settle like
+gwen's; verify-native-rig VERIFIED; phases dive/land 1.36/1.28 m — the
+shipped-pack class (miles 1.33 flagged, gwen/ghost 1.02 sane); npm test
+1261/1261. Miles measures the same disease under the same audit (6.07x
+worst, knees) — his lane, recipe transfers unchanged.

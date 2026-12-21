@@ -184,6 +184,41 @@ for(const side of ['l','r']){
   }
   console.log('arm stretch',side,(k*100).toFixed(0)+'%')
 }
+// Leg columns: the layout tree's leg offsets come from the generic line's
+// stance; this rip's columns are where the geometry actually puts them.
+// Measure each column's centre x in the thigh and shank bands (the mesh's
+// two leg columns split cleanly by sign) and slide the leg chains to sit
+// inside the geometry — x only, chain-relative. The bone-heat bake then
+// sees its leg capsules inside the columns instead of straddling the
+// crotch, which is where the crouch pose tore the pelvis (11x edges).
+{
+  const bandCx=(f0,f1,sgn)=>{
+    let sum=0,n=0
+    for(const [x,y] of V){
+      const f=(y-minY)/H
+      if(f<f0||f>f1)continue
+      if(sgn>0?x>.02:x<-.02){sum+=x;n++}
+    }
+    return n>12?sum/n:null
+  }
+  const thighL=bandCx(.28,.36,1),thighR=bandCx(.28,.36,-1)
+  const shankL=bandCx(.07,.21,1),shankR=bandCx(.07,.21,-1)
+  console.log('leg columns: thigh',thighL?.toFixed(2),thighR?.toFixed(2),
+    'shank',shankL?.toFixed(2),shankR?.toFixed(2))
+  for(const [side,thigh,shank] of [['l',thighL,shankL],['r',thighR,shankR]]){
+    if(thigh==null||shank==null)continue
+    if(!(Math.abs(thigh)>.03&&Math.abs(thigh)<.45&&
+      Math.abs(shank)>.01&&Math.abs(shank)<.45))continue
+    const du=thigh-base['upperleg_'+side][0]
+    const ds=shank-base['lowerleg_'+side][0]
+    base['upperleg_'+side][0]+=du
+    if(base['upperleg_twist_'+side])base['upperleg_twist_'+side][0]+=du
+    base['lowerleg_'+side][0]+=ds
+    if(base['lowerleg_twist_'+side])base['lowerleg_twist_'+side][0]+=ds
+    base['foot_'+side][0]+=ds
+    base['ball_'+side][0]+=ds
+  }
+}
 // The bind's arm chain carries the same relax droop the Biped-sourced packs
 // bake from their source rests: gwen/ghost/iron all hold upperarm ~7.7°
 // under the arm line, forearm ~33°, hand ~31° (measured off their baked
@@ -205,6 +240,24 @@ for(const n of names){
   const [parent]=tree[n]
   oldLocal[n]=base[n].slice()
   if(parent)for(let i=0;i<3;i++)oldLocal[n][i]-=base[parent][i]
+}
+// Optional dump for the Blender bone-heat bake (scripts/alexross-blender-
+// weights.py): the fitted skeleton in RAW obj space + the normalization
+// that got it there, so the bake can rig the untransformed obj against a
+// mirror of the game's own skeleton. Weights land in
+// out/people/alexross-weights.json and the next build consumes them.
+if(process.env.ALEXROSS_DUMP){
+  await writeFile('out/people/alexross-fit.json',JSON.stringify({
+    order:names,
+    tree,
+    // raw obj space: undo the normalization the builder applied
+    joints:Object.fromEntries(names.map(n=>[n,[
+      base[n][0]/s+cx,base[n][1]/s+low,base[n][2]/s+cz]])),
+    transform:{s,cx,cz,low},
+    landmarks:{crotchY,neckY,shoulderY},
+    vertices:V,
+  }))
+  console.log('dumped fit -> out/people/alexross-fit.json')
 }
 const oldWorld=names.map(name=>{
   const chain=[];let c=name
@@ -318,7 +371,7 @@ const spineWeights=pt=>{
     .filter(([,w],)=>w>0).sort((a,b)=>b[1]-a[1])
 }
 let torsoPath=0,segPath=0
-const srcW=VT.map((p,v)=>{
+let srcW=VT.map((p,v)=>{
   const pt=new T.Vector3(...p)
   const ds=segList.map((S,i)=>[distSeg(pt,S),i]).sort((a,b)=>a[0]-b[0]).slice(0,NEAREST)
   if(isTorso(ds)){torsoPath++;return spineWeights(pt)}
@@ -327,6 +380,34 @@ const srcW=VT.map((p,v)=>{
   const sum=ws.reduce((a,b)=>a+b,0)
   return ds.map(([,i],k)=>[order.indexOf(segList[i].bone),ws[k]/sum])
 })
+
+// --- Blender bone-heat weights, when the bake exists ---
+// scripts/alexross-blender-weights.py (Blender, no root needed) solves the
+// bone-heat equation for this mesh against a mirror of the fitted game
+// skeleton and writes per-source-vertex weights. When present they replace
+// the geometric nearest-segment weights, which measured 9-13x edge stretch
+// at weight boundaries under pose (scripts/native-stretch-audit.mjs)
+// where the baked ones measure gwen-class. The geometric path stays as
+// the fallback so the build never hard-depends on a Blender install.
+try{
+  // Committed bake output (extracted/alexross/weights-blender.json): the
+  // Blender bone-heat solve for this mesh against the fitted game
+  // skeleton, refreshed via
+  //   ALEXROSS_DUMP=1 node scripts/alexross-native.mjs   (writes the fit)
+  //   blender -b -P scripts/alexross-blender-weights.py  (solves + writes)
+  const baked=JSON.parse(await readFile('extracted/alexross/weights-blender.json','utf8'))
+  if(baked.order.join()!==names.join())throw Error('baked order mismatch')
+  let n=0
+  srcW=srcW.map((geo,vi)=>{
+    const bw=baked.weights[vi]
+    if(!bw?.length)return geo
+    n++
+    return bw.map(([b,w])=>[names.indexOf(b),w]).sort((a,b)=>b[1]-a[1])
+  })
+  console.log('weights: bone-heat bake applied to',n,'of',VT.length,'source vertices')
+}catch(e){
+  console.log('weights: geometric fallback ('+e.message+')')
+}
 
 // --- Normals: area-weighted, accumulated per source vertex. ---
 const nrm=new Float32Array(V.length*3)
