@@ -298,3 +298,26 @@ Deployed from `origin/main` `ae57187`: bundle `index-Dc9_0Rni.js`, pack
 hash `1b4751d3987ab0b0` confirmed in the served bundle; production
 captures of idle/walk/jump/dive with close-up crops show intact hands
 with red palms and booted feet through fall, jump and dive.
+
+## 2026-12-21 (third correction) — the feet tore at bake: identity for the leg chain
+
+The owner still saw issues. Full-frame captures of the states never
+verified before (web swing, fall) looked clean, but a close-up crop of
+the feet showed the truth: the soles ripped into flaps, the feet
+crossing and mangling. Vertices blend weights across each chain, so a
+neighbour's unpose drags every mixed vertex by weight x translation:
+foot verts carry calf-twist weight (unpose up to .35 m, just under the
+old .35 identity threshold) against their own identity frames — half
+the pose moved, half stayed, and the mesh shredded. The hands were
+verified intact by the same method.
+
+The repair: the whole leg chain stays identity outright (the mesh is
+authored where it should be, pivots reseated onto it — feet now plant
+at y=0 instead of sinking 9 cm), and the unpose threshold tightens
+.35 -> .12 so no blend anywhere can pull more than a couple of
+centimetres. 1267/1267 tests. Deployed from `origin/main` `b6c3532`:
+bundle `index-CXeFF7Bb.js`, pack hash `abda2da99b25da62` confirmed in
+the served bundle. Feet close-up clean; idle/fall/swing in-game clean;
+production playable. The first boot after the deploy hit a cold asset
+edge and showed "The scene could not load" once — later boots stable;
+the full 1009-file asset manifest redeployed to be sure.
