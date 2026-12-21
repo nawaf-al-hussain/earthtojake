@@ -15,8 +15,9 @@
 // place instead of trusting the frames; and the standard leg chain
 // overstretches his real proportions, so the leg joints reseat to the
 // source's own lengths (same names, his metres, feet planted). The hand
-// NODES reseat to the measured hand centroids, so wrists pivot at the
-// true hands in play without moving the natural bake.
+// NODES reseat onto the measured mesh (arm chain, hand, ball/toe — the
+// leg chain already did), so every pivot sits where the body is and no
+// blended weight shears under motion, while the natural bake stays.
 //
 // The source weights are used ONLY for the unpose; the pack's weights are
 // the same source weights folded onto the mapped layout joints — Epic's
@@ -234,38 +235,67 @@ const centroid=k=>{
 console.log('centroid samples:',[...Cn.entries()]
   .filter(([,n])=>n>=10).map(([k,n])=>k+':'+n).slice(0,20).join(' '))
 
-// --- The hands reseat their NODES, not their vertices. The game's
-// procedural poses are tuned around the standard rest — the natural
-// arms-down bake the first pack shipped with — so the arm mesh stays
-// baked at the source pose (identity unpose for its corrupt frames, the
-// old accepted behaviour) and the hands come back whole inside it. What
-// the old pack never had is hand joints that sit where the hands ARE:
-// the hand node moves to the measured hand centroid (fingers shifted
-// with it), so a wrist rotation in play pivots at the true hand instead
-// of swinging it on a half-metre lever. ---
-const HANDSLOT=/^hand_([lr])$/
+// --- The limb chains reseat their NODES onto the baked mesh — the same
+// repair the legs got, completed. The game's procedural poses are deltas
+// around each pack's own rest, so the mesh keeps the natural source pose
+// (identity unpose for its corrupt frames). But vertices carry blended
+// weights across each chain, and a pivot chain that does not follow the
+// baked limbs shears those blends under any rotation — the old pack hid
+// it as rubbery arms; with hands restored it reads as elongated hands,
+// and the standard ball/toe offsets did it to the feet. So the arm
+// pivots land on the measured arm (deltoid at the clavicle end along the
+// measured axis, twists at the measured mid-segments, elbow between the
+// upper- and forearm centroids, wrist at the hand), and ball/toe take
+// the measured ball position. No vertex moves. ---
 for(const s of ['l','r']){
   const S=s==='l'?1:-1
-  const ch=centroid('hand_'+s),std=W['hand_'+s]
-  // the A-pose hand hangs inward-down of the standard spot — accept the
-  // measured centroid only when it moved that way and stayed plausible
-  const ok=ch&&ch.distanceTo(std)<.9&&S*ch.x<S*std.x&&ch.y<std.y
-  if(!ok){
-    console.log('hand reseat',s+': centroid',
-      ch?ch.toArray().map(x=>+x.toFixed(2)).join(','):'missing',
-      'vs node',std.toArray().map(x=>+x.toFixed(2)).join(','),
-      '— standard kept')
-    continue
-  }
-  const d=ch.clone().sub(std)
-  W['hand_'+s].copy(ch)
-  for(const f of ['thumb','index','middle','ring','pinky'])
-    for(const p of ['_01','_02','_03','_end']){
-      const w=W[f+p+'_'+s];if(w)w.add(d)
-    }
-  console.log('hand reseat',s+': node at',ch.toArray().map(x=>+x.toFixed(2)).join(','),
-    '(was',std.toArray().map(x=>+x.toFixed(2)).join(',')+')')
+  const cu=centroid('upperarm_'+s),cl=centroid('lowerarm_'+s),
+    ch=centroid('hand_'+s)
+  const a2=cu&&cl?cu.distanceTo(cl):null,a3=cl&&ch?cl.distanceTo(ch):null
+  const dir12=cu&&cl?cl.clone().sub(cu).normalize():null
+  const armOK=cu&&cl&&ch&&a2>.1&&a2<.45&&a3>.08&&a3<.4&&
+    S*dir12.x>.1&&dir12.y<0
+  const handStd=W['hand_'+s]
+  if(armOK&&ch.distanceTo(handStd)<.9&&S*ch.x<S*handStd.x&&ch.y<handStd.y){
+    const sh=W['shoulder_'+s],dir23=ch.clone().sub(cl).normalize()
+    W['upperarm_'+s].set(sh.x+dir12.x*.13,sh.y+dir12.y*.13,sh.z+dir12.z*.13)
+    W['upperarm_twist_'+s].copy(cu)
+    W['lowerarm_'+s].copy(cu).add(cl).multiplyScalar(.5)
+    W['lowerarm_twist_'+s].copy(cl).addScaledVector(dir23,a3*.48)
+    W['hand_'+s].copy(ch)
+    const d=ch.clone().sub(handStd)
+    for(const f of ['thumb','index','middle','ring','pinky'])
+      for(const p of ['_01','_02','_03','_end']){
+        const w=W[f+p+'_'+s];if(w)w.add(d)
+      }
+    console.log('arm reseat',s+': elbow',W['lowerarm_'+s].toArray().map(x=>+x.toFixed(2)).join(','),
+      'hand',ch.toArray().map(x=>+x.toFixed(2)).join(','))
+  }else if(ch&&ch.distanceTo(handStd)<.9&&S*ch.x<S*handStd.x&&ch.y<handStd.y){
+    // arm centroids implausible but the hand measured — reseat the hand
+    // alone so at least the wrist pivots at the true hand
+    const d=ch.clone().sub(handStd)
+    W['hand_'+s].copy(ch)
+    for(const f of ['thumb','index','middle','ring','pinky'])
+      for(const p of ['_01','_02','_03','_end']){
+        const w=W[f+p+'_'+s];if(w)w.add(d)
+      }
+    console.log('arm reseat',s+': arm centroids implausible — hand node only,',
+      'at',ch.toArray().map(x=>+x.toFixed(2)).join(','))
+  }else
+    console.log('arm reseat',s+': centroids',cu?'-':'upperarm',cl?'-':'lowerarm',
+      ch?'-':'hand','missing or implausible — standard kept')
+  // ball/toe: the measured ball of the foot, not the standard offsets
+  const fb=centroid('ball_'+s),f=W['foot_'+s]
+  if(fb&&fb.distanceTo(f)<.45&&fb.y<f.y){
+    const toe=fb.clone().sub(f).normalize()
+    W['ball_'+s].copy(fb)
+    W['foot_end_'+s].copy(fb).addScaledVector(toe,.07)
+    console.log('foot reseat',s+': ball',fb.toArray().map(x=>+x.toFixed(2)).join(','))
+  }else
+    console.log('foot reseat',s+': ball centroid missing or implausible — standard kept')
 }
+// the reseat moved nodes after LW was built — refresh the layout frames
+for(const n of names)LW[n].makeTranslation(W[n].x,W[n].y,W[n].z)
 
 // --- Unpose matrices: source rest frame -> layout rest frame. ---
 // Every joint uses its own frame only while the map stays under a hand's
