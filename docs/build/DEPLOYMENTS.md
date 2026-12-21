@@ -216,3 +216,41 @@ deploy also restores `spider.bin` (TASM2) to production, closing the
 2026-12-20 regression; Tam/Nia's models stay on the documented
 procedural fallback (their `out/scans/people` inputs are still
 owner-local and absent here).
+
+## 2026-12-21 (later) — the hands-and-legs fix: Miles (Fortnite) repaired in production
+
+The first production deploy shipped two defects the owner reported: part
+of his hands missing, and legs reading a little too long. The forensics
+(extracted the shipped pack, probed the source, reran the builder with
+instrumentation — the rebuilt pack hashed identical to production,
+fc054e305ef01f72, so every number was ground truth):
+
+- **Hands**: the wing cut's reach rule (`|x| > .45`) deleted any vertex
+  past 45 cm from the spine — but this export's A-pose angles the arms
+  OUT, so both hands (all 1,160 hand vertices) sat past the line and
+  were cut with the webbing; 2,220 faces gone. On top, the hand chain's
+  rest frames are botched in the export (their unpose translations read
+  2.3 m) and the old builder answered by freezing them in place. The
+  fix: the reach test now only ever touches accessory-weighted
+  geometry, and an untrusted joint chain is rebuilt from the mesh
+  itself — per-slot vertex centroids give the arm's true pivot,
+  direction and segment lengths; the whole arm+hand subtree reseats at
+  those lengths and swings rigidly onto the tree. The hands come back
+  whole and bend at their true wrists.
+- **Legs**: the standard tree's leg chain (hip .95, thigh .42, shin
+  .42) is ~6% longer than his real legs (.924/.389/.425) — riding his
+  mesh onto it stretched the thighs 8% and sank the feet below the
+  ground. The builder now measures the source chain and reseats the
+  layout's leg joints to his own proportions before any unpose.
+
+Also repaired roster bookkeeping the suite caught: miles-fn was in
+`people` but missing from the `looks` map and the record-look
+whitelist, and the native characters now carry an explicit `native`
+flag; the id/name shapes admit one hyphen and a parenthesized
+qualifier. 1267/1267 tests. Deployed from `origin/main` `f9c8062`
+(clean worktree build, same owner-local inputs): new bundle
+`index-bJs0xqcF.js`, new pack hash `f2918403fda6b948`, worker version
+uploaded with the same session token — `/` 200 on the new bundle,
+`/crowd` "on", the new hash present in the served bundle, and a
+headless boot of `?who=miles-fn` on PRODUCTION plays clean: hands with
+red-tipped fingers in rest/walk/jump, natural crouch, zero page errors.
