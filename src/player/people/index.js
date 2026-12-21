@@ -12,9 +12,9 @@ export const people = [
   // The native spider characters (docs/NATIVE-MODELS.md): their whole body
   // is their pack, so like Rook they carry no look module of their own, and
   // no painted portrait yet — the panel shows their name alone.
-  {id:'gwen', name:'Spider-Gwen', outfit:'tide'},
-  {id:'miles', name:'Miles Morales', outfit:'tide'},
-  {id:'miles-fn', name:'Miles (Fortnite)', outfit:'tide'},
+  {id:'gwen', name:'Spider-Gwen', outfit:'tide', native:true},
+  {id:'miles', name:'Miles Morales', outfit:'tide', native:true},
+  {id:'miles-fn', name:'Miles (Fortnite)', outfit:'tide', native:true},
 ]
 export const rook = people[0]
 export const person = id => people.find(p => p.id === id)

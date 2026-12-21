@@ -2,15 +2,18 @@
 //
 //   node scripts/native-from-gltf.mjs <source.glb> <id>
 //
-// Written for the Miles rescue: the Fortnite Miles skin (arms-down A-pose,
+// Written for the Miles rescue: the Fortnite Miles skin (arms-out A-pose,
 // 177 Epic joints, clean weights). The recipe is Gwen's (NATIVE-MODELS.md)
 // with one new step in front: the mesh is UNPOSED onto the game's own
 // layout tree through the source's own skin — each vertex rides its mapped
 // joints from the source rest frame to the layout rest frame — so an
-// A-pose source lands T-posed on the standard skeleton and the pack keeps
-// the pure standard tree (no per-body fit, no landmark hacks; the six
-// binding variants of the old chibi showed the mesh must meet the motion
-// system on the standard body).
+// A-pose source lands T-posed on the standard skeleton. Two repairs this
+// source forced: its hand-chain rest frames are corrupt (2.3 m off), so an
+// untrusted joint inherits the nearest trusted ancestor's unpose and the
+// wing cut's reach test only ever touches accessory-weighted geometry —
+// bare hands survive; and the standard leg chain overstretches his real
+// proportions, so the leg joints reseat to the source's own lengths
+// (same names, his metres, feet planted) before any unpose.
 //
 // The source weights are used ONLY for the unpose; the pack's weights are
 // the same source weights folded onto the mapped layout joints — Epic's
@@ -85,6 +88,53 @@ for(const n of names){
   const p=parent?W[parent]:new T.Vector3(0,0,0)
   W[n]=p.clone().add(new T.Vector3(x,y,z))
 }
+// --- His own leg proportions. The standard chain (hip .95, thigh .42,
+// shin .42) is a fraction longer than this source's real legs (.924 /
+// .389 / .425); riding the mesh onto it stretched the thighs 8% and sank
+// the feet below the ground — the legs read long. Measure the source's
+// actual chain and reseat the layout's leg joints before any unpose: the
+// same joint names, his lengths, feet planted at the ground. Arms and
+// spine stay standard. ---
+{
+  const strip={}
+  rawJoints.forEach(ni=>{
+    const raw=rawJson.nodes[ni].name||''
+    const key=raw.replace(/_\d+$/,'').toLowerCase()
+    const prev=strip[key]
+    if(!prev||raw.length<prev.raw.length)strip[key]={raw,ni}
+  })
+  const wOf=k=>strip[k]
+    ?new T.Vector3().setFromMatrixPosition(rawWorld[strip[k].ni]):null
+  const pelvis=wOf('pelvis'),thigh=wOf('thigh_l'),calf=wOf('calf_l'),
+    foot=wOf('foot_l'),ball=wOf('ball_l'),
+    thighTwist=wOf('thigh_twist_01_l'),calfTwist=wOf('calf_twist_01_l')
+  const drop=thigh&&pelvis?thigh.y-pelvis.y:null
+  const upLeg=thigh&&calf?thigh.distanceTo(calf):null
+  const loLeg=calf&&foot?calf.distanceTo(foot):null
+  const sane=v=>v!==null&&isFinite(v)
+  if(sane(drop)&&sane(upLeg)&&sane(loLeg)&&
+    pelvis.y>.5&&pelvis.y<1.2&&drop>-.2&&drop<0&&
+    upLeg>.25&&upLeg<.55&&loLeg>.25&&loLeg<.55){
+    const frac=(top,joint,len)=>joint&&top?Math.max(.2,Math.min(.8,
+      (top.y-joint.y)/Math.max(len,.01))):.2/.42
+    const upFrac=frac(thigh,thighTwist,upLeg),loFrac=frac(calf,calfTwist,loLeg)
+    W['hip'].set(0,pelvis.y,0)
+    for(const s of [1,-1]){
+      const S=s>0?'l':'r'
+      W['upperleg_'+S].set(.09*s,pelvis.y+drop,0)
+      W['upperleg_twist_'+S].set(.09*s,pelvis.y+drop-upLeg*upFrac,0)
+      W['lowerleg_'+S].set(.09*s,pelvis.y+drop-upLeg,0)
+      W['lowerleg_twist_'+S].set(.09*s,pelvis.y+drop-upLeg-loLeg*loFrac,0)
+      W['foot_'+S].set(.09*s,pelvis.y+drop-upLeg-loLeg,0)
+      W['ball_'+S].set(.09*s,pelvis.y+drop-upLeg-loLeg-.06,.13)
+      W['foot_end_'+S].set(.09*s,pelvis.y+drop-upLeg-loLeg-.06,.2)
+    }
+    console.log('leg proportions: hip .95->'+pelvis.y.toFixed(3),
+      'thigh .42->'+upLeg.toFixed(3),'shin .42->'+loLeg.toFixed(3),
+      'drop .05->'+(-drop).toFixed(3))
+  }else
+    console.log('leg proportions: source chain implausible — standard kept')
+}
 const LW={}
 for(const n of names)LW[n]=new T.Matrix4().makeTranslation(W[n].x,W[n].y,W[n].z)
 
@@ -147,19 +197,91 @@ console.log('mapped',joints.length,'joints onto',
 const missing=[...new Set(Object.values(MAP))].filter(n=>!names.includes(n))
 if(missing.length)throw Error('Mapped onto names the layout lacks: '+missing.join(','))
 
+// --- Where each slot's skin really sits: per-slot vertex centroids of the
+// raw mesh (dominant weight). The node rest frames of this export are
+// botched — the whole hand chain reads 2.3 m off — so the mesh itself, not
+// the descriptor forest, is the authority on where the character's parts
+// are in the source pose. ---
+const C=new Map(),Cn=new Map()
+for(const mesh of srcRoot.listMeshes())
+  for(const prim of mesh.listPrimitives()){
+    const pIn=prim.getAttribute('POSITION').getArray()
+    const jIn=prim.getAttribute('JOINTS_0').getArray()
+    const wIn=prim.getAttribute('WEIGHTS_0').getArray()
+    const n=prim.getAttribute('POSITION').getCount()
+    for(let i=0;i<n;i++){
+      let dom=-1,dw=0
+      for(let k=0;k<4;k++){
+        const j=jIn[i*4+k],w=wIn[i*4+k]
+        if(w>dw){dw=w;dom=j}
+      }
+      if(dom<0||dw<.5)continue
+      // twist joints split every limb segment; pool them into their base
+      // slot so the measured segment is whole
+      let key=MAP[dom].replace(/^(upperarm|lowerarm)_twist(_[lr])$/,'$1$2')
+      const acc=C.get(key)??new T.Vector3()
+      acc.x+=pIn[i*3]*dw;acc.y+=pIn[i*3+1]*dw;acc.z+=pIn[i*3+2]*dw
+      C.set(key,acc);Cn.set(key,(Cn.get(key)??0)+1)
+    }
+  }
+const centroid=k=>{
+  const c=C.get(k),n=Cn.get(k)
+  return c&&n>=30?c.multiplyScalar(1/n):null
+}
+console.log('centroid samples:',[...Cn.entries()]
+  .filter(([,n])=>n>=10).map(([k,n])=>k+':'+n).slice(0,20).join(' '))
+
+// --- The arm chain reseated and swung rigidly. The source A-pose angles
+// the arms out, and no node frame of this export survives trust, so the
+// whole arm+hand subtree moves as ONE rigid piece: measured pivot at the
+// upper-arm centroid, measured direction swung onto the layout's ±x
+// axis, arm segment lengths reseated to the source's own — the arm lands
+// exactly on its skeleton and the hands bend at their true wrists. ---
+const ARMSLOT=/^(upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)(_|$)/
+const swing={}
+for(const s of ['l','r']){
+  const cu=centroid('upperarm_'+s),cl=centroid('lowerarm_'+s),
+    ch=centroid('hand_'+s)
+  if(!cu||!cl||!ch){console.log('arm swing',s+': centroids missing — frames only');continue}
+  const a2=cu.distanceTo(cl),a3=cl.distanceTo(ch)
+  if(!(a2>.1&&a2<.45&&a3>.08&&a3<.4)){
+    console.log('arm swing',s+': implausible segments',a2.toFixed(2),a3.toFixed(2))
+    continue
+  }
+  const S=s==='l'?1:-1,sh=W['shoulder_'+s]
+  const handOldX=W['hand_'+s].x,handOldY=W['hand_'+s].y,handOldZ=W['hand_'+s].z
+  // reseat the arm chain on the ±x axis at his own lengths
+  W['upperarm_'+s].set(sh.x+S*.13,sh.y,0)
+  W['upperarm_twist_'+s].set(sh.x+S*.2,sh.y,0)
+  W['lowerarm_'+s].set(sh.x+S*(.13+a2),sh.y,0)
+  W['lowerarm_twist_'+s].set(sh.x+S*(.13+a2*.48),sh.y,0)
+  W['hand_'+s].set(sh.x+S*(.13+a2+a3),sh.y,0)
+  const d=sh.x+S*(.13+a2+a3)-handOldX
+  for(const f of ['thumb','index','middle','ring','pinky'])
+    for(const p of ['_01','_02','_03','_end']){
+      const w=W[f+p+'_'+s];if(w){w.x+=d;w.y+=sh.y-handOldY;w.z+=-handOldZ}
+    }
+  // the swing: pivot at the measured upper arm, rotate onto ±x
+  const dir=ch.clone().sub(cu).normalize()
+  const q=new T.Quaternion().setFromUnitVectors(dir,new T.Vector3(S,0,0))
+  swing[s]=new T.Matrix4().makeTranslation(W['upperarm_'+s].x,W['upperarm_'+s].y,W['upperarm_'+s].z)
+    .multiply(new T.Matrix4().makeRotationFromQuaternion(q))
+    .multiply(new T.Matrix4().makeTranslation(-cu.x,-cu.y,-cu.z))
+  console.log('arm swing',s+': segments',a2.toFixed(3),a3.toFixed(3),
+    'swing onto ±x, chain reseated')
+}
+
 // --- Unpose matrices: source rest frame -> layout rest frame. ---
+// Arm-chain slots ride their side's rigid swing; every other joint uses
+// its own frame only while the map stays under a hand's width — a larger
+// translation means the frame is flipped or foreign (this export has many),
+// and the vertices — which already sit right — stay put instead.
 const U=joints.map((_,i)=>{
-  // A few accessory joints (the earpiece subtree) carry frames that sit far
-  // from their anatomical spot; riding such a frame would fling its
-  // vertices. Those verts already sit at the right place in the raw mesh,
-  // so they get an identity unpose — and their pack weights still ride the
-  // mapped joint (the head) in-game.
+  const slot=MAP[i]
+  const m=slot.match(/_([lr])$/)
+  if(m&&ARMSLOT.test(slot)&&swing[m[1]])return swing[m[1]]
   const rest=rawWorld[rawJoints[i]]
-  const target=LW[MAP[i]]
-  const u=target.clone().multiply(rest.clone().invert())
-  // A clean anatomical remap moves a joint well under a hand's width; a
-  // larger translation means the source frame is flipped or foreign, and
-  // the vertices — which already sit right — should stay put instead.
+  const u=LW[slot].clone().multiply(rest.clone().invert())
   if(Math.hypot(u.elements[12],u.elements[13],u.elements[14])>=.35)
     return new T.Matrix4()
   return u
@@ -176,6 +298,7 @@ const U=joints.map((_,i)=>{
 // Calibration: a joint whose unpose displaces its own vertices further than
 // a hand's width carries a frame this file never honoured (flipped or
 // foreign rotation) — identity for those, same as the far-translation case.
+// Arm slots are exempt: the swing's half-metre carry is the point.
 {
   const samples=joints.map(()=>[])
   for(const mesh of srcRoot.listMeshes())
@@ -198,6 +321,7 @@ const U=joints.map((_,i)=>{
     }
   let fixed=0
   joints.forEach((j,i)=>{
+    if(ARMSLOT.test(MAP[i]))return
     const s=samples[i]
     if(!s.length)return
     s.sort((a,b)=>a-b)
@@ -223,8 +347,9 @@ console.log('facing: eye z',(eyeP?.z??0).toFixed(3),
 const wingJoint=joints.map((j,i)=>
   /cape|backpack|charm|attach/i.test(j.getName()))
 let wingFaces=0,allFaces=0
-const WING_X=.45   // the raw A-pose keeps body and arms inside ±0.35; the
-                   // flight glider spans past that — cut it by geometry
+const WING_X=.45   // how far accessory-weighted geometry (the flight
+                   // glider's webbing) may span before it is cut; bare
+                   // body vertices are never cut by reach
 const prims=[]
 for(const mesh of srcRoot.listMeshes())
   for(const prim of mesh.listPrimitives()){
@@ -236,10 +361,12 @@ for(const mesh of srcRoot.listMeshes())
     const jIn=J.getArray(),wIn=Wt.getArray()
     const wingish=new Uint8Array(n)
     for(let i=0;i<n;i++){
-      let wing=wingJoint[jIn[i*4]]||wingJoint[jIn[i*4+1]]||
-        wingJoint[jIn[i*4+2]]||wingJoint[jIn[i*4+3]]?wIn[i*4]+wIn[i*4+1]+wIn[i*4+2]+wIn[i*4+3]:0
-      if(Math.abs(pIn[i*3])>WING_X)wing=1
-      wingish[i]=wing>=.3?1:0
+      const acc=(wingJoint[jIn[i*4]]?wIn[i*4]:0)+(wingJoint[jIn[i*4+1]]?wIn[i*4+1]:0)+
+        (wingJoint[jIn[i*4+2]]?wIn[i*4+2]:0)+(wingJoint[jIn[i*4+3]]?wIn[i*4+3]:0)
+      // The reach test only ever cuts accessory-weighted geometry: an
+      // A-pose may angle the arms out, so bare hands span past ±0.45 and
+      // a bare geometric cut took both hands with the webbing.
+      wingish[i]=acc>=.3||(acc>0&&Math.abs(pIn[i*3])>WING_X)?1:0
     }
     const srcIdx=prim.getIndices().getArray()
     const keepIdx=[]
