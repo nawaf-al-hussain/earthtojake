@@ -2,6 +2,7 @@ import {coast} from './coast.js'
 import {freeFlight} from './performance.js'
 import {swimming} from './swim.js'
 import {descent} from './descent.js'
+import {glide} from './glide.js'
 import {hang,hangShapes} from './hang.js'
 import {flips,room as roomFor} from './tricks.js'
 import * as T from 'three'
@@ -588,6 +589,14 @@ export function acrobat({rig,root,uniforms}) {
     ;({aimX,aimY,furrow,drag,jolt}=line)
   }
   const descentPose=descent({spine,pelvis,leg,arm,pitch,yaw,roll})
+  // The web wings (glide.js): eased from the motor's own gliding flag, so
+  // a wing that opens mid-air keys a fresh drawing like any other change.
+  const wingPose=glide({spine,pelvis,leg,arm,pitch,yaw,roll})
+  let wing=0
+  function glideHold(beat,v) {
+    const face=wingPose.draw(beat,v)
+    ;({aimX,aimY,furrow,drag,jolt}=face)
+  }
   // Between two lines: one clear shape at the top of each arc, and now and
   // then a full turn about the spine on the way up to it.
   const top=hang({spine,pelvis,leg,arm,pitch,yaw,roll})
@@ -780,6 +789,7 @@ export function acrobat({rig,root,uniforms}) {
     overlay(freefall*(1-brake),highDive,beat,v)
     // A tucked flip keeps its ball over a fast fall too.
     if(flips[trick]) overlay(sin(PI*smooth(0,1,trickTime/trickSpan))**.6*(1-brake),drawIn,beat,v)
+    if(fly.wing>.001) overlay(fly.wing,glideHold,beat,v)
     overlay(entry,waterEntry,beat,v)
     if(turn) overlay(turn,overShoulder,beat,v)
   }
@@ -1549,6 +1559,16 @@ export function acrobat({rig,root,uniforms}) {
       recover=min(recover,elapsed+.91*eta+.4*dt)
     }
     freefall=descentPose.step(t,dt,reset,action,v,bank)
+    wingPose.step(t,dt,reset,action,v,bank,brake)
+    // The wing is out while the motor says so, and folds for a dive, a
+    // water entry, and any turn or flourish that owns the whole body. The
+    // landing brace stays inside the pose (glide.js) so the handoff to the
+    // landing styles reads as one continuous shape.
+    wing=mix(wing,action.gliding && mode!=='swing' && mode!=='wall' && mode!=='vault' &&
+      mode!=='swim' && !hoist && !action.dive ? 1 : 0,reset?1:1-Math.exp(-dt*8))
+    const turnFold=somersault ? 1-smooth(.86,1.42,(beat.age??0)/somersault)
+      : trick ? 1-sin(PI*smooth(0,1,trickTime/trickSpan))**.6 : 1
+    fly.wing=wing*(1-min(1,diving*1.9))*(1-entry)*turnFold
     if(mode==='swim') {
       const expression=swim(t,dt,reset||change,v,bank,action)
       ;({aimX,aimY,furrow,drag,jolt}=expression)
@@ -1646,6 +1666,7 @@ export function acrobat({rig,root,uniforms}) {
     fly.turn=trick || (mode==='air' && move!=='zip' && t<flipUntil ? 'flip' : null)
   }
   fly.turn=null
+  fly.wing=0
   function expression() {
     look.set(aimX,aimY,look.z,furrow)
     motion.set(drag,jolt,motion.z,motion.w)
