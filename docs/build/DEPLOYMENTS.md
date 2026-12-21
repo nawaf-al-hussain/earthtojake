@@ -195,3 +195,24 @@ no Cloudflare token (the owner-supplied token from 2026-12-20 was
 session-local), so the redeploy itself is one command away once the
 token is present. Live `swing.ghostcity-mp.workers.dev` still serves the
 previous bundle until then.
+
+## 2026-12-21 — the full four-pack deploy: Miles (Fortnite) live in production
+
+Deployed from `origin/main` `7d9696f` in a clean worktree (node_modules
+symlinked; the owner-local `out/scans` and `out/sound` copied in — both
+untracked), `npm run edge` green: all four native packs build in the
+pipeline now — gwen 374 KiB, miles 92 KiB, spider 729 KiB, miles-fn 206
+KiB — and the bundle `index-BtVrXpKc.js` carries every pack's
+content-hash plus the roster entry. `npx wrangler@4.173.1 deploy` with
+the owner-supplied session token (not committed): Worker version
+`f0d1111f-a2f6-4374-9fb4-7955b5293824`, CROWD_ROOM DO + PLAY D1 +
+ASSETS + CROWD="on" all bound. Live: `/` 200 serving the new bundle,
+`/crowd` "on", the miles-fn hash `fc054e305ef01f72` present in the
+served bundle, and a headless-Chromium boot of
+`https://swing.ghostcity-mp.workers.dev/?mode=classic&who=miles-fn`
+plays clean — the suited Miles (black suit, red spider emblem) holds
+the ready crouch on the pad, runs, and jumps, zero page errors. This
+deploy also restores `spider.bin` (TASM2) to production, closing the
+2026-12-20 regression; Tam/Nia's models stay on the documented
+procedural fallback (their `out/scans/people` inputs are still
+owner-local and absent here).
