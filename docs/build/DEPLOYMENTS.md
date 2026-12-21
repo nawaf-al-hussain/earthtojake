@@ -277,3 +277,24 @@ from `origin/main` `6b5309f`: bundle `index-CXMM3CJT.js`, pack hash
 `a533d9a22c5a2b4b` confirmed in the served bundle; full-frame
 production captures of idle/walk/jump/dive all read natural — ready
 crouch with hands at the knees, diving pose with one arm reaching.
+
+## 2026-12-21 (second correction) — elongated hands and feet: the reseat completed
+
+The owner reported the hands and feet still deformed, elongated. The
+measurements explained it: the legs had gotten his own metres, but the
+ARM pivot chain still rode the standard T-skeleton — his true elbow sits
+at (0.25, 0.85) on the diagonal arm, the standard node at (0.71, 1.39),
+half a metre off the mesh — and the ball/toe nodes used the standard
+foot offsets. Vertices carry blended weights across each chain, so any
+rotation sheared the blends between the pivot chain and the mesh:
+extremities stretched.
+
+The fix finishes the leg recipe everywhere: deltoid at the clavicle end
+along the measured arm axis, twists at the measured mid-segments, elbow
+between the upper- and forearm centroids, wrist at the measured hand,
+ball/toe at the measured ball of the foot. No vertex moves — the natural
+rest stays. Layout frames refreshed after the reseat. 1267/1267 tests.
+Deployed from `origin/main` `ae57187`: bundle `index-Dc9_0Rni.js`, pack
+hash `1b4751d3987ab0b0` confirmed in the served bundle; production
+captures of idle/walk/jump/dive with close-up crops show intact hands
+with red palms and booted feet through fall, jump and dive.
