@@ -254,3 +254,26 @@ uploaded with the same session token — `/` 200 on the new bundle,
 `/crowd` "on", the new hash present in the served bundle, and a
 headless boot of `?who=miles-fn` on PRODUCTION plays clean: hands with
 red-tipped fingers in rest/walk/jump, natural crouch, zero page errors.
+
+## 2026-12-21 (correction) — the T-pose regression: natural rest restored
+
+The hands-and-legs repair shipped a regression the owner caught at once:
+its arm repair swung the whole baked arm chain into a true T-pose. The
+game's procedural poses are tuned around the natural arms-down rest the
+first pack shipped with, so every idle, ready crouch, fall and dive read
+as a stiff scarecrow — arms splayed straight out. Full-frame production
+captures of idle/walk/jump/dive reproduced it exactly; the earlier
+verification had looked only at tight crops of transitional poses and
+missed it.
+
+The repair keeps the two real fixes (wing cut never touches bare body —
+hands restored; leg chain reseated to his true proportions) and drops
+the swing: the arm mesh keeps the natural source pose, identity for its
+corrupt frames as the first pack did. What the hands needed was never a
+new pose but real joints: the hand (and finger) NODES reseat to the
+measured hand centroids, so a wrist rotation in play pivots at the true
+hand — attached at rest, correct in motion. 1267/1267 tests. Deployed
+from `origin/main` `6b5309f`: bundle `index-CXMM3CJT.js`, pack hash
+`a533d9a22c5a2b4b` confirmed in the served bundle; full-frame
+production captures of idle/walk/jump/dive all read natural — ready
+crouch with hands at the knees, diving pose with one arm reaching.
