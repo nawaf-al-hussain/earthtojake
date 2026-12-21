@@ -185,6 +185,22 @@ the overlay drops when it carries no body geometry (guarded: more than 8
 polys or 6 bones under the glow material stops the build) and the body's
 own diffuse ships alone.
 
+Alex Ross (scripts/alexross-native.mjs — Spider-Man: The Movie, Xbox) is
+the second static OBJ on this recipe, with three notes for the next one.
+Its two materials are texture-island atlases, not body parts — 'legs'
+paints the forearm islands too, so check connected components, not object
+names, before dropping a layer; and its faces ride bigger panels than
+Miles's mobile chibi (max edge ~0.15 m on thighs and head), so a cape
+cut sized for Miles would punch holes: keep a suit with no prop whole.
+Its OBJ V runs bottom-up per the OBJ spec, unlike Miles's pre-flipped
+export — shipped unflipped the suit still read plausibly from behind
+while the emblem sat below the chest and the mask lens under the eyes.
+Settle the convention offline before trusting any page view: sample
+vertices you can identify in world space (mask front, chest emblem) at
+both row=(1−v)H and row=vH, and software-bake the exact shipped UVs
+front and back — the bake is the render, so island by island it settles
+the flip, the atlas regions and the layer bounds at once.
+
 ## 5. The player module (`src/player/spider/index.js`, the reference)
 
 `play.js` picks the player builder by `isSpider(asset)` (the marker node),

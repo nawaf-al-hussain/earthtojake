@@ -184,3 +184,48 @@ software-rendered headless is too slow for that step; not this branch.
 `out/people/*.bin` stay artifacts (`npm run native` rebuilds all five;
 the chain now runs ghost+iron after gwen/miles/spider). Roster ids append
 only (`ghost`, `iron` after `miles`) so no recorded place shifts.
+
+2026-12-22 (foundation, task/native-variants): Alex Ross joins the native
+line — the Spider-Man (Alex Ross) playable suit from Spider-Man: The Movie
+(Xbox, 2002), owner-uploaded OBJ rip committed under `extracted/alexross/`
+like Gwen's and the Unlimited variants'. A STATIC mesh with no skeleton at
+all (OBJ stores no bones), so the recipe is §4b with
+`scripts/miles-native.mjs` as the reference (`scripts/alexross-native.mjs`):
+materials are texture-island atlases, not body parts ('head' paints head,
+torso and upper arms; 'legs' paints legs AND the two forearm/hand islands —
+the mesh's four connected components), both kept, composed into one
+1024×512 atlas (head [0,.5]u, legs [.5,1]u); the layout skeleton is fit to
+the mesh's own landmarks (crotch 0.38 of height, shoulders 0.79, neck just
+under the arm line — piecewise legs ×0.66, torso ×1.41, head ×1.37, arms
+stretched ×1.04 to the T-pose reach); weights from geometry, four nearest
+segments, inverse-cube, with the along-spine blend for all-torso
+neighbourhoods; normals accumulated area-weighted. Nothing is dropped:
+this suit has no cape and no prop, and the >0.12 m faces are suit panels
+on thighs/chest/head, so Miles's cape cut does not apply. One trap paid
+for once and written into NATIVE-MODELS.md §4b: this rip's OBJ V runs
+bottom-up per the OBJ spec (Miles's was exported pre-flipped). Shipped
+unflipped it looked plausible from behind but the red emblem island sat
+below the chest and the mask lens under the eyes — settled offline by
+sampling known islands at known vertices (mask-front and chest-front read
+red webbing only under the standard row=(1−v)H interpretation) and by a
+software bake of the exact shipped UVs (front: webbed mask with lens,
+elongated black spider on the chest, red gauntlets; back: red yoke, red
+back-spider patch, navy limbs — the design). Evidence: `verify-native-rig
+alexross` verified (88 joints, hierarchy exact, 23 slots = 22 mapped +
+root); `native-phases alexross` prints dive 1.36 m (thumb_end_l) — the
+same class the shipped miles pack prints in this Node probe (miles dive
+1.38 m, wall 1.33 m; gwen 1.16 m — long-armed figures ride the envelope
+here, the page is the authority); `native-skin-probe` worst vertex
+43 km vs miles's 46 km, all names inside the 22 mapped bones + root.
+On the page (`npm run build`, `serve.mjs`, headless Chromium):
+`?who=alexross` boots straight into gameplay, the suit renders as the
+bake shows (screenshot crop compared island by island), and
+`?nativeprobe=1` `window.__native.bindCheck()` — the page's own loader —
+decodes count 22 with exactly the mapped bones. Node gate 1261/1261 with
+the roster additions (the full `npm test` browser gate was not run this
+time; the manual page checks above cover the boot, the render and the
+probe). `npm run native` on this checkout stops at `spider-native.mjs`
+(`out/scans/spiderman/spiderman-animations.gltf`, owner-local, absent —
+pre-existing: the same failure on a stashed clean tree); alexross builds
+standalone and the chain now runs alexross after ghost+iron. Roster ids
+append only (`alexross` after `iron`) so no recorded place shifts.

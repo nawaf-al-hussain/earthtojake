@@ -1,0 +1,386 @@
+// Build the Alex Ross pack on the game's own rig.
+//
+//   node scripts/alexross-native.mjs
+//
+// Source: extracted/alexross/Alex Ross Spider Man.obj — the Spider-Man
+// (Alex Ross) playable suit from Spider-Man: The Movie (Xbox, 2002), a
+// STATIC OBJ mesh with no skeleton at all (OBJ stores no bones), two
+// materials ('head' 512², 'legs' 512²) whose textures are island atlases,
+// not body parts: 'head' paints head, torso and upper arms; 'legs' paints
+// legs AND the two forearm/hand islands (the mesh's four connected
+// components — torso+head, legs, forearm_l, forearm_r — are engine-welded
+// skin islands, kept whole). The recipe (docs/NATIVE-MODELS.md §4b,
+// scripts/miles-native.mjs the reference) adapted:
+//   - nothing is dropped: this suit has no cape, no prop — every face is
+//     body geometry (the >0.12 m faces are suit panels on thighs, chest,
+//     head; the long thin ones are strip triangles normal to low-poly
+//     game meshes). Dropping anything would punch holes;
+//   - one atlas, two cells: head [0,.5]u, legs [.5,1]u, UVs remapped by
+//     material;
+//   - the layout skeleton is FIT to the mesh's own landmarks
+//     (crotch = central-gap fraction per Y band, shoulders = widest band
+//     above the crotch, neck just under the arm line);
+//   - weights from geometry: per vertex the four nearest bone segments,
+//     inverse-cube falloff, normalized; all-torso neighbours take the
+//     smooth along-spine blend instead;
+//   - no clips, marker node, meshopt, out/people/alexross.bin.
+import {readFile,writeFile,mkdir} from 'node:fs/promises'
+import {Document,NodeIO,Logger} from '@gltf-transform/core'
+import {ALL_EXTENSIONS} from '@gltf-transform/extensions'
+import {prune,dedup,unpartition,meshopt} from '@gltf-transform/functions'
+import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer'
+import sharp from 'sharp'
+import * as T from 'three'
+import {tree,names} from '../src/crowd/rig-layout.js'
+
+const BASE='/home/z/my-project/earthtojake/extracted/alexross'
+const OBJ=BASE+'/Alex Ross Spider Man.obj'
+const HEAD=BASE+'/head.png'
+const LEGS=BASE+'/legs.png'
+// Falloff: inverse cube over distance with a floor, over the four nearest
+// segments. Tight enough to keep limbs rigid, loose enough to leave no
+// stranded bands between regions.
+const FLOOR=.045,POWER=3,NEAREST=4
+// The uv remap keys on the material: head's texture in the atlas's left
+// half, legs' in the right. This rip's OBJ V runs bottom-up per the OBJ
+// spec (verified offline: mask-front and chest-front vertices sample the
+// red webbing/emblem only under the standard row=(1-v)H interpretation —
+// the v-down reading gives navy), so glTF's top-down V needs the flip;
+// Miles's rip was exported pre-flipped, this one is not.
+const FLIP_V=true
+const REGION={head:0,legs:.5}
+const remap=(mat,u,v)=>{
+  const base=REGION[mat]??0
+  return [base+u*.5,FLIP_V?1-v:v]
+}
+
+// --- OBJ parse ---
+const obj=await readFile(OBJ,'utf8')
+const V=[],UV=[],faces=[],mats=[]
+let cur=null
+for(const l of obj.split('\n')){
+  const t=l.trim()
+  if(t.startsWith('usemtl ')){cur=t.slice(7);if(!mats.includes(cur))mats.push(cur)}
+  else if(t.startsWith('v ')){const p=t.split(/\s+/);V.push([+p[1],+p[2],+p[3]])}
+  else if(t.startsWith('vt ')){const p=t.split(/\s+/);UV.push([+p[1],+p[2]])}
+  else if(t.startsWith('f ')){
+    const c=t.split(/\s+/).slice(1).map(s=>{const i=s.split('/');return [+i[0]-1,+i[1]-1]})
+    for(let k=2;k<c.length;k++)faces.push({mat:cur,tri:[c[0],c[k-1],c[k]]})
+  }
+}
+console.log('obj: verts',V.length,'uvs',UV.length,'tris',faces.length,'mats',mats.join(','))
+if(mats.length!==2||!mats.includes('head')||!mats.includes('legs'))
+  throw Error('Expected exactly the head+legs layers, got: '+mats.join(','))
+const keep=faces
+console.log('tris kept',keep.length,'(nothing dropped: no cape, no prop on this suit)')
+if(!keep.length)throw Error('Nothing kept')
+
+// --- Atlas: head [0,.5]u, legs [.5,1]u, one texture. ---
+const atlas=await sharp({create:{width:1024,height:512,channels:3,background:'#000'}})
+  .composite([
+    {input:await sharp(HEAD).png().toBuffer(),left:0,top:0},
+    {input:await sharp(LEGS).png().toBuffer(),left:512,top:0}])
+  .jpeg({quality:92,mozjpeg:true,chromaSubsampling:'4:4:4'}).toBuffer()
+
+// --- Fit the layout skeleton to the mesh. ---
+// The tree's joints in WORLD terms: local offsets accumulated down the
+// chain (the tree stores per-parent offsets, metres, identity turns).
+const W={}
+for(const n of names){
+  const [parent]=tree[n]
+  const p=parent?W[parent]:[0,0,0]
+  W[n]=[p[0]+tree[n][1],p[1]+tree[n][2],p[2]+tree[n][3]]
+}
+const rootName=n=>n.endsWith('_l')||n.endsWith('_r')?n.slice(0,-2):n
+const ends=names.filter(n=>rootName(n).endsWith('_end'))
+const low=Math.min(...ends.map(n=>W[n][1]))
+const high=Math.max(...ends.map(n=>W[n][1]))
+let minY=1e9,maxY=-1e9,minZ=1e9,maxZ=-1e9,minX=1e9,maxX=-1e9
+for(const [x,y,z] of V){
+  minY=Math.min(minY,y);maxY=Math.max(maxY,y)
+  minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z)
+  minX=Math.min(minX,x);maxX=Math.max(maxX,x)
+}
+// Normalize the MESH to the tree's own span, so the engine's body
+// constants (aim targets, foot pivots, crouch heights) see a ~1.7m body.
+const s=(high-low)/(maxY-minY)
+console.log('mesh y',minY.toFixed(2),'..',maxY.toFixed(2),
+  '| tree',low.toFixed(2),'..',high.toFixed(2),'| normalize x',s.toFixed(3))
+if(!(s>.1&&s<1))throw Error('Implausible normalization '+s.toFixed(3))
+const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2
+// Landmarks from the mesh's own geometry (§4b.3): the crotch is where the
+// two legs stop being separate columns; the shoulders are the widest band
+// above the crotch; the neck sits just under the arm line.
+const H=maxY-minY
+const BANDS=60
+const widthOf=[],gapOf=[],yOf=[]
+{
+  const bins=Array.from({length:BANDS},()=>[])
+  for(const [x,y] of V){
+    const b=Math.min(BANDS-1,Math.max(0,Math.floor((y-minY)/H*BANDS)))
+    bins[b].push(x)
+  }
+  for(let b=0;b<BANDS;b++){
+    const xs=bins[b].sort((a,b)=>a-b)
+    yOf[b]=minY+(b+.5)/BANDS*H
+    widthOf[b]=xs.length?xs[Math.floor(xs.length*.95)]-xs[Math.floor(xs.length*.05)]:0
+    gapOf[b]=xs.length?xs.filter(x=>Math.abs(x-(minX+maxX)/2)<H*.012).length/xs.length:0
+  }
+}
+let crotchY=minY+H*.5
+for(let b=BANDS-1;b>=0;b--){
+  if(yOf[b]<minY+H*.35)break
+  if(gapOf[b]<.06)crotchY=yOf[b]
+}
+let shoulderY=minY+H*.75,shoulderW=0
+for(let b=0;b<BANDS;b++)if(yOf[b]>crotchY&&widthOf[b]>shoulderW){
+  shoulderW=widthOf[b];shoulderY=yOf[b]}
+let neckY=shoulderY-H*.015
+console.log('landmarks: crotch',crotchY.toFixed(2),'shoulders',shoulderY.toFixed(2),
+  'neck',neckY.toFixed(2),'(height',H.toFixed(2)+')')
+console.log('crotch fraction',((crotchY-minY)/H).toFixed(2),
+  'shoulder',((shoulderY-minY)/H).toFixed(2),'neck',((neckY-minY)/H).toFixed(2))
+if(!(crotchY>minY+H*.3&&crotchY<minY+H*.65&&neckY>minY+H*.7&&neckY<maxY*.93))
+  throw Error('Implausible landmarks: crotch '+((crotchY-minY)/H).toFixed(2)+
+    ' neck '+((neckY-minY)/H).toFixed(2))
+const VT=V.map(([x,y,z])=>[(x-cx)*s,(y-low)*s,(z-cz)*s])
+const meshReach=(maxX-minX)/2*s
+
+// Piecewise fit of the tree onto the measured landmarks: legs scale to the
+// crotch, torso to the neck, head to the top — each segment independently.
+const base={}
+{
+  const cN=((crotchY-minY)*s), nN=((neckY-minY)*s), sN=((shoulderY-minY)*s)
+  const hip0=W['hip'][1]-low, foot0=W['foot_l'][1]-low, neck0=W['neck'][1]-low
+  const headTop0=W['head_end'][1]-low
+  const legS=(cN-foot0*1)/(hip0-foot0)
+  const torS=(nN-cN)/(neck0-hip0)
+  const headS=(high-neck0!==0?(high-nN)/(headTop0-neck0):1)
+  console.log('piecewise: legs x'+legS.toFixed(2),'torso x'+torS.toFixed(2),
+    'head x'+headS.toFixed(2))
+  if(!(legS>.5&&legS<1.6&&torS>.5&&torS<1.8&&headS>.5&&headS<2.5))
+    throw Error('Implausible piecewise scales')
+  const yOfTree=y=>{
+    if(y<=hip0)return foot0+(y-foot0)*legS
+    if(y<=neck0)return cN+(y-hip0)*torS
+    return nN+(y-neck0)*headS
+  }
+  for(const n of names){
+    const [px,py,pz]=W[n]
+    base[n]=[px,yOfTree(py),pz]
+  }
+}
+for(const side of ['l','r']){
+  const sign=side==='l'?1:-1
+  const treeReach=Math.abs(base['middle_end_'+side][0]-base['shoulder_'+side][0])
+  const k=meshReach/treeReach
+  if(!(k>.7&&k<1.6))throw Error('Implausible arm stretch '+side+': '+k.toFixed(2))
+  for(const n of names){
+    if(!n.endsWith('_'+side))continue
+    const b=n.slice(0,-2)
+    if(!/^(shoulder|upperarm|lowerarm|hand|thumb|index|middle|ring|pinky|upperarm_twist|lowerarm_twist)/.test(b))continue
+    const dx=base[n][0]-base['shoulder_'+side][0]
+    base[n][0]=base['shoulder_'+side][0]+dx*k
+  }
+  console.log('arm stretch',side,(k*100).toFixed(0)+'%')
+}
+const local={}
+for(const n of names){
+  const [parent]=tree[n]
+  local[n]=base[n].slice()
+  if(parent)for(let i=0;i<3;i++)local[n][i]-=base[parent][i]
+}
+const order=names.slice()
+const newWorld=order.map(name=>{
+  const chain=[];let c=name
+  while(c){chain.unshift(c);c=tree[c][0]}
+  const m=new T.Matrix4().identity()
+  for(const b of chain)m.multiply(new T.Matrix4().makeTranslation(...local[b]))
+  return m
+})
+
+// --- Auto-weights: distance to mapped bone segments. ---
+const P3=n=>new T.Vector3(...base[n])
+const SEG=[
+  ['hip','spine_01'],['spine_01','spine_02'],['spine_02','spine_03'],
+  ['spine_03','neck'],['neck','head'],['head','head_end'],
+]
+for(const side of ['l','r']){
+  SEG.push(['shoulder_'+side,'upperarm_'+side],
+    ['upperarm_'+side,'lowerarm_'+side],
+    ['lowerarm_'+side,'hand_'+side],
+    ['hand_'+side,'middle_end_'+side],
+    ['upperleg_'+side,'lowerleg_'+side],
+    ['lowerleg_'+side,'foot_'+side],
+    ['foot_'+side,'ball_'+side],
+    ['ball_'+side,null])
+}
+const segList=SEG.map(([a,b])=>{
+  const A=P3(a)
+  let B
+  if(b)B=P3(b)
+  else{
+    // The toe reaches past the ball joint: along foot->ball, a bit further.
+    const F=P3('foot_'+a.slice(-1))
+    B=A.clone().add(A.clone().sub(F).multiplyScalar(.9))
+  }
+  return {bone:a,A,B,line:B.clone().sub(A)}
+})
+const distSeg=(p,S)=>{
+  const w=p.clone().sub(S.A)
+  const t=Math.min(1,Math.max(0,w.dot(S.line)/S.line.lengthSq()))
+  return p.distanceTo(S.A.clone().addScaledVector(S.line,t))
+}
+// The spine polyline for the torso blend: hip->spine_01->spine_02->spine_03
+// ->neck. A vertex whose four nearest segments are all torso ones would
+// otherwise pile onto hip and chest only, folding the whole bend into one
+// joint (spine_02 carries nothing) — so torso vertices get weights spread
+// along the chain by arc position instead.
+const spineBones=['hip','spine_01','spine_02','spine_03','neck']
+const spinePts=spineBones.map(b=>new T.Vector3(...base[b]))
+const spineSeg=spinePts.slice(1).map((p,i)=>p.clone().sub(spinePts[i]))
+const spineLen=spineSeg.map(s2=>s2.length())
+const spineTotal=spineLen.reduce((a,b)=>a+b,0)
+const spineArc=[0]
+for(const l of spineLen)spineArc.push(spineArc[spineArc.length-1]+l)
+const torsoSegIdx=spineBones.slice(0,-1).map(b=>segList.findIndex(S=>S.bone===b))
+const isTorso=ds=>ds.every(([,i])=>torsoSegIdx.includes(i))
+const spineWeights=pt=>{
+  const w=pt.clone().sub(spinePts[0])
+  let t=0
+  for(let i=0;i<spineLen.length;i++){
+    const along=Math.min(spineLen[i],Math.max(0,w.dot(spineSeg[i])/spineLen[i]))
+    t+=along
+    if(along<spineLen[i])break
+  }
+  const frac=t/spineTotal
+  const ks=spineArc.map((a,i)=>[i,Math.max(0,1-Math.abs(frac-a/spineTotal)/.45)])
+  const ws=ks.map(([,k])=>k*k)
+  const sum=ws.reduce((a,b)=>a+b,0)
+  return ks.map(([i],k)=>[order.indexOf(spineBones[i]),ws[k]/sum])
+    .filter(([,w],)=>w>0).sort((a,b)=>b[1]-a[1])
+}
+let torsoPath=0,segPath=0
+const srcW=VT.map((p,v)=>{
+  const pt=new T.Vector3(...p)
+  const ds=segList.map((S,i)=>[distSeg(pt,S),i]).sort((a,b)=>a[0]-b[0]).slice(0,NEAREST)
+  if(isTorso(ds)){torsoPath++;return spineWeights(pt)}
+  segPath++
+  const ws=ds.map(([d])=>1/Math.pow(d+FLOOR,POWER))
+  const sum=ws.reduce((a,b)=>a+b,0)
+  return ds.map(([,i],k)=>[order.indexOf(segList[i].bone),ws[k]/sum])
+})
+
+// --- Normals: area-weighted, accumulated per source vertex. ---
+const nrm=new Float32Array(V.length*3)
+for(const {tri} of keep){
+  const p0=VT[tri[0][0]],p1=VT[tri[1][0]],p2=VT[tri[2][0]]
+  const ux=p1[0]-p0[0],uy=p1[1]-p0[1],uz=p1[2]-p0[2]
+  const vx=p2[0]-p0[0],vy=p2[1]-p0[1],vz=p2[2]-p0[2]
+  const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx
+  for(const [vi] of tri){nrm[vi*3]+=nx;nrm[vi*3+1]+=ny;nrm[vi*3+2]+=nz}
+}
+for(let v=0;v<V.length;v++){
+  const l=Math.hypot(nrm[v*3],nrm[v*3+1],nrm[v*3+2])||1
+  nrm[v*3]/=l;nrm[v*3+1]/=l;nrm[v*3+2]/=l
+}
+
+// --- Unweld: one mesh vertex per (source vertex, atlas uv) pair. ---
+const slotOf=new Map(),P2=[],N2=[],U2=[],IX=[],posOf=[]
+for(const {mat,tri} of keep)for(const [vi,ti] of tri){
+  const [mu,mv]=remap(mat,UV[ti][0],UV[ti][1])
+  const key=vi+'/'+mu.toFixed(4)+'/'+mv.toFixed(4)
+  let slot=slotOf.get(key)
+  if(slot===undefined){
+    slot=P2.length/3
+    slotOf.set(key,slot)
+    P2.push(...VT[vi])
+    N2.push(nrm[vi*3],nrm[vi*3+1],nrm[vi*3+2])
+    U2.push(mu,mv)
+    posOf.push(vi)
+  }
+  IX.push(slot)
+}
+const count=P2.length/3
+console.log('unwelded ->',count,'mesh vertices')
+// Weights follow the source vertex.
+const newIdx=new Uint16Array(count*4),newWt=new Float32Array(count*4)
+let lost=0
+for(let v=0;v<count;v++){
+  const top=srcW[posOf[v]]
+  for(let k=0;k<4;k++){
+    newIdx[v*4+k]=k<top.length?top[k][0]:0
+    newWt[v*4+k]=k<top.length?top[k][1]:0
+  }
+  const sum=newWt[v*4]+newWt[v*4+1]+newWt[v*4+2]+newWt[v*4+3]
+  if(Math.abs(sum-1)>.01)lost++
+}
+if(lost)throw Error(lost+' vertices lost weight in the rebind')
+console.log('weight paths: spine-blend',torsoPath,'segment',segPath)
+const slots=new Set(newIdx)
+console.log('weighted',count,'vertices; slots now',slots.size,':',
+  [...slots].map(i=>order[i]).join(' '))
+
+// --- Assemble the glTF document. ---
+await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready])
+const doc=new Document()
+const root=doc.getRoot()
+const buffer=doc.createBuffer('data')
+const accPos=doc.createAccessor('pos').setType('VEC3').setArray(new Float32Array(P2)).setBuffer(buffer)
+const accNrm=doc.createAccessor('nrm').setType('VEC3').setArray(new Float32Array(N2)).setBuffer(buffer)
+const accUv=doc.createAccessor('uv').setType('VEC2').setArray(new Float32Array(U2)).setBuffer(buffer)
+const accIdx=doc.createAccessor('idx').setType('SCALAR')
+  .setArray(count<65536?new Uint16Array(IX):new Uint32Array(IX)).setBuffer(buffer)
+const idxNew=doc.createAccessor('joints').setType('VEC4').setArray(newIdx).setBuffer(buffer)
+const wtNew=doc.createAccessor('weights').setType('VEC4').setArray(newWt).setBuffer(buffer)
+const material=doc.createMaterial('suit')
+const tex=doc.createTexture('suit').setImage(atlas).setMimeType('image/jpeg')
+material.setBaseColorTexture(tex).setBaseColorFactor([1,1,1,1])
+const mesh=doc.createMesh('alexross').addPrimitive(
+  doc.createPrimitive().setAttribute('POSITION',accPos)
+    .setAttribute('NORMAL',accNrm).setAttribute('TEXCOORD_0',accUv)
+    .setAttribute('JOINTS_0',idxNew).setAttribute('WEIGHTS_0',wtNew)
+    .setIndices(accIdx).setMaterial(material).setMode(4))
+const nodes={}
+for(const name of order){
+  const n=doc.createNode(name)
+  n.setTranslation([local[name][0],local[name][1],local[name][2]])
+  nodes[name]=n
+}
+for(const name of order){
+  const [parent]=tree[name]
+  if(parent)nodes[parent].addChild(nodes[name])
+}
+const ibmOut=new Float32Array(order.length*16)
+order.forEach((name,i)=>newWorld[i].clone().invert().toArray(ibmOut,i*16))
+const ibmNew=doc.createAccessor('binds').setType('MAT4').setArray(ibmOut).setBuffer(buffer)
+const skinNew=doc.createSkin('rig').setInverseBindMatrices(ibmNew)
+for(const name of order)skinNew.addJoint(nodes[name])
+const scene=doc.createScene('alexross')
+scene.addChild(nodes.root)
+// The mesh node carries the character's name: the native player keeps it
+// on the player's root for the UI (src/player/native/index.js).
+scene.addChild(doc.createNode('Alex Ross').setMesh(mesh).setSkin(skinNew))
+doc.setLogger(new Logger(Logger.Verbosity.ERROR))
+await doc.transform(prune(),dedup(),unpartition(),
+  meshopt({encoder:MeshoptEncoder,level:'high',quantizePosition:16,quantizeNormal:12,quantizeTexcoord:15}))
+scene.addChild(doc.createNode('native-person'))
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder})
+const bytes=Buffer.from(await io.writeBinary(doc))
+const end=20+bytes.readUInt32LE(12)
+const descriptor=JSON.parse(bytes.subarray(20,end).toString())
+const bin=bytes.subarray(end+8)
+if(descriptor.meshes.length!==1||descriptor.skins?.length!==1||
+  descriptor.animations?.length)throw Error('Unexpected native pack')
+if(!descriptor.nodes.some(n=>n.name==='native-person'))throw Error('No marker node')
+const jnOut=descriptor.skins[0].joints.map(i=>descriptor.nodes[i].name)
+if(jnOut.length!==order.length||!jnOut.includes('hip'))throw Error('Unexpected joints: '+jnOut.length)
+const index=Buffer.from(JSON.stringify({paintings:[],descriptor}))
+const header=Buffer.alloc(4)
+header.writeUInt32LE(index.length)
+const pack=Buffer.concat([header,index,bin])
+await mkdir('out/people',{recursive:true})
+await writeFile('out/people/alexross.bin',pack)
+console.log('Native alexross pack',Math.round(pack.length/1024)+' KiB,',
+  jnOut.length,'joints, no clips, marker node set')

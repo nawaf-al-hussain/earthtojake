@@ -9,7 +9,7 @@ import { webs } from './fiber/webs.js'
 export const looks = {
   // Appended in order — the list's places ride the room's records, so the
   // native characters only ever join at the end (never shifts a place).
-  person:['rook','tam','nia','kai','gwen','miles','ghost','iron'],
+  person:['rook','tam','nia','kai','gwen','miles','ghost','iron','alexross'],
   outfit:outfits.map(set=>set.id),
   rope:webs.map(r=>r.id),
 }

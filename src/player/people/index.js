@@ -17,6 +17,7 @@ export const people = [
   {id:'miles', name:'Miles Morales', outfit:'tide', native:true},
   {id:'ghost', name:'Ghost Spider', outfit:'tide', native:true},
   {id:'iron', name:'Iron Spider', outfit:'tide', native:true},
+  {id:'alexross', name:'Alex Ross', outfit:'tide', native:true},
 ]
 export const rook = people[0]
 export const person = id => people.find(p => p.id === id)
