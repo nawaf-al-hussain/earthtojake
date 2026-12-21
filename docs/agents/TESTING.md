@@ -211,3 +211,26 @@ fixes are (a) the spidey line's bake/playback engine (their code, their
 lead) or (b) a different Miles source mesh. miles-native.mjs is
 reverted to the fitted pack: folded pose, intact mesh — do not ship a
 torn bind.
+
+## Miles, resurrected — the Fortnite pack (2026-06-20, the rescue session)
+
+The user uploaded two Miles sources. The winner:
+fortnite-miles-morales.glb — a real Fortnite skin, 177 Epic joints, clean
+weights, arms-down A-pose. New pipeline: scripts/native-from-gltf.mjs —
+it UNPOSES the mesh onto the standard layout tree through the source's
+own skin (each vertex rides its mapped joints from the source rest frame
+to the layout rest frame), folds Epic's names onto the 88 layout joints,
+cuts the flight-suit web glider by geometry (|x| > .45 in the raw
+A-pose), builds a POT texture atlas from the KHR_materials_pbrSpecular-
+Glossiness textures (gltf-transform ignores that extension — read the
+raw chunks), and writes out/people/miles-fn.bin with Gwen's pack recipe.
+Roster entry miles-fn "Miles (Fortnite)" wired into package.json's
+native build step — pack.mjs WIPES out/people, so native packs must be
+rebuilt inside the edge pipeline, never by hand before it (a manual
+build gets silently dropped and the game renders a fallback: that ghost
+cost us three false-positive tear diagnoses before the content-hash
+slug check caught it). Verified: rig verify exact, all 8 motion phases
+sane (max bone dist 1.16 m), in-game rest/walk/jump render the suited
+character coherently, boot clean. The second upload (MILES_EXP.fbx) is
+an UNRIGGED Maya fan scene — no skeleton, no weights — so the unpose
+pipeline cannot bind it; the landmark auto-weight route stays retired.
