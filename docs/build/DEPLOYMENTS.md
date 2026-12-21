@@ -181,3 +181,17 @@ Verified after deploy, all from the live URL:
   answers; a screenshot shows the suited Spider-Man standing on the summit
   deck over Manhattan (minimap, checkpoint banner, controls card all
   present).
+
+## 2026-12-21 — miles-fn built, verified, pushed; deploy blocked on the owner token
+
+The Fortnite Miles plays: `miles-fn` ("Miles (Fortnite)") is in the
+roster, its pack builds inside the edge pipeline (native-from-gltf.mjs,
+109 KiB, 88 joints), rig verify exact, all 8 motion phases sane, and the
+in-game rest/walk/jump close-ups render the suited character with
+coherent poses, boot clean. The local `out/edge` build carries the
+current pack (content-hash slug verified in the bundle). Pushed:
+`177e5ea`. `npm run deploy` from this state ships it; this sandbox holds
+no Cloudflare token (the owner-supplied token from 2026-12-20 was
+session-local), so the redeploy itself is one command away once the
+token is present. Live `swing.ghostcity-mp.workers.dev` still serves the
+previous bundle until then.
