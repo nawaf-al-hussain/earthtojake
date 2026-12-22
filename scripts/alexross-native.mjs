@@ -209,14 +209,44 @@ for(const side of ['l','r']){
     if(thigh==null||shank==null)continue
     if(!(Math.abs(thigh)>.03&&Math.abs(thigh)<.45&&
       Math.abs(shank)>.01&&Math.abs(shank)<.45))continue
-    const du=thigh-base['upperleg_'+side][0]
-    const ds=shank-base['lowerleg_'+side][0]
+    // The column centres are measured in RAW obj space; the base tree lives
+    // in the normalized (x-cx)*s space. The slide used to compare the raw
+    // centre against the normalized current directly, landing the leg chain
+    // ~1/s - 1 = 24% too far out (measured: lowerleg x +0.125 raw against a
+    // column centre of +0.098) - knee bones riding the column's outer edge.
+    const du=(thigh-cx)*s-base['upperleg_'+side][0]
+    const ds=(shank-cx)*s-base['lowerleg_'+side][0]
     base['upperleg_'+side][0]+=du
     if(base['upperleg_twist_'+side])base['upperleg_twist_'+side][0]+=du
     base['lowerleg_'+side][0]+=ds
     if(base['lowerleg_twist_'+side])base['lowerleg_twist_'+side][0]+=ds
     base['foot_'+side][0]+=ds
     base['ball_'+side][0]+=ds
+  }
+}
+// Knee pivot at this rip's own crease. The piecewise leg scale parks the
+// tree's knee in mid-shank: the fitted lowerleg lands at y 0.419 raw while
+// the sculpt's crease sits ~0.48-0.50 (shank rows end at 0.34, thigh rows
+// resume at 0.44 wide, and the femur fraction of the 0.77m leg says 0.50),
+// so every deep bend rotated the shin around a pivot 6-8cm below its own
+// crease - the crouch audit tore upperleg->lowerleg at 7.96x. Move the
+// knee to an anatomical fraction of the fitted leg (crotch->foot); the
+// total leg length is untouched (thigh grows what the shank loses), so
+// the engine's foot constants still see the same body. Weights stay: the
+// bake blends by bone name, the pivot lives pack-side. ALEXROSS_KNEE
+// tunes the fraction.
+{
+  const KN=Number(process.env.ALEXROSS_KNEE||0.55)
+  if(!(KN>.45&&KN<.68))throw Error('Implausible ALEXROSS_KNEE '+KN)
+  const crotchN=(crotchY-low)*s
+  for(const side of ['l','r']){
+    const target=base['foot_'+side][1]+KN*(crotchN-base['foot_'+side][1])
+    const dy=target-base['lowerleg_'+side][1]
+    if(!(Math.abs(dy)>.005&&Math.abs(dy)<.15))
+      throw Error('Implausible knee shift '+(dy/s*100).toFixed(1)+'cm raw')
+    base['lowerleg_'+side][1]=target
+    console.log('knee pivot: '+side+' dy '+(dy*100).toFixed(1)+'cm bind ('+KN+
+      ' of the ' +((crotchN-base['foot_'+side][1])*100).toFixed(0)+'cm crotch->foot)')
   }
 }
 // The bind's arm chain carries the same relax droop the Biped-sourced packs
@@ -409,6 +439,53 @@ try{
   console.log('weights: geometric fallback ('+e.message+')')
 }
 
+// --- Knee re-grade: make the thigh/shank handover span the pivot. ---
+// The bake solved its heat against the OLD fit, whose knee sat 6-8cm below
+// the sculpt's crease. Its handover band therefore interlaces: adjacent
+// sculpt rows 1cm apart alternate upperleg/lowerleg dominance around
+// y 0.44-0.46 raw, and under the crouch those rows tear off each other
+// (7.96x, 24 edges - unchanged by moving the pivot alone, which is what
+// proved the weights were the driver). Re-grade: for every vertex that
+// actually blends thigh-side and shank-side mass, re-split that mass by
+// height against the crease this build fitted (a smooth logistic in y) -
+// the same fix a rigger paints by hand on a bad knee blend. Side-internal
+// ratios (upperleg vs upperleg_twist, lowerleg vs lowerleg_twist) and any
+// foot/ball share ride along untouched; rigid thigh or shank vertices
+// (one side <= 0.4%) pass through. ALEXROSS_KNEE_BAND tunes the falloff
+// (raw metres).
+{
+  const BAND=Number(process.env.ALEXROSS_KNEE_BAND||0.025)*s
+  const isSide=(n,bones)=>{
+    const b=n.slice(0,-2),sd=n.slice(-1)
+    return (sd==='l'||sd==='r')&&bones.includes(b)?sd:null
+  }
+  let graded=0
+  srcW=srcW.map((ws,vi)=>{
+    if(!ws?.length)return ws
+    const sd=V[vi][0]>0?'l':'r'
+    let tm=0,sm=0
+    for(const [i,w] of ws){
+      const b=order[i]
+      if(isSide(b,['upperleg','upperleg_twist'])===sd)tm+=w
+      else if(isSide(b,['lowerleg','lowerleg_twist'])===sd)sm+=w
+    }
+    if(tm<=.004||sm<=.004)return ws
+    // sigma = shank share: 0 above the crease, 1 below, 50/50 on it
+    const sig=1/(1+Math.exp((VT[vi][1]-base['lowerleg_'+sd][1])/BAND))
+    const out=ws.map(([i,w])=>{
+      const b=order[i]
+      if(isSide(b,['upperleg','upperleg_twist'])===sd)return [i,w*(1-sig)]
+      if(isSide(b,['lowerleg','lowerleg_twist'])===sd)return [i,w*sig]
+      return [i,w]
+    }).filter(([,w])=>w>.0005)
+    const sum=out.reduce((a,[,w])=>a+w,0)
+    if(!(sum>0))return ws
+    graded++
+    return out.map(([i,w])=>[i,w/sum]).sort((a,b)=>b[1]-a[1])
+  })
+  console.log('knee re-grade: '+graded+' blend vertices re-split around the crease')
+}
+
 // --- Normals: area-weighted, accumulated per source vertex. ---
 const nrm=new Float32Array(V.length*3)
 for(const {tri} of keep){
@@ -548,6 +625,51 @@ if(descriptor.meshes.length!==1||descriptor.skins?.length!==1||
 if(!descriptor.nodes.some(n=>n.name==='native-person'))throw Error('No marker node')
 const jnOut=descriptor.skins[0].joints.map(i=>descriptor.nodes[i].name)
 if(jnOut.length!==order.length||!jnOut.includes('hip'))throw Error('Unexpected joints: '+jnOut.length)
+
+// --- Mesh-node reconstruction: the quantized vertices must decode to metres ---
+// meshopt() stores POSITION as normalized int16 mapped onto the mesh's own
+// bounding box: real = K*q + c per axis (K the same for every axis - the
+// largest half-range - so all axes share one scale). The reconstruction
+// transform has to live ON THE MESH NODE: the page's shader skins
+// bindMatrix*position against meter-space bones, and GLTFLoader takes the
+// bind matrix from the mesh node's world transform. Without the node
+// transform the page skins [-1,1] vertices against metre bones - measured
+// live: geometry y span [-1,1], scene scale (1,1,1), hip bones at metre
+// heights - so every animated translation sheared the half-scale mesh.
+// That was the "deformed and buggy" the reports traced, on every
+// native-person pack; gwen/iron/ghost only hide it behind their smooth
+// authored weights. Stamp scale+translation on the mesh node here.
+{
+  const posAcc=descriptor.accessors[descriptor.meshes[0].primitives[0].attributes.POSITION]
+  if(!posAcc.normalized||posAcc.componentType!==5122)
+    throw Error('POSITION is not normalized int16; the reconstruction below does not apply')
+  const NORM_MAX=32767
+  const qMin=posAcc.min,qMax=posAcc.max
+  const rMin=[0,0,0],rMax=[0,0,0]
+  for(let a=0;a<3;a++){
+    let lo=Infinity,hi=-Infinity
+    for(let i=0;i<count;i++){
+      const v=VP[i*3+a]
+      if(v<lo)lo=v
+      if(v>hi)hi=v
+    }
+    rMin[a]=lo;rMax[a]=hi
+  }
+  const K=[0,1,2].map(a=>(rMax[a]-rMin[a])*NORM_MAX/(qMax[a]-qMin[a]))
+  const C=[0,1,2].map(a=>rMin[a]-K[a]*qMin[a]/NORM_MAX)
+  const kSpread=Math.max(...K)/Math.min(...K)
+  if(!(kSpread<1.02&&K[0]>.2&&K[0]<2))
+    throw Error('Implausible quantization mapping K '+K.map(k=>k.toFixed(4)).join('/')+
+      ' spread '+kSpread.toFixed(3))
+  const meshIdx=descriptor.nodes.findIndex(n=>n.mesh!==undefined)
+  const meshNode=descriptor.nodes[meshIdx]
+  if(meshNode.scale||meshNode.translation)
+    throw Error('Mesh node already carries a transform')
+  meshNode.scale=K.map(k=>+k.toFixed(7))
+  meshNode.translation=C.map(c=>+c.toFixed(7))
+  console.log('mesh node reconstruction: scale',meshNode.scale.map(k=>k.toFixed(4)).join('/'),
+    'translation',meshNode.translation.map(c=>c.toFixed(3)).join('/'))
+}
 const index=Buffer.from(JSON.stringify({paintings:[],descriptor}))
 const header=Buffer.alloc(4)
 header.writeUInt32LE(index.length)

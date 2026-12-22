@@ -403,3 +403,22 @@ deployed as version `715e296a` and verified live (bundle ids + slugs,
 clean). Ghost Spider's pale body is her real suit texture, not a missing
 map. Deploy record in `docs/build/DEPLOYMENTS.md` (2026-12-22, third
 record) with the account-owned-token verify quirk written down.
+
+2026-12-22 (deformation root cause): the "still deformed and buggy"
+reports traced to the pack format, not the weights — every native-person
+pack's mesh node carried no quantization reconstruction, so the page
+skinned [-1,1] vertices against metre-space bones (measured live: geometry
+y span [-1,1], scene scale (1,1,1), hip at metre heights). alexross and
+miles now stamp the reconstruction (scale 0.86, translation y 0.89) on
+their mesh nodes; the stretch audit reads the page's own path (bindMatrix
+plus stride-aware getX/getY/getZ — the old raw .array read was also
+misaligned by the padded bufferView) and reports true numbers: alexross
+crouch 1.46x / ground 2.47x worst (the corrupted-space oracle said
+7.96x/2.87x), miles crouch 2.29x / ground 4.19x worst, the residual now
+his arm weights — the bone-heat bake (§4b) is the ready next step, blocked
+in this sandbox on Blender's libtbb. Local page boots: alexross and miles
+landing + idle frames coherent, feet on the roof, no shear
+(download/alexross-fixed-*.png, miles-fixed-idle.png). test:activity
+1225/1225; browser phase Manhattan groups green on a fresh run (first
+visit / touch / summit / rings; two earlier same-day runs died at
+browser-close after 300s+ of prior load — environment, not content).

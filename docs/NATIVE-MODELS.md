@@ -375,6 +375,23 @@ the fourth needs the page.
 - **Uniform-fit chibi proportions** (§4b.3) — the engine bends the spine at
   the skeleton's chest; if the mesh's chest is elsewhere, the model folds.
   Always landmark-fit non-standard proportions.
+- **Quantized packs without a mesh-node reconstruction** (2026-12-22) —
+  meshopt() stores POSITION as normalized int16 mapped onto the mesh's own
+  bounding box, and the reconstruction (real = K·q + c; K uniform, the
+  largest half-range; c the per-axis centre) must be stamped ON THE MESH
+  NODE. GLTFLoader takes the skin's bind matrix from the mesh node's world
+  transform and the suit shader skins bindMatrix·position against
+  metre-space bones; without the stamp the page skins [-1,1] vertices with
+  metre bones — the rest reads fine (pose deltas are zero) and every
+  animated translation shears the half-scale mesh. Measured live, not
+  guessed: geometry y span [-1,1], scene scale (1,1,1), hip bones at metre
+  heights. alexross and miles stamp it now (the fix that actually answered
+  the "still deformed and buggy" reports); gwen/ghost/iron still ride
+  without it — their smooth authored weights hide most of the shear, and
+  the same block from alexross-native.mjs applies to each unchanged. The
+  stretch audit reads the page's own path now (bindMatrix + stride-aware
+  getX/getY/getZ); numbers taken before that fix were space-corrupted for
+  every pack whose mesh node was identity.
 
 ## 9. Checklist
 

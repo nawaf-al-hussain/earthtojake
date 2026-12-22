@@ -43,6 +43,23 @@ function loadPack(id){
       gltf=>{
         const mesh=gltf.scene.getObjectByProperty('isSkinnedMesh',true)
         if(!mesh)return rej(Error(id+': no SkinnedMesh'))
+        // Quantized packs (KHR_mesh_quantization + EXT_meshopt_compression)
+        // keep POSITION as normalized int16, often in a padded/interleaved
+        // bufferView (byteStride 8) - the CPU array is raw quanta with pad
+        // slots, while the page's GPU handles stride+normalization and the
+        // mesh node's own transform (bindMatrix) reconstructs metres before
+        // skinning. Measure what the page measures: read through
+        // getX/getY/getZ (stride- and normalization-aware, as the shader's
+        // attribute fetch is) and dequantize through the bind matrix.
+        const pa=mesh.geometry.attributes.position
+        if(pa.normalized){
+          const n=pa.count,out=new Float32Array(n*3),v=new T.Vector3()
+          for(let i=0;i<n;i++){
+            v.set(pa.getX(i),pa.getY(i),pa.getZ(i)).applyMatrix4(mesh.bindMatrix)
+            out[i*3]=v.x;out[i*3+1]=v.y;out[i*3+2]=v.z
+          }
+          mesh.geometry.setAttribute('position',new T.BufferAttribute(out,3))
+        }
         res({id,mesh,skeleton:mesh.skeleton,
           bones:mesh.skeleton.bones,
           count:mesh.geometry.attributes.position.count})
