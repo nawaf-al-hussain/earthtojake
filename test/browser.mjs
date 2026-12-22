@@ -803,8 +803,19 @@ async function desktop(page,responses){
   // painted yet or not — the native characters show their name alone): every
   // picture shown must still be a face of the release, loaded with the
   // panel, and there can never be more pictures than rows.
+  // The portraits load lazily; a decode asked before the lazy loader has
+  // started the fetch rejects, so each image is waited for first, and a
+  // picture still unfetched after a beat is asked for outright. A face
+  // that then fails to decode still fails the assertion, honestly.
   const pictures=await page.locator('dialog article.panel [data-person] img').evaluateAll(list=>
-    Promise.all(list.map(img=>img.decode().then(()=>[new URL(img.src).pathname,img.naturalWidth],()=>[img.src,0]))))
+    Promise.all(list.map(img=>new Promise(resolve=>{
+      const done=()=>resolve([new URL(img.src).pathname,img.naturalWidth])
+      const fail=()=>resolve([img.src,0])
+      if(img.complete && img.naturalWidth>0)return done()
+      img.addEventListener('load',done,{once:true})
+      img.addEventListener('error',fail,{once:true})
+      setTimeout(()=>{img.loading='eager';img.decode().then(done,fail)},400)
+    }))))
   const rows=await page.locator('dialog article.panel [data-person]').count()
   assert(pictures.length<=rows,'More pictures than people')
   assert(pictures.length>0,'No face shown at all')
