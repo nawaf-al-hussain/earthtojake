@@ -354,3 +354,35 @@ harness shows the wings deploying at weight 1 with mirrored fuel sag,
 folding on release, and every bone finite through flight and landing.
 The two deploys in one: `npm run edge` carries no spidey assets step
 anymore, so the next deploy serves the classic game with the glide.
+
+## 2026-12-22 — the owner token arrived: spidey mode out, glide in, live
+
+The deploy the fourth record waited for, made from `mp-port` `5cc807c` in
+the recycled sandbox. The recycle had wiped the owner-local build inputs
+(`out/scans/Carla.glb`, `out/scans/spiderman/`, the miles-fn source GLB),
+so the packs came home instead of rebuilding: the four people packs were
+decrypted back out of the live Worker's own scene blocks — the loadPack
+ECDH handshake replayed in Node, each pack proving itself against its
+content-hash slug on arrival (gwen `beb82ded52fc1f9d`, miles
+`cdba259616c11411`, miles-fn `abda2da99b25da62`, spider
+`3b45a4be59bab7d6`) — and the scene pack was already byte-identical
+(`e3816ec4da9bec41`). The stale tam/nia bins the recycle left behind were
+set aside (out/people-stale) so the bundle carries exactly the verified
+four-pack state; their sources are owner-local and the documented
+procedural fallback serves them, as in production.
+
+`vite build --mode edge` (skipping pack.mjs, which wipes out/people) went
+green: bundle `index-CAayXIyO.js`, `__PEOPLE__` carrying all four packs at
+the production slugs, zero spidey strings, the glide markers in.
+Validated on the deployed state: test:activity 1225/1225, the prototype
+gates (anim_unit 9/9, static 9/9, stride calibration in sync). Deployed
+with the owner-supplied token (not committed): Worker version
+`4efe7c60-9beb-4e83-83c6-06209ccbbcda`. Live checks: `/` 200 serving the
+new bundle; the served bundle has no spidey reference and names the X
+glide binding; a headless boot plays clean — canvas, Manhattan, zero page
+errors — and the screenshot shows Spider-Man suited on the spire over the
+dusk city. The SpiderFuser engine is out of the game it was never meant
+to stay in; the classic game with the glide is the only game, and the
+spidey line keeps its own separate deployment. `task/native-variants`
+(Ghost Spider, Iron Spider, the Alex Ross suit) untouched, still ahead on
+its own branch.
