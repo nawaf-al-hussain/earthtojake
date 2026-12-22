@@ -11,9 +11,20 @@
 //     upscaled and pasted beside the body's, its UVs remapped;
 //   - the layout skeleton is FIT to the mesh: uniform height scale from the
 //     tree's foot-to-head span, then the arm chain stretched to the mesh's
-//     T-pose reach;
-//   - weights come from geometry: per vertex the four nearest bone
-//     segments, inverse-cube falloff, normalized;
+//     T-pose reach (the fit itself lives in scripts/lib/miles-fit.mjs,
+//     shared with scripts/miles-bonedry.mjs so bind and pack cannot
+//     drift);
+//   - weights come from BoneDry's Geodesic Voxel Binding — per-bone
+//     26-connected Dijkstra distances through the mesh's own interior
+//     voxels (the committed extracted/miles/.../bonedry-skin.glb;
+//     regenerate with scripts/miles-bonedry.mjs). The old hand-rolled
+//     four-nearest-segment weights bled straight-line through the armpit
+//     gap, which is what stretched the arms in game; a geodesic cannot;
+//   - the bind carries the relaxed A-pose droop the Biped-sourced packs
+//     bake from their source rests (§4b.4), and the T-posed mesh is
+//     reposed onto it by a bind-to-bind blend weighted by these same
+//     weights — the step this builder previously skipped (miles idled
+//     half-raised), now shared with alexross-native.mjs;
 //   - no clips, marker node, meshopt, out/people/miles.bin.
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {Document,NodeIO,Logger} from '@gltf-transform/core'
@@ -22,52 +33,21 @@ import {prune,dedup,unpartition,meshopt} from '@gltf-transform/functions'
 import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer'
 import sharp from 'sharp'
 import * as T from 'three'
-import {tree,names} from '../src/crowd/rig-layout.js'
+import {fitMiles,remap} from './lib/miles-fit.mjs'
+import {readBoneDrySkin} from './lib/bonedry-skin.mjs'
 
 const BASE='/home/z/my-project/earthtojake/extracted/miles/M-FF_iOS_HERO_Miles_Morales_Spider-Man_Ultimate'
-const OBJ=BASE+'/M-FF_iOS_HERO_Miles_Morales_Spider-Man_Ultimate.obj'
 const BODY=BASE+'/M-FF_iOS_HERO_Miles_Morales_Spider-Man_Ultimate_Body_D.png'
 const ACC=BASE+'/M-FF_iOS_HERO_Miles_Morales_Spider-Man_Ultimate_Accessories_D.png'
-// Falloff: inverse cube over distance with a floor, over the four nearest
-// segments. Tight enough to keep limbs rigid, loose enough to leave no
-// stranded bands between regions.
-const FLOOR=.045,POWER=3,NEAREST=4
-// The uv remap keys on the material: body's texture in the atlas's left
-// half, accessories' in the right.
-// Atlas regions: weapon [0,.25]u, body [.25,.5]u, accessories [.5,.75]u.
-const REGION={MFF_iOS_HER_MMO_ULT_W:0,MFF_iOS_HER_MMO_ULT_B:.25,
-  MFF_iOS_HER_MMO_ULT_A:.5}  // A kept only for the remap; its faces are dropped
-const remap=(mat,u,v)=>{
-  const base=REGION[mat]??0
-  return [base+u*.25,v]  // this rip's UVs already run v-down
-}
 
-// --- OBJ parse ---
-const obj=await readFile(OBJ,'utf8')
-const V=[],UV=[],faces=[],mats=[]
-let cur=null
-for(const l of obj.split('\n')){
-  const t=l.trim()
-  if(t.startsWith('usemtl ')){cur=t.slice(7);if(!mats.includes(cur))mats.push(cur)}
-  else if(t.startsWith('v ')){const p=t.split(/\s+/);V.push([+p[1],+p[2],+p[3]])}
-  else if(t.startsWith('vt ')){const p=t.split(/\s+/);UV.push([+p[1],+p[2]])}
-  else if(t.startsWith('f ')){
-    const c=t.split(/\s+/).slice(1).map(s=>{const i=s.split('/');return [+i[0]-1,+i[1]-1]})
-    for(let k=2;k<c.length;k++)faces.push({mat:cur,tri:[c[0],c[k-1],c[k]]})
-  }
-}
-console.log('obj: verts',V.length,'uvs',UV.length,'tris',faces.length,'mats',mats.join(','))
-// The three materials are layers of ONE suit with misnamed textures: the
-// 'weapon' texture covers head and web-cape, 'accessories' the arms and
-// web strands, 'body' the lower body. All stay for now; after the fit the
-// floating web-cape is cut by geometry (below): it spans high and wide —
-// above the arm line, off centre — and auto-weighted it follows the
-// barely-moving torso bones instead of anything it touches.
-const keep=faces
-console.log('tris',keep.length)
-if(!keep.length)throw Error('Nothing kept')
+// --- Fit: OBJ, landmarks, piecewise skeleton, T-pose bind, cape cut. ---
+const fit=await fitMiles()
+const {V,UV,keep,base,oldLocal,oldWorld,cutCape,tree,names}=fit
+const order=names.slice()
+const kept=keep.filter(cutCape)
+console.log('cape cut:',keep.length-kept.length,'faces of',keep.length)
 
-// --- Atlas: body [0,.5]u, accessories [.5,1]u, one texture. ---
+// --- Atlas: weapon [0,.25]u, body [.25,.5]u, accessories [.5,.75]u. ---
 const WEAPON=BASE+'/M-FF_iOS_HERO_Miles_Morales_Spider-Man_Ultimate_Weapon_D.png'
 const atlas=await sharp({create:{width:1024,height:256,channels:3,background:'#000'}})
   .composite([
@@ -76,140 +56,51 @@ const atlas=await sharp({create:{width:1024,height:256,channels:3,background:'#0
     {input:await sharp(ACC).resize(256,256,{fit:'fill'}).png().toBuffer(),left:512,top:0}])
   .jpeg({quality:92,mozjpeg:true,chromaSubsampling:'4:4:4'}).toBuffer()
 
-// --- Fit the layout skeleton to the mesh. ---
-// The tree's vertical extent in WORLD terms: accumulate the local offsets
-// down the tree, then measure foot end to head end.
-const rootName=n=>n.endsWith('_l')||n.endsWith('_r')?n.slice(0,-2):n
-// The tree's joints in WORLD terms: local offsets accumulated down the
-// chain (the tree stores per-parent offsets, metres, identity turns).
-const W={}
-for(const n of names){
-  const [parent]=tree[n]
-  const p=parent?W[parent]:[0,0,0]
-  W[n]=[p[0]+tree[n][1],p[1]+tree[n][2],p[2]+tree[n][3]]
-}
-const ends=names.filter(n=>rootName(n).endsWith('_end'))
-const low=Math.min(...ends.map(n=>W[n][1]))
-const high=Math.max(...ends.map(n=>W[n][1]))
-let minY=1e9,maxY=-1e9,minZ=1e9,maxZ=-1e9,minX=1e9,maxX=-1e9
-for(const [x,y,z] of V){
-  minY=Math.min(minY,y);maxY=Math.max(maxY,y)
-  minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z)
-  minX=Math.min(minX,x);maxX=Math.max(maxX,x)
-}
-// Normalize the MESH to the tree's own span, so the engine's body
-// constants (aim targets, foot pivots, crouch heights) see a ~1.7m body:
-// the raw OBJ is 3.9 units tall and would play as a giant.
-const s=(high-low)/(maxY-minY)
-console.log('mesh y',minY.toFixed(2),'..',maxY.toFixed(2),
-  '| tree',low.toFixed(2),'..',high.toFixed(2),'| normalize x',s.toFixed(3))
-if(!(s>.1&&s<1))throw Error('Implausible normalization '+s.toFixed(3))
-const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2
-// Landmarks from the mesh's own geometry: this model is a mobile-game
-// chibi (a big head on a short torso), so a uniform fit bends the mesh
-// where its chest is not. The crotch is where the two legs stop being
-// separate columns; the neck is the width minimum above the shoulders.
-const H=maxY-minY
-const BANDS=60
-const widthOf=[],gapOf=[],yOf=[]
-{
-  const bins=Array.from({length:BANDS},()=>[])
-  for(const [x,y] of V){
-    const b=Math.min(BANDS-1,Math.max(0,Math.floor((y-minY)/H*BANDS)))
-    bins[b].push(x)
-  }
-  for(let b=0;b<BANDS;b++){
-    const xs=bins[b].sort((a,b)=>a-b)
-    yOf[b]=minY+(b+.5)/BANDS*H
-    widthOf[b]=xs.length?xs[Math.floor(xs.length*.95)]-xs[Math.floor(xs.length*.05)]:0
-    gapOf[b]=xs.length?xs.filter(x=>Math.abs(x-(minX+maxX)/2)<H*.012).length/xs.length:0
-  }
-}
-// The crotch: the highest band below the mesh's middle where the central
-// gap is still wide (the legs are separate columns below it).
-let crotchY=minY+H*.5
-for(let b=BANDS-1;b>=0;b--){
-  if(yOf[b]<minY+H*.35)break
-  if(gapOf[b]<.06)crotchY=yOf[b]
-}
-// The shoulders: in a T-pose the arm span is the widest band anywhere
-// above the crotch (this model's head is wider than its shoulders, so a
-// windowed max would find the head instead).
-let shoulderY=minY+H*.75,shoulderW=0
-for(let b=0;b<BANDS;b++)if(yOf[b]>crotchY&&widthOf[b]>shoulderW){
-  shoulderW=widthOf[b];shoulderY=yOf[b]}
-// The neck: for a T-pose chibi there is no pinch above the arm line (the
-// head bulges below it), so the neck sits just under the shoulders — the
-// tree's own neck and shoulder are nearly level too.
-let neckY=shoulderY-H*.015
-console.log('landmarks: crotch',crotchY.toFixed(2),'shoulders',shoulderY.toFixed(2),
-  'neck',neckY.toFixed(2),'(height',H.toFixed(2)+')')
-console.log('crotch fraction',((crotchY-minY)/H).toFixed(2),
-  'shoulder',((shoulderY-minY)/H).toFixed(2),'neck',((neckY-minY)/H).toFixed(2))
-if(!(crotchY>minY+H*.3&&crotchY<minY+H*.65&&neckY>minY+H*.7&&neckY<maxY*.93))
-  throw Error('Implausible landmarks: crotch '+((crotchY-minY)/H).toFixed(2)+
-    ' neck '+((neckY-minY)/H).toFixed(2))
-const VT=V.map(([x,y,z])=>[(x-cx)*s,(y-low)*s,(z-cz)*s])
-// Cut the floating web-cape: faces high above the arm line and far off
-// centre. The arms sit just under the line and connect to the shoulders;
-// the head is central; only the cape matches.
-const cutCape=f=>{
-  // The cape and its strands read as degenerate triangles: huge edges, or
-  // long thin slivers chained into lines (the strands from the hands are
-  // many small triangles, so a per-face size test alone misses them). The
-  // body mesh is compact and near-equilateral.
-  const pts=f.tri.map(([vi])=>[(V[vi][0]-cx)*s,(V[vi][1]-minY)*s,(V[vi][2]-cz)*s])
-  const edge=(a,b)=>Math.hypot(pts[a][0]-pts[b][0],pts[a][1]-pts[b][1],pts[a][2]-pts[b][2])
-  const es=[edge(0,1),edge(1,2),edge(0,2)].sort((a,b)=>a-b)
-  if(es[2]>.12)return false
-  if(es[2]>Math.max(.04,es[0]*10))return false
-  const ax=pts.reduce((a,p)=>a+Math.abs(p[0]),0)/3,
-    ay=pts.reduce((a,p)=>a+p[1],0)/3
-  return !(ax>.30&&ay>1.58)
-}
-const meshReach=(maxX-minX)/2*s
+// --- Skin: the BoneDry geodesic-voxel bind, spliced back onto source
+// vertices through the compact->source map (the bind mesh keeps only the
+// kept faces' vertices — cape verts would sit in air). ---
+const {compact}=JSON.parse(await readFile(BASE+'/bonedry-skin.json','utf8'))
+const srcW=await readBoneDrySkin(BASE+'/bonedry-skin.glb',fit.VT,order,compact)
 
-// Piecewise fit of the tree onto the measured landmarks: legs scale to the
-// crotch, torso to the neck, head to the top — each segment independently.
-const base={}
-{
-  const span=(a,b)=>a-b
-  const legK=(crotchY*s-(low*s))!==undefined?1:1  // landmarks below are pre-normalised
-  // Work in NORMALISED units (divide the mesh landmarks by s).
-  const cN=(crotchY-minY)/H*0+((crotchY-minY)*s), // normalised crotch y
-    nN=((neckY-minY)*s), sN=((shoulderY-minY)*s)
-  const hip0=W['hip'][1]-low, foot0=W['foot_l'][1]-low, neck0=W['neck'][1]-low
-  const headTop0=W['head_end'][1]-low
-  const legS=(cN-foot0*1)/(hip0-foot0)
-  const torS=(nN-cN)/(neck0-hip0)
-  const headS=(high-neck0!==0?(high-nN)/(headTop0-neck0):1)
-  console.log('piecewise: legs x'+legS.toFixed(2),'torso x'+torS.toFixed(2),
-    'head x'+headS.toFixed(2))
-  if(!(legS>.5&&legS<1.6&&torS>.5&&torS<1.8&&headS>.5&&headS<2.5))
-    throw Error('Implausible piecewise scales')
-  const yOfTree=y=>{ // map a tree y (world, foot at ~0) to the fit
-    if(y<=hip0)return foot0+(y-foot0)*legS
-    if(y<=neck0)return cN+(y-hip0)*torS
-    return nN+(y-neck0)*headS
-  }
-  for(const n of names){
-    const [px,py,pz]=W[n]
-    base[n]=[px,yOfTree(py),pz]
-  }
+// --- The bind's relax droop (§4b.4): the Biped-sourced packs bake their
+// source's relaxed A-pose into the bind (upperarm ~7.7° under the arm
+// line, forearm ~33°, hand ~31°, measured off gwen/ghost/iron). Their
+// SOURCE meshes rest in that relaxed A-pose, so the bind and the mesh
+// agree and the pose vocabulary's small bind-relative deltas read
+// arms-down at idle. This rip is authored in a straight T-pose, so two
+// things follow, both fixed here (previously skipped — miles idled
+// half-raised, masked by chibi arms): the droop is authored into the bind
+// as POSITIONS (identity local rotations, §2 — each arm-side joint slides
+// along its segment direction at its fitted length), and the MESH itself
+// is reposed onto the drooped bind by a bind-to-bind LBS blend further
+// down. ---
+const DROPE={UP:7.7,FORE:33.2,HAND:31.2},RADD=Math.PI/180
+const segLen=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])
+// Snapshot every arm-side joint's true offset length from its tree parent
+// BEFORE anything moves (the reposition walks parents first, so measuring
+// live would compound the parent's own move into the child's length).
+const armLen={}
+for(const n of names){
+  if(!/(upperarm|lowerarm|hand|thumb|index|middle|ring|pinky)/.test(n))continue
+  const [parent]=tree[n]
+  armLen[n]=segLen(base[parent],base[n])
 }
 for(const side of ['l','r']){
-  const sign=side==='l'?1:-1
-  const treeReach=Math.abs(base['middle_end_'+side][0]-base['shoulder_'+side][0])
-  const k=meshReach/treeReach
-  if(!(k>.7&&k<1.6))throw Error('Implausible arm stretch '+side+': '+k.toFixed(2))
+  const sx=side==='l'?1:-1
+  const dir=deg=>{const a=deg*RADD;return [Math.cos(a)*sx,-Math.sin(a),0]}
   for(const n of names){
     if(!n.endsWith('_'+side))continue
-    const b=n.slice(0,-2)
-    if(!/^(shoulder|upperarm|lowerarm|hand|thumb|index|middle|ring|pinky|upperarm_twist|lowerarm_twist)/.test(b))continue
-    const dx=base[n][0]-base['shoulder_'+side][0]
-    base[n][0]=base['shoulder_'+side][0]+dx*k
+    if(armLen[n]===undefined)continue
+    const b=n.slice(0,-2)  // the segment INTO this joint decides its droop line
+    let deg
+    if(/^upperarm/.test(b))deg=DROPE.UP
+    else if(/^lowerarm/.test(b))deg=DROPE.FORE
+    else if(/^(hand|thumb|index|middle|ring|pinky)/.test(b))deg=DROPE.HAND
+    else continue
+    const from=base[tree[n][0]]
+    const d=dir(deg)
+    base[n]=[from[0]+d[0]*armLen[n],from[1]+d[1]*armLen[n],from[2]+d[2]*armLen[n]]
   }
-  console.log('arm stretch',side,(k*100).toFixed(0)+'%')
 }
 const local={}
 for(const n of names){
@@ -217,7 +108,6 @@ for(const n of names){
   local[n]=base[n].slice()
   if(parent)for(let i=0;i<3;i++)local[n][i]-=base[parent][i]
 }
-const order=names.slice()
 const newWorld=order.map(name=>{
   const chain=[];let c=name
   while(c){chain.unshift(c);c=tree[c][0]}
@@ -226,84 +116,10 @@ const newWorld=order.map(name=>{
   return m
 })
 
-// --- Auto-weights: distance to mapped bone segments. ---
-const P3=n=>new T.Vector3(...base[n])
-const SEG=[
-  ['hip','spine_01'],['spine_01','spine_02'],['spine_02','spine_03'],
-  ['spine_03','neck'],['neck','head'],['head','head_end'],
-]
-for(const side of ['l','r']){
-  SEG.push(['shoulder_'+side,'upperarm_'+side],
-    ['upperarm_'+side,'lowerarm_'+side],
-    ['lowerarm_'+side,'hand_'+side],
-    ['hand_'+side,'middle_end_'+side],
-    ['upperleg_'+side,'lowerleg_'+side],
-    ['lowerleg_'+side,'foot_'+side],
-    ['foot_'+side,'ball_'+side],
-    ['ball_'+side,null])
-}
-const segList=SEG.map(([a,b])=>{
-  const A=P3(a)
-  let B
-  if(b)B=P3(b)
-  else{
-    // The toe reaches past the ball joint: along foot->ball, a bit further.
-    const F=P3('foot_'+a.slice(-1))
-    B=A.clone().add(A.clone().sub(F).multiplyScalar(.9))
-  }
-  return {bone:a,A,B,line:B.clone().sub(A)}
-})
-const distSeg=(p,S)=>{
-  const w=p.clone().sub(S.A)
-  const t=Math.min(1,Math.max(0,w.dot(S.line)/S.line.lengthSq()))
-  return p.distanceTo(S.A.clone().addScaledVector(S.line,t))
-}
-// The spine polyline for the torso blend: hip->spine_01->spine_02->spine_03
-// ->neck. A vertex whose four nearest segments are all torso ones would
-// otherwise pile onto hip and chest only, folding the whole bend into one
-// joint (spine_02 carries nothing) — so torso vertices get weights spread
-// along the chain by arc position instead.
-const spineBones=['hip','spine_01','spine_02','spine_03','neck']
-const spinePts=spineBones.map(b=>new T.Vector3(...base[b]))
-const spineSeg=spinePts.slice(1).map((p,i)=>p.clone().sub(spinePts[i]))
-const spineLen=spineSeg.map(s2=>s2.length())
-const spineTotal=spineLen.reduce((a,b)=>a+b,0)
-const spineArc=[0]
-for(const l of spineLen)spineArc.push(spineArc[spineArc.length-1]+l)
-const torsoSegIdx=spineBones.slice(0,-1).map(b=>segList.findIndex(S=>S.bone===b))
-const isTorso=ds=>ds.every(([,i])=>torsoSegIdx.includes(i))
-const spineWeights=pt=>{
-  const w=pt.clone().sub(spinePts[0])
-  let t=0
-  for(let i=0;i<spineLen.length;i++){
-    const along=Math.min(spineLen[i],Math.max(0,w.dot(spineSeg[i])/spineLen[i]))
-    t+=along
-    if(along<spineLen[i])break
-  }
-  const frac=t/spineTotal
-  const ks=spineArc.map((a,i)=>[i,Math.max(0,1-Math.abs(frac-a/spineTotal)/.45)])
-  const ws=ks.map(([,k])=>k*k)
-  const sum=ws.reduce((a,b)=>a+b,0)
-  return ks.map(([i],k)=>[order.indexOf(spineBones[i]),ws[k]/sum])
-    .filter(([,w],)=>w>0).sort((a,b)=>b[1]-a[1])
-}
-let torsoPath=0,segPath=0
-const kept=keep.filter(cutCape)
-console.log('cape cut:',keep.length-kept.length,'faces of',keep.length)
-const srcW=VT.map((p,v)=>{
-  const pt=new T.Vector3(...p)
-  const ds=segList.map((S,i)=>[distSeg(pt,S),i]).sort((a,b)=>a[0]-b[0]).slice(0,NEAREST)
-  if(isTorso(ds)){torsoPath++;return spineWeights(pt)}
-  segPath++
-  const ws=ds.map(([d])=>1/Math.pow(d+FLOOR,POWER))
-  const sum=ws.reduce((a,b)=>a+b,0)
-  return ds.map(([,i],k)=>[order.indexOf(segList[i].bone),ws[k]/sum])
-})
-
 // --- Normals: area-weighted, accumulated per source vertex. ---
 const nrm=new Float32Array(V.length*3)
 for(const {tri} of kept){
-  const p0=VT[tri[0][0]],p1=VT[tri[1][0]],p2=VT[tri[2][0]]
+  const p0=fit.VT[tri[0][0]],p1=fit.VT[tri[1][0]],p2=fit.VT[tri[2][0]]
   const ux=p1[0]-p0[0],uy=p1[1]-p0[1],uz=p1[2]-p0[2]
   const vx=p2[0]-p0[0],vy=p2[1]-p0[1],vz=p2[2]-p0[2]
   const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx
@@ -323,7 +139,7 @@ for(const {mat,tri} of kept)for(const [vi,ti] of tri){
   if(slot===undefined){
     slot=P2.length/3
     slotOf.set(key,slot)
-    P2.push(...VT[vi])
+    P2.push(...fit.VT[vi])
     N2.push(nrm[vi*3],nrm[vi*3+1],nrm[vi*3+2])
     U2.push(mu,mv)
     posOf.push(vi)
@@ -345,18 +161,51 @@ for(let v=0;v<count;v++){
   if(Math.abs(sum-1)>.01)lost++
 }
 if(lost)throw Error(lost+' vertices lost weight in the rebind')
-console.log('weight paths: spine-blend',torsoPath,'segment',segPath)
 const slots=new Set(newIdx)
 console.log('weighted',count,'vertices; slots now',slots.size,':',
   [...slots].map(i=>order[i]).join(' '))
+
+// --- Repose: blend the authored T-pose mesh onto the drooped bind. ---
+// Per vertex p' = Σ w·(newBind × oldBind⁻¹)·p — the standard bind-to-bind
+// blend, weighted by the skin, so the arms fold down along the same
+// smooth falloff that will animate them. Normals ride the blend's
+// rotation (transformDirection) and renormalize. Torso and leg bones did
+// not move between the two binds, so their vertices pass through
+// untouched; only arm-weighted vertices move.
+const oldInv=oldWorld.map(m=>m.clone().invert())
+const bind2bind=order.map((name,i)=>newWorld[i].clone().multiply(oldInv[i]))
+const VP=new Float32Array(P2.length),VN=new Float32Array(N2.length)
+const pv=new T.Vector3(),nv=new T.Vector3(),acc=new T.Matrix4()
+const el=new Array(16).fill(0)
+for(let v=0;v<count;v++){
+  el.fill(0)
+  for(let k=0;k<4;k++){
+    const w=newWt[v*4+k]
+    if(w<=0)continue
+    const m=bind2bind[newIdx[v*4+k]].elements
+    for(let j=0;j<16;j++)el[j]+=w*m[j]
+  }
+  acc.fromArray(el)
+  VP[v*3]=pv.fromArray(P2,v*3).applyMatrix4(acc).x
+  VP[v*3+1]=pv.y;VP[v*3+2]=pv.z
+  nv.fromArray(N2,v*3).transformDirection(acc)
+  VN[v*3]=nv.x;VN[v*3+1]=nv.y;VN[v*3+2]=nv.z
+}
+let moved=0
+for(let v=0;v<count;v++){
+  if(Math.abs(VP[v*3]-P2[v*3])>.01||Math.abs(VP[v*3+1]-P2[v*3+1])>.01||
+    Math.abs(VP[v*3+2]-P2[v*3+2])>.01)moved++
+}
+console.log('reposed',moved,'of',count,'vertices onto the relaxed bind')
+if(!moved)throw Error('The repose moved nothing — the arm droop did not reach the mesh')
 
 // --- Assemble the glTF document. ---
 await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready])
 const doc=new Document()
 const root=doc.getRoot()
 const buffer=doc.createBuffer('data')
-const accPos=doc.createAccessor('pos').setType('VEC3').setArray(new Float32Array(P2)).setBuffer(buffer)
-const accNrm=doc.createAccessor('nrm').setType('VEC3').setArray(new Float32Array(N2)).setBuffer(buffer)
+const accPos=doc.createAccessor('pos').setType('VEC3').setArray(VP).setBuffer(buffer)
+const accNrm=doc.createAccessor('nrm').setType('VEC3').setArray(VN).setBuffer(buffer)
 const accUv=doc.createAccessor('uv').setType('VEC2').setArray(new Float32Array(U2)).setBuffer(buffer)
 const accIdx=doc.createAccessor('idx').setType('SCALAR')
   .setArray(count<65536?new Uint16Array(IX):new Uint32Array(IX)).setBuffer(buffer)

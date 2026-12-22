@@ -215,6 +215,35 @@ Mesh rest and bone bind agree again, and the idle reads arms-down like
 the shipped packs. Miles's fit skipped both and idles half-raised to
 this day, masked only by chibi arms.
 
+The fifth note is the weights themselves. Note 4's hand-rolled weights —
+four nearest bone segments, inverse-cube falloff, plus the along-spine
+blend for the torso — carry a straight-line failure mode no parameter
+tuning survived: distance to a bone SEGMENT crosses the armpit gap, so
+chest vertices bind to arm bones through empty air, and every swing pose
+stretches the arms (the user saw it on both static rips for weeks). The
+cure is geodesic distance: BoneDry's Geodesic Voxel Binding
+(scripts/alexross-bonedry.mjs, scripts/miles-bonedry.mjs — the sculta
+family's rigging engine; sculta itself, a modeling kernel, gates the OBJ
+health and renders previews while BoneDry binds) rasterizes the mesh
+into voxels, runs a per-bone 26-connected Dijkstra through the mesh's
+own interior, and weights each vertex by that volumetric geodesic — a
+chest vertex is far from an arm bone around the gap, however close they
+sit in a straight line. The bind is computed once against the T-pose fit
+(scripts/lib/alexross-fit.mjs, scripts/lib/miles-fit.mjs — one fit stage
+shared by the bind tool and the pack builder, so they cannot drift),
+committed as extracted/<rip>/bonedry-skin.glb (+ a compact→source map
+when the packed mesh drops faces, Miles's cape), and the pack builders
+splice it in, PROVING vertex order and joint vocabulary against their
+own fit instead of trusting the blob. An anatomical audit gates the
+bind: no leg-dominated belly vertex, no leg or spine weight past the
+shoulder line, no spine weight on shins — the pelvis band legitimately
+blends hip↔upperleg, and that is where the audit stops. `npm run native`
+needs no tool install (the bind is committed); regenerate with
+`node scripts/<char>-bonedry.mjs` after touching a fit. With geodesic
+weights both static rips idle, run, jump and dive like the shipped
+packs — and Miles's half-raised idle went with the same droop-and-repose
+the fourth note prescribes, so note 4 now reads for every static rip.
+
 ## 5. The player module (`src/player/spider/index.js`, the reference)
 
 `play.js` picks the player builder by `isSpider(asset)` (the marker node),
