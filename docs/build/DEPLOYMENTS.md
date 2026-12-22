@@ -592,3 +592,32 @@ miles-fn `abda2da99b25da62`, spider `3b45a4be59bab7d6`, tam
 new markers in. Bundle `index-BamR0QCs.js` built and waiting; the
 deploy is one owner token away (`npx wrangler@4.173.1 deploy` — the
 sandbox holds no token, correctly).
+
+## 2026-12-22 (fifth record) — the owner token again: the reconciled tree
+live at `8ed11713`
+
+The deploy the fourth record waited for, made from `mp-port` `e46fd49` —
+the third record's own work (the scamper trigger, the styled leap, the
+velocity-axis corkscrew) and the play-test's pass riding on top of it,
+one tree, both kept. Nothing was rebuilt: the sandbox held the
+owner-local build inputs this time, so the bundle the fourth record
+validated (`index-BamR0QCs.js`, six packs at the production slugs, zero
+spidey strings) went up exactly as built. Deployed with the
+owner-supplied token (not committed): Worker version
+`8ed11713-3d3c-446d-8d7f-834167cadc8f`.
+
+Live checks: `/` answers 200 serving the new bundle (1,532,138 bytes at
+the edge); a headless boot plays clean — the canvas up, the HUD naming
+Manhattan and listing the bindings (WASD move, SHIFT sprint, E swing,
+SPACE jump, Q dive), zero page errors, the frame advancing (10,504
+pixels changed across three seconds), and the screenshot shows the
+suited figure on the spire over the dusk city.
+
+One note for the next agent: the full browser gate refuses a public URL
+without `--edge`, and `--edge` asserts the Cloudflare Web Analytics
+beacon — which this site has turned off, so that half of the gate is
+not runnable against the live site until the owner enables it (the
+README's own "if you turn on" clause). The desktop half stays a
+local-tree check, as in the fourth record. The boot check the deploy
+used now lives at `scripts/live_boot_check.mjs`: canvas, HUD, zero page
+errors, the frame moving, a shot for the record — pass it any URL.
