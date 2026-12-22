@@ -593,3 +593,43 @@ in the served bundle and each block proven on fetch; page truth on
 production — alexross scene scale (0.86, 0.86, 0.86), census 29 slots;
 `?who=miles` census 22 slots; landing and idle frames coherent, feet on
 the spire.
+
+## 2026-12-22 (fifth record) — the weights rewrite merged into the reconstruction, roster restored again
+
+The owner asked for the sculta tool (wrong-nebula/sculta) on the still-deformed
+suit. sculta's audit pinned the rip's own topology: 1125 welded verts, one
+watertight component, NM=0, four raw islands touching only at their seam rings
+— the small islands are the HANDS, wrist to fingertip, hanging at shoulder
+height. That topology became the part-ownership weighting in
+`scripts/alexross-native.mjs` (rigid interiors, blend bands at every joint,
+pruned to gwen's decoded profile — scripts/weight_forensics.mjs), kept as the
+fallback when no bake exists; the merge with `5ead093` then put the committed
+bone-heat bake (extracted/alexross/weights-blender.json, 1159/1159 vertices)
+on top as the shipped path, with the knee re-grade and the mesh-node
+reconstruction (scale 0.86, translation y 0.892) from `4dc074c` riding along.
+Audited through the page's own loader (the node-side audits read raw quantized
+ints and their absolute ratios are not trustworthy — §7.4): crouch worst
+x3.31, dive x4.34, stride x2.48, gwen-class; before this session the euclidean
+recipe tore x13.65 at the knee and membranes at every arm raise. Three traps
+recorded in NATIVE-MODELS.md §4b's fifth note: weights measured on the T-pose
+the mesh rests in, not the drooped bind; the crease pass (a coarse mesh's own
+edges outrun its blend bands — gwen's worst is x1.46-1.64, ours was x13.65);
+and lateral bounds on head ownership (the pads peak beside the jaw). The
+suite's Manhattan groups pass with the rebuilt pack; the Sunset visit
+race-clock step times out on this sandbox's software renderer with the
+PRE-change builder too (verified by stash) — environmental, not the pack.
+Deployed from merge `37d1e07` (`5a2f18d` + `5ead093`): bundle
+`index-v7NVSzC6.js`, worker version `674137f7-ef3b-4449-b663-7b71ae645287`,
+owner `cfat_` token via plain `npx wrangler@4.173.1 deploy` (wrangler resolved
+the account from the token; no CLOUDFLARE_ACCOUNT_ID needed). The deploy
+RESTORED the roster: the bundle live before this record served six ids
+(gwen, miles-fn, miles, nia, spider, tam) — ghost, iron and alexross had
+dropped off again after the fourth record; all nine pack slugs now verified
+against the served blocks by replaying the loadPack handshake
+(alexross `86204d69366b0f94` byte-identical to the fourth record's build).
+Page truth on production: `?who=alexross&nativeprobe=1` boots, census 88
+bones / 1459 verts, mesh node scale (0.86,0.86,0.86) translation y 0.892,
+zero page errors. Miles keeps his lane; the euclidean recipe in
+`scripts/miles-native.mjs` now has two proven replacements to copy — the
+bake path (blocked on Blender's libtbb in this sandbox) and the
+part-ownership fallback.
