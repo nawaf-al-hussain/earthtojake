@@ -376,3 +376,21 @@ their roster entries stay out until the bytes or the builder return.
 Deployed from `origin/main` `df0ddbf`: bundle `index-YhF7I_2E.js`, spider
 pack `6ba197b2` (three clips baked). Production probed live: idle → run
 stride → landing, values cycling per frame, no page errors.
+
+## 2026-12-22 — reconcile after the other sandbox stopped: everything preserved, suits recovered
+
+The local clone was rebased onto origin/main (fast-forward — it had zero
+divergent commits; the working tree's dirt turned out to be mode flips and
+re-extracted artifacts, nothing content-bearing). The other sandbox's final
+deploy before stopping came from its stale state again (broken 92KB Miles,
+no TASM2 entry, no ASM2 runtime) — but its asset manifest still carried the
+three Gwen suit scenes, so the packs were recovered byte-exact
+(ghost 4e3840a7, iron be298dc7, alexross 86204d69 — its rebuilt hash) and
+their roster entries restored here. The deploy that follows is the union of
+both lines of work: the Miles repairs, the roster, the ASM2 locomotion
+bake, tam/nia, and the three suits. 1267/1267.
+
+Deployed from origin/main 96f42d9: bundle index-SKxD4zr4.js, all nine
+people packs referenced (spider 6ba197b2 animated, miles bd9dcfeb fixed,
+broken cdba2596 gone). Probed live on production: idle → run stride →
+landing, values cycling per frame, no page errors.
