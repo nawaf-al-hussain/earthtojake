@@ -193,6 +193,191 @@ prim.setAttribute('WEIGHTS_0',wtNew)
 console.log('reweighted',count,'vertices; slots now',
   new Set(newIdx).size,'of',order.length,'bones')
 
+// Bake the archive's base locomotion onto the layout skeleton, so the
+// player can play his own idle/walk/run while every other state — and
+// every other character — stays the game's procedural system. Extend the
+// list as more states move over (the names are the bank's clip names).
+const CLIPS=['idle','walk','run']
+const BAKE_HZ=30
+
+// The Biped tree and rest locals, read before any node goes away. The
+// compose covers EVERY scene node — the rig hangs under non-Bip001
+// ancestors (the exporter's Z-up wrapper) whose transforms the bind worlds
+// include, so skipping them would skew every joint. The sanity check at
+// the bottom of this block is the bake's foundation: my composed rest
+// world must reproduce the skin's own bind worlds.
+const allNodes=root.listNodes().filter(n=>n.getName())
+const nodeParents={}
+const walkTree=node=>{
+  const name=node.getName()||''
+  for(const c of node.listChildren()){
+    const child=c.getName()||''
+    if(child){nodeParents[child]=name}
+    walkTree(c)
+  }
+}
+walkTree(root.listScenes()[0],null)
+const nodeRest=Object.fromEntries(allNodes.map(n=>[n.getName(),{
+  t:n.getTranslation(),r:n.getRotation(),s:n.getScale()}]))
+const nodeDepth=name=>{let d=0,c=name;while(nodeParents[c]){c=nodeParents[c];d++}return d}
+const allOrder=allNodes.map(n=>n.getName()).sort((a,b)=>nodeDepth(a)-nodeDepth(b))
+const bipNames2=allNodes.map(n=>n.getName()).filter(n=>/^Bip001(_|$)/.test(n))
+
+// Source clip tracks: per clip, per node, per property — {times, values}.
+const sourceAnims=root.listAnimations()
+const bank={}
+for(const a of sourceAnims){
+  const tracks={}
+  for(const ch of a.listChannels()){
+    const node=ch.getTargetNode()
+    if(!node||!nodeRest[node.getName()]||!/^Bip001(_|$)/.test(node.getName()))continue
+    const sm=ch.getSampler()
+    if(!sm?.getInput()||!sm.getOutput())continue
+    tracks[node.getName()]??={}
+    tracks[node.getName()][ch.getTargetPath()]={
+      times:Array.from(sm.getInput().getArray()),
+      values:Array.from(sm.getOutput().getArray())}
+  }
+  bank[a.getName()]=tracks
+}
+
+// Linear/slerp evaluation of one property at time t, rest as the fallback.
+const qa=new T.Quaternion(),qb=new T.Quaternion()
+const evalProp=(track,t,size,rest)=>{
+  if(!track)return rest
+  const {times,values}=track
+  if(t<=times[0])return values.slice(0,size)
+  const last=times.length-1
+  if(t>=times[last])return values.slice(last*size,(last+1)*size)
+  let lo=0,hi=last
+  while(hi-lo>1){const m=(lo+hi)>>1;if(times[m]<=t)lo=m;else hi=m}
+  const f=(t-times[lo])/(times[hi]-times[lo]),a=lo*size,b=hi*size
+  if(size===4){
+    qa.fromArray(values,a);qb.fromArray(values,b)
+    return qa.slerp(qb,f).toArray()
+  }
+  const out=new Array(size)
+  for(let k=0;k<size;k++)out[k]=values[a+k]*(1-f)+values[b+k]*f
+  return out
+}
+const evalNode=(tracks,name,t)=>{
+  const rest=nodeRest[name]||{t:[0,0,0],r:[0,0,0,1],s:[1,1,1]}
+  return {t:evalProp(tracks[name]?.translation,t,3,rest.t),
+    r:evalProp(tracks[name]?.rotation,t,4,rest.r),
+    s:evalProp(tracks[name]?.scale,t,3,rest.s)}
+}
+// Rotation of a world matrix that may carry a uniform scale: normalize
+// the basis columns, then read the quaternion (three assumes pure
+// rotation otherwise).
+const rotOf=m=>{
+  const c=m.clone(),e=c.elements
+  for(const col of [0,4,8]){
+    const len=Math.hypot(e[col],e[col+1],e[col+2])||1
+    e[col]/=len;e[col+1]/=len;e[col+2]/=len
+  }
+  return new T.Quaternion().setFromRotationMatrix(c)
+}
+
+// Compose world transforms down the Biped tree (scales are unit and
+// ignored — a scaled Biped would skew the delta bake and fail the check).
+const bipedCompose=(tracks,t)=>{
+  const world={}
+  for(const name of allOrder){
+    const {t:tr,r:rot,s:sc}=evalNode(tracks,name,t)
+    const m=new T.Matrix4().compose(new T.Vector3().fromArray(tr),
+      new T.Quaternion().fromArray(rot),new T.Vector3().fromArray(sc))
+    const parent=nodeParents[name]
+    world[name]=parent&&world[parent]?world[parent].clone().multiply(m):m
+  }
+  return world
+}
+{
+  const rest=bipedCompose({},0)
+  let worst=0,worstName=''
+  for(const bip of Object.keys(MAP)){
+    const m=new T.Matrix4().copy(rest[bip])
+      .multiply(bipWorld[bipNames.indexOf(bip)].clone().invert())
+    const e=m.elements
+    for(let k=0;k<16;k++){
+      const dev=Math.abs(e[k]-(k%5===0?1:0))
+      if(dev>worst){worst=dev;worstName=bip}
+    }
+  }
+  if(worst>1e-4)throw Error('Biped rest compose diverges from the skin binds ('
+    +worstName+' '+(worst*100).toFixed(4)+'%)')
+}
+
+// Bind rotations per mapped joint, from the skin's inverse binds; a MAP
+// source that is not a skin joint (helper bones) takes its rotation from
+// the composed rest, which the sanity check just proved equal to them.
+const bipRestWorld=bipedCompose({},0)
+const bipBindQ=Object.fromEntries(Object.keys(MAP).map(bip=>{
+  const i=bipNames.indexOf(bip)
+  return [bip,rotOf(i>=0?bipWorld[i]:bipRestWorld[bip])]
+}))
+const bipRootRest=new T.Vector3().setFromMatrixPosition(
+  bipWorld[bipNames.indexOf('Bip001')]??bipRestWorld.Bip001)
+
+// Layout tree helpers: parents from rig-layout, walked top-down.
+const layoutParent=Object.fromEntries(names.map(n=>[n,tree[n][0]]))
+const layoutDepth=name=>{let d=0,c=name;while(layoutParent[c]){c=layoutParent[c];d++}return d}
+const layoutOrder=[...names].sort((a,b)=>layoutDepth(a)-layoutDepth(b))
+const mappedBones=[...new Set(Object.values(MAP))]
+
+// One baked clip: per mapped layout bone, the bind-relative world rotation
+// of its Biped source, expressed in its layout parent's animated frame —
+// identity at rest, so the pack's bind pose is never jumped out of. The
+// hip also carries the pelvis's bounce with the Biped root's travel
+// (forward motion) stripped: the game moves the character itself.
+const bakeClip=name=>{
+  const tracks=bank[name]
+  if(!tracks)throw Error('The bank has no clip '+name)
+  const dur=Math.max(0,...Object.values(tracks).flatMap(p=>
+    Object.values(p).map(tr=>tr.times[tr.times.length-1])))
+  if(!(dur>0))throw Error('Empty clip '+name)
+  const n=Math.max(2,Math.round(dur*BAKE_HZ))
+  const times=new Float32Array(n+1)
+  for(let i=0;i<=n;i++)times[i]=i*dur/n
+  const rots={},pos=new Float32Array((n+1)*3)
+  const qW={},local={},wd={}
+  for(let i=0;i<=n;i++){
+    const world=bipedCompose(tracks,times[i])
+    for(const bip of Object.keys(MAP))
+      qW[bip]=rotOf(world[bip]).multiply(bipBindQ[bip].clone().invert())
+    for(const bn of layoutOrder){
+      const bip=Object.keys(MAP).find(k=>MAP[k]===bn)
+      // world delta: the mapped bone's own, or its parent's for the
+      // synthesized ones; the local delta that three writes is that world
+      // delta pulled back into the parent's animated frame.
+      const target=bip?qW[bip]:new T.Quaternion()
+      const parent=layoutParent[bn]
+      const pw=parent?wd[parent]??new T.Quaternion():new T.Quaternion()
+      wd[bn]=pw.clone().multiply(target)
+      local[bn]=pw.clone().invert().multiply(wd[bn])
+    }
+    for(const bn of mappedBones){
+      if(!rots[bn])rots[bn]=new Float32Array((n+1)*4)
+      local[bn].toArray(rots[bn],i*4)
+    }
+    const pelvis=world.Bip001_Pelvis,rootM=world.Bip001
+    pos[i*3]=pelvis.elements[12]-rootM.elements[12]+bipRootRest.x
+    pos[i*3+1]=pelvis.elements[13]-rootM.elements[13]+bipRootRest.y
+    pos[i*3+2]=pelvis.elements[14]-rootM.elements[14]+bipRootRest.z
+  }
+  // A mapped joint that never leaves its bind carries no track at all.
+  const used={}
+  for(const bn of mappedBones){
+    const arr=rots[bn]
+    let moved=false
+    for(let i=0;i<arr.length;i+=4)if(Math.abs(arr[i])+Math.abs(arr[i+1])
+      +Math.abs(arr[i+2])>1e-5){moved=true;break}
+    if(moved)used[bn]=arr
+  }
+  return {dur,times,rots:used,pos}
+}
+const BAKED=Object.fromEntries(CLIPS.map(name=>[name,bakeClip(name)]))
+const bakedBones=[...new Set(CLIPS.flatMap(n=>Object.keys(BAKED[n].rots))),'hip']
+
 // Rebuild the document: nodes, skin, mesh binding.
 for(const s of root.listSkins())s.dispose()
 for(const n of root.listNodes().filter(n=>n.getName()==='Bip001'||/^Bip001_/.test(n.getName())))n.dispose()
@@ -235,13 +420,30 @@ const jpeg=await sharp(color.getImage()).resize(1024,1024)
   .jpeg({quality:92,mozjpeg:true,chromaSubsampling:'4:4:4'}).toBuffer()
 color.setImage(jpeg).setMimeType('image/jpeg')
 
-// No clips: the engine's own procedural animation drives him. The
-// channels and samplers go first — an animation alone leaves them
-// orphaned, still pinning tens of thousands of accessor edges.
-for(const a of root.listAnimations()){
+// The archive's own clips go — the channels and samplers first, an
+// animation alone leaves them orphaned, still pinning tens of thousands
+// of accessor edges — and the baked locomotion takes their place.
+for(const a of sourceAnims){
   for(const c of a.listChannels())c.dispose()
   for(const sm of a.listSamplers())sm.dispose()
   a.dispose()
+}
+const buffer=root.listBuffers()[0]
+for(const [name,baked] of Object.entries(BAKED)){
+  const anim=doc.createAnimation('asm2-'+name)
+  const tAcc=doc.createAccessor(name+'-times').setType('SCALAR')
+    .setArray(baked.times).setBuffer(buffer)
+  const trackOf=(array,type,nodeName,path)=>{
+    const acc=doc.createAccessor(name+'-'+nodeName).setType(type)
+      .setArray(array).setBuffer(buffer)
+    const sm=doc.createAnimationSampler().setInput(tAcc).setOutput(acc)
+    anim.addSampler(sm)
+    anim.addChannel(doc.createAnimationChannel()
+      .setTargetNode(nodes[nodeName]).setTargetPath(path).setSampler(sm))
+  }
+  for(const [bone,array] of Object.entries(baked.rots))
+    trackOf(array,'VEC4',bone,'rotation')
+  trackOf(baked.pos,'VEC3','hip','translation')
 }
 
 // Weights sanity: every vertex must still carry ~1.0 of total weight.
@@ -264,7 +466,7 @@ const descriptor=JSON.parse(bytes.subarray(20,end).toString())
 const bin=bytes.subarray(end+8)
 
 if(descriptor.meshes.length!==1||descriptor.skins?.length!==1||
-  descriptor.animations?.length)throw Error('Unexpected native pack')
+  descriptor.animations?.length!==CLIPS.length)throw Error('Unexpected native pack')
 if(!descriptor.nodes.some(n=>n.name==='spider-native'))throw Error('No marker node')
 const jn=descriptor.skins[0].joints.map(i=>descriptor.nodes[i].name)
 if(jn.length!==order.length||!jn.includes('hip')||jn.includes('Bip001_Pelvis'))
@@ -277,4 +479,5 @@ const pack=Buffer.concat([header,index,bin])
 await mkdir('out/people',{recursive:true})
 await writeFile('out/people/spider.bin',pack)
 console.log('Native spider pack',Math.round(pack.length/1024)+' KiB,',
-  jn.length,'joints, no clips, marker node set')
+  jn.length,'joints,',CLIPS.length,'clips baked (asm2-'
+    +CLIPS.join(', asm2-')+'), marker node set')
