@@ -501,3 +501,94 @@ scene pack `e3816ec4da9bec41` unchanged. Deployed (owner token, not
 committed): bundle `index-DzklV_ys.js`, worker version
 `1d5b8446-021d-4f2e-90cb-050e194b3990`; live boot clean, zero page
 errors, the trick code served.
+
+## 2026-12-22 (fourth record) — the play-test's pass: both runs ride the
+wall drawn as runs, the stand breathes, a zip lands on its perch
+
+The owner played `1d5b8446` and named what still read wrong: the sprint
+wall run's animation was "worse buggy", the normal wall run needed
+changing, the idle standing looked weird, the landing after a web zip to
+a pole or a building edge was still awkward, the glide (X) didn't look
+right, and he wanted more dive animations on Q and more swing
+acrobatics. He was happy with the styled leaps off walls — kept as
+shipped. Integrated with the third record's own work rather than
+replacing it: its scamper trigger, its styled leap and its
+velocity-axis corkscrew stay; everything below rides on top
+(`88781eb`, one commit after its `93b1d1e`).
+
+**Why the sprint run read buggy, and the fix.** The scamper's ticks sat
+in the air state with `action.hoist` stamped by `ascent.enter()`, so the
+pose layer handed the body to ascend() — the rope climb's slow
+hand-over-hand reach — for a 13 m/s run up the brick. It now has its own
+pose (`scamper()` in acrobat.js, dispatched on ascent-with-no-anchor
+before the hoist branch): the run rotated to the vertical, chest on the
+brick, knees driving up past the hips, feet striking ahead and pushing
+through, arms pumping against them, one reaching up the wall as the
+opposite knee rises — paced by the climb itself (cadence from v.y at a
+leg-sized stride, capped at 7.6 cycles a second with the swing eased as
+the pace rises), unfolding out of the crawl that asked for it. The free
+flight's square-on wall run draws the same pose now, which it never
+properly had.
+
+**The along-wall run stopped skating.** Its stride was paced almost
+independently of travel — 2.1-3.5 cycles a second against 8-17 m/s of
+travel, so the shoes slid three to six metres between plants. Cadence
+now comes from the travel itself at ~1.5 m a stride (clamped 2.6-7.6
+cycles a second), the swing amplitude eases down as the pace rises, the
+lean eases out of the brick as the run takes hold, and the wall's side
+is only trusted when it is clearly signed — mid-turn the normal sits on
+the local axis, where picking a side from a coin-toss every frame
+flickered the whole figure. The sprint-pressed-with-a-lateral-steer
+entry (sprintRun in motor.js) runs along the face; the straight press
+keeps the third record's scamper up it. The edge is the third record's
+own runTap, so a sprint already held on the ground fires neither run on
+contact.
+
+**The stand is alive.** Contrapposto on the existing weight clock: hip
+drop and shift 2-3x what they were, chest counter-tilt, a slow
+postural sway under it, breathing made visible in the chest pitch, the
+shoulders and the hip line, elbows hanging softer at rest, the stop's
+settle a little deeper.
+
+**A zip lands on its perch.** A point zip that sets her down plays the
+three-point beat — knees fold on the impact frame, one palm takes the
+surface beside the feet — with the perch crouch already holding
+underneath when the hand lifts. No staggered step, no settle walk-out.
+
+**Dive on Q redraws itself.** Every fresh press re-chooses the plunge
+family (performance.js re-chooses on the dive edge, never the one just
+drawn), so working the button walks one fall through different dives;
+passive steep falls keep the shape their jump chose.
+
+**The glide reads its flight path.** The chest noses into a fast sink
+(+21° at terminal, the head keeping the horizon against it), lifts on
+the landing brace, the turn lives in the legs (inner knee up, outer
+trail long), the hands sweep back a touch as the dive steepens, eyes on
+the path below.
+
+**More acrobatics, honestly measured.** The release chooser is eased
+(choice .76 → .62, keen .38 → .3, the release cooldown 3.4 → 2.6 s; the
+wall leap keeps its own gate), so the existing vocabulary — seven cast
+families, flip, back, front, twist, barrel, double, corkscrew — shows
+up more often off ordinary releases.
+
+**Test infrastructure.** The faces assertion's race fixed for real: the
+panel's portraits load lazily, and a decode asked before the fetch
+starts rejects — it failed twice in four runs and once on the clean
+tree. Each image is waited for first, a still-unfetched one is asked
+for outright after a beat, and a face that then fails to decode still
+fails the assertion, honestly.
+
+Validated: test:activity 1229/1229 (four new motor tests in
+climb-run.test.mjs: the along-wall run's start, direction and hold; the
+scamper's pace and verticality; the held sprint firing neither), the
+flip bands carry the cork's own, anim_unit 9/9, static 9/9, stride
+calibration in sync, and the browser gate's desktop half passes on the
+reconciled tree — faces, paces 2.54/7.94/14.52 m/s, jump, dive, orbit,
+capture. Built without pack.mjs (the wipe trap): six packs at the
+production slugs (gwen `beb82ded52fc1f9d`, miles `cdba259616c11411`,
+miles-fn `abda2da99b25da62`, spider `3b45a4be59bab7d6`, tam
+`12642b1b60fc7015`, nia `11152ebb2f00eef9`), zero spidey strings, the
+new markers in. Bundle `index-BamR0QCs.js` built and waiting; the
+deploy is one owner token away (`npx wrangler@4.173.1 deploy` — the
+sandbox holds no token, correctly).
