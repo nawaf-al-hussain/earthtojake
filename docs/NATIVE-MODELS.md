@@ -214,6 +214,54 @@ the standard bind-to-bind blend — normals riding the blend's rotation.
 Mesh rest and bone bind agree again, and the idle reads arms-down like
 the shipped packs. Miles's fit skipped both and idles half-raised to
 this day, masked only by chibi arms.
+The fifth note is the weights themselves. The third note's euclidean
+nearest-segment recipe failed twice over on this rip, and both failures
+were visible only in driven poses: the four nearest SEGMENTS blur
+together wherever body parts pass close in 3-space — a drooped forearm
+brushes its thigh, chest skin brushes the arm line — so hand vertices
+picked up upperleg weight (walking dragged the hands), chest vertices
+picked up upperarm (raising the arm tore membranes off the torso), and
+the shoulder pads mixed into the deltoid as rigid horns. A geodesic
+rewrite (multi-source Dijkstra per bone segment over the position-welded
+mesh — sculta's audit of the welded rip reads 1125 verts, one watertight
+component, NM=0; the raw OBJ's four islands touch only at their seam
+rings) stopped the bleed but cannot reproduce a hand-authored map by
+field competition alone: the shoulder field swallowed chest skin, the
+arms soaked up half the body, hands landed asymmetric. What reproduces
+the shipped packs' shape is PARTS. The rip's own topology splits the
+body (torso+head, legs, hand_l, hand_r — the small islands are the
+HANDS, wrist to fingertips, hanging at shoulder height in the T-pose);
+each part owns its bone rigidly with narrow blend bands at the joints,
+pruned to the shipped profile (gwen's decoded weights: 22 weighted
+joints, no twists, no finger joints, ~49% 1-bone / 36% 2 / 15% 3 / 0% 4,
+hands rigid, torso spread around the spine joints). Three more traps
+went with it. First, weights must be measured where the MESH rests (the
+authored T-pose), not where the drooped bind hangs its joints — a
+drooped forearm's segment lies beside the waist, and fields seeded there
+stranded the real forearm. Second, a coarse mesh tears where blend
+bands are narrower than its own edges: a rigid-rigid edge straddling the
+knee crease stretched x13.65 under the audit crouch (gwen, 6x denser,
+worst x1.64) — walk the welded graph and mix any adjacent rigid pair on
+different bones 50/50 until no crease edge spans two rigid bones. Third,
+ownership needs lateral bounds, not just height cuts: the suit's
+shoulder pads peak beside the jaw and a height-only head cut made the
+pad tops rigid-head, tearing the pad off the mask in a dive (x9-10
+audit edges); head = the skull's own footprint, collar and pads ride the
+spine blend, and the deltoid band soaks into spine_03 near the collar
+line the way gwen's does (her collar-side sleeve reads spine_03 .63 /
+shoulder .24 / upperarm .13). A final light Laplacian pass over the
+welded graph turns every hard boundary into the gradient her Biped
+output carries. Audited through the page's own loader (the node-side
+audits read raw quantized ints and their absolute ratios are not
+trustworthy — meshopt and hand decoders disagree, §7.4): crouch worst
+x2.71, stride x2.48, dive x6.02 on a hand pose harsher than the game's
+(gwen: x1.46 / x1.64-class / x3.04); before the rewrite, crouch tore
+x13.65 and the swing pose carried stretched membranes from every arm
+raise. Mass profile mirrors gwen's: head 212, hands 257, arms 242, legs
+~230, spine 155, neck 36 (per 1159 records). On the page: idle and run
+read arms-down naturally, jump poses and settles, dive folds clean.
+Miles's pack carries the same euclidean disease and stays his lane's to
+apply this recipe.
 
 ## 5. The player module (`src/player/spider/index.js`, the reference)
 

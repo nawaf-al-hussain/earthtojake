@@ -261,3 +261,31 @@ and settle like hers. The served bundle was checked to carry the fix:
 decoded arm vertices span y 0.11..0.72 against the drooped hand bone at
 0.078. Miles's pack still carries the half-raised idle (same two skips,
 masked by chibi arms) — his lane, not touched from here.
+
+`scripts/alexross-native.mjs`: the weights rewritten as part ownership.
+The euclidean nearest-segment recipe tore membranes in every driven pose
+(hand vertices carried upperleg weight, chest carried upperarm, the
+shoulder pads rode the deltoid as rigid horns); a geodesic field
+rewrite stopped the bleed but could not reproduce a hand-authored map
+(shoulder field swallowed the chest, spine_03 mass 8 against gwen's
+1626). The shipped shape is PARTS: the rip's four islands (torso+head,
+legs, hand_l, hand_r — the small islands are the hands), rigid
+interiors, blend bands at every joint, pruned to gwen's decoded profile
+(22 weighted joints, no twists, ~49/36/15% 1/2/3-influence, 0% 4).
+Three traps named in NATIVE-MODELS.md §4b's fifth note: weights measured
+on the T-pose the mesh actually rests in, not the drooped bind; a
+crease pass that mixes any adjacent rigid pair on different bones (the
+coarse rip tore x13.65 at the knee; gwen's worst is x1.64); and lateral
+bounds on head ownership (the pads peak beside the jaw; a height-only
+cut made them rigid-head and tore the pad off the mask in a dive) plus
+a collar anchor that soaks the deltoid band into spine_03 near the neck
+line, then one light Laplacian pass. Audited through the page's own
+loader (node-side audits read raw quantized ints — not trustworthy):
+crouch worst x2.71, stride x2.48, dive x6.02 on a hand pose harsher
+than the game's (gwen x1.46/x3.04). Verified in the live game: idle and
+run read arms-down naturally, jump poses and settles, dive folds clean,
+no membranes at any arm raise. The suite's Manhattan tests pass with
+the rebuilt pack; the Sunset visit race-clock step times out on this
+sandbox's software renderer with the PRE-change builder too (verified
+by stash), so it is environmental, not the pack. Miles's pack carries
+the same euclidean recipe and stays his lane's to apply this recipe.

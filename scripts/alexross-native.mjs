@@ -37,10 +37,8 @@ const BASE='/home/z/my-project/earthtojake/extracted/alexross'
 const OBJ=BASE+'/Alex Ross Spider Man.obj'
 const HEAD=BASE+'/head.png'
 const LEGS=BASE+'/legs.png'
-// Falloff: inverse cube over distance with a floor, over the four nearest
-// segments. Tight enough to keep limbs rigid, loose enough to leave no
-// stranded bands between regions.
-const FLOOR=.045,POWER=3,NEAREST=4
+// Falloff: the geodesic skinning below shapes its own curve (D0 half-support
+// over mesh-surface distance, cube falloff) — see the v2 block.
 // The uv remap keys on the material: head's texture in the atlas's left
 // half, legs' in the right. This rip's OBJ V runs bottom-up per the OBJ
 // spec (verified offline: mask-front and chest-front vertices sample the
@@ -213,6 +211,18 @@ const oldWorld=names.map(name=>{
   for(const b of chain)m.multiply(new T.Matrix4().makeTranslation(...oldLocal[b]))
   return m
 })
+// The T-pose fit's world positions, kept for the skinning stage: the weights
+// must be measured where the MESH actually rests (the authored T-pose), not
+// where the drooped bind will hang its joints — a drooped forearm's segment
+// lies beside the WAIST in 3-space, and seeding fields there would weight
+// torso vertices into the hand and strand the real forearm vertices. Skin
+// weights are bind-independent (vertex→bone influence only), so this one
+// set drives both the T→A repose below and the shipped skin.
+const tposeW={}
+names.forEach((name,i)=>{
+  const m=oldWorld[i].elements
+  tposeW[name]=[m[12],m[13],m[14]]
+})
 const DROPE={UP:7.7,FORE:33.2,HAND:31.2},RADD=Math.PI/180
 const segLen=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])
 // Snapshot every arm-side joint's true offset length from its tree parent
@@ -256,77 +266,313 @@ const newWorld=order.map(name=>{
   return m
 })
 
-// --- Auto-weights: distance to mapped bone segments. ---
-const P3=n=>new T.Vector3(...base[n])
-const SEG=[
-  ['hip','spine_01'],['spine_01','spine_02'],['spine_02','spine_03'],
-  ['spine_03','neck'],['neck','head'],['head','head_end'],
-]
+// --- Auto-weights v2: geodesic fields over the welded mesh. ---
+// The first build weighted every vertex by EUCLIDEAN distance to the four
+// nearest bone segments, and that bled across the surface wherever two body
+// parts pass close in 3-space: with the arms drooped to the A-rest, each
+// forearm sits centimetres from its thigh, so hand vertices picked up
+// upperleg weight (walking dragged the hands), chest vertices picked up
+// upperarm weight (raising the arm tore membranes off the torso), and
+// shoulder-pad vertices mixed into the upperarm (rigid horns at the
+// deltoid). Distance OVER THE MESH cannot jump a gap: a hand vertex's path
+// to any thigh vertex travels the wrist→elbow→shoulder→torso way around, so
+// the thigh's field arrives ~zero there. The walk happens on the
+// position-welded mesh — the OBJ duplicates vertices at the island seams
+// (raw v-records form 4 disconnected components; sculta's audit of the
+// welded mesh reads 1125 verts, one watertight component, NM=0) — and the
+// seams are exactly where fields must flow: the elbow ring joins the
+// forearm island to the torso island, the hip ring joins the legs island.
+// sculta (wrong-nebula/sculta) supplied that audit; the weighting here is
+// ours, tuned to the joint-usage profile measured off the shipped gwen pack
+// (scripts/weight_forensics.mjs): 22 weighted joints, no twist bones, no
+// finger joints, influence profile ~49% 1-bone / 36% 2 / 15% 3 / 0% 4.
+// --- Auto-weights v3: part ownership on the mesh's own islands. ---
+// Two failed designs are on record here. (1) Euclidean nearest-segment
+// weights bled across the surface wherever body parts pass close in 3-space
+// — the drooped forearm brushes its thigh, chest skin brushes the arm line —
+// and the game tore membranes at every raise. (2) Geodesic distance fields
+// fixed the bleed but cannot reproduce a hand-authored map by field
+// competition alone: the shoulder field swallowed chest skin (spine_03 mass
+// 8 vs gwen 1626), the arms soaked up half the body, and hands landed
+// asymmetric. What actually reproduces the shipped packs' shape is PARTS:
+// the rip's own topology splits the body (raw v-records form 4 disconnected
+// islands — torso+head, legs, forearm_l, forearm_r; sculta's weld audit:
+// 1125 verts, watertight, NM=0 — the islands touch only at narrow seam
+// rings), and each part owns its bone rigidly with narrow blend bands at the
+// joints, which is exactly how gwen's Biped weights read: influence profile
+// ~49% 1-bone / 36% 2 / 15% 3 / 0% 4 (scripts/weight_forensics.mjs), hands
+// and fingers rigid to `hand`, no twist bones, torso spread along the spine
+// arc. Parts also dodge a trap both earlier designs shared: weights must be
+// measured where the MESH rests (the authored T-pose, tposeW), not where the
+// drooped bind hangs its joints — a drooped forearm's segment lies beside
+// the waist in 3-space. Skin weights are bind-independent, so this one set
+// drives both the T→A repose below and the shipped skin.
+const J=n=>order.indexOf(n)
+const V3=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
+const norm=(a,b)=>{const l=V3(a,b)||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l,(b[2]-a[2])/l]}
+const along=(p,o,n)=>(p[0]-o[0])*n[0]+(p[1]-o[1])*n[1]+(p[2]-o[2])*n[2]
+// Joint planes through the T-pose fit's joints, facing down each chain.
+// Tree-space positions (tposeW) against tree-space vertices (the weld below
+// welds VT, the normalized mesh — the raw OBJ spans 2.18 m while the fitted
+// tree spans 1.72 m, and mixing the two spaces misplaces every plane).
+// The arm's boundary plane passes through the UPPERARM (deltoid) joint, not
+// the shoulder joint: in this fit the shoulder joint sits nearly at the neck
+// base (x≈0.03), and a plane there would claim half the chest and head.
+const planes={}
 for(const side of ['l','r']){
-  SEG.push(['shoulder_'+side,'upperarm_'+side],
-    ['upperarm_'+side,'lowerarm_'+side],
-    ['lowerarm_'+side,'hand_'+side],
-    ['hand_'+side,'middle_end_'+side],
-    ['upperleg_'+side,'lowerleg_'+side],
-    ['lowerleg_'+side,'foot_'+side],
-    ['foot_'+side,'ball_'+side],
-    ['ball_'+side,null])
+  planes['shoulder_'+side]={o:tposeW['upperarm_'+side],
+    n:norm(tposeW['shoulder_'+side],tposeW['upperarm_'+side])}
+  planes['elbow_'+side]={o:tposeW['lowerarm_'+side],
+    n:norm(tposeW['lowerarm_'+side],tposeW['hand_'+side])}
+  planes['wrist_'+side]={o:tposeW['hand_'+side],n:planes['elbow_'+side].n}
+  planes['knee_'+side]={o:tposeW['lowerleg_'+side],
+    n:norm(tposeW['upperleg_'+side],tposeW['lowerleg_'+side])}
+  planes['ankle_'+side]={o:tposeW['foot_'+side],
+    n:norm(tposeW['lowerleg_'+side],tposeW['foot_'+side])}
+  planes['ball_'+side]={o:tposeW['ball_'+side],
+    n:norm(tposeW['foot_'+side],tposeW['ball_'+side])}
 }
-const segList=SEG.map(([a,b])=>{
-  const A=P3(a)
-  let B
-  if(b)B=P3(b)
-  else{
-    // The toe reaches past the ball joint: along foot->ball, a bit further.
-    const F=P3('foot_'+a.slice(-1))
-    B=A.clone().add(A.clone().sub(F).multiplyScalar(.9))
-  }
-  return {bone:a,A,B,line:B.clone().sub(A)}
-})
-const distSeg=(p,S)=>{
-  const w=p.clone().sub(S.A)
-  const t=Math.min(1,Math.max(0,w.dot(S.line)/S.line.lengthSq()))
-  return p.distanceTo(S.A.clone().addScaledVector(S.line,t))
-}
-// The spine polyline for the torso blend: hip->spine_01->spine_02->spine_03
-// ->neck. A vertex whose four nearest segments are all torso ones would
-// otherwise pile onto hip and chest only, folding the whole bend into one
-// joint (spine_02 carries nothing) — so torso vertices get weights spread
-// along the chain by arc position instead.
+const BAND=.035,SHOULDER_BAND=.09,ANKLE_BAND=.03,HIP_R=.11
+// The spine polyline blend for torso skin: hip->spine_01->spine_02->spine_03
+// ->neck spread by arc position (gwen's own torso masses read hip 730 /
+// s1 377 / s2 160 / s3 1626 / neck 415 — a wide spread, no dead joints).
 const spineBones=['hip','spine_01','spine_02','spine_03','neck']
-const spinePts=spineBones.map(b=>new T.Vector3(...base[b]))
+const spinePts=spineBones.map(b=>new T.Vector3(...tposeW[b]))
 const spineSeg=spinePts.slice(1).map((p,i)=>p.clone().sub(spinePts[i]))
 const spineLen=spineSeg.map(s2=>s2.length())
 const spineTotal=spineLen.reduce((a,b)=>a+b,0)
 const spineArc=[0]
 for(const l of spineLen)spineArc.push(spineArc[spineArc.length-1]+l)
-const torsoSegIdx=spineBones.slice(0,-1).map(b=>segList.findIndex(S=>S.bone===b))
-const isTorso=ds=>ds.every(([,i])=>torsoSegIdx.includes(i))
 const spineWeights=pt=>{
-  const w=pt.clone().sub(spinePts[0])
-  let t=0
-  for(let i=0;i<spineLen.length;i++){
-    const along=Math.min(spineLen[i],Math.max(0,w.dot(spineSeg[i])/spineLen[i]))
-    t+=along
-    if(along<spineLen[i])break
-  }
-  const frac=t/spineTotal
-  const ks=spineArc.map((a,i)=>[i,Math.max(0,1-Math.abs(frac-a/spineTotal)/.45)])
-  const ws=ks.map(([,k])=>k*k)
-  const sum=ws.reduce((a,b)=>a+b,0)
-  return ks.map(([i],k)=>[order.indexOf(spineBones[i]),ws[k]/sum])
+  // Inverse-square over euclidean distance to the five spine JOINT POINTS:
+  // flesh bunches around its nearest joint (chest → spine_03, pelvis → hip,
+  // abdomen → s1/s2, collar → neck), which is the shape of gwen's own torso
+  // masses (hip 730 / s1 377 / s2 160 / s3 1626 / neck 415). An arc-projection
+  // variant piled the collar region onto `neck` — a driven joint — and left
+  // spine_03 dead; point falloff keeps every torso vertex on its own region.
+  const ks=spineBones.map((b,i)=>[i,1/Math.pow(pt.distanceTo(spinePts[i])+.06,2)])
+    .sort((a,b)=>b[1]-a[1]).slice(0,3) // the shipped 4-slot skin keeps 3
+  const sum=ks.reduce((a,[,k])=>a+k,0)
+  return ks.map(([i],k)=>[order.indexOf(spineBones[i]),ks[k][1]/sum])
     .filter(([,w],)=>w>0).sort((a,b)=>b[1]-a[1])
 }
-let torsoPath=0,segPath=0
-const srcW=VT.map((p,v)=>{
-  const pt=new T.Vector3(...p)
-  const ds=segList.map((S,i)=>[distSeg(pt,S),i]).sort((a,b)=>a[0]-b[0]).slice(0,NEAREST)
-  if(isTorso(ds)){torsoPath++;return spineWeights(pt)}
-  segPath++
-  const ws=ds.map(([d])=>1/Math.pow(d+FLOOR,POWER))
-  const sum=ws.reduce((a,b)=>a+b,0)
-  return ds.map(([,i],k)=>[order.indexOf(segList[i].bone),ws[k]/sum])
+const mix2=(na,wa,nb,wb)=>[[J(na),wa],[J(nb),wb]]
+
+// Weld: one graph vertex per unique position, in TREE space (VT) so the
+// joint planes and the vertices share one coordinate system.
+const weldOf=new Array(V.length)
+const weldPos=[]
+{
+  const map=new Map()
+  for(let i=0;i<V.length;i++){
+    const k=Math.round(VT[i][0]*1e5)+','+Math.round(VT[i][1]*1e5)+','+Math.round(VT[i][2]*1e5)
+    let w=map.get(k)
+    if(w===undefined){w=weldPos.length;weldPos.push(VT[i]);map.set(k,w)}
+    weldOf[i]=w
+  }
+}
+const nbrs=weldPos.map(()=>[])
+for(const {tri} of keep){
+  const [a,b,c]=tri.map(([vi])=>weldOf[vi])
+  if(a!==b){nbrs[a].push(b);nbrs[b].push(a)}
+  if(b!==c){nbrs[b].push(c);nbrs[c].push(b)}
+  if(c!==a){nbrs[c].push(a);nbrs[a].push(c)}
+}
+for(const l of nbrs){const s=[...new Set(l)];l.length=0;for(const x of s)l.push(x)}
+console.log('welded',weldPos.length,'positions (sculta audit: 1125, one component)')
+console.log('  weld bbox y',Math.min(...weldPos.map(p=>p[1])).toFixed(2),
+  '..',Math.max(...weldPos.map(p=>p[1])).toFixed(2),
+  'x',Math.min(...weldPos.map(p=>p[0])).toFixed(2),
+  '..',Math.max(...weldPos.map(p=>p[0])).toFixed(2))
+
+// Raw v-record components: the rip's four skin islands. The welded graph is
+// one component (the islands share their seam-ring positions), so the island
+// identity has to come from the pre-weld graph.
+const rawNbr=V.map(()=>new Set())
+for(const {tri} of keep)for(const [vi] of tri)for(const [vj] of tri)if(vi!==vj)rawNbr[vi].add(vj)
+const compId=V.map(()=>-1)
+let compN=0
+for(let i=0;i<V.length;i++){
+  if(compId[i]>=0)continue // assigned
+  if(!rawNbr[i].size){compId[i]=-2;continue} // unreferenced by any face
+  // referenced vert, unassigned: BFS its island
+  const stack=[i],id=compN++
+  compId[i]=id
+  while(stack.length){
+    const c=stack.pop()
+    for(const n of rawNbr[c])if(compId[n]<0){compId[n]=id;stack.push(n)}
+  }
+}
+const compStat=[]
+for(let i=0;i<V.length;i++){
+  if(compId[i]<0)continue
+  const s=compStat[compId[i]]??={n:0,x:0,y:0,y0:1e9,y1:-1e9}
+  s.n++;s.x+=V[i][0];s.y+=V[i][1]
+  s.y0=Math.min(s.y0,V[i][1]);s.y1=Math.max(s.y1,V[i][1])
+}
+const compLabel=compStat.map(s=>{
+  const cx=s.x/s.n,cy=s.y/s.n
+  if(Math.abs(cx)>.3&&cy>.6)return cx>0?'forearm_l':'forearm_r'
+  if(cy<.7)return 'legs'
+  return 'torso'
 })
+console.log('islands:',compStat.map((s,i)=>compLabel[i]+' '+s.n+
+  ' y['+s.y0.toFixed(2)+'..'+s.y1.toFixed(2)+']').join(', '))
+if(compStat.length!==4||new Set(compLabel).size!==4||
+  !compLabel.includes('torso')||!compLabel.includes('legs')||
+  !compLabel.includes('forearm_l')||!compLabel.includes('forearm_r'))
+  throw Error('Expected the rip\'s four islands (torso, legs, forearm_l, forearm_r)')
+const labelsOfW=weldPos.map(()=>new Set())
+for(let i=0;i<V.length;i++)if(compId[i]>=0)labelsOfW[weldOf[i]].add(compLabel[compId[i]])
+
+// Part ownership per welded vertex. Order: forearm islands (their own
+// components), then the legs island (midline split, then knee/ankle/ball
+// planes), then the torso island (shoulder planes, then head/neck band, then
+// the spine-arc blend). Rigid interiors, blend bands across every joint —
+// the gwen shape.
+const weldW=weldPos.map((p,w)=>{
+  const labels=labelsOfW[w]
+  // --- forearm islands = the HANDS (the rip's small islands hang at
+  // shoulder height, wrist→fingertips): the wrist ring takes a lowerarm/hand
+  // crease, everything beyond the wrist plane rides the hand, gwen-style ---
+  for(const side of ['l','r']){
+    if(!labels.has('forearm_'+side))continue
+    const aW=along(p,planes['wrist_'+side].o,planes['wrist_'+side].n)
+    if(aW>0)return [[J('hand_'+side),1]] // palm+fingers ride the hand
+    return mix2('lowerarm_'+side,.5,'hand_'+side,.5) // the wrist ring itself
+  }
+  // --- legs island: left/right columns, knee / ankle / ball planes ---
+  if(labels.has('legs')){
+    const side=p[0]>=0?'l':'r'
+    const aB=along(p,planes['ball_'+side].o,planes['ball_'+side].n)
+    const aA=along(p,planes['ankle_'+side].o,planes['ankle_'+side].n)
+    const aK=along(p,planes['knee_'+side].o,planes['knee_'+side].n)
+    if(aB>0)return [[J('ball_'+side),1]] // toe cap bends with the ball
+    if(aA>=0){ // foot proper
+      if(aA<ANKLE_BAND)return mix2('lowerleg_'+side,.5-.5*aA/ANKLE_BAND,
+        'foot_'+side,.5+.5*aA/ANKLE_BAND)
+      return [[J('foot_'+side),1]]
+    }
+    if(Math.abs(aK)<BAND){ // knee crease straddling the plane
+      const t=(aK+BAND)/(2*BAND)
+      return mix2('upperleg_'+side,1-t,'lowerleg_'+side,t)
+    }
+    if(aA>-ANKLE_BAND){ // just above the ankle plane: lowerleg/foot crease
+      const t=1+aA/ANKLE_BAND
+      return mix2('lowerleg_'+side,1-.5*t,'foot_'+side,.5*t)
+    }
+    if(aK>BAND)return [[J('lowerleg_'+side),1]] // shin proper
+    // thigh proper, with the hip ownership band at the top of the column;
+    // pelvis flesh above the hip joint line belongs to the spine blend
+    if(p[1]>tposeW['upperleg_'+side][1]+.04)return spineWeights(new T.Vector3(...p))
+    const dH=V3(p,tposeW['upperleg_'+side])
+    if(dH<HIP_R){
+      const t=Math.min(1,Math.max(0,(HIP_R-dH)/.06))
+      return mix2('hip',.7*t,'upperleg_'+side,1-.7*t)
+    }
+    return [[J('upperleg_'+side),1]]
+  }
+  // --- torso island: arm sleeves (the whole shoulder→wrist sleeve lives
+  // here — the two small islands are the HANDS: y-span 0.09 m at shoulder
+  // height), head, spine blend ---
+  for(const side of ['l','r']){
+    const aS=along(p,planes['shoulder_'+side].o,planes['shoulder_'+side].n)
+    if(aS<=0)continue
+    const aE=along(p,planes['elbow_'+side].o,planes['elbow_'+side].n)
+    const aW=along(p,planes['wrist_'+side].o,planes['wrist_'+side].n)
+    if(aW>-BAND){ // sleeve end meeting the hand island at the wrist ring
+      const t=1+aW/BAND
+      return mix2('lowerarm_'+side,1-.5*t,'hand_'+side,.5*t)
+    }
+    if(Math.abs(aE)<BAND){ // elbow crease straddling the plane
+      const t=(aE+BAND)/(2*BAND)
+      return mix2('upperarm_'+side,1-t,'lowerarm_'+side,t)
+    }
+    if(aE>0){ // forearm part of the sleeve
+      return [[J('lowerarm_'+side),1]]
+    }
+    if(aS<SHOULDER_BAND){ // deltoid top: gwen keeps some mass on `shoulder`,
+      // and near the collar line her sleeve verts soak into spine_03 (her
+      // collar-side sleeve reads spine_03 .63 / shoulder .24 / upperarm .13)
+      // — without that anchor the dive fold tears the collar off the sleeve.
+      const t=aS/SHOULDER_BAND
+      const collar=Math.max(0,Math.min(1,(p[1]-(tposeW['neck'][1]-.18))/.18))
+      const w3=.5*collar, rest=1-w3
+      return [[J('spine_03'),w3],
+        [J('shoulder_'+side),rest*(.5-.5*t)],
+        [J('upperarm_'+side),rest*(.5+.5*t)]]
+    }
+    return [[J('upperarm_'+side),1]]
+  }
+  // Head ownership needs a lateral bound, not just a height: the suit's
+  // shoulder pads peak beside the jaw and a height-only cut made the pad tops
+  // rigid-`head`, so in a dive the sleeve dragged the pad off the mask (the
+  // x9.09 audit edge). Head = the skull's own footprint; everything above the
+  // neck line outside it is collar and rides the spine blend, which is
+  // exactly the gradient gwen's collar carries (spine_03/neck, her worst
+  // dive edge x3.04).
+  const dy=p[1]-tposeW['neck'][1]
+  const inHead=Math.abs(p[0])<.10&&Math.abs(p[2]-tposeW['head'][2])<.13
+  if(inHead&&dy>BAND)return [[J('head'),1]]
+  if(inHead&&dy>0)return mix2('neck',.5-.5*dy/BAND,'head',.5+.5*dy/BAND)
+  return spineWeights(new T.Vector3(...p))
+})
+// Coarse-mesh corrective pass: this rip carries 2246 triangles over a whole
+// body, so the skin's edges run ~5-11 cm and a blend band narrower than the
+// local edge lets a rigid-rigid edge straddle a joint crease — the audit's
+// 13.65× knee tear (gwen, 6× denser, worst is 1.64×). Walk the welded graph:
+// wherever two ADJACENT vertices are rigid on DIFFERENT bones, both become
+// that bone pair's 50/50 mix, so no crease edge ever spans two rigid bones.
+// Two passes settle the boundary into fully mixed seams.
+for(let it=0;it<2;it++){
+  const fixes=[]
+  weldW.forEach((w,wid)=>{
+    if(w.length!==1)return
+    const jA=w[0][0]
+    for(const n of nbrs[wid]){
+      const nw=weldW[n]
+      if(nw.length===1&&nw[0][0]!==jA){fixes.push([wid,n,jA,nw[0][0]]);break}
+    }
+  })
+  for(const [wid,n,jA,jB] of fixes){
+    weldW[wid]=[[jA,.5],[jB,.5]]
+    weldW[n]=[[jA,.5],[jB,.5]]
+  }
+  if(!fixes.length)break
+  console.log('crease pass',it+1,'mixed',fixes.length,'rigid-rigid pairs')
+}
+// One light Laplacian pass over the welded graph, now that the parts are
+// right: it only softens boundaries (a rigid vert surrounded by its own bone
+// keeps its exact weights) and turns the hard head↔sleeve / pad↔chest edges
+// into the gradient gwen's Biped output carries — her worst dive edge reads
+// x3.04 across a spine_03/shoulder/upperarm gradient, while a rigid head next
+// to a sleeve vert tore x10.38 in the same pose.
+{
+  const A=.22
+  const before=weldW.map(w=>w)
+  weldW.forEach((w,wid)=>{
+    const ns=nbrs[wid]
+    if(!ns.length)return
+    const acc={}
+    for(const [j,ww] of w)acc[j]=(acc[j]??0)+ww*(1-A)
+    for(const n of ns){
+      for(const [j,ww] of before[n])acc[j]=(acc[j]??0)+ww*A/ns.length
+    }
+    const list=Object.entries(acc).map(([j,ww])=>[+j,ww])
+      .sort((a,b)=>b[1]-a[1]).slice(0,4)
+    const sum=list.reduce((a,[,ww])=>a+ww,0)
+    weldW[wid]=list.map(([j,ww])=>[j,ww/sum])
+  })
+}
+const srcW=VT.map((_,v)=>weldW[weldOf[v]])
+const infHist=[0,0,0,0,0]
+for(const w of srcW)infHist[Math.min(4,w.length)]++
+console.log('influence histogram (1..4):',infHist.slice(1).join(' '),
+  '| gwen reference: 5461 3980 1716 0')
+const boneMass={}
+for(const w of srcW)for(const [j,ww] of w)boneMass[order[j]]=(boneMass[order[j]]??0)+ww
+console.log('bone mass:',Object.entries(boneMass).sort((a,b)=>b[1]-a[1])
+  .map(([n,m])=>n+' '+(m|0)).join(', '))
 
 // --- Normals: area-weighted, accumulated per source vertex. ---
 const nrm=new Float32Array(V.length*3)
@@ -373,7 +619,6 @@ for(let v=0;v<count;v++){
   if(Math.abs(sum-1)>.01)lost++
 }
 if(lost)throw Error(lost+' vertices lost weight in the rebind')
-console.log('weight paths: spine-blend',torsoPath,'segment',segPath)
 const slots=new Set(newIdx)
 console.log('weighted',count,'vertices; slots now',slots.size,':',
   [...slots].map(i=>order[i]).join(' '))
