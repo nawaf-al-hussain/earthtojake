@@ -43,20 +43,21 @@ Deploys planned: <target(s) or "none">
 ETA:    <one line>
 ```
 
-## Branch map — updated 2026-12-22
+## Branch map — updated 2026-12-23
 
 | Branch | Head | Status |
 | --- | --- | --- |
-| `main` | `81fd78f` | **Integration target.** Foundation absorbed (`d7b0c3b`), then the native-cast line: miles-fn rig repairs, the roster repaired to the full pack union (`0d50036`), the ASM2 spider locomotion bake (`df0ddbf`). The tree `npm run deploy` publishes. |
-| `foundation/agent-onboarding` | `6daba6e` | **Active.** Default onboarding branch per AGENTS.md; carries spidey mode (PR #2) and the verify agent's deployment-verification rows. Since `d7b0c3b`, main's `docs/agents/TESTING.md` is the superset (foundation's copy lags by the post-merge rows) — reconcile at the next foundation→main sync. |
+| `main` | `afad74a` | **Integration target.** Foundation absorbed (`d7b0c3b`), then the native-cast line: miles-fn rig repairs, the roster repaired to the full pack union (`0d50036`), the ASM2 spider locomotion bake (`df0ddbf`), the three Gwen suit packs recovered (`96f42d9`), the stale-agent rewind diagnosed (`afad74a`). The tree `npm run deploy` publishes. Pending: the union merge PR (`task/union-reconcile`). |
+| `foundation/agent-onboarding` | `2f6894f` | **Active.** Default onboarding branch per AGENTS.md; carries the coordination kit (registry, branch map, deploy rules — `2f6894f`) and the verify agent's deployment-verification rows. The kit landed on `main` with the union PR, closing the parity gap. |
 | `task/spidey-mode` | `dbdff7f` | Dormant — merged into `foundation/agent-onboarding` via PR #2 (SpiderFuser character on the ported swing engine, Phase 3c). The spidey mode itself was later removed from the live line **by owner order** (2026-12-22 ledger correction) — the branch stays as the record. |
 | `feature/character-animation-system` | `e948210` | Merged into `main` directly (`b0ca4458`, outside the PR). PR #1 (this branch → `foundation/agent-onboarding`) is still open on a stale base — owner to decide: merge for foundation parity, or close and track parity through the migration audit. |
 | `best` | `e899ba4` | Dormant — its multiplayer panel work reached `main` with the foundation line (START-HERE recorded foundation ≡ `best` at that time). Tip predates PR #2. |
-| `mp-port` | `88781eb` | **Active (upstream sync).** Wall run, styled leaps and the corkscrew shipped from this line (`93b1d1e`, live at `1d5b8446`) but that deploy's build tree held only six packs and clobbered the native cast roster — repaired on `task/native-variants` (`1569586`). |
-| `task/native-variants` | `5ead093` | **Active.** Native people packs: the mesh-node quantization reconstruction fix (`4dc074c`), knee pivot re-grade, the roster union repair (`1569586`), deploy records. |
+| `mp-port` | `25d6da6` | **Active (upstream sync).** Wall run, styled leaps and the corkscrew shipped from this line (`93b1d1e`, live at `1d5b8446`) but that deploy's build tree held only six packs and clobbered the native cast roster — repaired on `task/native-variants` (`1569586`). The reconciled tree redeployed at 12:19 (`8ed11713`). |
+| `task/native-variants` | `e031e32` | **Active.** Native people packs: the mesh-node quantization reconstruction fix (`4dc074c`), the alexross bone-heat weights rewrite (`5a2f18d`, `37d1e07`) superseding the rival BoneDry attempt for alexross, the miles BoneDry geodesic binding kept (`dc20c46`), the spidey removal (`3e1138d9`), deploy records. **Merged into `main` by the union PR** — the line's remaining role is its standalone deployment record. |
 | `task/spidey-engine` | `5c0570b` | **Active.** Standalone SpiderFuser engine + bake v3 tooling (`5cd514c`, `5c0570b`). Flag: both commits carry a non-owner committer identity (`Z User <z@container>`, sandbox default) — violates the identity rule in AGENTS.md; owner to decide on a rebase before integration. |
 | `anim/quick-wins` | `65ffb02` | Superseded by `anim/quick-wins-rebased` — kept as the record, do not reuse. |
-| `anim/quick-wins-rebased` | `17377ca` | **Active (anim agent).** Tier 1 animation work rebased onto current `main` (fixed-step mixer, stride locomotion, pose layer) — open as **PR #3** against `main`. |
+| `anim/quick-wins-rebased` | `17377ca` | **Active (anim agent).** Tier 1 animation work rebased onto current `main` (fixed-step mixer, stride locomotion, pose layer) — open as **PR #3** against `main`; its content already reached the native line via `143724c` and now rides the union merge. |
+| `task/union-reconcile` | `1f77a8a` | **Active (anim agent).** The union merge of `task/native-variants` into `main` (spidey removal lands, full cast, wall run, glide, fixes) + this registry — open as **PR #4** against `main`. |
 
 ## Deployment ledger — swing.ghostcity-mp.workers.dev
 
@@ -67,6 +68,11 @@ ETA:    <one line>
 | 2026-12-20 ~18:33 | `d2205e37` (main) | Boot-crash fix live: wrangler `e4e7caee` serves `index-HKDhJu-v` from `d7b0c3b`; both modes boot to dawn=ready with zero page errors. (Backfilled 2026-12-22 from the commit message — predates this ledger.) |
 | 2026-12-21→22 | main line (`cf4697b`, `eff38ae`, `81fd78f`) | Four-pack deploy verified in production (`f0d1111f`); stale Miles entry fixed and Spider-Man + the three suit packs reach the select menu; the recovered CDN set hash-verified. Records live in the `docs — deployments:` commits. (Backfilled from commit messages.) |
 | 2026-12-22 ~09:27 | `1d5b8446` (from `mp-port` `93b1d1e`) | Wall run, styled leaps and the corkscrew live — but the deploy tree's `out/people` held only six packs, dropping ghost/iron/alexross from the roster (the production clobber race). Repaired on `task/native-variants` `1569586`; the next deploy rides the nine-pack union. (Backfilled from the merge commit message.) |
+| 2026-12-22 12:19 | `8ed11713` (from `mp-port` `25d6da6`) | The reconciled tree redeployed. (Backfilled from the lane's ledger.) |
+| 2026-12-22 12:25 | `674137f7` (from `task/native-variants` `56abbb0`) | The alexross weights rewrite merged into the reconstruction fix; nine-pack roster restored. (Backfilled from the lane's ledger.) |
+| 2026-12-22 ~12:44 | `index-SKxD4zr4` (from `main` `96f42d9`) | The `main`-line union deploy — **currently live**. Built from a tree that never merged the native-variants line, so production regressed vs 12:25: spidey mode re-shipped (never removed on `main`), wall run, glide family, deformation fix and weights rewrite absent. Evidence chain: `deploy-race-forensics-2026-12-22.md`. Fix: the union merge PR (`task/union-reconcile` → `main`); redeploy from `main` after it lands. |
+
+**Correction (2026-12-23):** the owner-ordered spidey removal lives on `task/native-variants` @ `3e1138d9` (2026-12-21 18:10 UTC) — `main` carried the engine until the union merge landed it, which is why every `main` deploy re-shipped it. No revert exists anywhere; the regression was deployment-side (last-writer-wins), not a code rollback. The `spider` roster entry is the ASM2 native skin pack (`df0ddbf`), not spidey mode — it stays.
 
 Deploy auth note: the 2026-12-19 dry-run (`285d467a`) shows deploys are
 blocked on a valid owner Cloudflare credential. That makes the owner (or a
@@ -123,6 +129,15 @@ do not improvise with tokens pasted into chat.
 - Tests: docs-only (base blobs verified against the current branch: AGENTS.md `01bc1cf`, PARALLEL-WORK.md `901ca5e`, START-HERE.md `dbb43324`; REGISTRY.md is new).
 - Deploys planned: none.
 - Check-out: complete with the kit-landing commit.
+
+### 2026-12-23 — anim agent — the union merge + the registry land on main (deploy-race fix)
+
+- Agent: anim (animation lane; task assigned by the owner: "proceed with fixing" after the 2026-12-22 deploy-race forensics)
+- Branch: `task/union-reconcile` @ `1f77a8a` (union merge) + `9cfbc0a` (kit) + this row — **PR #4** against `main`
+- Scope: (1) merge of `origin/task/native-variants` @ `e031e32` into `main` @ `afad74a`, conflict resolutions in five files — `look.js` / `all.js` / `index.js` (roster: eleven people, live-production order, ASM2 `spider` skin kept), `miles-native.mjs` (native-variants side: `dc20c46` BoneDry, newest), `DEPLOYMENTS.md` (full union of both lanes' rows); (2) the four coordination-kit docs files; (3) the rows/correction above. No wire, room, or worker file touched; the spidey tree deletion rides the merge (owner-ordered, see the correction row).
+- Tests: parse-level `node --check` on `look.js`, `all.js`, `index.js`, `miles-native.mjs`, `glide.js`, `wings.js`; conflict-marker sweep clean; kit patch applied additively (+193/−0). Full suite not run here (no browser harness in this sandbox) — run the 1267-test suite before the post-merge redeploy.
+- Deploys planned: none from this lane (no Cloudflare credential, by design). After PR #4 lands: one redeploy from `main` on the owner token, logged here.
+- Check-out: complete on PR #4 merge.
 
 ---
 
