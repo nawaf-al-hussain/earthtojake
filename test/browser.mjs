@@ -799,14 +799,15 @@ async function desktop(page,responses){
   await page.locator('dialog article.panel .outfits').waitFor()
   await placed(page,'The Account page')
   assert.equal(await page.evaluate(()=>document.activeElement?.dataset?.person),'rook')
-  // Each person shows a face, a file of the release, loaded with the panel.
+  // Portraits are optional since the native line joined the panel (a person
+  // painted yet or not — the native characters show their name alone): every
+  // picture shown must still be a face of the release, loaded with the
+  // panel, and there can never be more pictures than rows.
   const pictures=await page.locator('dialog article.panel [data-person] img').evaluateAll(list=>
     Promise.all(list.map(img=>img.decode().then(()=>[new URL(img.src).pathname,img.naturalWidth],()=>[img.src,0]))))
-  // The panel wears one face per row; the release may ship more faces
-  // than the panel shows (a person whose pack is not built yet, like
-  // Kai, waits for his pack with his portrait already here).
   const rows=await page.locator('dialog article.panel [data-person]').count()
-  assert.equal(pictures.length,rows,'One face for each person')
+  assert(pictures.length<=rows,'More pictures than people')
+  assert(pictures.length>0,'No face shown at all')
   assert(pictures.length<=faces.length,'A face missing from the release')
   for(const [path,width] of pictures)assert(faces.includes(path)&&width>0,'Face not shown '+path)
   // The menu's Character button wears the face of the person playing.

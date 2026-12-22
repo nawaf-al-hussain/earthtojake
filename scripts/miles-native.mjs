@@ -9,22 +9,27 @@
 //   - the weapon prop is dropped (nothing to rig it to);
 //   - body and accessories share one atlas: the accessory texture is
 //     upscaled and pasted beside the body's, its UVs remapped;
-//   - the layout skeleton is FIT to the mesh: uniform height scale from the
-//     tree's foot-to-head span, then the arm chain stretched to the mesh's
-//     T-pose reach (the fit itself lives in scripts/lib/miles-fit.mjs,
-//     shared with scripts/miles-bonedry.mjs so bind and pack cannot
-//     drift);
+//   - the layout skeleton is FIT to the mesh (fit lives in
+//     scripts/lib/miles-fit.mjs, shared with scripts/miles-bonedry.mjs so
+//     bind and pack cannot drift — it carries the knee pivot both
+//     consumers agree on);
 //   - weights come from BoneDry's Geodesic Voxel Binding — per-bone
 //     26-connected Dijkstra distances through the mesh's own interior
 //     voxels (the committed extracted/miles/.../bonedry-skin.glb;
-//     regenerate with scripts/miles-bonedry.mjs). The old hand-rolled
-//     four-nearest-segment weights bled straight-line through the armpit
-//     gap, which is what stretched the arms in game; a geodesic cannot;
+//     regenerate with scripts/miles-bonedry.mjs). Euclidean nearest-
+//     segment weights bled straight-line through the armpit gap, which is
+//     what stretched the arms in game; a geodesic cannot;
+//   - the knee re-grade (miles-native.mjs's own, kept) re-splits the
+//     thigh/shank blend mass around the crease the fit moved the knee to;
 //   - the bind carries the relaxed A-pose droop the Biped-sourced packs
 //     bake from their source rests (§4b.4), and the T-posed mesh is
 //     reposed onto it by a bind-to-bind blend weighted by these same
 //     weights — the step this builder previously skipped (miles idled
 //     half-raised), now shared with alexross-native.mjs;
+//   - the mesh node carries the quantization reconstruction (the fix
+//     miles-native.mjs measured: the page's shader skins against
+//     metre-space bones through the mesh node's world transform), now
+//     reading the REPOSED positions;
 //   - no clips, marker node, meshopt, out/people/miles.bin.
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {Document,NodeIO,Logger} from '@gltf-transform/core'
@@ -40,7 +45,7 @@ const BASE='/home/z/my-project/earthtojake/extracted/miles/M-FF_iOS_HERO_Miles_M
 const BODY=BASE+'/M-FF_iOS_HERO_Miles_Morales_Spider-Man_Ultimate_Body_D.png'
 const ACC=BASE+'/M-FF_iOS_HERO_Miles_Morales_Spider-Man_Ultimate_Accessories_D.png'
 
-// --- Fit: OBJ, landmarks, piecewise skeleton, T-pose bind, cape cut. ---
+// --- Fit: OBJ, landmarks, piecewise skeleton, knee pivot, T-pose bind. ---
 const fit=await fitMiles()
 const {V,UV,keep,base,oldLocal,oldWorld,cutCape,tree,names}=fit
 const order=names.slice()
@@ -61,6 +66,51 @@ const atlas=await sharp({create:{width:1024,height:256,channels:3,background:'#0
 // kept faces' vertices — cape verts would sit in air). ---
 const {compact}=JSON.parse(await readFile(BASE+'/bonedry-skin.json','utf8'))
 const srcW=await readBoneDrySkin(BASE+'/bonedry-skin.glb',fit.VT,order,compact)
+
+// --- Knee re-grade: make the thigh/shank handover span the pivot. ---
+// The weights interlace at the knee: adjacent sculpt rows alternate
+// upperleg/lowerleg dominance, and under the crouch those rows tear off
+// each other. Re-grade: for every vertex that actually blends thigh-side
+// and shank-side mass, re-split that mass by height against the crease
+// this build fitted (a smooth logistic in y) - the same fix a rigger
+// paints by hand on a bad knee blend, measured first on alexross
+// (scripts/native-stretch-audit.mjs). MILES_KNEE_BAND tunes the falloff
+// (raw metres); 0 disables the pass.
+{
+  const BAND=Number(process.env.MILES_KNEE_BAND??0.05)*fit.s
+  if(!(BAND>=0&&BAND<.15))throw Error('Implausible MILES_KNEE_BAND '+BAND)
+  if(BAND>0){
+    const isSide=(n,bones)=>{
+      const b=n.slice(0,-2),sd=n.slice(-1)
+      return (sd==='l'||sd==='r')&&bones.includes(b)?sd:null
+    }
+    let graded=0
+    for(let vi=0;vi<srcW.length;vi++){
+      const ws=srcW[vi]
+      if(!ws?.length)continue
+      const sd=fit.V[vi][0]>0?'l':'r'
+      let tm2=0,sm=0
+      for(const [i,w] of ws){
+        const b=order[i]
+        if(isSide(b,['upperleg','upperleg_twist'])===sd)tm2+=w
+        else if(isSide(b,['lowerleg','lowerleg_twist'])===sd)sm+=w
+      }
+      if(tm2<=.004||sm<=.004)continue
+      const sig=1/(1+Math.exp((fit.VT[vi][1]-base['lowerleg_'+sd][1])/BAND))
+      const out=ws.map(([i,w])=>{
+        const b=order[i]
+        if(isSide(b,['upperleg','upperleg_twist'])===sd)return [i,w*(1-sig)]
+        if(isSide(b,['lowerleg','lowerleg_twist'])===sd)return [i,w*sig]
+        return [i,w]
+      }).filter(([,w])=>w>.0005)
+      const sum=out.reduce((a,[,w])=>a+w,0)
+      if(!(sum>0))continue
+      graded++
+      srcW[vi]=out.map(([i,w])=>[i,w/sum]).sort((a,b)=>b[1]-a[1])
+    }
+    console.log('knee re-grade: '+graded+' blend vertices re-split around the crease')
+  }
+}
 
 // --- The bind's relax droop (§4b.4): the Biped-sourced packs bake their
 // source's relaxed A-pose into the bind (upperarm ~7.7° under the arm
@@ -252,6 +302,50 @@ if(descriptor.meshes.length!==1||descriptor.skins?.length!==1||
 if(!descriptor.nodes.some(n=>n.name==='native-person'))throw Error('No marker node')
 const jnOut=descriptor.skins[0].joints.map(i=>descriptor.nodes[i].name)
 if(jnOut.length!==order.length||!jnOut.includes('hip'))throw Error('Unexpected joints: '+jnOut.length)
+
+// --- Mesh-node reconstruction: the quantized vertices must decode to metres ---
+// meshopt() stores POSITION as normalized int16 mapped onto the mesh's own
+// bounding box, and the reconstruction transform has to live ON THE MESH
+// NODE: the page's shader skins bindMatrix*position against meter-space
+// bones, and GLTFLoader takes the bind matrix from the mesh node's world
+// transform. Without the node transform the page skins [-1,1] vertices
+// against metre bones - measured live on the shipped pack: geometry y span
+// [-1,1], scene scale (1,1,1), hip bones at metre heights - so every
+// animated translation sheared the half-scale mesh. That was the
+// "deformed and buggy" the reports traced. Same fix as
+// alexross-native.mjs, which carries the full write-up — reading the
+// REPOSED positions (VP), since those are what meshopt quantized.
+{
+  const posAcc=descriptor.accessors[descriptor.meshes[0].primitives[0].attributes.POSITION]
+  if(!posAcc.normalized||posAcc.componentType!==5122)
+    throw Error('POSITION is not normalized int16; the reconstruction below does not apply')
+  const NORM_MAX=32767
+  const qMin=posAcc.min,qMax=posAcc.max
+  const rMin=[0,0,0],rMax=[0,0,0]
+  for(let a=0;a<3;a++){
+    let lo=Infinity,hi=-Infinity
+    for(let i=0;i<count;i++){
+      const v=VP[i*3+a]
+      if(v<lo)lo=v
+      if(v>hi)hi=v
+    }
+    rMin[a]=lo;rMax[a]=hi
+  }
+  const K=[0,1,2].map(a=>(rMax[a]-rMin[a])*NORM_MAX/(qMax[a]-qMin[a]))
+  const C=[0,1,2].map(a=>rMin[a]-K[a]*qMin[a]/NORM_MAX)
+  const kSpread=Math.max(...K)/Math.min(...K)
+  if(!(kSpread<1.02&&K[0]>.2&&K[0]<2))
+    throw Error('Implausible quantization mapping K '+K.map(k=>k.toFixed(4)).join('/')+
+      ' spread '+kSpread.toFixed(3))
+  const meshIdx=descriptor.nodes.findIndex(n=>n.mesh!==undefined)
+  const meshNode=descriptor.nodes[meshIdx]
+  if(meshNode.scale||meshNode.translation)
+    throw Error('Mesh node already carries a transform')
+  meshNode.scale=K.map(k=>+k.toFixed(7))
+  meshNode.translation=C.map(c=>+c.toFixed(7))
+  console.log('mesh node reconstruction: scale',meshNode.scale.map(k=>k.toFixed(4)).join('/'),
+    'translation',meshNode.translation.map(c=>c.toFixed(3)).join('/'))
+}
 const index=Buffer.from(JSON.stringify({paintings:[],descriptor}))
 const header=Buffer.alloc(4)
 header.writeUInt32LE(index.length)

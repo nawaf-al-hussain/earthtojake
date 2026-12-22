@@ -150,3 +150,486 @@ reaches the ready state (no "The scene could not load"); classic mode
 shows the native Spider-Man; spidey default shows the SpiderFuser
 character; `/scene/076661bdbc1be28d-0` answers the handshake (the new
 pack rides `__PEOPLE__`).
+
+## 2026-12-21 — deployed: the boot-crash fix is live (worker version `e4e7caee`)
+
+The owner supplied a fresh Cloudflare token this day and the rescue session
+deployed from `mp-port` @ `d7b0c3b`, following the recipe above: `npx vite
+build --mode edge` (reproducible — entry `assets/index-HKDhJu-v.js`,
+byte-identical hash to the 2026-12-20 18:13 build, so this file's earlier
+`index-BtzQOSri.js` mention named an intermediate build and is corrected
+here) + `node scripts/spidey-assets.mjs` + `npx wrangler@4.173.1 deploy`.
+Worker version `e4e7caee-9817-4754-88d2-2d458cbae1a3`; 16 files uploaded,
+986 reused; bindings unchanged (`CROWD_ROOM` DO, `PLAY` D1, `ASSETS`,
+`CROWD` "on").
+
+Verified after deploy, all from the live URL:
+
+- `/` answers 200 serving entry `assets/index-HKDhJu-v.js`; the crashing
+  `index-JEpaZ2rk.js` / version `09173d4c` is retired.
+- Live boot (headless Chromium, swiftshader) on `/` **and** `/?mode=classic`:
+  both reach `dawn=ready` with zero page errors and zero console errors,
+  HUD up over Manhattan — "The scene could not load" is gone, including on
+  the retries that surfaced it.
+- The native spider pack rides the encrypted handshake as
+  `/scene/076661bdbc1be28d-0`; a keyless GET answers 404 exactly like the
+  scene pack's block does — the designed handshake surface, not a missing
+  asset. The clean boots are the end-to-end proof the packs load through
+  the production protocol.
+- `/out/spidey/spider-fuser.glb` 526,294 B and
+  `/out/spidey/spider-fuser-anim.glb` 16,738,832 B serve 200; `/crowd`
+  answers; a screenshot shows the suited Spider-Man standing on the summit
+  deck over Manhattan (minimap, checkpoint banner, controls card all
+  present).
+
+## 2026-12-21 — miles-fn built, verified, pushed; deploy blocked on the owner token
+
+The Fortnite Miles plays: `miles-fn` ("Miles (Fortnite)") is in the
+roster, its pack builds inside the edge pipeline (native-from-gltf.mjs,
+109 KiB, 88 joints), rig verify exact, all 8 motion phases sane, and the
+in-game rest/walk/jump close-ups render the suited character with
+coherent poses, boot clean. The local `out/edge` build carries the
+current pack (content-hash slug verified in the bundle). Pushed:
+`177e5ea`. `npm run deploy` from this state ships it; this sandbox holds
+no Cloudflare token (the owner-supplied token from 2026-12-20 was
+session-local), so the redeploy itself is one command away once the
+token is present. Live `swing.ghostcity-mp.workers.dev` still serves the
+previous bundle until then.
+
+## 2026-12-21 — the full four-pack deploy: Miles (Fortnite) live in production
+
+Deployed from `origin/main` `7d9696f` in a clean worktree (node_modules
+symlinked; the owner-local `out/scans` and `out/sound` copied in — both
+untracked), `npm run edge` green: all four native packs build in the
+pipeline now — gwen 374 KiB, miles 92 KiB, spider 729 KiB, miles-fn 206
+KiB — and the bundle `index-BtVrXpKc.js` carries every pack's
+content-hash plus the roster entry. `npx wrangler@4.173.1 deploy` with
+the owner-supplied session token (not committed): Worker version
+`f0d1111f-a2f6-4374-9fb4-7955b5293824`, CROWD_ROOM DO + PLAY D1 +
+ASSETS + CROWD="on" all bound. Live: `/` 200 serving the new bundle,
+`/crowd` "on", the miles-fn hash `fc054e305ef01f72` present in the
+served bundle, and a headless-Chromium boot of
+`https://swing.ghostcity-mp.workers.dev/?mode=classic&who=miles-fn`
+plays clean — the suited Miles (black suit, red spider emblem) holds
+the ready crouch on the pad, runs, and jumps, zero page errors. This
+deploy also restores `spider.bin` (TASM2) to production, closing the
+2026-12-20 regression; Tam/Nia's models stay on the documented
+procedural fallback (their `out/scans/people` inputs are still
+owner-local and absent here).
+
+## 2026-12-21 (later) — the hands-and-legs fix: Miles (Fortnite) repaired in production
+
+The first production deploy shipped two defects the owner reported: part
+of his hands missing, and legs reading a little too long. The forensics
+(extracted the shipped pack, probed the source, reran the builder with
+instrumentation — the rebuilt pack hashed identical to production,
+fc054e305ef01f72, so every number was ground truth):
+
+- **Hands**: the wing cut's reach rule (`|x| > .45`) deleted any vertex
+  past 45 cm from the spine — but this export's A-pose angles the arms
+  OUT, so both hands (all 1,160 hand vertices) sat past the line and
+  were cut with the webbing; 2,220 faces gone. On top, the hand chain's
+  rest frames are botched in the export (their unpose translations read
+  2.3 m) and the old builder answered by freezing them in place. The
+  fix: the reach test now only ever touches accessory-weighted
+  geometry, and an untrusted joint chain is rebuilt from the mesh
+  itself — per-slot vertex centroids give the arm's true pivot,
+  direction and segment lengths; the whole arm+hand subtree reseats at
+  those lengths and swings rigidly onto the tree. The hands come back
+  whole and bend at their true wrists.
+- **Legs**: the standard tree's leg chain (hip .95, thigh .42, shin
+  .42) is ~6% longer than his real legs (.924/.389/.425) — riding his
+  mesh onto it stretched the thighs 8% and sank the feet below the
+  ground. The builder now measures the source chain and reseats the
+  layout's leg joints to his own proportions before any unpose.
+
+Also repaired roster bookkeeping the suite caught: miles-fn was in
+`people` but missing from the `looks` map and the record-look
+whitelist, and the native characters now carry an explicit `native`
+flag; the id/name shapes admit one hyphen and a parenthesized
+qualifier. 1267/1267 tests. Deployed from `origin/main` `f9c8062`
+(clean worktree build, same owner-local inputs): new bundle
+`index-bJs0xqcF.js`, new pack hash `f2918403fda6b948`, worker version
+uploaded with the same session token — `/` 200 on the new bundle,
+`/crowd` "on", the new hash present in the served bundle, and a
+headless boot of `?who=miles-fn` on PRODUCTION plays clean: hands with
+red-tipped fingers in rest/walk/jump, natural crouch, zero page errors.
+
+## 2026-12-21 (correction) — the T-pose regression: natural rest restored
+
+The hands-and-legs repair shipped a regression the owner caught at once:
+its arm repair swung the whole baked arm chain into a true T-pose. The
+game's procedural poses are tuned around the natural arms-down rest the
+first pack shipped with, so every idle, ready crouch, fall and dive read
+as a stiff scarecrow — arms splayed straight out. Full-frame production
+captures of idle/walk/jump/dive reproduced it exactly; the earlier
+verification had looked only at tight crops of transitional poses and
+missed it.
+
+The repair keeps the two real fixes (wing cut never touches bare body —
+hands restored; leg chain reseated to his true proportions) and drops
+the swing: the arm mesh keeps the natural source pose, identity for its
+corrupt frames as the first pack did. What the hands needed was never a
+new pose but real joints: the hand (and finger) NODES reseat to the
+measured hand centroids, so a wrist rotation in play pivots at the true
+hand — attached at rest, correct in motion. 1267/1267 tests. Deployed
+from `origin/main` `6b5309f`: bundle `index-CXMM3CJT.js`, pack hash
+`a533d9a22c5a2b4b` confirmed in the served bundle; full-frame
+production captures of idle/walk/jump/dive all read natural — ready
+crouch with hands at the knees, diving pose with one arm reaching.
+
+## 2026-12-21 (second correction) — elongated hands and feet: the reseat completed
+
+The owner reported the hands and feet still deformed, elongated. The
+measurements explained it: the legs had gotten his own metres, but the
+ARM pivot chain still rode the standard T-skeleton — his true elbow sits
+at (0.25, 0.85) on the diagonal arm, the standard node at (0.71, 1.39),
+half a metre off the mesh — and the ball/toe nodes used the standard
+foot offsets. Vertices carry blended weights across each chain, so any
+rotation sheared the blends between the pivot chain and the mesh:
+extremities stretched.
+
+The fix finishes the leg recipe everywhere: deltoid at the clavicle end
+along the measured arm axis, twists at the measured mid-segments, elbow
+between the upper- and forearm centroids, wrist at the measured hand,
+ball/toe at the measured ball of the foot. No vertex moves — the natural
+rest stays. Layout frames refreshed after the reseat. 1267/1267 tests.
+Deployed from `origin/main` `ae57187`: bundle `index-Dc9_0Rni.js`, pack
+hash `1b4751d3987ab0b0` confirmed in the served bundle; production
+captures of idle/walk/jump/dive with close-up crops show intact hands
+with red palms and booted feet through fall, jump and dive.
+
+## 2026-12-21 (third correction) — the feet tore at bake: identity for the leg chain
+
+The owner still saw issues. Full-frame captures of the states never
+verified before (web swing, fall) looked clean, but a close-up crop of
+the feet showed the truth: the soles ripped into flaps, the feet
+crossing and mangling. Vertices blend weights across each chain, so a
+neighbour's unpose drags every mixed vertex by weight x translation:
+foot verts carry calf-twist weight (unpose up to .35 m, just under the
+old .35 identity threshold) against their own identity frames — half
+the pose moved, half stayed, and the mesh shredded. The hands were
+verified intact by the same method.
+
+The repair: the whole leg chain stays identity outright (the mesh is
+authored where it should be, pivots reseated onto it — feet now plant
+at y=0 instead of sinking 9 cm), and the unpose threshold tightens
+.35 -> .12 so no blend anywhere can pull more than a couple of
+centimetres. 1267/1267 tests. Deployed from `origin/main` `b6c3532`:
+bundle `index-CXeFF7Bb.js`, pack hash `abda2da99b25da62` confirmed in
+the served bundle. Feet close-up clean; idle/fall/swing in-game clean;
+production playable. The first boot after the deploy hit a cold asset
+edge and showed "The scene could not load" once — later boots stable;
+the full 1009-file asset manifest redeployed to be sure.
+
+## 2026-12-21 (fourth record) — spidey mode out, glide in: built and validated, one owner token from serving
+
+Two changes wait for the next `npm run deploy` (the sandbox holds no
+Cloudflare token; the deploy itself is one owner-token away, as before):
+
+- **mp-port `3e1138d`** — the SpiderFuser engine leaves the game entirely
+  (spidey mode, its engine and data, bake tools, asset copier, the
+  `?mode=spidey` boot choice and the pause card's Spider switch, its
+  tests and docs). The spidey line works in its own separate deployment
+  now; this game is the classic one plus the native character line
+  (Spider-Man, Gwen, Miles, Miles-Fortnite), whose packs, pipeline and
+  panel entries all stay. The browser gate's faces assertion moved with
+  the Character panel's portraits-optional contract.
+- **mp-port `66d1eb0`** — the glide family and the web wings: the pose
+  layer draws what the motor has published since physics 2.9
+  (`action.gliding`, `action.glide`). glide.js (the pose: level taut
+  arms for the web, chest into the wind, trailing legs, bank into the
+  steer, fuel sag, landing brace), wings.js (two bind-space membranes on
+  the arm and spine bones, drawn-only, deployed by the weight the air
+  solver publishes, sagging out of fuel), the director's glide move row
+  and `?rehearse=glide`.
+
+Validated before the record: test:activity 1225/1225 (1217 after the
+removal + 8 glide tests); the browser keyboard half passed locally on
+the removal state (manhattan, summit, rings, radio, fullscreen, big map,
+multiplayer/course pages, pause/mute/visual, paces 2.54/7.94/14.52 m/s,
+desktop, europe — one earlier run's stall at the pace step did not
+reproduce and is read as a swiftshader flake); the capture build's proof
+harness shows the wings deploying at weight 1 with mirrored fuel sag,
+folding on release, and every bone finite through flight and landing.
+The two deploys in one: `npm run edge` carries no spidey assets step
+anymore, so the next deploy serves the classic game with the glide.
+
+## 2026-12-22 — the owner token arrived: spidey mode out, glide in, live
+
+The deploy the fourth record waited for, made from `mp-port` `5cc807c` in
+the recycled sandbox. The recycle had wiped the owner-local build inputs
+(`out/scans/Carla.glb`, `out/scans/spiderman/`, the miles-fn source GLB),
+so the packs came home instead of rebuilding: the four people packs were
+decrypted back out of the live Worker's own scene blocks — the loadPack
+ECDH handshake replayed in Node, each pack proving itself against its
+content-hash slug on arrival (gwen `beb82ded52fc1f9d`, miles
+`cdba259616c11411`, miles-fn `abda2da99b25da62`, spider
+`3b45a4be59bab7d6`) — and the scene pack was already byte-identical
+(`e3816ec4da9bec41`). The stale tam/nia bins the recycle left behind were
+set aside (out/people-stale) so the bundle carries exactly the verified
+four-pack state; their sources are owner-local and the documented
+procedural fallback serves them, as in production.
+
+`vite build --mode edge` (skipping pack.mjs, which wipes out/people) went
+green: bundle `index-CAayXIyO.js`, `__PEOPLE__` carrying all four packs at
+the production slugs, zero spidey strings, the glide markers in.
+Validated on the deployed state: test:activity 1225/1225, the prototype
+gates (anim_unit 9/9, static 9/9, stride calibration in sync). Deployed
+with the owner-supplied token (not committed): Worker version
+`4efe7c60-9beb-4e83-83c6-06209ccbbcda`. Live checks: `/` 200 serving the
+new bundle; the served bundle has no spidey reference and names the X
+glide binding; a headless boot plays clean — canvas, Manhattan, zero page
+errors — and the screenshot shows Spider-Man suited on the spire over the
+dusk city. The SpiderFuser engine is out of the game it was never meant
+to stay in; the classic game with the glide is the only game, and the
+spidey line keeps its own separate deployment. `task/native-variants`
+(Ghost Spider, Iron Spider, the Alex Ross suit) untouched, still ahead on
+its own branch.
+
+## 2026-12-22 (second record) — the whole cast plays again: the panel's own
+
+The user's report from the live game: only Spider-Man rendered right;
+the other characters did not load properly, and the original swingverse
+people were gone from the menu. Three defects, all real, all reproduced
+headless first:
+
+- **The panel swapped in Spider-Man's body for everyone.** `join()`
+  fetched a model only for people with a look module, so the native
+  packs (Gwen, Miles, Miles-Fortnite) were never even requested, and the
+  swap fell back to the boot character's asset — the player picked Gwen
+  and saw Spider-Man. Rook, who has no look of his own, wore Spider-Man
+  too. The boot itself (?who=gwen, or a saved native) worked, which is
+  why every earlier boot check passed while the menu stayed broken: the
+  bug was in the panel's path alone. Now join() carries native packs
+  (a native is their pack, nothing stands in on failure; their look is
+  the empty look — makeNativePlayer's `look.height` read null before),
+  and the panel swaps in only the chosen person's own body, never a
+  stand-in. The crowd keeps its Spider-Man coherence by design.
+- **Tam, Nia and Kai were filtered out of the panel.** The old filter
+  kept a person only when their pack rode the build, and Tam/Nia's
+  packs (owner-local sources, absent from the four-pack sandboxes) had
+  been out of every deploy since. Their packs — real body packs, 89
+  nodes, one skin each, built here on 12-20 and set aside with the
+  recycle recovery — ride the build again, and the filter now keeps
+  everyone but the natives, who need their pack. Kai plays his look on
+  the city's own body, the documented fallback he always had.
+- **A missing pack no longer blocks a look person.** join() tolerates a
+  failed pack fetch for look people (their module still plays) but not
+  for natives.
+
+Reproduced before the fix on the live site: the panel listed only Rook,
+Spider-Gwen, Miles Morales, Miles (Fortnite); picking Spider-Gwen said
+"Playing Spider-Gwen" while the figure stood in Spider-Man's suit. After
+the fix: all seven play — Spider-Gwen (white hood confirmed on the
+spire), Miles Morales, Miles (Fortnite), Tam (her own face and hair
+confirmed), Nia, Kai and Rook — zero page errors, the choice persists
+across a reload, and `?who=` boots the same way as before.
+
+Validated: test:activity 1225/1225; the build carries six packs at
+content-hash slugs (the four recovered plus Tam 12642b1b60fc7015, Nia
+11152ebb2f00eef9). Deployed (owner token, not committed): bundle
+`index-CjVa7x45.js`. The first boot after the deploy hit the cold asset
+edge again (the bundle 404'd for a minute, then served) — the same flake
+the 12-21 record saw; later boots stable.
+
+## 2026-12-22 (third record) — the whole cast at once: Ghost Spider, Iron Spider and the Alex Ross suit live
+
+The owner asked for every character on the deployment and supplied a fresh
+token. Deployed from `task/native-variants` merge `2a8ae41` — `origin/mp-port`
+`f56a78e` merged into the native line (ghost/iron/alexross builders, the Alex
+Ross rest pose `59de4e9`, the Blender bone-heat weights `8b342df`). The merge
+kept both lines whole: the spidey removal and the glide stay (mp-port's), the
+roster is the union with `miles-fn` keeping its live place and the three new
+natives joining at the end (`look.js`'s append-only order, `index.js`,
+`all.js`), and the native chain carries both lines' builders.
+
+Pack state (all nine verified against their content-hash slugs):
+
+- `gwen` `beb82ded52fc1f9d`, `miles` `cdba259616c11411` — rebuilt from
+  committed sources, byte-identical to production (the recovery below
+  brought the shipped copies back and they hashed the same: cross-check).
+- `spider` `3b45a4be59bab7d6`, `miles-fn` `abda2da99b25da62`, `tam`
+  `12642b1b60fc7015`, `nia` `11152ebb2f00eef9` — owner-local sources absent
+  in this sandbox, so the packs came home the proven way: the `loadPack`
+  ECDH handshake replayed in Node against the live Worker's own scene
+  blocks (session script `scripts/recover-packs.mjs`), each block proving
+  itself against its slug on arrival.
+- `ghost` `4e3840a7393bce25`, `iron` `be298dc78e1685af`,
+  `alexross` `b10d239ab1a0883e` — built from committed sources. The
+  alexross slug differs from the pre-merge sandbox bin because that bin
+  predated `8b342df`'s committed Blender weights; the committed builder's
+  rebuild is deterministic (two runs, same hash) and passes its own
+  verify guards.
+
+Build and verify before deploy: `out/pack.bin` `e3816ec4da9bec41`
+byte-identical to the approved scene (so `pack.mjs`, which wipes
+`out/people`, was skipped); `vite build --mode edge` → entry
+`index-BXRcHUmZ.js`, `__PEOPLE__` carrying all nine packs, zero spidey
+strings, the glide markers in. `test:activity` 1225/1225. Local boots
+through the real worker handler (`scripts/serve.mjs --build edge`):
+`/` (Spider-Man suited on the spire), `?who=alexross` (29 slots),
+`?who=ghost` (22), `?who=iron` (22), `?who=gwen` (22, hood confirmed),
+`?who=miles-fn` (60 slots incl. every finger) — all zero page errors,
+all textured. Ghost Spider's pale bone-white body IS her suit texture
+(checked against `SpidermanGhost_D.png`: white musculature, black
+veining) — not a missing map.
+
+Deployed with the owner's account-owned token — note for the next
+session: the `cfat_`-prefixed tokens verify at
+`/accounts/{account_id}/tokens/verify`, NOT `/user/tokens/verify`
+(which answers "Invalid API Token" for them), and wrangler wants
+`CLOUDFLARE_ACCOUNT_ID` alongside `CLOUDFLARE_API_TOKEN`. Worker
+version `715e296a-6cfd-4f71-9f65-a6603fc60a28`; bindings unchanged
+(`CROWD_ROOM` DO, `PLAY` D1, `ASSETS`, `CROWD` "on"); 19 files
+uploaded, 987 reused. Live checks: `/` 200 serving the new bundle;
+all ten person ids and all nine pack slugs in the served bundle;
+`/crowd` "on"; production boots `?who=alexross` (census 29 slots, the
+red-and-black suit on the spire), `?who=ghost` (22 slots, zero page
+errors) and `?who=iron` (22 slots) — the whole ten-person roster
+plays.
+
+## 2026-12-22 (third record, mp-port) — the wall run comes to the climb, and the
+leap off it is styled: live at `1d5b8446`
+
+The owner's brief, restated: the idle, the walk and the landings were
+the goofy ones, and the moves he asked for by name were the wall run
+(sprint while climbing), the styled leap off a wall, more acrobatics on
+the swing, and the glide. The glide shipped with `66d1eb0`. This record
+is the rest of the movement work, and one honest correction about where
+the earlier "quick wins" actually live.
+
+**Where the quick wins really are.** The Tier-1 work (fixed-step pose
+tick, stride calibration, the pose layer) was merged into `prototype/` —
+the separate 2.5D study app, with its own player and its own Mixer
+controller (`prototype/src/player/anim/carla.js`). The game the owner
+plays is the `src/` build, whose Spider-Man is posed by the game's own
+procedural rig (movement()/acrobat(), retargeted through the conjugation
+bridge) — so the prototype's fixes never reached him except the glide.
+The study app stays the R&D bench; the fixes that follow are the main
+game's own.
+
+**The wall run from a climb** (motor.js, bank.js, parkour.js). A sprint
+pressed while already clinging leaves the crawl for the free run-up —
+the same run a fast flight brings to a wall square on, made here without
+the speed a flight arrives with: 13 m/s, sustained while the sprint is
+held (the pace rides `guide()` now, gated above 5.2 m of lip so the
+pull-over keeps the top), ending in the hands a stride below the lip —
+the crawl's own mantle clears what a body pinned to the face wedges
+under. Sprint held from before the catch stays the sprint crawl it
+always was (the bay route is untouched; `test:footing` proves it), the
+run is not asked twice for the same hold, and the curved bay itself is
+not rideable — `rideable` says so, correctly. parkour() answers
+`face()` so the motor can hand the exact wall to `ascent.enter()`.
+
+**The styled leap off a climb** (acrobat.js, tricks.js). A jump straight
+off the wall picks a flourish the way a release does: a tuck about the
+hips, over the back most often, a twist or a corkscrew when the height
+is there, only with the room to finish it (`room()`), never twice
+running. The corkscrew joins the release vocabulary too — the same tuck
+taken round the line of travel instead of across the shoulders — and a
+flip earned off a wall now runs through the jump's own mode, where the
+closer used to end it at once. Proven on frames: the tuck drawn and
+turned mid-air off the tower at 81 m.
+
+**One latent crash the new path exposed.** `arm()` blended against the
+side's last full-weight angles; a side drawn first under an overlay —
+the wall run's far arm, reached straight from the crawl — had none, and
+the first overlay read `undefined[0]`. The overlay's own bone slerp
+already blends, so the blend now waits for angles that exist.
+
+**Honest notes on the rest of the brief.** The idle is a 22.8 s
+choreographed attention system (glances, blinks, the city watched from
+above, breathing) and the gait plants feet against measured ground with
+impact curves on the landing — the goofiness the owner sees through the
+bridge is the transfer's, and the bridge already eases the transferred
+arms toward a straightened rest at idle. Deeper pose retuning was not
+attempted blind this round; the rehearsal harness (?rehearse=,
+?trick=) is the way to look before touching tuned numbers.
+
+Validated: the replay proof (scripts/wallrun_proof.mjs in the sandbox —
+sprint-crawl regression, the climb→run→mantle end to end at 12.9 m/s,
+the styled leap on frames, the release→re-catch→crawl), test:footing
+full pass, test:activity 1225/1225, anim_unit 9/9, static 9/9, stride
+calibration in sync. Built without pack.mjs (the wipe trap; the packs
+ride the build as recovered): six packs at content-hash slugs + the
+scene pack `e3816ec4da9bec41` unchanged. Deployed (owner token, not
+committed): bundle `index-DzklV_ys.js`, worker version
+`1d5b8446-021d-4f2e-90cb-050e194b3990`; live boot clean, zero page
+errors, the trick code served.
+
+## 2026-12-22 (fourth record) — the deformation root cause fixed, the whole cast restored
+
+The owner's "still deformed and buggy" traced to the pack format, not the
+weights: every native-person pack's mesh node carried no quantization
+reconstruction, so the page skinned [-1,1] vertices against metre-space
+bones (measured live: geometry y span [-1,1], scene scale (1,1,1), hip at
+metre heights — rest read fine, every animated translation sheared the
+half-scale mesh). alexross and miles now stamp the reconstruction (scale
+0.86, translation y ≈ 0.89) on their mesh nodes (`4dc074c`); the stretch
+audit reads the page's own path (bindMatrix + stride-aware getX/getY/getZ)
+and reports true numbers: alexross crouch 1.46x / ground 2.47x worst (the
+corrupted-space oracle had said 7.96x/2.87x), miles crouch 2.29x / ground
+4.19x worst, the residual now his arm weights — the bone-heat bake (§4b)
+is the ready next step, blocked in this sandbox on Blender's libtbb.
+
+Deployed from merge `1569586` — mp-port `93b1d1e` merged into the native
+line. The merge also restores the roster mp-port's own deploy had lost:
+its sandbox held only six packs, so ghost/iron/alexross dropped off the
+live deployment; the union roster rides again. Pack state, all nine
+verified against their content-hash slugs by replaying the loadPack ECDH
+handshake against the live worker (`session script scripts/recover-packs.mjs`,
+uncommitted): spider `6ba197b21c0f5e12`, miles-fn `abda2da99b25da62`, tam
+`12642b1b60fc7015`, nia `11152ebb2f00eef9` recovered from the shipped
+blocks; gwen `beb82ded52fc1f9d`, ghost `4e3840a7393bce25`, iron
+`be298dc78e1685af` byte-identical to the record; alexross `86204d69366b0f94`
+and miles `4556bc008696b784` rebuilt with the fix. `test:activity`
+1225/1225; browser Manhattan groups green on a fresh run. Built without
+pack.mjs (the wipe trap), `vite build --mode edge` → bundle
+`index-CgcVNJxt.js`/`index-CnBoagdk.js`; deployed with the owner's
+account-owned token + `CLOUDFLARE_ACCOUNT_ID`: worker version
+`b0f0b20d-8db4-44c0-a9c7-46f6d206f281`. Live checks: all nine pack slugs
+in the served bundle and each block proven on fetch; page truth on
+production — alexross scene scale (0.86, 0.86, 0.86), census 29 slots;
+`?who=miles` census 22 slots; landing and idle frames coherent, feet on
+the spire.
+
+## 2026-12-22 (fifth record) — the weights rewrite merged into the reconstruction, roster restored again
+
+The owner asked for the sculta tool (wrong-nebula/sculta) on the still-deformed
+suit. sculta's audit pinned the rip's own topology: 1125 welded verts, one
+watertight component, NM=0, four raw islands touching only at their seam rings
+— the small islands are the HANDS, wrist to fingertip, hanging at shoulder
+height. That topology became the part-ownership weighting in
+`scripts/alexross-native.mjs` (rigid interiors, blend bands at every joint,
+pruned to gwen's decoded profile — scripts/weight_forensics.mjs), kept as the
+fallback when no bake exists; the merge with `5ead093` then put the committed
+bone-heat bake (extracted/alexross/weights-blender.json, 1159/1159 vertices)
+on top as the shipped path, with the knee re-grade and the mesh-node
+reconstruction (scale 0.86, translation y 0.892) from `4dc074c` riding along.
+Audited through the page's own loader (the node-side audits read raw quantized
+ints and their absolute ratios are not trustworthy — §7.4): crouch worst
+x3.31, dive x4.34, stride x2.48, gwen-class; before this session the euclidean
+recipe tore x13.65 at the knee and membranes at every arm raise. Three traps
+recorded in NATIVE-MODELS.md §4b's fifth note: weights measured on the T-pose
+the mesh rests in, not the drooped bind; the crease pass (a coarse mesh's own
+edges outrun its blend bands — gwen's worst is x1.46-1.64, ours was x13.65);
+and lateral bounds on head ownership (the pads peak beside the jaw). The
+suite's Manhattan groups pass with the rebuilt pack; the Sunset visit
+race-clock step times out on this sandbox's software renderer with the
+PRE-change builder too (verified by stash) — environmental, not the pack.
+Deployed from merge `37d1e07` (`5a2f18d` + `5ead093`): bundle
+`index-v7NVSzC6.js`, worker version `674137f7-ef3b-4449-b663-7b71ae645287`,
+owner `cfat_` token via plain `npx wrangler@4.173.1 deploy` (wrangler resolved
+the account from the token; no CLOUDFLARE_ACCOUNT_ID needed). The deploy
+RESTORED the roster: the bundle live before this record served six ids
+(gwen, miles-fn, miles, nia, spider, tam) — ghost, iron and alexross had
+dropped off again after the fourth record; all nine pack slugs now verified
+against the served blocks by replaying the loadPack handshake
+(alexross `86204d69366b0f94` byte-identical to the fourth record's build).
+Page truth on production: `?who=alexross&nativeprobe=1` boots, census 88
+bones / 1459 verts, mesh node scale (0.86,0.86,0.86) translation y 0.892,
+zero page errors. Miles keeps his lane; the euclidean recipe in
+`scripts/miles-native.mjs` now has two proven replacements to copy — the
+bake path (blocked on Blender's libtbb in this sandbox) and the
+part-ownership fallback.

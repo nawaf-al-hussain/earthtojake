@@ -7,8 +7,9 @@ import { flips, room, airLeft } from '../src/player/tricks.js'
 const flying = (extra={}) => ({mode:'air', dive:false, touchdown:Infinity, clearance:150,
   velocity:{x:0,y:-10,z:20}, ...extra})
 
-test('each flip takes between half a second and eight tenths',()=>{
-  for (const {span} of Object.values(flips)) assert(span >= .5 && span <= .8)
+test('each single flip takes between half a second and eight tenths',()=>{
+  for (const [name,{span}] of Object.entries(flips))
+    if(name!=='double')assert(span >= .5 && span <= .8,name)
 })
 
 test('the front flip and the back flip go round opposite ways',()=>{

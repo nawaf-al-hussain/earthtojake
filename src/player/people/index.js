@@ -11,10 +11,10 @@ export const people = [
   {id:'kai', picture:new URL('../../../art/people/kai.webp',import.meta.url).href, name:'Kai', outfit:'moss', look:()=>import('./kai.js').then(m=>m.look)},
   // The native spider characters (docs/NATIVE-MODELS.md): their whole body
   // is their pack, so like Rook they carry no look module of their own, and
-  // no painted portrait yet — the panel shows their name alone. `native`
-  // marks the pack-borne body: no look to fetch, nothing for the cutter.
+  // no painted portrait yet — the panel shows their name alone.
   {id:'gwen', name:'Spider-Gwen', outfit:'tide', native:true},
   {id:'miles', name:'Miles Morales', outfit:'tide', native:true},
+  {id:'miles-fn', name:'Miles (Fortnite)', outfit:'tide', native:true},
   {id:'ghost', name:'Ghost Spider', outfit:'tide', native:true},
   {id:'iron', name:'Iron Spider', outfit:'tide', native:true},
   {id:'alexross', name:'Alex Ross', outfit:'tide', native:true},

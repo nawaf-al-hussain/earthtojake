@@ -165,6 +165,56 @@ An OBJ (or any static mesh) has no rig — build one:
 5. **Normals.** OBJ rips carry no normals: accumulate area-weighted face
    normals per vertex.
 
+**The geometric weights in 4b.4 are the floor, not the finish** (scripts/
+alexross-native.mjs, the reference for the upgrade). Nearest-segment
+inverse-cube weights tore under pose: the arm-to-torso boundary measured
+9–13x edge stretch against gwen's authored 1.0–1.6x (scripts/
+native-stretch-audit.mjs — loads a pack through the page's own GLTFLoader
+path, poses it with explicit bind-relative rotations AND with the game's
+real `movement()`, and counts per-edge length ratios; edge ratios are
+translation-invariant, so the skin probe's root flight cannot touch them).
+The user asked why the OBJ pair (miles, alexross) deforms while the DAE
+trio (gwen, ghost, iron) never did: the Collada rips carry an authored
+3ds Max Biped skin — bind pose, weights, relaxed rest — so their builders
+retarget. An OBJ carries none of it, and no file-format conversion changes
+that; what the DAE trio has that the OBJ pair lacks is a real skinning
+solve. Get one: Blender's bone-heat solver, pointed at a mirror of the
+game's own fitted skeleton:
+
+1. `ALEXROSS_DUMP=1 node scripts/alexross-native.mjs` writes the fit —
+   the fitted 88-joint skeleton in raw obj space, the normalization, the
+   landmark lines (crotch/neck/shoulder) — to out/people/alexross-fit.json.
+2. `blender -b -P scripts/alexross-blender-weights.py` (Blender 4.3 runs
+   headless from a tarball, no root) imports the obj, mirrors the skeleton
+   as an armature, parents with automatic weights — the bone-heat equation,
+   the same solver class a Mixamo upload or a Rigify conversion wraps — and
+   writes per-source-vertex weights to extracted/alexross/
+   weights-blender.json, committed so clean clones never fall back to 4b.4.
+3. The builder consumes the bake when present; the geometric path stays
+   the fallback.
+
+Traps the bake hit, in order: the OBJ importer keeps obj-space vertex data
+but carries its Y-up→Z-up conversion on the OBJECT MATRIX — heat then
+solves a standing mesh against a flat armature and dumps everything onto
+the tiny end bones; reset `obj.matrix_world` to identity, never
+`transform_apply` (which bakes the rotation into the data and breaks the
+source-vertex position match). Heat spreads crease verts across overlapping
+volumes (hip vs upperlegs, neck vs head, arms up into the traps); a HARD
+partition by the landmark lines made tearing WORSE (sharper boundaries tear
+harder) — the rigger's order is heat → ring-average smoothing of the whole
+weight field over the mesh edge graph (3×50%) → soft dominance caps
+(minority families capped at 0.05–0.3 in rigid zones and pivot bands:
+mask face rides the head, mittens the hand, feet the foot, knee and crease
+verts follow the child limb) → renormalize, top-4. Face and finger bones
+stay out of the bake armature entirely: a mask face and mitten hands are
+one rigid volume each, and bones the solver never sees cannot steal their
+vertices. Measured end state, same audit: the game's own ground pose went
+6.37x worst / 34 stretched edges to 2.87x / 30, arms-forward 13.1x to 1.9x;
+gwen measures 1.01x / 0 — the residual gap is the 1159-vertex mesh's
+gradient budget, not a wrong solve. Miles (his lane) measures the same
+disease under the same audit — 6.07x worst at the knees — the recipe
+transfers unchanged.
+
 Collada sources (scripts/gwen-native.mjs) parse differently: inputs point
 at `<source>` elements whose accessor wraps the array; the skin's `<v>`
 entries are `(joint, weight)` PAIRS indexed `cursor + k×stride + offset`;
@@ -214,35 +264,81 @@ the standard bind-to-bind blend — normals riding the blend's rotation.
 Mesh rest and bone bind agree again, and the idle reads arms-down like
 the shipped packs. Miles's fit skipped both and idles half-raised to
 this day, masked only by chibi arms.
+The fifth note is the weights themselves. The third note's euclidean
+nearest-segment recipe failed twice over on this rip, and both failures
+were visible only in driven poses: the four nearest SEGMENTS blur
+together wherever body parts pass close in 3-space — a drooped forearm
+brushes its thigh, chest skin brushes the arm line — so hand vertices
+picked up upperleg weight (walking dragged the hands), chest vertices
+picked up upperarm (raising the arm tore membranes off the torso), and
+the shoulder pads mixed into the deltoid as rigid horns. A geodesic
+rewrite (multi-source Dijkstra per bone segment over the position-welded
+mesh — sculta's audit of the welded rip reads 1125 verts, one watertight
+component, NM=0; the raw OBJ's four islands touch only at their seam
+rings) stopped the bleed but cannot reproduce a hand-authored map by
+field competition alone: the shoulder field swallowed chest skin, the
+arms soaked up half the body, hands landed asymmetric. What reproduces
+the shipped packs' shape is PARTS. The rip's own topology splits the
+body (torso+head, legs, hand_l, hand_r — the small islands are the
+HANDS, wrist to fingertips, hanging at shoulder height in the T-pose);
+each part owns its bone rigidly with narrow blend bands at the joints,
+pruned to the shipped profile (gwen's decoded weights: 22 weighted
+joints, no twists, no finger joints, ~49% 1-bone / 36% 2 / 15% 3 / 0% 4,
+hands rigid, torso spread around the spine joints). Three more traps
+went with it. First, weights must be measured where the MESH rests (the
+authored T-pose), not where the drooped bind hangs its joints — a
+drooped forearm's segment lies beside the waist, and fields seeded there
+stranded the real forearm. Second, a coarse mesh tears where blend
+bands are narrower than its own edges: a rigid-rigid edge straddling the
+knee crease stretched x13.65 under the audit crouch (gwen, 6x denser,
+worst x1.64) — walk the welded graph and mix any adjacent rigid pair on
+different bones 50/50 until no crease edge spans two rigid bones. Third,
+ownership needs lateral bounds, not just height cuts: the suit's
+shoulder pads peak beside the jaw and a height-only head cut made the
+pad tops rigid-head, tearing the pad off the mask in a dive (x9-10
+audit edges); head = the skull's own footprint, collar and pads ride the
+spine blend, and the deltoid band soaks into spine_03 near the collar
+line the way gwen's does (her collar-side sleeve reads spine_03 .63 /
+shoulder .24 / upperarm .13). A final light Laplacian pass over the
+welded graph turns every hard boundary into the gradient her Biped
+output carries. Audited through the page's own loader (the node-side
+audits read raw quantized ints and their absolute ratios are not
+trustworthy — meshopt and hand decoders disagree, §7.4): crouch worst
+x2.71, stride x2.48, dive x6.02 on a hand pose harsher than the game's
+(gwen: x1.46 / x1.64-class / x3.04); before the rewrite, crouch tore
+x13.65 and the swing pose carried stretched membranes from every arm
+raise. Mass profile mirrors gwen's: head 212, hands 257, arms 242, legs
+~230, spine 155, neck 36 (per 1159 records). On the page: idle and run
+read arms-down naturally, jump poses and settles, dive folds clean.
+Miles's pack carries the same euclidean disease and stays his lane's to
+apply this recipe.
 
-The fifth note is the weights themselves. Note 4's hand-rolled weights —
-four nearest bone segments, inverse-cube falloff, plus the along-spine
-blend for the torso — carry a straight-line failure mode no parameter
-tuning survived: distance to a bone SEGMENT crosses the armpit gap, so
-chest vertices bind to arm bones through empty air, and every swing pose
-stretches the arms (the user saw it on both static rips for weeks). The
-cure is geodesic distance: BoneDry's Geodesic Voxel Binding
-(scripts/alexross-bonedry.mjs, scripts/miles-bonedry.mjs — the sculta
-family's rigging engine; sculta itself, a modeling kernel, gates the OBJ
-health and renders previews while BoneDry binds) rasterizes the mesh
-into voxels, runs a per-bone 26-connected Dijkstra through the mesh's
-own interior, and weights each vertex by that volumetric geodesic — a
-chest vertex is far from an arm bone around the gap, however close they
-sit in a straight line. The bind is computed once against the T-pose fit
-(scripts/lib/alexross-fit.mjs, scripts/lib/miles-fit.mjs — one fit stage
-shared by the bind tool and the pack builder, so they cannot drift),
-committed as extracted/<rip>/bonedry-skin.glb (+ a compact→source map
-when the packed mesh drops faces, Miles's cape), and the pack builders
-splice it in, PROVING vertex order and joint vocabulary against their
-own fit instead of trusting the blob. An anatomical audit gates the
-bind: no leg-dominated belly vertex, no leg or spine weight past the
-shoulder line, no spine weight on shins — the pelvis band legitimately
-blends hip↔upperleg, and that is where the audit stops. `npm run native`
-needs no tool install (the bind is committed); regenerate with
-`node scripts/<char>-bonedry.mjs` after touching a fit. With geodesic
-weights both static rips idle, run, jump and dive like the shipped
-packs — and Miles's half-raised idle went with the same droop-and-repose
-the fourth note prescribes, so note 4 now reads for every static rip.
+Miles takes a different road to the same place. His mesh is not this
+rip: a chibi with a floating web-cape cut by geometry before packing,
+and his lane's fixes landed in one pass on top of the recipe above.
+First, the fit stage moved to scripts/lib/miles-fit.mjs — one source of
+truth shared by scripts/miles-bonedry.mjs (the bind tool) and the pack
+builder, and carrying the knee pivot of this note's second trap so the
+bind's leg segments and the shipped bind agree on one knee. Second, his
+weights come from BoneDry's Geodesic Voxel Binding (the sculta family's
+rigging engine; sculta itself gates the OBJ health and renders previews)
+instead of part ownership: geodesic distance stops the euclidean bleed
+without reproducing a hand-authored map either, but miles's bind is
+audited rather than matched to gwen — no leg-dominated belly vertex, no
+leg or spine weight past the shoulder line, no spine weight on shins,
+with the pelvis band's hip<->upperleg blend left alone. The bind is
+computed once against the T-pose fit, committed as
+extracted/miles/.../bonedry-skin.glb with a compact-to-source vertex map
+(the cape cut orphans its vertices; the pack builder splices weights
+through the map, PROVING vertex order and joints against its own fit),
+and `npm run native` needs no tool install. Third, the §4b.4
+droop-and-repose is adopted here too, so the half-raised idle is gone —
+note 4 now reads for every static rip — and this lane's knee re-grade
+carries over verbatim on top of the geodesic weights, while the
+mesh-node reconstruction reads the REPOSED positions. This lane also
+rewrote alexross's weights the same way before the part-ownership
+builder landed; that rewrite is withdrawn, and alexross ships the
+part-ownership recipe above.
 
 ## 5. The player module (`src/player/spider/index.js`, the reference)
 
@@ -354,6 +450,23 @@ the fourth needs the page.
 - **Uniform-fit chibi proportions** (§4b.3) — the engine bends the spine at
   the skeleton's chest; if the mesh's chest is elsewhere, the model folds.
   Always landmark-fit non-standard proportions.
+- **Quantized packs without a mesh-node reconstruction** (2026-12-22) —
+  meshopt() stores POSITION as normalized int16 mapped onto the mesh's own
+  bounding box, and the reconstruction (real = K·q + c; K uniform, the
+  largest half-range; c the per-axis centre) must be stamped ON THE MESH
+  NODE. GLTFLoader takes the skin's bind matrix from the mesh node's world
+  transform and the suit shader skins bindMatrix·position against
+  metre-space bones; without the stamp the page skins [-1,1] vertices with
+  metre bones — the rest reads fine (pose deltas are zero) and every
+  animated translation shears the half-scale mesh. Measured live, not
+  guessed: geometry y span [-1,1], scene scale (1,1,1), hip bones at metre
+  heights. alexross and miles stamp it now (the fix that actually answered
+  the "still deformed and buggy" reports); gwen/ghost/iron still ride
+  without it — their smooth authored weights hide most of the shear, and
+  the same block from alexross-native.mjs applies to each unchanged. The
+  stretch audit reads the page's own path now (bindMatrix + stride-aware
+  getX/getY/getZ); numbers taken before that fix were space-corrupted for
+  every pack whose mesh node was identity.
 
 ## 9. Checklist
 
