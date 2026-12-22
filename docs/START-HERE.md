@@ -104,6 +104,9 @@ upstream `main` automatically. The policy is in
 - [`docs/DEVELOPMENT.md`](DEVELOPMENT.md) — commands, environment, verified baseline.
 - [`docs/agents/WORKFLOW.md`](agents/WORKFLOW.md) — scope contracts, integration rules.
 - [`docs/agents/PARALLEL-WORK.md`](agents/PARALLEL-WORK.md) — worktrees, ownership.
+- [`docs/agents/REGISTRY.md`](agents/REGISTRY.md) — the live agent registry:
+  check in before you work; current branch map, deployment ledger, and
+  coordination rules.
 - [`docs/upstream/FEATURE-ADOPTION.md`](upstream/FEATURE-ADOPTION.md) — decision registry.
 - [`docs/STATUS.md`](STATUS.md) — current state and blockers.
 - Run `npm run agent:context` anytime for a live summary.
