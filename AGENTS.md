@@ -17,6 +17,10 @@ improvements to evaluate, never an authority to copy wholesale.
 4. Inspect `git status` and confirm you are on the branch your task
    assigned you. The default working branch is `foundation/agent-onboarding`.
 5. Read the code you are about to change, and its callers, before editing it.
+6. Open [`docs/agents/REGISTRY.md`](docs/agents/REGISTRY.md) — the live
+   agent registry — and check in with an entry before your first commit.
+   It carries the current branch map, the active scopes, and the shared
+   Worker's deployment ledger.
 
 ## Working rules
 
@@ -51,6 +55,30 @@ improvements to evaluate, never an authority to copy wholesale.
   validation.
 - **Never commit secrets.** Tokens, keys, credentials and production
   identifiers stay out of source and history.
+
+## Live coordination (the registry)
+
+The rules above are static; the live state of who-is-doing-what lives in
+[`docs/agents/REGISTRY.md`](docs/agents/REGISTRY.md):
+
+- **Check in at session start, check out when your session ends** (template
+  in the file). Git history records what changed; the registry records who
+  is working on what, on which branch, right now.
+- **The shared Worker deployment is live state, not git.**
+  swing.ghostcity-mp.workers.dev is the one deployment every agent and the
+  owner verify against, and deploys are last-writer-wins: publishing from
+  your tree overwrites whatever the last agent deployed, merged or not.
+  Deploy to the shared Worker only from `main` (or with the owner's
+  explicit approval), and log every deploy in the registry — branch,
+  commit, what changed.
+- **Verify work-in-progress locally** (`npm run build && npm run preview`
+  serves the game through a local Worker) — never by deploying a WIP
+  branch to swing.
+- **Credentials never travel through chat, issues, or commits.** See the
+  registry's rules for how deploy credentials move.
+- **Branch status lives in the registry too** (merged / active / stale).
+  Do not restart or reuse a branch listed there without saying so in a
+  new entry.
 
 ## Where things live
 
