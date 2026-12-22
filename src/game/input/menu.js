@@ -53,12 +53,7 @@ export const SETTINGS = [
   // The music: the radio, or the game's own score where the radio is not
   // offered (radio/index.js names it then), on or off, as M and the switch
   // under the map do.
-  {do:'toggleMusic', name:'Radio', label:'Radio', show:onOff('music','radio','quiet')},
-  // The SpiderFuser mode (docs/spidey/): a boot-time choice, as a city is,
-  // so the switch rewrites the address and reloads (main.js, toggleSpider).
-  // Owner-approved surface: docs/spidey/SCOPE-CONTRACT.md, MODE-ENTRY.md.
-  {do:'toggleSpider', name:'Spider', label:'Spider mode — web swinging',
-    show:onOff('spidey','web','weboff')}
+  {do:'toggleMusic', name:'Radio', label:'Radio', show:onOff('music','radio','quiet')}
 ]
 
 // What a screen reader hears: the name, and for a choice its value too.

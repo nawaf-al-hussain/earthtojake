@@ -2,6 +2,7 @@ import {coast} from './coast.js'
 import {freeFlight} from './performance.js'
 import {swimming} from './swim.js'
 import {descent} from './descent.js'
+import {glide} from './glide.js'
 import {hang,hangShapes} from './hang.js'
 import {flips,room as roomFor} from './tricks.js'
 import * as T from 'three'
@@ -119,7 +120,10 @@ export function acrobat({rig,root,uniforms}) {
   let armWeight=1
   function arm(side,...angles) {
     const bone=arms[side]
-    if(armWeight<1) {
+    // The blend reads the last full-weight angles. A side drawn first
+    // under an overlay — a wall run's far arm, reached straight from the
+    // crawl — has none yet; the overlay's own bone slerp blends it.
+    if(armWeight<1&&bone.angles) {
       for(let i=0;i<angles.length;i++) angles[i]=mix(bone.angles[i],angles[i],armWeight)
     }
     bone.angles=angles
@@ -588,6 +592,14 @@ export function acrobat({rig,root,uniforms}) {
     ;({aimX,aimY,furrow,drag,jolt}=line)
   }
   const descentPose=descent({spine,pelvis,leg,arm,pitch,yaw,roll})
+  // The web wings (glide.js): eased from the motor's own gliding flag, so
+  // a wing that opens mid-air keys a fresh drawing like any other change.
+  const wingPose=glide({spine,pelvis,leg,arm,pitch,yaw,roll})
+  let wing=0
+  function glideHold(beat,v) {
+    const face=wingPose.draw(beat,v)
+    ;({aimX,aimY,furrow,drag,jolt}=face)
+  }
   // Between two lines: one clear shape at the top of each arc, and now and
   // then a full turn about the spine on the way up to it.
   const top=hang({spine,pelvis,leg,arm,pitch,yaw,roll})
@@ -780,6 +792,7 @@ export function acrobat({rig,root,uniforms}) {
     overlay(freefall*(1-brake),highDive,beat,v)
     // A tucked flip keeps its ball over a fast fall too.
     if(flips[trick]) overlay(sin(PI*smooth(0,1,trickTime/trickSpan))**.6*(1-brake),drawIn,beat,v)
+    if(fly.wing>.001) overlay(fly.wing,glideHold,beat,v)
     overlay(entry,waterEntry,beat,v)
     if(turn) overlay(turn,overShoulder,beat,v)
   }
@@ -1453,6 +1466,9 @@ export function acrobat({rig,root,uniforms}) {
         if(clear && room>8 && beat.speed>=27 && lift>-3 && lift<14) turns.push('barrel')
         // Two whole turns: rare, and only with a long fall to finish both.
         if(full && rise>28 && beat.speed>=30 && room>9 && roomFor(action,flips.double.span)) turns.push('double')
+        // The corkscrew: a fast release off a big rise, drilled round the
+        // line of travel instead of going over the shoulder.
+        if(full && rise>24 && beat.speed>=26 && room>7 && roomFor(action,flips.cork.span)) turns.push('cork')
         const open=turns.filter(name=>name!==lastTrick)
         const keen=beat.variation>.38 || lift>19 || timed
         const n=beat.variation*7.31
@@ -1471,7 +1487,13 @@ export function acrobat({rig,root,uniforms}) {
           trickTime=1e-4
           trickSpan=flips[pick].span
           trickSide=flips[pick].side
-          trickAxis.copy(X)
+          // The corkscrew turns about the line of travel; the rest go
+          // across the shoulders.
+          if(pick==='cork') {
+            const course=action.velocity
+            trickAxis.copy(course).applyAxisAngle(Y,-root.rotation.y).normalize()
+            if(!(trickAxis.lengthSq()>.5)) trickAxis.copy(X)
+          } else trickAxis.copy(X)
           nextTurn=t+3.4
         } else if(pick) {
           trick=pick
@@ -1481,6 +1503,38 @@ export function acrobat({rig,root,uniforms}) {
           const course=action.velocity
           trickAxis.copy(course).applyAxisAngle(Y,-root.rotation.y).normalize()
           if(pick==='twist' || !(trickAxis.lengthSq()>.5)) trickAxis.copy(Y)
+        }
+      }
+      // A leap straight off a climb is styled like a release: the body
+      // leaves the wall into a tuck about the hips — over the back most
+      // often, a twist or a corkscrew when the height is there — and only
+      // with the room to finish it. Never twice running.
+      const leapt=!reset && mode==='wall' && action.mode==='jump' && t>=nextTurn
+      if(leapt) {
+        const safe=(action.touchdown??Infinity)>.43 && (action.velocity?.y??0)>7
+        const wallTurns=[]
+        if(safe && roomFor(action,flips.back.span)) wallTurns.push('back','back')
+        if(safe && (action.touchdown??Infinity)>.55) wallTurns.push('twist')
+        if(safe && roomFor(action,flips.cork.span)) wallTurns.push('cork')
+        if(safe && roomFor(action,flips.front.span) && beat.variation>.7) wallTurns.push('front')
+        const wallPick=wallTurns.length ? wallTurns[Math.floor(beat.variation*7.31)%wallTurns.length] : null
+        if(wallPick) {
+          trick=wallPick
+          trickTime=1e-4
+          if(flips[wallPick]) {
+            trickSpan=flips[wallPick].span
+            trickSide=flips[wallPick].side
+            if(wallPick==='cork') {
+              const course=action.velocity
+              trickAxis.copy(course).applyAxisAngle(Y,-root.rotation.y).normalize()
+              if(!(trickAxis.lengthSq()>.5)) trickAxis.copy(X)
+            } else trickAxis.copy(X)
+          } else {
+            trickSpan=.58-.1*smooth(20,45,beat.speed)
+            trickSide=beat.hand
+            trickAxis.copy(Y)
+          }
+          nextTurn=t+3.4
         }
       }
       arrest=action.mode==='swing' && (action.catchAge??Infinity)<.07 ? smooth(49,89,action.catchSpeed||0) : 0
@@ -1549,6 +1603,16 @@ export function acrobat({rig,root,uniforms}) {
       recover=min(recover,elapsed+.91*eta+.4*dt)
     }
     freefall=descentPose.step(t,dt,reset,action,v,bank)
+    wingPose.step(t,dt,reset,action,v,bank,brake)
+    // The wing is out while the motor says so, and folds for a dive, a
+    // water entry, and any turn or flourish that owns the whole body. The
+    // landing brace stays inside the pose (glide.js) so the handoff to the
+    // landing styles reads as one continuous shape.
+    wing=mix(wing,action.gliding && mode!=='swing' && mode!=='wall' && mode!=='vault' &&
+      mode!=='swim' && !hoist && !action.dive ? 1 : 0,reset?1:1-Math.exp(-dt*8))
+    const turnFold=somersault ? 1-smooth(.86,1.42,(beat.age??0)/somersault)
+      : trick ? 1-sin(PI*smooth(0,1,trickTime/trickSpan))**.6 : 1
+    fly.wing=wing*(1-min(1,diving*1.9))*(1-entry)*turnFold
     if(mode==='swim') {
       const expression=swim(t,dt,reset||change,v,bank,action)
       ;({aimX,aimY,furrow,drag,jolt}=expression)
@@ -1633,7 +1697,9 @@ export function acrobat({rig,root,uniforms}) {
       flipUntil=-1
     }
     if(trick) {
-      const closing=mode!=='air' || move==='zip' || action.dive || (action.touchdown??Infinity)<.3
+      // A flip earned off a climb runs through the jump's own mode; any
+      // other grounded state closes it at once.
+      const closing=(mode!=='air' && mode!=='jump') || move==='zip' || action.dive || (action.touchdown??Infinity)<.3
       const done=smooth(0,1,trickTime/trickSpan)
       trickTime+=dt*(closing ? (done<.28 ? -2.6 : 2.6) : 1)
       if(trickTime<=0 || trickTime>=trickSpan) trick=null
@@ -1646,6 +1712,7 @@ export function acrobat({rig,root,uniforms}) {
     fly.turn=trick || (mode==='air' && move!=='zip' && t<flipUntil ? 'flip' : null)
   }
   fly.turn=null
+  fly.wing=0
   function expression() {
     look.set(aimX,aimY,look.z,furrow)
     motion.set(drag,jolt,motion.z,motion.w)
