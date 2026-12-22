@@ -9,4 +9,4 @@ import { look as kai } from './kai.js'
 // packs at runtime, as Rook rides the scene: entries here say only that
 // they can play, with no look module of their own to cut.
 export const looks = {rook:{}, tam, nia, kai, gwen:{}, miles:{}, 'miles-fn':{},
-  spider:{}}
+  spider:{}, ghost:{}, alexross:{}, iron:{}}
