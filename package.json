@@ -11,7 +11,7 @@
   "scripts": {
     "agent:context": "node scripts/agent-context.mjs",
     "pack": "node scripts/pack.mjs",
-    "native": "node scripts/gwen-native.mjs && node scripts/miles-native.mjs && node scripts/spider-native.mjs && node scripts/ghost-native.mjs && node scripts/iron-native.mjs && node scripts/alexross-native.mjs",
+    "native": "node scripts/gwen-native.mjs && node scripts/miles-native.mjs && node scripts/spider-native.mjs && node scripts/native-from-gltf.mjs /home/z/my-project/asset-work/miles-rig-free/source/fortnite-miles-morales.glb miles-fn && node scripts/ghost-native.mjs && node scripts/iron-native.mjs && node scripts/alexross-native.mjs",
     "sound": "node scripts/sound/record.mjs",
     "build": "vite build",
     "dev": "npm run build && npm run preview --",
@@ -26,7 +26,7 @@
     "capture": "vite build --mode capture",
     "island:fetch": "node tools/island/fetch.mjs",
     "island:data": "node tools/island/build.mjs",
-    "edge": "npm run pack && npm run native && vite build --mode edge && node scripts/spidey-assets.mjs",
+    "edge": "npm run pack && npm run native && vite build --mode edge",
     "deploy": "npm run edge && npx wrangler@4.173.1 deploy"
   },
   "dependencies": {

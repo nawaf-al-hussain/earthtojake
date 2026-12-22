@@ -12,6 +12,7 @@
 //   corner   swing     acrobat swing(), banked   anchor (the corner), hand, tension
 //   launch   jump      acrobat spring()          velocity
 //   wallrun  air       acrobat wallrun()         runWall (the wall's normal), velocity
+//   glide    air       acrobat glide()           gliding (the wing is out), glide (fuel 0-1)
 //   perch    ground    the wind-up crouch
 //   skid     ground    movement, braking legs    velocity
 //   roll     land      acrobat tumble()          velocity
@@ -24,6 +25,7 @@ export const moves = {
   corner: {as:'swing', when:onLine},
   launch: {when:a=>a.mode==='jump' || a.mode==='air'},
   wallrun:{when:a=>a.mode==='air' && !!a.runWall},
+  glide:  {when:a=>!!a.gliding && aloft(a) && !onLine(a)},
   perch:  {when:onFoot},
   skid:   {when:onFoot},
   roll:   {when:onFoot}
@@ -43,8 +45,8 @@ export function landingOf(impact,speed) {
 }
 
 // In the offline capture build, ?rehearse=zip (or point, corner, launch,
-// perch, skid, roll) plays a move over ordinary swinging, so its poses can
-// be looked at without the motor performing it.
+// perch, skid, roll, glide) plays a move over ordinary swinging, so its
+// poses can be looked at without the motor performing it.
 const rehearsal = typeof __CAPTURE__!=='undefined' && __CAPTURE__ &&
   new URLSearchParams(globalThis.location?.search ?? '').get('rehearse')
 function rehearse(action) {
@@ -55,6 +57,7 @@ function rehearse(action) {
     case 'perch': return action.mode==='ground' && !action.velocity?.lengthSq()
     case 'skid': return onFoot(action) && Math.hypot(action.velocity.x,action.velocity.z)>9
     case 'roll': return action.mode==='land'
+    case 'glide': return aloft(action) && !onLine(action)
   }
   return false
 }
@@ -71,10 +74,18 @@ export function director() {
       last = null
     }
     const staged = rehearsal && rehearse(action)
-    const move = staged ? rehearsal : moveOf(action)
+    // The wing is the motor's truth: it never names the move, so the
+    // director derives it from the flag once the named moves are heard.
+    // A rehearsal borrows the flag with a full tank, since a plain air
+    // action carries none.
+    const named = staged ? null : moveOf(action)
+    const move = staged ? rehearsal : named || (moves.glide.when(action) ? 'glide' : null)
+    if (staged && move==='glide') { view.gliding = true; view.glide ??= 1 }
     view.mode = move && moves[move].as || action.mode
     const age = reset || move!==last ? 0 : view.moveAge+dt
-    view.moveAge = !staged && move && action.moveAge>=0 ? action.moveAge : age
+    // Only a move the motor itself named carries the motor's age; the
+    // glide counts from the tick its wing opened.
+    view.moveAge = named && action.moveAge>=0 ? action.moveAge : age
     // Pulled to a point and left alone, she stays down on it, ready to
     // spring, until she is asked to move.
     const v = action.velocity

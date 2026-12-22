@@ -2,10 +2,17 @@ import {coast} from './coast.js'
 import {freeFlight} from './performance.js'
 import {swimming} from './swim.js'
 import {descent} from './descent.js'
+import {glide} from './glide.js'
 import {hang,hangShapes} from './hang.js'
 import {flips,room as roomFor} from './tricks.js'
 import * as T from 'three'
 import { V, X, Y, Z, PI, TAU, sin, cos, min, max, smooth, sat, mix } from './atelier.js'
+
+// In the offline capture build, ?trick=name plays a release flourish on
+// demand (flip, twist, barrel or a named flip), so its drawings can be
+// looked at without flying for it. Production builds never read the URL.
+const rehearsedTrick = (typeof __CAPTURE__!=='undefined' && __CAPTURE__)
+  ? new URLSearchParams(globalThis.location?.search ?? '').get('trick') : null
 
 // Pose angles in degrees. Side +1 is the left arm or leg.
 const D = PI / 180
@@ -113,7 +120,10 @@ export function acrobat({rig,root,uniforms}) {
   let armWeight=1
   function arm(side,...angles) {
     const bone=arms[side]
-    if(armWeight<1) {
+    // The blend reads the last full-weight angles. A side drawn first
+    // under an overlay — a wall run's far arm, reached straight from the
+    // crawl — has none yet; the overlay's own bone slerp blends it.
+    if(armWeight<1&&bone.angles) {
       for(let i=0;i<angles.length;i++) angles[i]=mix(bone.angles[i],angles[i],armWeight)
     }
     bone.angles=angles
@@ -146,7 +156,7 @@ export function acrobat({rig,root,uniforms}) {
   let carried=0, lastBend=0, arrest=0, drawTime=0, wrap=0
   function switchLead(beat) {
     return beat.links && beat.variation>(beat.style===3 ? .75 : .5)
-      && (beat.style===0 || beat.style===1 || beat.style===3)
+      && (beat.style===0 || beat.style===1 || beat.style===3 || beat.style===5)
   }
   function swing(age,v,action,beat,righting) {
     const h=hand
@@ -269,6 +279,50 @@ export function acrobat({rig,root,uniforms}) {
         cross=17-22*sweep
         break
       }
+      case 5: { // The speed line. Straighten into the chord, trail the free
+        // arm along the body, and scissor the legs through the bottom.
+        const line=speed*(1-.4*crest)
+        lean+=16*line
+        fold-=9*line
+        bend-=6*line
+        twist-=8*line
+        bankIn-=6*line
+        turn+=5*arc
+        longLift=-22-4*arc
+        longKnee=8+6*(1-line)
+        longOpen=8+4*arc
+        shortLift=20+26*arc*line+9*snap
+        shortKnee=36-12*arc
+        shortOpen=8+5*hang
+        shortToe=30+8*tail
+        reach=-56-6*line
+        spread=32+8*hang
+        elbow=11+7*snap
+        cross=7
+        break
+      }
+      case 6: { // The lazy hang. Knees soft under her, one arm resting low,
+        // the chin wandering with a slow sway of its own.
+        lean-=9+4*tail
+        fold+=7*tail
+        bend+=5
+        twist=9+5*tail
+        turn=6
+        bankIn=5
+        longLift=16+5*tail
+        longKnee=50+8*tail
+        longOpen=15
+        longToe=22
+        shortLift=42+6*tail
+        shortKnee=84-6*tail
+        shortOpen=18
+        shortToe=10+9*tail
+        reach=-15-4*tail
+        spread=44+5*hang
+        elbow=33
+        cross=8
+        break
+      }
     }
 
     // In a run of casts, take the momentum of the last release into a
@@ -372,6 +426,35 @@ export function acrobat({rig,root,uniforms}) {
           reach-=48*carry
           spread+=8*carry
           elbow+=6*carry
+          break
+        }
+        case 5: {
+          // Hold the line even longer, the free arm streaming back along it.
+          reach-=38*carry
+          spread-=10*carry
+          elbow-=4*carry
+          lean+=12*carry
+          twist-=9*carry
+          bankIn-=8*carry
+          longLift-=9*carry
+          shortKnee-=16*carry
+          if(foot!==h) {
+            shortLift+=34*carry
+            longKnee+=22*carry
+            turn+=8*carry
+          }
+          break
+        }
+        case 6: {
+          // A slow dangle: the free leg swings under her and the free arm
+          // rests across on the loaded wrist.
+          shortLift=mix(shortLift,24,carry)
+          shortKnee=mix(shortKnee,62,carry)
+          longKnee=mix(longKnee,66,carry)
+          reach=mix(reach,6,carry)
+          elbow=mix(elbow,54,carry)
+          spread=mix(spread,30,carry)
+          lean-=7*carry
           break
         }
       }
@@ -509,6 +592,14 @@ export function acrobat({rig,root,uniforms}) {
     ;({aimX,aimY,furrow,drag,jolt}=line)
   }
   const descentPose=descent({spine,pelvis,leg,arm,pitch,yaw,roll})
+  // The web wings (glide.js): eased from the motor's own gliding flag, so
+  // a wing that opens mid-air keys a fresh drawing like any other change.
+  const wingPose=glide({spine,pelvis,leg,arm,pitch,yaw,roll})
+  let wing=0
+  function glideHold(beat,v) {
+    const face=wingPose.draw(beat,v)
+    ;({aimX,aimY,furrow,drag,jolt}=face)
+  }
   // Between two lines: one clear shape at the top of each arc, and now and
   // then a full turn about the spine on the way up to it.
   const top=hang({spine,pelvis,leg,arm,pitch,yaw,roll})
@@ -567,22 +658,24 @@ export function acrobat({rig,root,uniforms}) {
     const reach=style===0 ? 1 : 0
     const banked=style===4 ? 1 : 0
     const low=style===1 ? 1 : 0
-    const lean=(11+19*speed)*u-17*rise+low*(23+12*speed)+chain*(17*low-17*coil)
-    const tilt=h*(-13+u*30-29*banked+20*stride+(foot===h ? 0 : 28*u)+chain*(26*coil-22*banked-14*reach))-19*bank
+    const flat=style===5 ? 1 : 0
+    const soft=style===6 ? 1 : 0
+    const lean=(11+19*speed)*u-17*rise+low*(23+12*speed)+chain*(17*low-17*coil)+flat*(15+8*speed)-9*soft
+    const tilt=h*(-13+u*30-29*banked+20*stride+7*flat-5*soft+(foot===h ? 0 : 28*u)+chain*(26*coil-22*banked-14*reach))-19*bank
     const base=roll(tilt).multiply(pitch(lean))
-    const hip=base.clone().multiply(yaw(h*(16-29*stride+9*u)))
-    const back=base.clone().multiply(pitch(7+19*coil+6*toss)).multiply(yaw(h*(21-33*reach+10*stride)))
+    const hip=base.clone().multiply(yaw(h*(16-29*stride+9*u-6*flat*u)))
+    const back=base.clone().multiply(pitch(7+19*coil+6*toss-5*flat+3*soft)).multiply(yaw(h*(21-33*reach+10*stride)))
     pelvis.set(h*(u-.5)*.11,.896+.056*toss-.08*coil,-.09*u)
     spine(hip,back,roll(tilt*.52).multiply(pitch(lean*.37-9-9*rise)).multiply(yaw(-h*19+12*bank)))
-    leg(foot,base,6-19*u+62*stride+53*coil,14+8*banked+chain*(14*stride+16*reach),11,
-      24+23*u+49*stride+54*coil,22-12*coil,7)
-    leg(-foot,base,71-73*stride+22*coil-45*low-19*u,16+8*banked+chain*(13*banked+9*stride),21,
-      99-37*stride-46*low+28*coil-23*u,10+13*low,-6)
-    const wrist=1.35-1.32*open
-    const elbow=mix(lastBend,21+33*low+18*stride,u)
-    arm(h,141-(121+51*low+78*stride-72*reach+chain*(24*low+27*banked-32*reach))*u,31+(26+22*banked-15*stride+24*coil*chain)*u,
+    leg(foot,base,6-19*u+62*stride+53*coil+flat*(-13-6*u)+soft*(26-8*u),14+8*banked+chain*(14*stride+16*reach),11,
+      24+23*u+49*stride+54*coil+flat*(-10+6*u)+soft*(22+6*u),22-12*coil-6*flat,7)
+    leg(-foot,base,71-73*stride+22*coil-45*low-19*u+flat*(-36+8*u)+soft*(18-6*u),16+8*banked+chain*(13*banked+9*stride),21,
+      99-37*stride-46*low+28*coil-23*u+flat*(-52+10*u)+soft*(30+8*u),10+13*low,-6)
+    const wrist=1.35-1.32*open-.3*flat
+    const elbow=mix(lastBend,21+33*low+18*stride+33*soft,u)
+    arm(h,141+18*flat-26*soft-(121+51*low+78*stride-72*reach+chain*(24*low+27*banked-32*reach))*u,31+(26+22*banked-15*stride+24*coil*chain-10*flat+6*soft)*u,
       29-23*u,elbow,wrist,12,-14+22*toss)
-    arm(-h,-20+u*(67+68*stride-74*low-85*coil)+chain*(79*reach-42*low+29*stride),55+24*banked-22*stride+9*reach+26*coil+chain*(23*stride-29*low),10,
+    arm(-h,-20+u*(67+68*stride-74*low-85*coil)+chain*(79*reach-42*low+29*stride)+flat*(10-26*u)-soft*(12+10*u),55+24*banked-22*stride+9*reach+26*coil+chain*(23*stride-29*low)-14*flat+10*soft,10,
       26+34*stride+17*coil,.09,22,-17)
     aimX=-.32*h+.26*bank
     aimY=.31*rise
@@ -609,22 +702,24 @@ export function acrobat({rig,root,uniforms}) {
     const tuck=beat.style===2 ? 1-.64*unwind : 0
     const glide=beat.style===3 ? 1 : 0
     const spiral=beat.style===4 ? 1 : 0
-    const lean=clamp(88+angle-14*(1-high)+11*tuck+2*breathe,87,166)
-    const tilt=h*(9+14*beat.variation+31*spiral-13*split+8*sweep+6*breathe)-29*bank
+    const arrow=beat.style===5 ? 1 : 0
+    const cradle=beat.style===6 ? 1 : 0
+    const lean=clamp(88+angle-14*(1-high)+11*tuck+2*breathe-6*arrow+4*cradle,87,166)
+    const tilt=h*(9+14*beat.variation+31*spiral-13*split+8*sweep+6*breathe-5*arrow+7*cradle)-29*bank
     const base=roll(tilt).multiply(pitch(lean))
-    const hip=base.clone().multiply(yaw(h*(-8+24*glide+11*tuck)))
-    const back=base.clone().multiply(yaw(h*(9+16*spiral-28*glide))).multiply(pitch(4+12*tuck-6*spread))
-    const head=roll(tilt*.77).multiply(pitch(lean-41+8*tuck)).multiply(yaw(13*bank))
+    const hip=base.clone().multiply(yaw(h*(-8+24*glide+11*tuck-4*cradle)))
+    const back=base.clone().multiply(yaw(h*(9+16*spiral-28*glide+10*cradle))).multiply(pitch(4+12*tuck-6*spread+6*cradle))
+    const head=roll(tilt*.77).multiply(pitch(lean-41+8*tuck-8*cradle)).multiply(yaw(13*bank))
     pelvis.set(-h*.047,.954-.055*sweep,-.116+.086*high)
     spine(hip,back,head)
-    leg(h,base,-7+34*tuck+46*split,6+9*turn+8*glide,7,
-      17+14*sweep+46*tuck+61*split+7*trail,28-11*split,5)
-    leg(-h,base,9+18*spiral+13*glide+44*tuck-22*split,
-      9+13*spiral+7*glide,13,37+27*spiral+54*tuck-21*split+14*sweep-8*trail,24-17*tuck,-6)
-    arm(h,-28+166*spear+65*glide-18*split,
-      18+49*glide+18*turn+15*sweep+21*spiral+7*trail,13+16*spear,17+22*tuck,.056,16,-12)
-    arm(-h,-44+122*spiral+28*glide+11*tuck,
-      23+48*glide+13*turn+12*sweep+18*split-9*trail,14,18+26*split+22*tuck,.12,11,-8)
+    leg(h,base,-7+34*tuck+46*split-10*arrow+8*cradle,6+9*turn+8*glide,7,
+      17+14*sweep+46*tuck+61*split+7*trail-12*arrow+16*cradle,28-11*split+6*arrow,5)
+    leg(-h,base,9+18*spiral+13*glide+44*tuck-22*split-8*arrow+10*cradle,
+      9+13*spiral+7*glide+9*cradle,13,37+27*spiral+54*tuck-21*split+14*sweep-8*trail-14*arrow+18*cradle,24-17*tuck,-6)
+    arm(h,-28+166*spear+65*glide-18*split-46*arrow+26*cradle,
+      18+49*glide+18*turn+15*sweep+21*spiral+7*trail-6*arrow+14*cradle,13+16*spear,17+22*tuck,.056,16,-12)
+    arm(-h,-44+122*spiral+28*glide+11*tuck-38*arrow+22*cradle,
+      23+48*glide+13*turn+12*sweep+18*split-9*trail-8*arrow+16*cradle,14,18+26*split+22*tuck,.12,11,-8)
     aimX=.35*bank
     aimY=-.36-.14*high
     furrow=-.44
@@ -697,6 +792,7 @@ export function acrobat({rig,root,uniforms}) {
     overlay(freefall*(1-brake),highDive,beat,v)
     // A tucked flip keeps its ball over a fast fall too.
     if(flips[trick]) overlay(sin(PI*smooth(0,1,trickTime/trickSpan))**.6*(1-brake),drawIn,beat,v)
+    if(fly.wing>.001) overlay(fly.wing,glideHold,beat,v)
     overlay(entry,waterEntry,beat,v)
     if(turn) overlay(turn,overShoulder,beat,v)
   }
@@ -1368,10 +1464,19 @@ export function acrobat({rig,root,uniforms}) {
         if(full && beat.speed>=30 && lift<9 && roomFor(action,flips.front.span)) turns.push('front')
         if(clear && room>6 && lift>9 && lift<34) turns.push('twist')
         if(clear && room>8 && beat.speed>=27 && lift>-3 && lift<14) turns.push('barrel')
+        // Two whole turns: rare, and only with a long fall to finish both.
+        if(full && rise>28 && beat.speed>=30 && room>9 && roomFor(action,flips.double.span)) turns.push('double')
+        // The corkscrew: a fast release off a big rise, drilled round the
+        // line of travel instead of going over the shoulder.
+        if(full && rise>24 && beat.speed>=26 && room>7 && roomFor(action,flips.cork.span)) turns.push('cork')
         const open=turns.filter(name=>name!==lastTrick)
         const keen=beat.variation>.38 || lift>19 || timed
         const n=beat.variation*7.31
-        const pick=keen && open.length ? open[Math.floor((n-Math.floor(n))*open.length)] : null
+        // The capture build can ask for a flourish by name; production
+        // always draws only what the release itself earned.
+        const want=rehearsedTrick && (rehearsedTrick==='flip' || rehearsedTrick==='twist' ||
+          rehearsedTrick==='barrel' || flips[rehearsedTrick]) ? rehearsedTrick : null
+        const pick=want || (keen && open.length ? open[Math.floor((n-Math.floor(n))*open.length)] : null)
         lastTrick=pick
         if(pick==='flip') {
           somersault=1.12-.128*smooth(32,84,Math.hypot(rise,beat.speed))
@@ -1382,7 +1487,13 @@ export function acrobat({rig,root,uniforms}) {
           trickTime=1e-4
           trickSpan=flips[pick].span
           trickSide=flips[pick].side
-          trickAxis.copy(X)
+          // The corkscrew turns about the line of travel; the rest go
+          // across the shoulders.
+          if(pick==='cork') {
+            const course=action.velocity
+            trickAxis.copy(course).applyAxisAngle(Y,-root.rotation.y).normalize()
+            if(!(trickAxis.lengthSq()>.5)) trickAxis.copy(X)
+          } else trickAxis.copy(X)
           nextTurn=t+3.4
         } else if(pick) {
           trick=pick
@@ -1392,6 +1503,38 @@ export function acrobat({rig,root,uniforms}) {
           const course=action.velocity
           trickAxis.copy(course).applyAxisAngle(Y,-root.rotation.y).normalize()
           if(pick==='twist' || !(trickAxis.lengthSq()>.5)) trickAxis.copy(Y)
+        }
+      }
+      // A leap straight off a climb is styled like a release: the body
+      // leaves the wall into a tuck about the hips — over the back most
+      // often, a twist or a corkscrew when the height is there — and only
+      // with the room to finish it. Never twice running.
+      const leapt=!reset && mode==='wall' && action.mode==='jump' && t>=nextTurn
+      if(leapt) {
+        const safe=(action.touchdown??Infinity)>.43 && (action.velocity?.y??0)>7
+        const wallTurns=[]
+        if(safe && roomFor(action,flips.back.span)) wallTurns.push('back','back')
+        if(safe && (action.touchdown??Infinity)>.55) wallTurns.push('twist')
+        if(safe && roomFor(action,flips.cork.span)) wallTurns.push('cork')
+        if(safe && roomFor(action,flips.front.span) && beat.variation>.7) wallTurns.push('front')
+        const wallPick=wallTurns.length ? wallTurns[Math.floor(beat.variation*7.31)%wallTurns.length] : null
+        if(wallPick) {
+          trick=wallPick
+          trickTime=1e-4
+          if(flips[wallPick]) {
+            trickSpan=flips[wallPick].span
+            trickSide=flips[wallPick].side
+            if(wallPick==='cork') {
+              const course=action.velocity
+              trickAxis.copy(course).applyAxisAngle(Y,-root.rotation.y).normalize()
+              if(!(trickAxis.lengthSq()>.5)) trickAxis.copy(X)
+            } else trickAxis.copy(X)
+          } else {
+            trickSpan=.58-.1*smooth(20,45,beat.speed)
+            trickSide=beat.hand
+            trickAxis.copy(Y)
+          }
+          nextTurn=t+3.4
         }
       }
       arrest=action.mode==='swing' && (action.catchAge??Infinity)<.07 ? smooth(49,89,action.catchSpeed||0) : 0
@@ -1460,6 +1603,16 @@ export function acrobat({rig,root,uniforms}) {
       recover=min(recover,elapsed+.91*eta+.4*dt)
     }
     freefall=descentPose.step(t,dt,reset,action,v,bank)
+    wingPose.step(t,dt,reset,action,v,bank,brake)
+    // The wing is out while the motor says so, and folds for a dive, a
+    // water entry, and any turn or flourish that owns the whole body. The
+    // landing brace stays inside the pose (glide.js) so the handoff to the
+    // landing styles reads as one continuous shape.
+    wing=mix(wing,action.gliding && mode!=='swing' && mode!=='wall' && mode!=='vault' &&
+      mode!=='swim' && !hoist && !action.dive ? 1 : 0,reset?1:1-Math.exp(-dt*8))
+    const turnFold=somersault ? 1-smooth(.86,1.42,(beat.age??0)/somersault)
+      : trick ? 1-sin(PI*smooth(0,1,trickTime/trickSpan))**.6 : 1
+    fly.wing=wing*(1-min(1,diving*1.9))*(1-entry)*turnFold
     if(mode==='swim') {
       const expression=swim(t,dt,reset||change,v,bank,action)
       ;({aimX,aimY,furrow,drag,jolt}=expression)
@@ -1544,7 +1697,9 @@ export function acrobat({rig,root,uniforms}) {
       flipUntil=-1
     }
     if(trick) {
-      const closing=mode!=='air' || move==='zip' || action.dive || (action.touchdown??Infinity)<.3
+      // A flip earned off a climb runs through the jump's own mode; any
+      // other grounded state closes it at once.
+      const closing=(mode!=='air' && mode!=='jump') || move==='zip' || action.dive || (action.touchdown??Infinity)<.3
       const done=smooth(0,1,trickTime/trickSpan)
       trickTime+=dt*(closing ? (done<.28 ? -2.6 : 2.6) : 1)
       if(trickTime<=0 || trickTime>=trickSpan) trick=null
@@ -1557,6 +1712,7 @@ export function acrobat({rig,root,uniforms}) {
     fly.turn=trick || (mode==='air' && move!=='zip' && t<flipUntil ? 'flip' : null)
   }
   fly.turn=null
+  fly.wing=0
   function expression() {
     look.set(aimX,aimY,look.z,furrow)
     motion.set(drag,jolt,motion.z,motion.w)

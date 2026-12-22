@@ -262,6 +262,167 @@ decoded arm vertices span y 0.11..0.72 against the drooped hand bone at
 0.078. Miles's pack still carries the half-raised idle (same two skips,
 masked by chibi arms) — his lane, not touched from here.
 
+2026-12-22 — alexross weights: the user's format diagnosis (the OBJ pair
+deforms, the DAE trio never does) verified against the repo and answered
+with a real skinning solve. The DAE rips (gwen/ghost/iron, `extracted/*/
+*.dae`) carry authored 3ds Max Biped skins; the OBJ rips (miles, alexross)
+carry none, and the geometric nearest-segment weights of 4b.4 tore at
+weight boundaries: the new scripts/native-stretch-audit.mjs (pack decoded
+through the page's own GLTFLoader path, posed explicitly AND by the real
+`movement()`; per-edge length ratios, translation-invariant) measured the
+arm-to-torso boundary at 9-13x against gwen's 1.0-1.6x, and the game's own
+ground pose at 6.37x worst / 34 stretched edges against gwen's 1.01x / 0.
+The user's suggested route (convert + rig via Mixamo or Rigify) taken at
+its substance, not its letter: Mixamo is a login-gated web service (not
+automatable here, and it would rig a Mixamo skeleton, not the game's
+88-joint line), and a Rigify control rig has no player in this engine —
+what both would deliver is a real skinning solve, and Blender delivers
+that directly: standalone 4.3.2 (tarball, no root) ran
+scripts/alexross-blender-weights.py headless — obj imported, the builder's
+fitted skeleton mirrored as an armature (ALEXROSS_DUMP=1 dumps it raw-
+space with the landmark lines), automatic-weights parenting = the bone-
+heat equation, then 3x50% ring smoothing of the weight field over the
+edge graph and soft dominance caps (hard partitions measured WORSE:
+15.6x), face/finger bones excluded (mask face + mitten hands are rigid
+volumes). Output committed as extracted/alexross/weights-blender.json so
+clean clones never fall back to the geometric path; the builder consumes
+it when present. Traps recorded in NATIVE-MODELS.md 4b fifth note: the
+importer's Y-up->Z-up lives on the object matrix (heat solved a standing
+mesh against a flat armature and piled everything onto foot_end/jaw_end —
+reset matrix_world, never transform_apply). End state, same audit: real
+ground pose 2.87x worst / 30 edges (from 6.37x / 34), arms-forward 1.9x
+(from 13.1x), arms-down55 1.75x; gwen baseline 1.01x / 0 — the residual
+is the 1159-vertex mesh's gradient budget. Harness lesson: the served
+bundle carries `__PEOPLE__` INLINE at vite build time — a rebuilt pack
+without a rebuilt bundle shows the old skin on the page (today's first
+"still deformed" screenshots were a Dec 21 bundle). On the page, banner
+hidden via DOM (the checkpoint banner is persistent), the idle reads
+arms-down symmetric both sides, live jump frames swing and settle like
+gwen's; verify-native-rig VERIFIED; phases dive/land 1.36/1.28 m — the
+shipped-pack class (miles 1.33 flagged, gwen/ghost 1.02 sane); npm test
+1261/1261. Miles measures the same disease under the same audit (6.07x
+worst, knees) — his lane, recipe transfers unchanged.
+
+**Closed 2026-12-21:** deployed as recorded in
+`docs/build/DEPLOYMENTS.md` — worker version `e4e7caee`, entry
+`assets/index-HKDhJu-v.js`. Both modes boot to `dawn=ready` on the live
+URL with zero page errors; the boot crash is closed.
+
+## Deploy record (2026-06-20, the rescue session, follow-up)
+
+The boot-crash fix is confirmed live (a91bdcf; every mode and character
+boots with zero page errors). The convergence deploy had shipped only
+four of the seven packs — gwen, miles and kai rode the stand-down
+fallback as the classic spider. A full six-pack build (gwen, miles,
+spider native + tam, nia, kai scans, 7 scene parts, index-wLZm9MZx) is
+now deployed and verified in motion on the live URL: Gwen in her own
+suit, Miles in his, Kai and Tam as themselves, the spider intact, and
+SpiderFuser's default mode unharmed. The scan sources were rebuilt from
+MPFB 2 and the ICT FaceKit (the recipe in the status doc).
+
+## Miles, the deformation (2026-06-20, the rescue session)
+
+Diagnosed to the bone: his source is a mobile-game chibi (big head,
+short legs), and miles-native.mjs fits the 88-joint tree TO that mesh —
+hip 0.72, legs 0.33+0.33 against the standard body's 0.92 and 0.42. The
+shared motion system poses a standard body (world-space aim targets,
+crouch constants), so Miles folds double at the waist. The rig itself
+verifies; the deformity is a proportions mismatch, not a broken pack.
+
+Four rebuild attempts put the tree back to canonical (hip 0.900, legs
+0.420, verifier green) and stretched the mesh onto it — every variant
+tore the mesh at rest (symmetric streaks: the stretched thighs sit
+equidistant from both leg chains, and the nearest-segment auto-weights
+cross sides; side-aware filtering and shoulder-line anchoring did not
+clear it). Reverted to the fitted pack: folded pose, intact mesh.
+
+The two real paths forward: (1) band-aware weight reconstruction with
+smoothed falloff for the stretched mesh — a focused re-rigging task, not
+a knob; (2) a standard-proportioned Miles source, which rides the proven
+Gwen pipeline as-is and is the cleanest fix. Do not ship a torn bind to
+avoid a folded pose.
+
+## Miles, the re-rig exhausted (2026-06-20, the rescue session, option 1)
+
+Option 1 was attempted at full depth and the answer is now firm: the
+deformation is NOT a rigging problem. Six binding variants of the
+canonical rebuild — linear band stretch, arm-stretch restore, shoulder
+anchoring, side-aware weights, and finally a Fritsch–Carlson monotone
+spline conform with Laplacian-smoothed weight fields — all tore the mesh
+identically at rest, and the strongest variant bound Miles' mesh to
+GWEN'S OWN PROVEN SKELETON (pack-verified: foot 0.132, hip 0.924, her
+exact measurements) with the same result. Pack freshness was proven by
+content hash: the served bundle referenced the current pack's sha slug,
+so every test rendered what it claimed to.
+
+Conclusion: the tear follows the MESH — the MFF mobile rip's own data —
+not the rig. This matches, independently, the observation already on
+record from the outside-verification pass: playing this family's baked
+clips through a bare mixer "explodes the mesh into stretched shards",
+with the difference located in the bake/playback path. The realistic
+fixes are (a) the spidey line's bake/playback engine (their code, their
+lead) or (b) a different Miles source mesh. miles-native.mjs is
+reverted to the fitted pack: folded pose, intact mesh — do not ship a
+torn bind.
+
+## Miles, resurrected — the Fortnite pack (2026-06-20, the rescue session)
+
+The user uploaded two Miles sources. The winner:
+fortnite-miles-morales.glb — a real Fortnite skin, 177 Epic joints, clean
+weights, arms-down A-pose. New pipeline: scripts/native-from-gltf.mjs —
+it UNPOSES the mesh onto the standard layout tree through the source's
+own skin (each vertex rides its mapped joints from the source rest frame
+to the layout rest frame), folds Epic's names onto the 88 layout joints,
+cuts the flight-suit web glider by geometry (|x| > .45 in the raw
+A-pose), builds a POT texture atlas from the KHR_materials_pbrSpecular-
+Glossiness textures (gltf-transform ignores that extension — read the
+raw chunks), and writes out/people/miles-fn.bin with Gwen's pack recipe.
+Roster entry miles-fn "Miles (Fortnite)" wired into package.json's
+native build step — pack.mjs WIPES out/people, so native packs must be
+rebuilt inside the edge pipeline, never by hand before it (a manual
+build gets silently dropped and the game renders a fallback: that ghost
+cost us three false-positive tear diagnoses before the content-hash
+slug check caught it). Verified: rig verify exact, all 8 motion phases
+sane (max bone dist 1.16 m), in-game rest/walk/jump render the suited
+character coherently, boot clean. The second upload (MILES_EXP.fbx) is
+an UNRIGGED Maya fan scene — no skeleton, no weights — so the unpose
+pipeline cannot bind it; the landmark auto-weight route stays retired.
+
+2026-12-22 (task/native-variants): the full-cast deploy. `origin/mp-port`
+`f56a78e` merged into the native line (`2a8ae41`; roster union resolved
+append-only, spidey removal and glide kept), all nine people packs
+verified against their content-hash slugs — four recovered from the live
+Worker's scene blocks by replaying the loadPack handshake in Node (with
+gwen/miles as byte-identical cross-checks of the deterministic local
+rebuilds), five built from committed sources — edge build
+`index-BXRcHUmZ.js` with the ten-person roster and zero spidey strings,
+test:activity 1225/1225, local worker-path boots of /,
+alexross/ghost/iron/gwen/miles-fn all zero page errors and textured,
+deployed as version `715e296a` and verified live (bundle ids + slugs,
+`/crowd` on, production boots of alexross 29 slots / ghost 22 / iron 22
+clean). Ghost Spider's pale body is her real suit texture, not a missing
+map. Deploy record in `docs/build/DEPLOYMENTS.md` (2026-12-22, third
+record) with the account-owned-token verify quirk written down.
+
+2026-12-22 (deformation root cause): the "still deformed and buggy"
+reports traced to the pack format, not the weights — every native-person
+pack's mesh node carried no quantization reconstruction, so the page
+skinned [-1,1] vertices against metre-space bones (measured live: geometry
+y span [-1,1], scene scale (1,1,1), hip at metre heights). alexross and
+miles now stamp the reconstruction (scale 0.86, translation y 0.89) on
+their mesh nodes; the stretch audit reads the page's own path (bindMatrix
+plus stride-aware getX/getY/getZ — the old raw .array read was also
+misaligned by the padded bufferView) and reports true numbers: alexross
+crouch 1.46x / ground 2.47x worst (the corrupted-space oracle said
+7.96x/2.87x), miles crouch 2.29x / ground 4.19x worst, the residual now
+his arm weights — the bone-heat bake (§4b) is the ready next step, blocked
+in this sandbox on Blender's libtbb. Local page boots: alexross and miles
+landing + idle frames coherent, feet on the roof, no shear
+(download/alexross-fixed-*.png, miles-fixed-idle.png). test:activity
+1225/1225; browser phase Manhattan groups green on a fresh run (first
+visit / touch / summit / rings; two earlier same-day runs died at
+browser-close after 300s+ of prior load — environment, not content).
+
 `scripts/alexross-native.mjs`: the weights rewritten as part ownership.
 The euclidean nearest-segment recipe tore membranes in every driven pose
 (hand vertices carried upperleg weight, chest carried upperarm, the

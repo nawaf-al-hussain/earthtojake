@@ -261,8 +261,8 @@ test('people: Rook first and by default, each named and kept with the outfit, ne
   for(const p of people){
     // A name is one word, or two joined by a space or a hyphen
     // ("Miles Morales", "Spider-Gwen").
-    assert.match(p.id,/^[a-z]+$/)
-    assert.match(p.name,/^[A-Z][a-z]+(?:[ -][A-Z][a-z]+)?$/)
+    assert.match(p.id,/^[a-z]+(?:-[a-z]+)?$/)
+    assert.match(p.name,/^[A-Z][a-z]+(?:[ -][A-Z][a-z]+)*(?: \([A-Za-z]+\))?$/)
     assert.equal(person(p.id),p)
     // Pack-borne bodies (Rook, the native spider characters) carry no
     // look module; everyone else cuts their own.

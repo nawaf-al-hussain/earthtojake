@@ -18,6 +18,9 @@ const REEL_IN = 2.2; // m/s — rope shortens while swinging (pump)
 const SWING_BOOST = 1.06; // tangential boost per second while held (rope pump energy)
 const ATTACH_RANGE = 42;
 const RESPAWN_Y = -24;
+const TURN_RATE_GROUND = 9.5; // rad/s cap — a full about-face takes ~0.33 s
+const TURN_RATE_SWING = 6.5; // rad/s cap while swinging (heavy body)
+const TURN_DAMP = 11; // 1/s — wrap-aware yaw approach speed toward the velocity dir
 
 export class Player {
   /**
@@ -34,6 +37,9 @@ export class Player {
     this.yaw = Math.PI; // facing -z at spawn (adjust after load)
     this.onGround = false;
     this.keys = new Set();
+    // landing impulse for the animation layer (captured once per touchdown)
+    this.lastImpact = 0;
+    this.justLanded = false;
     this.hud = domHud;
     this.camera = camera;
     this.colliders = colliders;
@@ -259,10 +265,17 @@ export class Player {
     const gh = this._groundHeightAt(this.pos.x, this.pos.z, this.pos.y);
     if (this.pos.y <= gh) {
       const wasAir = !this.onGround;
+      const impactV = wasAir ? Math.max(0, -this.vel.y) : 0; // captured before the zeroing
       this.pos.y = gh;
       if (this.vel.y < 0) this.vel.y = 0;
       this.onGround = true;
-      if (wasAir && this.swing.active) this._release();
+      if (wasAir) {
+        if (this.swing.active) this._release();
+        if (impactV > 0) {
+          this.lastImpact = impactV;
+          this.justLanded = true; // consumed by the pose layer on its next tick
+        }
+      }
       // stepping onto slightly higher roofs when running (parkour flow)
     } else if (this.pos.y > gh + 0.05) {
       this.onGround = false;
@@ -274,9 +287,17 @@ export class Player {
       this.onGround = false;
     }
 
-    // face movement direction
+    // face movement direction — wrap-aware damped turn with a rate cap, so
+    // the body reads as a body: it accelerates into the turn and can trail
+    // behind sharp direction changes instead of snapping.
     const horiz = Math.hypot(this.vel.x, this.vel.z);
-    if (horiz > 0.6) this.yaw = Math.atan2(this.vel.x, this.vel.z);
+    if (horiz > (this.swing.active ? 1.2 : 0.6)) {
+      const target = Math.atan2(this.vel.x, this.vel.z);
+      let dy = target - this.yaw;
+      dy = Math.atan2(Math.sin(dy), Math.cos(dy)); // shortest way around
+      const cap = (this.swing.active ? TURN_RATE_SWING : TURN_RATE_GROUND) * dt;
+      this.yaw += THREE.MathUtils.clamp(dy * (1 - Math.exp(-TURN_DAMP * dt)), -cap, cap);
+    }
 
     // fell into the void
     if (this.pos.y < RESPAWN_Y) this.respawn();
