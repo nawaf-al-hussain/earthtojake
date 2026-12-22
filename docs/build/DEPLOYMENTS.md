@@ -321,3 +321,29 @@ the served bundle. Feet close-up clean; idle/fall/swing in-game clean;
 production playable. The first boot after the deploy hit a cold asset
 edge and showed "The scene could not load" once — later boots stable;
 the full 1009-file asset manifest redeployed to be sure.
+
+## 2026-12-22 — the plain Miles entry played the broken pack; Spider-Man and the suits were invisible
+
+Two user reports against the character-menu deploy (index-BXRcHUmZ, an
+unpushed local state): "TASM2 Spider-Man is not in the select menu" and
+"Miles is still a buggy mess". Both were roster faults, not model faults.
+The menu's plain "Miles Morales" entry loaded the old 92 KB OBJ-era pack
+(static mesh, nearest-bone weights — every defect the close-up lineage
+fixed), while the repairs lived only under "Miles (Fortnite)". And the
+Spider-Man pack (TASM2 suit, from the spiderman.dae scans) shipped as a
+scene file with no roster entry, invisible to the menu — same for the
+Ghost Spider / Alex Ross / Iron Spider suit packs.
+
+The deployed pack set existed only on the CDN (its source state was never
+pushed), so it was recovered first: the scene endpoint's ECDH P-256 /
+AES-GCM handshake, implemented from the served bundle's own client code
+(scripts/recover-packs.mjs), returned all nine packs byte-exact — every
+hash matched. miles-native.mjs now delegates to the measured-rig
+pipeline, so both Miles entries load the same verified 227 KiB model; the
+roster gains Spider-Man and the three suits, with people/all.js and
+game/look.js kept in sync for the registry tests. Every other pack ships
+byte-identical to what the character deploy put on the CDN. 1267/1267.
+
+Deployed from `origin/main` `0d50036`: bundle `index-XxF707Ky.js`.
+Production verified: who=spider boots the TASM2 suit, who=miles boots the
+fixed pack, no page errors on either.
