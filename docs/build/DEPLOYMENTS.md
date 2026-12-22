@@ -386,3 +386,49 @@ to stay in; the classic game with the glide is the only game, and the
 spidey line keeps its own separate deployment. `task/native-variants`
 (Ghost Spider, Iron Spider, the Alex Ross suit) untouched, still ahead on
 its own branch.
+
+## 2026-12-22 (second record) — the whole cast plays again: the panel's own
+
+The user's report from the live game: only Spider-Man rendered right;
+the other characters did not load properly, and the original swingverse
+people were gone from the menu. Three defects, all real, all reproduced
+headless first:
+
+- **The panel swapped in Spider-Man's body for everyone.** `join()`
+  fetched a model only for people with a look module, so the native
+  packs (Gwen, Miles, Miles-Fortnite) were never even requested, and the
+  swap fell back to the boot character's asset — the player picked Gwen
+  and saw Spider-Man. Rook, who has no look of his own, wore Spider-Man
+  too. The boot itself (?who=gwen, or a saved native) worked, which is
+  why every earlier boot check passed while the menu stayed broken: the
+  bug was in the panel's path alone. Now join() carries native packs
+  (a native is their pack, nothing stands in on failure; their look is
+  the empty look — makeNativePlayer's `look.height` read null before),
+  and the panel swaps in only the chosen person's own body, never a
+  stand-in. The crowd keeps its Spider-Man coherence by design.
+- **Tam, Nia and Kai were filtered out of the panel.** The old filter
+  kept a person only when their pack rode the build, and Tam/Nia's
+  packs (owner-local sources, absent from the four-pack sandboxes) had
+  been out of every deploy since. Their packs — real body packs, 89
+  nodes, one skin each, built here on 12-20 and set aside with the
+  recycle recovery — ride the build again, and the filter now keeps
+  everyone but the natives, who need their pack. Kai plays his look on
+  the city's own body, the documented fallback he always had.
+- **A missing pack no longer blocks a look person.** join() tolerates a
+  failed pack fetch for look people (their module still plays) but not
+  for natives.
+
+Reproduced before the fix on the live site: the panel listed only Rook,
+Spider-Gwen, Miles Morales, Miles (Fortnite); picking Spider-Gwen said
+"Playing Spider-Gwen" while the figure stood in Spider-Man's suit. After
+the fix: all seven play — Spider-Gwen (white hood confirmed on the
+spire), Miles Morales, Miles (Fortnite), Tam (her own face and hair
+confirmed), Nia, Kai and Rook — zero page errors, the choice persists
+across a reload, and `?who=` boots the same way as before.
+
+Validated: test:activity 1225/1225; the build carries six packs at
+content-hash slugs (the four recovered plus Tam 12642b1b60fc7015, Nia
+11152ebb2f00eef9). Deployed (owner token, not committed): bundle
+`index-CjVa7x45.js`. The first boot after the deploy hit the cold asset
+edge again (the bundle 404'd for a minute, then served) — the same flake
+the 12-21 record saw; later boots stable.

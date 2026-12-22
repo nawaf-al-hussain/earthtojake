@@ -201,12 +201,18 @@ function fresh(old){
 screen.querySelector('button').onclick=()=>location.reload()
 
 // Someone other than Rook: their model and their module, fetched together,
-// once. Without them, for any reason, Rook plays.
+// once. A native person is their pack (docs/NATIVE-MODELS.md): no look
+// module, and nothing to stand in on failure. A look person's pack may be
+// absent — their look plays on the city's own body then, the documented
+// fallback — but their module may not. Rook is the scene itself.
 const arrivals=new Map()
 function join(who){
-  if(!who.look)return Promise.resolve(null)
-  if(!arrivals.has(who.id))arrivals.set(who.id,Promise.all([person(who.id),who.look()])
-    .then(([asset,look])=>({id:who.id,asset,look})).catch(()=>{
+  if(!who.look&&!who.native)return Promise.resolve(null)
+  if(!arrivals.has(who.id))arrivals.set(who.id,Promise.all([
+      who.native?person(who.id):person(who.id).catch(()=>null),
+      who.look?who.look():null
+    ])
+    .then(([asset,look])=>({id:who.id,asset,look:look??{}})).catch(()=>{
       arrivals.delete(who.id)
       return null
     }))
@@ -404,16 +410,21 @@ function realtime(ctx,game,wardrobe,spider=null){
       refresh=true
       return answer
     },
-    // Only the people whose models were packed with this build.
-    people:wardrobe.people.filter(p=>!p.look||__PEOPLE__[p.id]),
+    // A native person needs their pack in this build; anyone with a look
+    // plays even without one (the city's own body stands in), and Rook is
+    // the scene itself.
+    people:wardrobe.people.filter(p=>!p.native||__PEOPLE__[p.id]),
     get person(){return wardrobe.person},
-    // Rook changes at once; anyone else once their model has arrived.
+    // Rook changes at once; anyone else once their own model has arrived.
+    // Nobody else's body stands in here: the person the player picks is the
+    // body they see. (The crowd's stand-in stays Spider-Man; the player's
+    // own never does.)
     async cast(id){
       const who=wardrobe.cast(id)
-      const joined=who.look?await join(who):null
-      if(who.look&&!joined)return wardrobe.cast(game.playing)
+      const joined=(who.look||who.native)?await join(who):null
+      if((who.look||who.native)&&!joined)return wardrobe.cast(game.playing)
       if(wardrobe.person!==who)return wardrobe.person
-      const next=game.swap(who.id,joined?.asset??spider?.asset,joined?.look)
+      const next=game.swap(who.id,joined?.asset,joined?.look)
       // Their own outfit, unless the player has picked one.
       next.wear(wardrobe.worn)
       release(ctx,next.root)
