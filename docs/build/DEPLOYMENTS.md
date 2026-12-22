@@ -394,3 +394,26 @@ Deployed from origin/main 96f42d9: bundle index-SKxD4zr4.js, all nine
 people packs referenced (spider 6ba197b2 animated, miles bd9dcfeb fixed,
 broken cdba2596 gone). Probed live on production: idle → run stride →
 landing, values cycling per frame, no page errors.
+
+## 2026-12-22 — sandbox restored after an old agent rewound it; branch map for whoever comes next
+
+A stale agent session reset this clone to the days-old tip (500616c) by
+replaying its own old commits — every replay landed byte-identical, so
+nothing new was created and nothing of the recent work was unique to this
+sandbox. origin/main and production were never touched: main stayed at
+27af6d7 and the live deploy stayed index-SKxD4zr4.js throughout. This
+sandbox was fast-forwarded back to origin/main and out/people re-filled
+with all nine packs recovered hash-exact from the live deploy.
+
+State of the world, for any agent reading this before starting work:
+- origin/main (27af6d7) IS the truth and matches production
+  (index-SKxD4zr4.js: ASM2 idle/walk/run on TASM2 only, fixed Miles
+  bd9dcfeb, nine-pack roster incl. the three suits).
+- Fetch FIRST and fast-forward before touching anything: this sandbox has
+  been rewound twice today by agents starting from stale state.
+- Parallel work lives on branches, NOT main: task/native-variants (active
+  today — alexross weights rewrite, 21 commits), mp-port (active today),
+  anim/quick-wins (one unmerged Dec 18 procedural-animation commit).
+  Do not rewind main to reconstruct old work — the old commits are already
+  in main's history, and rebuilding them over the current tip destroys the
+  deploy ledger that production depends on.
