@@ -387,3 +387,19 @@ sane (max bone dist 1.16 m), in-game rest/walk/jump render the suited
 character coherently, boot clean. The second upload (MILES_EXP.fbx) is
 an UNRIGGED Maya fan scene — no skeleton, no weights — so the unpose
 pipeline cannot bind it; the landmark auto-weight route stays retired.
+
+2026-12-22 (task/native-variants): the full-cast deploy. `origin/mp-port`
+`f56a78e` merged into the native line (`2a8ae41`; roster union resolved
+append-only, spidey removal and glide kept), all nine people packs
+verified against their content-hash slugs — four recovered from the live
+Worker's scene blocks by replaying the loadPack handshake in Node (with
+gwen/miles as byte-identical cross-checks of the deterministic local
+rebuilds), five built from committed sources — edge build
+`index-BXRcHUmZ.js` with the ten-person roster and zero spidey strings,
+test:activity 1225/1225, local worker-path boots of /,
+alexross/ghost/iron/gwen/miles-fn all zero page errors and textured,
+deployed as version `715e296a` and verified live (bundle ids + slugs,
+`/crowd` on, production boots of alexross 29 slots / ghost 22 / iron 22
+clean). Ghost Spider's pale body is her real suit texture, not a missing
+map. Deploy record in `docs/build/DEPLOYMENTS.md` (2026-12-22, third
+record) with the account-owned-token verify quirk written down.

@@ -432,3 +432,59 @@ content-hash slugs (the four recovered plus Tam 12642b1b60fc7015, Nia
 `index-CjVa7x45.js`. The first boot after the deploy hit the cold asset
 edge again (the bundle 404'd for a minute, then served) — the same flake
 the 12-21 record saw; later boots stable.
+
+## 2026-12-22 (third record) — the whole cast at once: Ghost Spider, Iron Spider and the Alex Ross suit live
+
+The owner asked for every character on the deployment and supplied a fresh
+token. Deployed from `task/native-variants` merge `2a8ae41` — `origin/mp-port`
+`f56a78e` merged into the native line (ghost/iron/alexross builders, the Alex
+Ross rest pose `59de4e9`, the Blender bone-heat weights `8b342df`). The merge
+kept both lines whole: the spidey removal and the glide stay (mp-port's), the
+roster is the union with `miles-fn` keeping its live place and the three new
+natives joining at the end (`look.js`'s append-only order, `index.js`,
+`all.js`), and the native chain carries both lines' builders.
+
+Pack state (all nine verified against their content-hash slugs):
+
+- `gwen` `beb82ded52fc1f9d`, `miles` `cdba259616c11411` — rebuilt from
+  committed sources, byte-identical to production (the recovery below
+  brought the shipped copies back and they hashed the same: cross-check).
+- `spider` `3b45a4be59bab7d6`, `miles-fn` `abda2da99b25da62`, `tam`
+  `12642b1b60fc7015`, `nia` `11152ebb2f00eef9` — owner-local sources absent
+  in this sandbox, so the packs came home the proven way: the `loadPack`
+  ECDH handshake replayed in Node against the live Worker's own scene
+  blocks (session script `scripts/recover-packs.mjs`), each block proving
+  itself against its slug on arrival.
+- `ghost` `4e3840a7393bce25`, `iron` `be298dc78e1685af`,
+  `alexross` `b10d239ab1a0883e` — built from committed sources. The
+  alexross slug differs from the pre-merge sandbox bin because that bin
+  predated `8b342df`'s committed Blender weights; the committed builder's
+  rebuild is deterministic (two runs, same hash) and passes its own
+  verify guards.
+
+Build and verify before deploy: `out/pack.bin` `e3816ec4da9bec41`
+byte-identical to the approved scene (so `pack.mjs`, which wipes
+`out/people`, was skipped); `vite build --mode edge` → entry
+`index-BXRcHUmZ.js`, `__PEOPLE__` carrying all nine packs, zero spidey
+strings, the glide markers in. `test:activity` 1225/1225. Local boots
+through the real worker handler (`scripts/serve.mjs --build edge`):
+`/` (Spider-Man suited on the spire), `?who=alexross` (29 slots),
+`?who=ghost` (22), `?who=iron` (22), `?who=gwen` (22, hood confirmed),
+`?who=miles-fn` (60 slots incl. every finger) — all zero page errors,
+all textured. Ghost Spider's pale bone-white body IS her suit texture
+(checked against `SpidermanGhost_D.png`: white musculature, black
+veining) — not a missing map.
+
+Deployed with the owner's account-owned token — note for the next
+session: the `cfat_`-prefixed tokens verify at
+`/accounts/{account_id}/tokens/verify`, NOT `/user/tokens/verify`
+(which answers "Invalid API Token" for them), and wrangler wants
+`CLOUDFLARE_ACCOUNT_ID` alongside `CLOUDFLARE_API_TOKEN`. Worker
+version `715e296a-6cfd-4f71-9f65-a6603fc60a28`; bindings unchanged
+(`CROWD_ROOM` DO, `PLAY` D1, `ASSETS`, `CROWD` "on"); 19 files
+uploaded, 987 reused. Live checks: `/` 200 serving the new bundle;
+all ten person ids and all nine pack slugs in the served bundle;
+`/crowd` "on"; production boots `?who=alexross` (census 29 slots, the
+red-and-black suit on the spire), `?who=ghost` (22 slots, zero page
+errors) and `?who=iron` (22 slots) — the whole ten-person roster
+plays.
