@@ -488,3 +488,72 @@ all ten person ids and all nine pack slugs in the served bundle;
 red-and-black suit on the spire), `?who=ghost` (22 slots, zero page
 errors) and `?who=iron` (22 slots) — the whole ten-person roster
 plays.
+
+## 2026-12-22 (third record, mp-port) — the wall run comes to the climb, and the
+leap off it is styled: live at `1d5b8446`
+
+The owner's brief, restated: the idle, the walk and the landings were
+the goofy ones, and the moves he asked for by name were the wall run
+(sprint while climbing), the styled leap off a wall, more acrobatics on
+the swing, and the glide. The glide shipped with `66d1eb0`. This record
+is the rest of the movement work, and one honest correction about where
+the earlier "quick wins" actually live.
+
+**Where the quick wins really are.** The Tier-1 work (fixed-step pose
+tick, stride calibration, the pose layer) was merged into `prototype/` —
+the separate 2.5D study app, with its own player and its own Mixer
+controller (`prototype/src/player/anim/carla.js`). The game the owner
+plays is the `src/` build, whose Spider-Man is posed by the game's own
+procedural rig (movement()/acrobat(), retargeted through the conjugation
+bridge) — so the prototype's fixes never reached him except the glide.
+The study app stays the R&D bench; the fixes that follow are the main
+game's own.
+
+**The wall run from a climb** (motor.js, bank.js, parkour.js). A sprint
+pressed while already clinging leaves the crawl for the free run-up —
+the same run a fast flight brings to a wall square on, made here without
+the speed a flight arrives with: 13 m/s, sustained while the sprint is
+held (the pace rides `guide()` now, gated above 5.2 m of lip so the
+pull-over keeps the top), ending in the hands a stride below the lip —
+the crawl's own mantle clears what a body pinned to the face wedges
+under. Sprint held from before the catch stays the sprint crawl it
+always was (the bay route is untouched; `test:footing` proves it), the
+run is not asked twice for the same hold, and the curved bay itself is
+not rideable — `rideable` says so, correctly. parkour() answers
+`face()` so the motor can hand the exact wall to `ascent.enter()`.
+
+**The styled leap off a climb** (acrobat.js, tricks.js). A jump straight
+off the wall picks a flourish the way a release does: a tuck about the
+hips, over the back most often, a twist or a corkscrew when the height
+is there, only with the room to finish it (`room()`), never twice
+running. The corkscrew joins the release vocabulary too — the same tuck
+taken round the line of travel instead of across the shoulders — and a
+flip earned off a wall now runs through the jump's own mode, where the
+closer used to end it at once. Proven on frames: the tuck drawn and
+turned mid-air off the tower at 81 m.
+
+**One latent crash the new path exposed.** `arm()` blended against the
+side's last full-weight angles; a side drawn first under an overlay —
+the wall run's far arm, reached straight from the crawl — had none, and
+the first overlay read `undefined[0]`. The overlay's own bone slerp
+already blends, so the blend now waits for angles that exist.
+
+**Honest notes on the rest of the brief.** The idle is a 22.8 s
+choreographed attention system (glances, blinks, the city watched from
+above, breathing) and the gait plants feet against measured ground with
+impact curves on the landing — the goofiness the owner sees through the
+bridge is the transfer's, and the bridge already eases the transferred
+arms toward a straightened rest at idle. Deeper pose retuning was not
+attempted blind this round; the rehearsal harness (?rehearse=,
+?trick=) is the way to look before touching tuned numbers.
+
+Validated: the replay proof (scripts/wallrun_proof.mjs in the sandbox —
+sprint-crawl regression, the climb→run→mantle end to end at 12.9 m/s,
+the styled leap on frames, the release→re-catch→crawl), test:footing
+full pass, test:activity 1225/1225, anim_unit 9/9, static 9/9, stride
+calibration in sync. Built without pack.mjs (the wipe trap; the packs
+ride the build as recovered): six packs at content-hash slugs + the
+scene pack `e3816ec4da9bec41` unchanged. Deployed (owner token, not
+committed): bundle `index-DzklV_ys.js`, worker version
+`1d5b8446-021d-4f2e-90cb-050e194b3990`; live boot clean, zero page
+errors, the trick code served.

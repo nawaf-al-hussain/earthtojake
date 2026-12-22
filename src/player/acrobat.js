@@ -120,7 +120,10 @@ export function acrobat({rig,root,uniforms}) {
   let armWeight=1
   function arm(side,...angles) {
     const bone=arms[side]
-    if(armWeight<1) {
+    // The blend reads the last full-weight angles. A side drawn first
+    // under an overlay — a wall run's far arm, reached straight from the
+    // crawl — has none yet; the overlay's own bone slerp blends it.
+    if(armWeight<1&&bone.angles) {
       for(let i=0;i<angles.length;i++) angles[i]=mix(bone.angles[i],angles[i],armWeight)
     }
     bone.angles=angles
@@ -1463,6 +1466,9 @@ export function acrobat({rig,root,uniforms}) {
         if(clear && room>8 && beat.speed>=27 && lift>-3 && lift<14) turns.push('barrel')
         // Two whole turns: rare, and only with a long fall to finish both.
         if(full && rise>28 && beat.speed>=30 && room>9 && roomFor(action,flips.double.span)) turns.push('double')
+        // The corkscrew: a fast release off a big rise, drilled round the
+        // line of travel instead of going over the shoulder.
+        if(full && rise>24 && beat.speed>=26 && room>7 && roomFor(action,flips.cork.span)) turns.push('cork')
         const open=turns.filter(name=>name!==lastTrick)
         const keen=beat.variation>.38 || lift>19 || timed
         const n=beat.variation*7.31
@@ -1481,7 +1487,13 @@ export function acrobat({rig,root,uniforms}) {
           trickTime=1e-4
           trickSpan=flips[pick].span
           trickSide=flips[pick].side
-          trickAxis.copy(X)
+          // The corkscrew turns about the line of travel; the rest go
+          // across the shoulders.
+          if(pick==='cork') {
+            const course=action.velocity
+            trickAxis.copy(course).applyAxisAngle(Y,-root.rotation.y).normalize()
+            if(!(trickAxis.lengthSq()>.5)) trickAxis.copy(X)
+          } else trickAxis.copy(X)
           nextTurn=t+3.4
         } else if(pick) {
           trick=pick
@@ -1491,6 +1503,38 @@ export function acrobat({rig,root,uniforms}) {
           const course=action.velocity
           trickAxis.copy(course).applyAxisAngle(Y,-root.rotation.y).normalize()
           if(pick==='twist' || !(trickAxis.lengthSq()>.5)) trickAxis.copy(Y)
+        }
+      }
+      // A leap straight off a climb is styled like a release: the body
+      // leaves the wall into a tuck about the hips — over the back most
+      // often, a twist or a corkscrew when the height is there — and only
+      // with the room to finish it. Never twice running.
+      const leapt=!reset && mode==='wall' && action.mode==='jump' && t>=nextTurn
+      if(leapt) {
+        const safe=(action.touchdown??Infinity)>.43 && (action.velocity?.y??0)>7
+        const wallTurns=[]
+        if(safe && roomFor(action,flips.back.span)) wallTurns.push('back','back')
+        if(safe && (action.touchdown??Infinity)>.55) wallTurns.push('twist')
+        if(safe && roomFor(action,flips.cork.span)) wallTurns.push('cork')
+        if(safe && roomFor(action,flips.front.span) && beat.variation>.7) wallTurns.push('front')
+        const wallPick=wallTurns.length ? wallTurns[Math.floor(beat.variation*7.31)%wallTurns.length] : null
+        if(wallPick) {
+          trick=wallPick
+          trickTime=1e-4
+          if(flips[wallPick]) {
+            trickSpan=flips[wallPick].span
+            trickSide=flips[wallPick].side
+            if(wallPick==='cork') {
+              const course=action.velocity
+              trickAxis.copy(course).applyAxisAngle(Y,-root.rotation.y).normalize()
+              if(!(trickAxis.lengthSq()>.5)) trickAxis.copy(X)
+            } else trickAxis.copy(X)
+          } else {
+            trickSpan=.58-.1*smooth(20,45,beat.speed)
+            trickSide=beat.hand
+            trickAxis.copy(Y)
+          }
+          nextTurn=t+3.4
         }
       }
       arrest=action.mode==='swing' && (action.catchAge??Infinity)<.07 ? smooth(49,89,action.catchSpeed||0) : 0
@@ -1653,7 +1697,9 @@ export function acrobat({rig,root,uniforms}) {
       flipUntil=-1
     }
     if(trick) {
-      const closing=mode!=='air' || move==='zip' || action.dive || (action.touchdown??Infinity)<.3
+      // A flip earned off a climb runs through the jump's own mode; any
+      // other grounded state closes it at once.
+      const closing=(mode!=='air' && mode!=='jump') || move==='zip' || action.dive || (action.touchdown??Infinity)<.3
       const done=smooth(0,1,trickTime/trickSpan)
       trickTime+=dt*(closing ? (done<.28 ? -2.6 : 2.6) : 1)
       if(trickTime<=0 || trickTime>=trickSpan) trick=null
