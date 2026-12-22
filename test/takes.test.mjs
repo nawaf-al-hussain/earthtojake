@@ -58,7 +58,8 @@ test('the same actions draw the same takes, instance after instance',()=>{
 
 test('each flip takes between half a second and eight tenths, the double between one and a half',()=>{
   for (const [name,{span}] of Object.entries(flips))
-    assert(span >= (name==='double' ? 1 : .5) && span <= (name==='double' ? 1.5 : .8), name)
+    assert(span >= (name==='double' ? 1 : name==='cork' ? .7 : .5) &&
+      span <= (name==='double' ? 1.5 : name==='cork' ? 1.05 : .8), name)
 })
 
 test('the front flip and the back flip go round opposite ways',()=>{

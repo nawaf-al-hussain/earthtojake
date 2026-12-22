@@ -697,13 +697,13 @@ function arm({joints,pose},leg,body) {
   const drift=.027*sin(t*1.94+side)+.022*sin(.83*t)-.052*settle-.04*flexion
   const swing=mix(-.176+side*.061+drift,-.211+.438*drive+.028*side,move)
   const lift=mix(swing,-.089+.118*dash+(.789+.331*dash)*drive+.029*side,run)
-  const bend=mix(.325+.094*side+.029*breath+.174*flexion,.388+.163*drive,move)
+  const bend=mix(.325+.094*side+.029*breath+.174*flexion+.055*(1-move)*(1+.35*breath),.388+.163*drive,move)
   const flex=mix(bend,1.633+.155*drive+.073*side*sin(phase-.53)+dash*(.22*drive-.136),run)
   const back=run*smooth(.55,-.78,drive)
   const wide=smooth(.166,.269,side*(knee.x-joints.hip.b.position.x))
   const out=.317+.012*side+.102*move-.124*run+.051*dash+.077*run*(1-drive*drive)
     +.102*back-.062*steer*side+.065*abs(steer)+.115*wide
-  const clavicle=chest.clone().multiply(aim(0,-side*(.048+.037*move*drive),side*(breath*.019-.038+.055*run)))
+  const clavicle=chest.clone().multiply(aim(0,-side*(.048+.037*move*drive),side*(breath*.034-.038+.055*run)))
   let braceUpper,braceFore,braceWrist
   if(brace>0) {
     // Retain some of the flight silhouette as the arms absorb the impact.
@@ -903,6 +903,16 @@ export function movement({table,root,uniforms,feet,eyes}) {
         stunt=feet.stunt=kind
         stuntAge=stuntTravel=0
         stuntDepth=smooth(30,58,action.impact??0)
+        paced=false
+      }
+      // A zip that sets her down on a point lands ON it, not beside it:
+      // the knees fold on the impact frame, one palm takes the surface
+      // beside the feet, and the perch crouch is already holding under
+      // the figure when the hand lifts — no staggered step, no settle.
+      else if(action?.perched && !stunt) {
+        stunt=feet.stunt='three'
+        stuntAge=stuntTravel=0
+        stuntDepth=.16
         paced=false
       }
     } else if(!stunt && sliding && !rolled && !begin) {
@@ -1123,11 +1133,11 @@ export function movement({table,root,uniforms,feet,eyes}) {
     const sway=move*sin(phase-.246)
     const twist=move*cos(phase-.079+.408*run+.58*dash)
     const bob=move*cos(phase*2-(.54+1.34*run-1.08*dash))
-    const hipTilt=.058*weight+.047*sway-.023*steer+.19*(slope?.bank||0)
+    const hipTilt=.15*weight+.047*sway-.023*steer+.19*(slope?.bank||0)
     const hipYaw=-(.091+.047*dash)*twist-.109*steer-.066*brace
     const hip=aim(.036+.082*run+.076*dash+.28*sink,hipYaw-.13*lead*sink,hipTilt-.065*lead*sink)
-    const center=V(.051*weight+.006*sin(.98*t)+sway*(.034-.019*run)+steer*(.014+.036*run),
-      .923-.024*move-.058*run-.011*dash-bob*(.021+.025*run-.005*dash)+.0029*breath-.011*settle,
+    const center=V(.12*weight+.006*sin(.98*t)+.011*sin(.37*t+1.1)*(1-move)*(1-run)+sway*(.034-.019*run)+steer*(.014+.036*run),
+      .923-.024*move-.058*run-.011*dash-bob*(.021+.025*run-.005*dash)+.0042*breath-.017*settle-.02*abs(weight),
       -.025+.025*move-.049*run-.033*dash+.004*sin(phase*2)*move)
     if(beam) {
       center.x+=.36*beam.roll-.026*weight*beam.weight
@@ -1234,11 +1244,11 @@ export function movement({table,root,uniforms,feet,eyes}) {
     for(const leg of legs) leg.knee=leg.solve(leg.hip.add(center),leg.ankle,leg.heading,leg.pitch,leg.bend,
       kneeAxis(leg,move,sink,steer)+(ready ? -.099*leg.side*ready.press : 0),leg.tilt)
     const accent=sin(phase*2-.57)*move
-    let pitch=.031+.024*move+.19*run+.186*dash+.103*lean+.018*accent-.021*breath+
+    let pitch=.031+.024*move+.19*run+.186*dash+.103*lean+.018*accent-.031*breath+
       (landing ? (.923-.408*run+.174*impact.folded)*sink : 0)+(.106+.138*move)*(slope?.pitch||0)
     let yawBody=(.103+.099*run+.035*dash)*twist+.074*brace+.197*sight.yaw+.073*steer+
       (landing ? impact.twist*lead*sink : 0)
-    let rollBody=.047*weight-.039*sway-(.147+.125*run+.137*dash)*steer*move+.01*sin(1.764*t)+
+    let rollBody=.11*weight-.039*sway-(.147+.125*run+.137*dash)*steer*move+.01*sin(1.764*t)+
       (landing ? impact.tilt*lead*sink : 0)-.088*(slope?.bank||0)+(beam?.roll||0)
     if(ready) {
       pitch=mix(pitch-.079*ready.lift,.866,ready.fold)
@@ -1257,7 +1267,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
     pose('spine_02',aim(pitch*.92,mix(hipYaw,yawBody,.83),.86*rollBody))
     pose('spine_03',chest)
     pose('neck',aim(.078+.054*run+.46*pitch-.59*sight.pitch,mix(yawBody,sight.yaw,.52),rollBody*.81))
-    const head=aim(.028+.031*(1-move)+.043*run+.016*accent-.012*breath-sight.pitch+.302*sink,
+    const head=aim(.028+.031*(1-move)+.043*run+.016*accent-.019*breath-sight.pitch+.302*sink,
       sight.yaw+.016*sin(t*1.21)+.021*twist-.069*brace,rollBody*.34-.109*sight.yaw+.016*sin(t*1.32))
     pose('head',head)
     const body={t,phase,move,run,dash,chest,breath,steer,settle,catchArm,lead,landing:impact,beam,ready}

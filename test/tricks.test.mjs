@@ -9,7 +9,15 @@ const flying = (extra={}) => ({mode:'air', dive:false, touchdown:Infinity, clear
 
 test('each single flip takes between half a second and eight tenths',()=>{
   for (const [name,{span}] of Object.entries(flips))
-    if(name!=='double')assert(span >= .5 && span <= .8,name)
+    if(name!=='double' && name!=='cork')assert(span >= .5 && span <= .8,name)
+})
+
+test('the corkscrew reads between a single and the double',()=>{
+  // Off its axis the tuck winds rather than turns: slower than either
+  // single, well short of two whole turns.
+  assert(flips.cork.span > flips.front.span && flips.cork.span > flips.back.span,'slower than a single')
+  assert(flips.cork.span < flips.double.span,'short of the double')
+  assert(flips.cork.span >= .7 && flips.cork.span <= 1.05,'in its own band')
 })
 
 test('the front flip and the back flip go round opposite ways',()=>{

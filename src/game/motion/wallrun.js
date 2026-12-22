@@ -43,32 +43,45 @@ export function wallRun(geo,body,p,v,action,G) {
   // `steer` is the unit direction asked for, `still` a stick at rest and
   // `carry` the speed over the ground brought to the wall. The body has
   // already been turned along the wall by the contact.
-  function start(side,steer,still,carry,grounded) {
+  //
+  // `forced` admits a deliberate entry — a sprint pressed while climbing.
+  // None of the glancing checks apply: the climb's heading faces the
+  // brick, and its lateral drift can sit under the run's least. The run's
+  // direction (`sign`, along `across`) and `speed` arrive decided, and the
+  // climb's rise is kept for the arc the run then draws.
+  function start(side,steer,still,carry,grounded,forced=0) {
     if (!side) return false
     const {s,nx,nz} = side
     if (s === spent || !rideable(s) || !flush(s,nx,nz)) return false
     if (carry > RUN.swing || v.y < -25) return false
     const pace = v.z*nx-v.x*nz
-    if (Math.abs(pace) < RUN.least) return false
-    const sign = Math.sign(pace)
-    // The stick only has to agree. Held square into the wall it asks for
-    // the climb. Pulled off the wall, or back the way the body came, it
-    // asks for neither. On foot it has to lean into the wall a little,
-    // or every shop front brushed in passing would be run along.
-    const press = still ? 0 : -(steer.x*nx+steer.z*nz)
-    if (press > .77 || press < (grounded ? .2 : -.1)) return false
-    if (!still && (steer.z*nx-steer.x*nz)*sign < -.1) return false
+    let sign, want
+    if (forced) {
+      sign = forced.sign
+      want = clamp(forced.speed,RUN.keep,RUN.swing)
+    } else {
+      if (Math.abs(pace) < RUN.least) return false
+      sign = Math.sign(pace)
+      want = clamp(Math.max(Math.abs(pace),.85*carry),RUN.keep,RUN.swing)
+      // The stick only has to agree. Held square into the wall it asks for
+      // the climb. Pulled off the wall, or back the way the body came, it
+      // asks for neither. On foot it has to lean into the wall a little,
+      // or every shop front brushed in passing would be run along.
+      const press = still ? 0 : -(steer.x*nx+steer.z*nz)
+      if (press > .77 || press < (grounded ? .2 : -.1)) return false
+      if (!still && (steer.z*nx-steer.x*nz)*sign < -.1) return false
+    }
     // Room for the whole body on the face, and a few strides of wall
     // ahead. From the street the wall has to stand two storeys clear:
     // anything lower is climbed over, as before.
     if (geo.top(s,p.x,p.z)-p.y < (grounded ? 6 : 3) || p.y+.85 < geo.bottom(s,p.x,p.z)) return false
     normal.set(nx,0,nz)
-    const lead = Math.max(2.5,.3*Math.abs(pace))
+    const lead = Math.max(2.5,.3*want)
     if (!touching(s,p.x,p.z) || !wall(s,p.x-nz*sign*lead,p.z+nx*sign*lead)) return false
     face = s
     spent = null
     along.set(-nz*sign,0,nx*sign)
-    speed = clamp(Math.max(Math.abs(pace),.85*carry),RUN.keep,RUN.swing)
+    speed = want
     age = lean = idle = back = 0
     steered = !still
     v.copy(along).multiplyScalar(speed).y = grounded ? 0 : clamp(v.y,-2*RUN.sink,9)

@@ -11,7 +11,7 @@ import { winds } from './motion/wind.js'
 import { zipline, ZIP } from './motion/zip.js'
 import { tether } from './motion/tether.js'
 import { stance } from './motion/stance.js'
-import { wallRun } from './motion/wallrun.js'
+import { wallRun, RUN } from './motion/wallrun.js'
 
 // Bumped whenever a change to the movement would alter a timed run. Each
 // leaderboard row records the version it was set on; boards carry over.
@@ -1071,6 +1071,36 @@ export function createMotor(ctx) {
     }
   }
 
+  // A sprint pressed while climbing a plain flat face turns the climb
+  // into a run along it. The climb faces the brick and may carry no
+  // lateral speed at all, so this is a deliberate entry into the runner:
+  // the stick's along-wall component (or, failing that, the climb's own
+  // drift) picks the direction, and the run keeps a share of the climb's
+  // rise to draw its arc with.
+  function sprintRun(intent,input) {
+    if (!input.run || !runTap || action.mode !== 'wall' || action.ironwork || action.lip || walls.curved())
+      return false
+    const n = action.wall, s = walls.face()
+    if (!n || !s || s.tag !== 'building' || s.slope || s.r) return false
+    const ax = -n.z, az = n.x
+    let d = intent.x*ax+intent.z*az
+    if (Math.abs(d) < .22) d = v.x*ax+v.z*az
+    if (Math.abs(d) < .4) return false
+    const sign = d >= 0 ? 1 : -1
+    const speed = clamp(7+.55*v.y,RUN.keep,13)
+    if (!runner.start({s,nx:n.x,nz:n.z},heading,false,flat(v),false,{sign,speed})) return false
+    // The climb faced the brick: turn the body along the wall at once,
+    // or the pose reads the wall on a flickering side for a few frames.
+    const along = runner.along
+    motor.yaw = Math.atan2(along.x,along.z)
+    heading.set(along.x,0,along.z)
+    grace = 0
+    mode('air')
+    move('wallrun')
+    action.touchdown = eta = Infinity
+    return true
+  }
+
   function climb(dt,grip,input) {
     if (!input.run) runDone = false
     // The line, a jump or a dive can interrupt even a mantle. Only a
@@ -1095,6 +1125,10 @@ export function createMotor(ctx) {
       walls.rebound(heading)
       takeOff(18.5)
       wallWait = .33
+    } else if (sprintRun(intent,input)) {
+      // A sprint pressed with the stick steering along the face runs along
+      // it; the straight press below keeps the scamper up the face.
+      return
     } else if (runTap && !runDone && action.mode === 'wall' && walls.face()) {
       // A sprint pressed while already climbing leaves the crawl for a run
       // up the face — the same free run a fast flight brings to a wall

@@ -6,7 +6,7 @@ import {glide} from './glide.js'
 import {hang,hangShapes} from './hang.js'
 import {flips,room as roomFor} from './tricks.js'
 import * as T from 'three'
-import { V, X, Y, Z, PI, TAU, sin, cos, min, max, smooth, sat, mix } from './atelier.js'
+import { V, X, Y, Z, PI, TAU, sin, cos, min, max, abs, smooth, sat, mix } from './atelier.js'
 
 // In the offline capture build, ?trick=name plays a release flourish on
 // demand (flip, twist, barrel or a named flip), so its drawings can be
@@ -1261,35 +1261,82 @@ export function acrobat({rig,root,uniforms}) {
 
   // Along a wall on her shoes. The body leans out from the brick over the
   // feet, the near hand trails on it and the far elbow drives the stride.
-  let wallStride=0, wallSide=0, kickSide=0
+  // The stride is paced by the travel itself — a cycle kept near what a
+  // leg can actually cover, so the shoes plant on the brick instead of
+  // skating over it at speed — and the lean eases out of the brick as the
+  // run takes hold, since a run made out of a climb arrives flat to it.
+  let wallStride=0, wallSide=1, kickSide=0, wallEase=1
   function wallrun(dt,first,v,action) {
     const away=aside.set(action.runWall.x,0,action.runWall.z).applyAxisAngle(Y,-root.rotation.y)
-    const w=away.x>0 ? -1 : 1
-    wallSide=w
-    const quick=smooth(6,30,Math.hypot(v.x,v.z))
-    wallStride=first ? 0 : wallStride+dt*TAU*(2.1+1.4*quick)
+    // The wall's side is only trusted when it is clearly signed: mid-turn
+    // the normal can sit on the local axis, and picking a side from a
+    // coin-toss every frame would flicker the whole figure.
+    if (abs(away.x)>.09) wallSide=away.x>0 ? -1 : 1
+    const w=wallSide
+    const speed=Math.hypot(v.x,v.z)
+    const quick=smooth(6,30,speed)
+    wallEase=first ? 0 : min(1,wallEase+dt*6.5)
+    const unfold=smooth(.08,1,wallEase)
+    const stride=clamp(speed/1.5,2.6,7.6)
+    wallStride=first ? 0 : wallStride+dt*TAU*stride
     const drive=sin(wallStride), swing=cos(wallStride)
-    const out=31+11*quick
-    const base=roll(w*out).multiply(pitch(13+11*quick))
-    const hip=base.clone().multiply(roll(-w*5*swing)).multiply(yaw(15*drive))
-    const back=base.clone().multiply(pitch(7)).multiply(yaw(-19*drive))
-    const head=roll(.45*w*out).multiply(pitch(4+6*quick)).multiply(yaw(-w*7))
+    const amp=1-.24*smooth(5.4,7.6,stride)
+    const out=mix(9,33-14*quick,unfold)*amp+(1-amp)*5
+    const base=roll(w*out).multiply(pitch(mix(5,13+11*quick,unfold)))
+    const hip=base.clone().multiply(roll(-w*5*swing*amp)).multiply(yaw(15*drive*amp))
+    const back=base.clone().multiply(pitch(7)).multiply(yaw(-19*drive*amp))
+    const head=roll(.34*w*out).multiply(pitch(4+6*quick)).multiply(yaw(-w*9))
     // Far enough from the wall for the shoes to land on it under the lean.
-    pelvis.set(-w*max(0,.86*sin(out*D)-.38),.74+.08*Math.abs(drive),-.04)
+    pelvis.set(-w*max(0,.86*sin(out*D)-.38),.76+.07*Math.abs(drive)*amp,-.04)
     spine(hip,back,head)
     // From behind, a stride is depth. What reads is one leg long to the
     // brick while the other knee comes up high and out from the wall.
     for(const side of [1,-1]) {
       const s=side*drive, c=side*swing, up=max(0,s)
-      leg(side,base,17+58*s,side===w ? 6 : 7+17*up,5+9*up,64+51*c,19-13*s,-side*w*6)
+      leg(side,base,17+58*s*amp,side===w ? 6 : 7+17*up*amp,5+9*up*amp,58+46*c*amp,19-13*s,-side*w*6)
     }
-    arm(w,-31+9*drive,52,-6,17+7*swing,.07,14,-22)
-    arm(-w,4+47*w*drive,15,9,82+13*w*drive,.6,9,-9)
+    arm(w,-31+13*drive*amp,52,-6,15+9*swing*amp,.07,14,-22)
+    arm(-w,6+54*w*drive*amp,15,9,74+18*w*drive*amp,.6,9,-9)
     aimX=-.2*w
     aimY=.12
     furrow=-.42
     drag=.3*w
     jolt=.25*swing
+  }
+
+  // Up the face at a stride. The scamper is the run rotated to the
+  // vertical — a sprint pressed against the wall, or a flight met square
+  // on: the chest lies onto the brick, the knees drive up past the hips,
+  // the feet strike ahead and push through, and the arms pump against
+  // them, one reaching up the wall as the opposite knee rises. The stride
+  // is paced by the climb itself, so the feet strike instead of skating,
+  // and the whole drawing unfolds out of the crawl that asked for it.
+  let scamperStride=0, scamperEase=1
+  function scamper(dt,first,v,beat) {
+    const pace=clamp(v.y/1.35,2.6,7.6)
+    scamperEase=first ? 0 : min(1,scamperEase+dt*7)
+    const unfold=smooth(.06,1,scamperEase)
+    scamperStride=first ? 0 : scamperStride+dt*TAU*pace
+    const drive=sin(scamperStride), swing=cos(scamperStride)
+    const amp=1-.2*smooth(5.4,7.6,pace)
+    const rise=smooth(4,14,v.y)
+    const base=roll(-6*swing*amp).multiply(pitch(mix(4,15+7*rise,unfold)))
+    const hip=base.clone().multiply(yaw(9*drive*amp))
+    const back=base.clone().multiply(pitch(6)).multiply(yaw(-13*drive*amp))
+    const head=roll(-3*swing*amp).multiply(pitch(-6-5*rise)).multiply(yaw(-7*drive*amp))
+    pelvis.set(0,.8+.06*Math.abs(drive)*amp,.13+.03*swing*amp)
+    spine(hip,back,head)
+    for(const side of [1,-1]) {
+      const s=side*drive, c=side*swing
+      leg(side,base,(6+62*s)*amp+4,7+5*c*amp,4+3*c*amp,(54+52*c)*amp+8,26-14*s,-side*4)
+    }
+    arm(1,26+50*drive*amp,34,10,40+14*swing*amp,.22,14,-10)
+    arm(-1,26-50*drive*amp,34,10,40-14*swing*amp,.22,14,-10)
+    aimX=0
+    aimY=.3+.1*rise
+    furrow=-.5
+    drag=.3*swing
+    jolt=.8-.5*amp*Math.abs(drive)
   }
 
   // Off the wall. The leg on the brick drives straight out into it, the
@@ -1446,7 +1493,7 @@ export function acrobat({rig,root,uniforms}) {
       const release=!reset && mode==='swing' && action.mode==='air' && !riding && elapsed>.21
       // A release the motor grades as well timed is always answered.
       const timed=(action.releaseQuality??0)>.7
-      const choice=arrest>.3 || beat.style===2 || beat.variation>.76 || timed
+      const choice=arrest>.3 || beat.style===2 || beat.variation>.62 || timed
       somersault=0
       if(release) {
         // A different shape at the top of every arc. A high or fast release
@@ -1464,13 +1511,13 @@ export function acrobat({rig,root,uniforms}) {
         if(full && beat.speed>=30 && lift<9 && roomFor(action,flips.front.span)) turns.push('front')
         if(clear && room>6 && lift>9 && lift<34) turns.push('twist')
         if(clear && room>8 && beat.speed>=27 && lift>-3 && lift<14) turns.push('barrel')
-        // Two whole turns: rare, and only with a long fall to finish both.
-        if(full && rise>28 && beat.speed>=30 && room>9 && roomFor(action,flips.double.span)) turns.push('double')
         // The corkscrew: a fast release off a big rise, drilled round the
         // line of travel instead of going over the shoulder.
         if(full && rise>24 && beat.speed>=26 && room>7 && roomFor(action,flips.cork.span)) turns.push('cork')
+        // Two whole turns: rare, and only with a long fall to finish both.
+        if(full && rise>28 && beat.speed>=30 && room>9 && roomFor(action,flips.double.span)) turns.push('double')
         const open=turns.filter(name=>name!==lastTrick)
-        const keen=beat.variation>.38 || lift>19 || timed
+        const keen=beat.variation>.3 || lift>19 || timed
         const n=beat.variation*7.31
         // The capture build can ask for a flourish by name; production
         // always draws only what the release itself earned.
@@ -1480,7 +1527,7 @@ export function acrobat({rig,root,uniforms}) {
         lastTrick=pick
         if(pick==='flip') {
           somersault=1.12-.128*smooth(32,84,Math.hypot(rise,beat.speed))
-          nextTurn=t+3.4
+          nextTurn=t+2.6
           flipUntil=t+.7
         } else if(flips[pick]) {
           trick=pick
@@ -1494,7 +1541,9 @@ export function acrobat({rig,root,uniforms}) {
             trickAxis.copy(course).applyAxisAngle(Y,-root.rotation.y).normalize()
             if(!(trickAxis.lengthSq()>.5)) trickAxis.copy(X)
           } else trickAxis.copy(X)
-          nextTurn=t+3.4
+          // A finished flourish asks for the next one sooner: the release
+          // vocabulary is there to be worked.
+          nextTurn=t+2.6
         } else if(pick) {
           trick=pick
           trickTime=1e-4
@@ -1619,6 +1668,7 @@ export function acrobat({rig,root,uniforms}) {
     } else if(move==='zip') dash(action.moveAge??age,v,beat)
     else if(move==='point' && action.anchor) zip(action.moveAge??age,v,action,beat,true)
     else if(move==='wallrun' && action.runWall) wallrun(dt,reset||change,v,action)
+    else if(action.ascent && mode==='air' && !action.anchor) scamper(dt,reset||change,v,beat)
     else if(hoist) ascend(age,dt,first,v,action,beat)
     else if(mode==='swing') {
       const tension=action.tension??1

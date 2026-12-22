@@ -53,7 +53,7 @@ export function repertoire() {
       style=last=-1
       mode=null
       Object.assign(beat,{origin:'stand',foot:1,push:1,plant:0,touch:-1,style:0,hand:1,variation:.5,
-        count:0,rush:0,chain:0,age:0,speed:0,vy:0,fromWall:false,fromWater:false,links:0})
+        count:0,rush:0,chain:0,age:0,speed:0,vy:0,fromWall:false,fromWater:false,links:0,dive:false})
     }
     const v=action?.velocity
     const horizontal=v ? Math.hypot(v.x,v.z) : speed
@@ -104,6 +104,15 @@ export function repertoire() {
       if(changed && mode!=='land') grounded=t
       pace=speed
     }
+    // A fresh press of the dive asks for a shape of its own: every tap
+    // redraws the plunge out of the families, never the one just drawn,
+    // so working the button walks one fall through different dives. The
+    // passively earned steep falls keep the shape their jump chose.
+    const diving=!!action?.dive && !action.anchor && !action.ascent
+    if(diving && !beat.dive) {
+      style=choose([1,1,1.5,1,1,1,.8])
+      Object.assign(beat,{style,variation:draw(),dive:true})
+    } else if(!diving && beat.dive) beat.dive=false
     beat.age=Math.max(0,t-since)
     mode=next
     return beat
