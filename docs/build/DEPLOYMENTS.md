@@ -557,3 +557,39 @@ scene pack `e3816ec4da9bec41` unchanged. Deployed (owner token, not
 committed): bundle `index-DzklV_ys.js`, worker version
 `1d5b8446-021d-4f2e-90cb-050e194b3990`; live boot clean, zero page
 errors, the trick code served.
+
+## 2026-12-22 (fourth record) — the deformation root cause fixed, the whole cast restored
+
+The owner's "still deformed and buggy" traced to the pack format, not the
+weights: every native-person pack's mesh node carried no quantization
+reconstruction, so the page skinned [-1,1] vertices against metre-space
+bones (measured live: geometry y span [-1,1], scene scale (1,1,1), hip at
+metre heights — rest read fine, every animated translation sheared the
+half-scale mesh). alexross and miles now stamp the reconstruction (scale
+0.86, translation y ≈ 0.89) on their mesh nodes (`4dc074c`); the stretch
+audit reads the page's own path (bindMatrix + stride-aware getX/getY/getZ)
+and reports true numbers: alexross crouch 1.46x / ground 2.47x worst (the
+corrupted-space oracle had said 7.96x/2.87x), miles crouch 2.29x / ground
+4.19x worst, the residual now his arm weights — the bone-heat bake (§4b)
+is the ready next step, blocked in this sandbox on Blender's libtbb.
+
+Deployed from merge `1569586` — mp-port `93b1d1e` merged into the native
+line. The merge also restores the roster mp-port's own deploy had lost:
+its sandbox held only six packs, so ghost/iron/alexross dropped off the
+live deployment; the union roster rides again. Pack state, all nine
+verified against their content-hash slugs by replaying the loadPack ECDH
+handshake against the live worker (`session script scripts/recover-packs.mjs`,
+uncommitted): spider `6ba197b21c0f5e12`, miles-fn `abda2da99b25da62`, tam
+`12642b1b60fc7015`, nia `11152ebb2f00eef9` recovered from the shipped
+blocks; gwen `beb82ded52fc1f9d`, ghost `4e3840a7393bce25`, iron
+`be298dc78e1685af` byte-identical to the record; alexross `86204d69366b0f94`
+and miles `4556bc008696b784` rebuilt with the fix. `test:activity`
+1225/1225; browser Manhattan groups green on a fresh run. Built without
+pack.mjs (the wipe trap), `vite build --mode edge` → bundle
+`index-CgcVNJxt.js`/`index-CnBoagdk.js`; deployed with the owner's
+account-owned token + `CLOUDFLARE_ACCOUNT_ID`: worker version
+`b0f0b20d-8db4-44c0-a9c7-46f6d206f281`. Live checks: all nine pack slugs
+in the served bundle and each block proven on fetch; page truth on
+production — alexross scene scale (0.86, 0.86, 0.86), census 29 slots;
+`?who=miles` census 22 slots; landing and idle frames coherent, feet on
+the spire.
