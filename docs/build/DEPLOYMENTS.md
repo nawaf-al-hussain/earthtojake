@@ -347,3 +347,32 @@ byte-identical to what the character deploy put on the CDN. 1267/1267.
 Deployed from `origin/main` `0d50036`: bundle `index-XxF707Ky.js`.
 Production verified: who=spider boots the TASM2 suit, who=miles boots the
 fixed pack, no page errors on either.
+
+## 2026-12-22 — TASM2 plays his own idle, walk and run; everything else stays procedural
+
+The owner's ASM2 dossier (403-clip bank, byte-identical to the repo's scans)
+pinpoints the base locomotion: idle 1.33s, walk 1.07s, run 0.60s. The pack
+builder now bakes exactly those three off the Biped rig onto the layout
+skeleton — per frame, each mapped joint's bind-relative world rotation
+walked top-down into layout locals (identity at rest, so the pack's bind
+pose is never jumped out of), the hip carrying the pelvis bounce with the
+Biped root's travel stripped. The compose is asserted equal to the skin's
+own inverse binds before anything is baked. The player blends them over
+the procedural pose on ground states only (idle <0.7 m/s, walk <5, run
+above; game speeds 2.55/7.6/17.4): at zero weight the procedural pose
+survives untouched, and airborne/swing/fall states keep the game's own
+animation — as does every other character, whose player has no clip layer
+at all. A pack without the clips plays purely procedurally, so the older
+pack in any stale build stays correct.
+
+Also in this window: the character-menu deploy clobbered production twice
+(their unpushed state re-served the broken 92KB Miles and dropped the
+suit/TASM2 entries), restored by redeploying this state on top; the three
+Gwen suit packs (Ghost Spider, Alex Ross, Iron Spider) were lost from the
+asset manifest in one of those overwrites and could not be re-recovered —
+their roster entries stay out until the bytes or the builder return.
+1267/1267.
+
+Deployed from `origin/main` `df0ddbf`: bundle `index-YhF7I_2E.js`, spider
+pack `6ba197b2` (three clips baked). Production probed live: idle → run
+stride → landing, values cycling per frame, no page errors.
