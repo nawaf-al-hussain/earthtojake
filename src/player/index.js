@@ -12,6 +12,7 @@ import { droplets } from './wet.js'
 import { wallContacts } from './climb.js'
 import { cadence, poseHold } from './cadence.js'
 import { director } from './phases.js'
+import { webWings } from './wings.js'
 import { figureShadows } from './shade.js'
 import { bounded } from './bounded.js'
 import { dance } from './dance.js'
@@ -22,11 +23,17 @@ const u = value => ({value})
 // `sewn` is the figure already cut from this model elsewhere (cut.js).
 function assemble(asset, uniforms, look, sewn = null) {
   const table = cuttingTable(asset)
+  // The web wings cut on tables of their own, opened while the scan is
+  // still here to measure: the figure's table already holds the whole cut,
+  // so its sew() would carry the membranes along with the body — and each
+  // membrane sews alone, one table a side.
+  const wingTables=[cuttingTable(asset),cuttingTable(asset)]
   uniforms.scan = u(table.source.material.map)
   const actor = table.finish(layers(uniforms, look.portrait, look.accent), sewn ?? cut(table, look))
   if (look.accent) accent(actor, look.accent)
   actor.castShadow = true
   actor.customDepthMaterial = depth(uniforms)
+  const wings = webWings(i=>wingTables[i], actor)
 
   // Track each outlet with the same two weights as the tailored cuff.
   const exits = [1,-1].map(side => {
@@ -39,7 +46,7 @@ function assemble(asset, uniforms, look, sewn = null) {
     }
     return sockets
   })
-  return { actor, bones:table.bones, bind:table.bind, exits }
+  return { actor, bones:table.bones, bind:table.bind, exits, wings }
 }
 
 // A person's own colour on the jacket's turquoise details (Rook keeps hers).
@@ -74,7 +81,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     look:u(new T.Vector4()), motion:u(new T.Vector4()), recognition:u(new T.Vector3()),
     flow:u(new T.Vector3()), curlLag:u(new T.Vector3()), damp:u(new T.Vector2(-1e4,0))
   }
-  const {actor,bones,bind,exits} = assemble(asset,uniforms,look,sewn)
+  const {actor,bones,bind,exits,wings} = assemble(asset,uniforms,look,sewn)
   // Its own shadow from fewer triangles, once play has begun (shade.js).
   figureShadows.add(actor)
   const feet = [new T.Vector3(), new T.Vector3()]
@@ -149,6 +156,10 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     if(hold.apply(t,dt,reset,action,feet.stunt || (groove.turned ? 'turn' : still ? 'dance' : null))) root.updateMatrixWorld(true)
     // Last, so whatever pose was drawn or held, it stays out of the walls.
     if(player.limits) bounds.apply(dt,reset,action,player.limits)
+    // The web wings: deploy on the weight the air solver eased, after the
+    // pose is final. Draw-only — they read the gliding the motor already
+    // publishes and touch nothing else.
+    wings.update(t,dt,reset,action,feet.wing||0)
     const velocity = action?.velocity || where.set(0,0,speed).applyAxisAngle(up,root.rotation.y)
     draft.lerp(velocity,reset ? 1 : 1-Math.exp(-dt*13))
     uniforms.flow.value.copy(draft).applyAxisAngle(up,-root.rotation.y)

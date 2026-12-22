@@ -302,3 +302,88 @@ gwen's; verify-native-rig VERIFIED; phases dive/land 1.36/1.28 m — the
 shipped-pack class (miles 1.33 flagged, gwen/ghost 1.02 sane); npm test
 1261/1261. Miles measures the same disease under the same audit (6.07x
 worst, knees) — his lane, recipe transfers unchanged.
+
+**Closed 2026-12-21:** deployed as recorded in
+`docs/build/DEPLOYMENTS.md` — worker version `e4e7caee`, entry
+`assets/index-HKDhJu-v.js`. Both modes boot to `dawn=ready` on the live
+URL with zero page errors; the boot crash is closed.
+
+## Deploy record (2026-06-20, the rescue session, follow-up)
+
+The boot-crash fix is confirmed live (a91bdcf; every mode and character
+boots with zero page errors). The convergence deploy had shipped only
+four of the seven packs — gwen, miles and kai rode the stand-down
+fallback as the classic spider. A full six-pack build (gwen, miles,
+spider native + tam, nia, kai scans, 7 scene parts, index-wLZm9MZx) is
+now deployed and verified in motion on the live URL: Gwen in her own
+suit, Miles in his, Kai and Tam as themselves, the spider intact, and
+SpiderFuser's default mode unharmed. The scan sources were rebuilt from
+MPFB 2 and the ICT FaceKit (the recipe in the status doc).
+
+## Miles, the deformation (2026-06-20, the rescue session)
+
+Diagnosed to the bone: his source is a mobile-game chibi (big head,
+short legs), and miles-native.mjs fits the 88-joint tree TO that mesh —
+hip 0.72, legs 0.33+0.33 against the standard body's 0.92 and 0.42. The
+shared motion system poses a standard body (world-space aim targets,
+crouch constants), so Miles folds double at the waist. The rig itself
+verifies; the deformity is a proportions mismatch, not a broken pack.
+
+Four rebuild attempts put the tree back to canonical (hip 0.900, legs
+0.420, verifier green) and stretched the mesh onto it — every variant
+tore the mesh at rest (symmetric streaks: the stretched thighs sit
+equidistant from both leg chains, and the nearest-segment auto-weights
+cross sides; side-aware filtering and shoulder-line anchoring did not
+clear it). Reverted to the fitted pack: folded pose, intact mesh.
+
+The two real paths forward: (1) band-aware weight reconstruction with
+smoothed falloff for the stretched mesh — a focused re-rigging task, not
+a knob; (2) a standard-proportioned Miles source, which rides the proven
+Gwen pipeline as-is and is the cleanest fix. Do not ship a torn bind to
+avoid a folded pose.
+
+## Miles, the re-rig exhausted (2026-06-20, the rescue session, option 1)
+
+Option 1 was attempted at full depth and the answer is now firm: the
+deformation is NOT a rigging problem. Six binding variants of the
+canonical rebuild — linear band stretch, arm-stretch restore, shoulder
+anchoring, side-aware weights, and finally a Fritsch–Carlson monotone
+spline conform with Laplacian-smoothed weight fields — all tore the mesh
+identically at rest, and the strongest variant bound Miles' mesh to
+GWEN'S OWN PROVEN SKELETON (pack-verified: foot 0.132, hip 0.924, her
+exact measurements) with the same result. Pack freshness was proven by
+content hash: the served bundle referenced the current pack's sha slug,
+so every test rendered what it claimed to.
+
+Conclusion: the tear follows the MESH — the MFF mobile rip's own data —
+not the rig. This matches, independently, the observation already on
+record from the outside-verification pass: playing this family's baked
+clips through a bare mixer "explodes the mesh into stretched shards",
+with the difference located in the bake/playback path. The realistic
+fixes are (a) the spidey line's bake/playback engine (their code, their
+lead) or (b) a different Miles source mesh. miles-native.mjs is
+reverted to the fitted pack: folded pose, intact mesh — do not ship a
+torn bind.
+
+## Miles, resurrected — the Fortnite pack (2026-06-20, the rescue session)
+
+The user uploaded two Miles sources. The winner:
+fortnite-miles-morales.glb — a real Fortnite skin, 177 Epic joints, clean
+weights, arms-down A-pose. New pipeline: scripts/native-from-gltf.mjs —
+it UNPOSES the mesh onto the standard layout tree through the source's
+own skin (each vertex rides its mapped joints from the source rest frame
+to the layout rest frame), folds Epic's names onto the 88 layout joints,
+cuts the flight-suit web glider by geometry (|x| > .45 in the raw
+A-pose), builds a POT texture atlas from the KHR_materials_pbrSpecular-
+Glossiness textures (gltf-transform ignores that extension — read the
+raw chunks), and writes out/people/miles-fn.bin with Gwen's pack recipe.
+Roster entry miles-fn "Miles (Fortnite)" wired into package.json's
+native build step — pack.mjs WIPES out/people, so native packs must be
+rebuilt inside the edge pipeline, never by hand before it (a manual
+build gets silently dropped and the game renders a fallback: that ghost
+cost us three false-positive tear diagnoses before the content-hash
+slug check caught it). Verified: rig verify exact, all 8 motion phases
+sane (max bone dist 1.16 m), in-game rest/walk/jump render the suited
+character coherently, boot clean. The second upload (MILES_EXP.fbx) is
+an UNRIGGED Maya fan scene — no skeleton, no weights — so the unpose
+pipeline cannot bind it; the landmark auto-weight route stays retired.

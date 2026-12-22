@@ -1,17 +1,26 @@
 import {sin,cos,PI,sat,smooth,mix,rng} from './atelier.js'
 
 // Pose families, in the same order as the launch and flight drawings below:
-// reach, split stride, folded knees, turning across the body, broad float.
+// reach, split stride, folded knees, turning across the body, broad float,
+// and two takes only a cast can offer: the speed line and the lazy hang.
 // Prefer economical shapes at rest and longer lines at a full sprint.
 const emphasis = {
-  stand: [6,1,3,2,6],
-  stride:[4,7,3,3,4],
-  run:   [5,8,4,5,3],
-  bound: [4,8,6,5,2],
-  edge:  [1,2,2,4,8],
-  wall:  [3,5,3,4,2],
-  swing: [4,4,4,4,4]
+  stand: [6,1,3,2,6,0,0],
+  stride:[4,7,3,3,4,0,0],
+  run:   [5,8,4,5,3,0,0],
+  bound: [4,8,6,5,2,0,0],
+  edge:  [1,2,2,4,8,0,0],
+  wall:  [3,5,3,4,2,0,0],
+  swing: [3,3,3,3,3,2,2]
 }
+
+// In the offline capture build, ?take=N pins a pose family so its take can
+// be looked at on every solver without waiting for the draw to offer it.
+const pinned = (() => {
+  if (typeof __CAPTURE__==='undefined' || !__CAPTURE__) return null
+  const take = Number(new URLSearchParams(globalThis.location?.search ?? '').get('take'))
+  return take>=1 && take<=6 ? take : null
+})()
 
 // Record the impulse once, while the grounded stride and its support foot
 // are still known. A jump, its apex and its landing share the same choices.
@@ -28,7 +37,8 @@ export function repertoire() {
     let n=draw()*total
     last=style
     style=0
-    while(style<4 && (n-=chances[style])>=0) style++
+    while(style<6 && (n-=chances[style])>=0) style++
+    if(pinned!=null) style=pinned
     return style
   }
   return (t,dt,speed,reset,action,takeoff=0)=>{
@@ -140,6 +150,22 @@ const lines = [
       [117,54, 8,39,.11, 12, -8],[-38,64, 2,22,.13,  2, -4]],
     [[19, 14,-14,11, 4],[ 21,14,12, 83,24, 6],[ 70,23,20,104,12,-4],
       [ 21,86, 8,23,.05, 18,-13],[-35,97, 4,13,.09, 17,-15]]
+  ],
+  // The speed line: laid out along the course, both arms trailing back,
+  // the legs streaming behind with the toes pointed.
+  [
+    [[26,-8, 4,-6,-10],[-30, 7,3,12,28, 3],[-14,10,5,10,24,-5],
+      [-48,16, 8,20,.40, 10,-12],[-58,26, 6,14,.30, 12, -8]],
+    [[38, 0, 2,-2, -6],[-20,10,4,22,26, 4],[ -6,12,6,16,22,-4],
+      [-36,22, 7,24,.24, 11,-10],[-46,34, 6,20,.18, 10, -9]]
+  ],
+  // The lazy hang: loose knees, one arm resting low, the other shoulder
+  // quiet, the chin wandering.
+  [
+    [[10, 6,-8, 8, 10],[ 34,12,6,48,20, 4],[ 52,16,8,62,14,-6],
+      [ 22,30,10,34,.16,  8,  6],[-26,44, 8,28,.10, 12,-10]],
+    [[18,10,-6,12,  8],[ 46,14,7,58,16, 5],[ 64,18,9,72,12,-6],
+      [ 30,34,11,40,.14,  8,  4],[-18,50, 9,34,.10, 11, -9]]
   ]
 ]
 

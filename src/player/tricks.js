@@ -5,10 +5,12 @@
 
 // How long each takes, in seconds, and which way it goes round the
 // figure's own x axis, across the shoulders. Front +1 brings the head down
-// and forward.
+// and forward. The double is two whole turns in one tuck, and only comes
+// up when the fall is long enough to finish both.
 export const flips = {
   front: {span:.62, side:1},
-  back:  {span:.66, side:-1}
+  back:  {span:.66, side:-1},
+  double:{span:1.18, side:-1}
 }
 
 // The motor's gravity, metres per second squared.
