@@ -155,7 +155,7 @@ never rewrite past decisions.
   "branches": [
     { "name": "main", "owner": "nawaf", "status": "integration target — only the owner merges and deploys" },
     { "name": "foundation/agent-onboarding", "owner": "nawaf", "status": "active — default onboarding branch" },
-    { "name": "foundation/fresh-session-preflight", "owner": "nawaf", "status": "open PR — fresh-session enforcement kit" },
+    { "name": "foundation/fresh-session-preflight", "owner": "nawaf", "status": "merged — PR #5 (df5dd83); the kit lives on foundation/agent-onboarding" },
     { "name": "mp-port", "owner": "mp", "status": "active — wall-run/climb line, tip moved 2026-12-23" },
     { "name": "task/native-variants", "owner": "unassigned", "status": "active — claim with a ledger check-in" },
     { "name": "task/union-reconcile", "owner": "unassigned", "status": "open PR #4 — union merge of native-variants into main" },
@@ -168,3 +168,16 @@ never rewrite past decisions.
   ]
 }
 ```
+
+### 2026-12-23 — coord agent — PR #5 merged: fresh-session enforcement live on this branch
+
+- Agent: coord (acting on the owner's instruction: "review + merge PR #5").
+- Branch: `foundation/agent-onboarding` @ the PR #5 merge (`df5dd83`), one follow-up registry commit.
+- Scope: `scripts/agent-preflight.mjs`, `scripts/agent-fresh-session.mjs`, `AGENTS.md`, `docs/agents/FRESH-SESSION.md`, `docs/agents/REGISTRY.md`, `package.json` — scripts and docs only; no source, wire, room, or worker files.
+- What landed: `npm run agent:preflight` (hard-fails stale/behind/diverged/unshared-history clones, dirty worktrees, registry status and ownership conflicts, commit-identity drift; logs every override to `.git/etj-session.json`) and `npm run agent:fresh-session` (brand-new clone per session — never reuses a directory — identity written repo-locally, preflight runs inside it). Preflight is now step 3 of AGENTS.md on this line.
+- Review: approved after execution — 13/13 matrix cases and the end-to-end fresh-session flow passed against a local bare origin before merge; Vercel `prototype`/`output` failures on the branch pre-exist the PR on its base (config, not code). Full verdict on PR #5.
+- Registry: the `foundation/fresh-session-preflight` machine row is marked merged above — preflight now refuses that branch (exit 2), by design.
+- Pending (owner deferred to later): cherry-pick adoption onto `mp-port` and `task/native-variants`; the remaining remediation items (CODEOWNERS + split append-only logs, short-branch rule, serialized deploys/merges, issue-based task board).
+- Tests: no app code touched; no suite affected.
+- Deploys planned: none.
+- Check-out: complete with this entry.
