@@ -1152,6 +1152,12 @@ the exact trap the eighth record closes — and it briefly replaced the
 ninth record's `28b5da2e`, dropping the capture rig exposure
 (`c4bc965`) and the union join (`3f695ec`) off the live worker. Found
 the moment the branch push was rejected; the tree was merged with
-`origin/mp-port` the same hour and the reconciliation deploy below
-restores the union. The fetched-first rule is the rule it always was.
+`origin/mp-port` the same hour (`a60465d`) and the reconciliation
+deploy went out from the merged tip — the same bundle
+`index-D0Df9v4v.js` (the ninth's edge-visible code and the tenth's
+agree; the capture lines are dead in edge), worker version
+`6c2bb260-8535-43fe-93fe-6d8763084d1a`. Live: the served bundle carries
+the stride cap (`2.6,4.1`), no scamper/sprintRun/runUp symbols, and
+boots with zero page errors, 3,858 frame pixels in 4 s on the summit.
+The fetched-first rule is the rule it always was.
 
