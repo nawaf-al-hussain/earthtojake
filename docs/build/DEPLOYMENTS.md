@@ -987,3 +987,72 @@ until the rollback. Two gotchas recorded:
      sources return, spider + miles-fn are RECOVERED BYTES, not rebuilt —
      `node scripts/spider-native.mjs` and the miles-fn chain step still
      fail here, and that is expected.
+
+## 2026-12-23 (eighth record) — the diagnosis the owner asked for, the three-line union, and the deploy that finally carries everything
+
+**What the owner saw, and why.** The live worker served `index-ClWAW8Rk.js`
+(worker version `4ede3a9c`, deployed 10:09:34): the seventh record's
+deploy. That deploy shipped this sandbox's `out/edge` as it stood —
+built 01:56, BEFORE the 10:09 gargoyle/scamper fixes were committed — so
+production showed the pre-fix gargoyle squat (hands reaching forwards)
+and the pre-fix scamper, exactly the two defects the owner then reported.
+The same deploy replaced the asset manifest, and with it the native
+line's morning deploy (`b37359dc`, 08:09, the 107-character Spider-Man
+Unlimited roster): every character entry beyond the six mp-port packs
+dropped off the menu, and the plain Miles entry fell back to the broken
+OBJ-era pack. Third documented instance of the clobber race, and the
+first that was also a stale-build deploy — both recorded gotchas in one
+mistake. The deploy record's bundle hash lied: two records, one hash.
+
+**The union.** `mp-port` and `origin/main` had diverged at `841a726`;
+`origin/task/native-variants` shares that base and had merged an earlier
+mp-port (its true base with this line is `93b1d1e`). Two merges joined
+all three lines on mp-port:
+
+- `9b5fc01` — origin/main joins: the roster entries, the plain Miles
+  measured-rig delegation, spider-native's ASM2 locomotion bake and the
+  spider player's clip-mixer layer over the procedural pose. The spidey
+  mode's removal (3e1138d) stands; that line works separately.
+- `806d7b1` — origin/task/native-variants joins: the BoneDry weights,
+  the suit builders with their committed `extracted/` sources, the
+  Spider-Man Unlimited roster code, the packs' own-metres rendering.
+  The five overlapping files (records, miles-native, look.js,
+  people/all.js, people/index.js) take the native line's side — the
+  freshest roster supersedes; the animation line is untouched by it.
+- `d93ef88` — the union's first joint test run: 1232/1232, after the
+  one disagreement the two lines' contracts had (Araña's tilde fails
+  the ASCII name shape; the shape now admits accented Latin).
+
+**The packs.** out/people now holds nine. Rebuilt from the committed
+sources this day, all byte-identical to the states production already
+verified: gwen `beb82ded`, ghost `4e3840a7`, iron `be298dc7`, alexross
+`86204d69`; miles `68eed7a6` is the BoneDry rebuild (the broken
+`cdba2596` OBJ-era pack is gone from the build for good). Recovered
+bytes, source-lost, kept: spider `3b45a4be`, miles-fn `abda2da9`. Tam,
+nia unchanged. The 97 Spider-Man Unlimited packs stay out until the
+owner's rip drop returns (`SU_SOURCE`): the roster code filters every
+native entry to packs the build actually carries
+(`main.js` — `!p.native||__PEOPLE__[p.id]`), so the menu shows the
+nine-pack family, not 97 broken entries. The ASM2 locomotion clips
+likewise wait on the owner's dossier (`out/scans/spiderman/`): the
+mixer layer ships dormant, and TASM2 plays the pure procedural system
+until the clips return — the code path is proven, the bytes are not.
+
+**Deployed** (owner token, not committed; `out/edge` wiped and rebuilt
+from the union tip before deploying — the stale-build trap checked
+this time): bundle `index-Dg9SGGhR.js`, worker version
+`fcfda484-65e1-4773-8601-282c1d1a54cc`. Live verification: `/` 200
+serving the new bundle; the bundle carries the gargoyle plant
+(`-.52,.48` brace) and the wall-lying scamper (`71+9*` lie), the
+roster names and all ten scene slugs. Headless boots, zero page
+errors: default (3,630 frame-pixel changes in 3 s), `?who=alexross`
+(4,389 — the rebuilt suit pack through the production handshake) and
+`?who=spider` (4,366 — the mixer layer's dormant path).
+
+**Both branches now point at the union.** `main` fast-forwarded
+afad74a -> d93ef88 (the ledger preserved additively — nothing rewound)
+and `mp-port` pushed to the same commit; the next deploy from either
+line ships the same tree. Whoever comes next: fetch first, fast
+forward, and rebuild `out/edge` from the fetched tip before any
+deploy — both traps this record documents came from skipping one of
+those.
