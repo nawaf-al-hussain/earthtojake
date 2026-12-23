@@ -1056,3 +1056,45 @@ line ships the same tree. Whoever comes next: fetch first, fast
 forward, and rebuild `out/edge` from the fetched tip before any
 deploy — both traps this record documents came from skipping one of
 those.
+
+## 2026-12-23 (ninth record) — the wall run's stride the film can show; the sprint vocabulary off the wall
+
+**What the owner saw.** Running sideways along a wall played an animation
+whose legs strobed: the 88781eb rework had paced the stride honest to the
+travel (a cycle per 1.5 m), but the film draws twelve poses a second, so
+at 8-13 m/s the cycle took 1.6-2.3 drawn keys and every shown key
+advanced the stride phase 160-225 degrees — over half a cycle. The run
+read as a jitter, worst exactly where a run is fastest. Measured
+headless on the capture build before the fix, then after.
+
+**The fix (d8214bf).** The cadence is still paced by the travel itself,
+now at a cycle the film rate can show: speed/2.4, capped at 4.1 cycles a
+second — three drawn keys or more per cycle; the speed over the cap
+spends itself in the swing, not the pace. Measured at 8 m/s after:
+3.43 Hz, 3.4 keys a cycle, the near hand on the brick from the run's
+first tick, no limb through the wall. The wall's hand is now the run's
+own — the normal crossed with the travel signs which side the brick is
+on — the same answer on the run's first tick (where the yaw is still
+catching up and the normal can sit on the body's axis) and round a
+corner onto the next face; the stale-side guard and its coin-toss
+predecessor are gone.
+
+**The sprint vocabulary left the wall** (the owner's standing order):
+the scamper pose, its moves-table row and rehearsal, the motor's sprint
+entries (sprintRun, the run-tap branch), the runUp mark, runDone, the
+WALL_RUN pace, the runner's forced entry, and the qa run capture are all
+gone. A sprint pressed while clinging keeps the crawl it always was; the
+square-on flight's free run keeps the reach it has always drawn; the
+runner is asked only the way it always was — a glance off the street or
+out of a flight. climb-run.test.mjs rewritten for the restored
+behaviour; the moves table back to nine rows. Suite 1229/1229. The
+browser suite times out at the pace step on this tree BEFORE the change
+too (the reset's reload outlasts its 120 s wait under swiftshader) —
+pre-existing, not from this record.
+
+**Deployed** (owner token, not committed; out/edge rebuilt from the tip
+before deploying): bundle `index-D0Df9v4v.js`, worker version
+`f8b4d4c2-d27c-453a-93c8-8c30226d07c7`. Live verification: `/` serves
+the new bundle; the bundle carries the stride cap (`2.6,4.1`) and no
+scamper/sprintRun/runUp symbols; headless boot zero page errors, HUD
+naming Manhattan, 4,224 frame pixels changed in 4 s on the summit.
