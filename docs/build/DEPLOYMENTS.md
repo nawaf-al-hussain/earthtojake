@@ -1159,5 +1159,12 @@ agree; the capture lines are dead in edge), worker version
 `6c2bb260-8535-43fe-93fe-6d8763084d1a`. Live: the served bundle carries
 the stride cap (`2.6,4.1`), no scamper/sprintRun/runUp symbols, and
 boots with zero page errors, 3,858 frame pixels in 4 s on the summit.
-The fetched-first rule is the rule it always was.
+The fetched-first rule is the rule it always was. After the push,
+`origin/main` had moved again (ed497fa's capture ?who= guard and
+035023a's status) — merged in (`4d2530e`, both branches at the same
+tip), the suite re-run 1229/1229, and the edge rebuild from the full
+union came out bundle-identical (`index-D0Df9v4v.js`): the guard fix
+collapses to the same minified expression in production, so the live
+worker `6c2bb260` already serves the full union and no re-deploy was
+made.
 
