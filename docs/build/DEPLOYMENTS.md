@@ -1056,3 +1056,45 @@ line ships the same tree. Whoever comes next: fetch first, fast
 forward, and rebuild `out/edge` from the fetched tip before any
 deploy — both traps this record documents came from skipping one of
 those.
+
+## 2026-12-23 (ninth record) — the sprint wallrunning leaves: the wall runs work like before
+
+The owner's verdict after two rounds against the live site: the sprint
+wallrunning is still so buggy — stop working on it, take it out, let
+the wall runs work like before. Removed, root to branch, in one commit
+per the record above:
+
+- `motor.js` — `sprintRun()` (the climb's handoff to the along-wall
+  runner, `88781eb`) and its branch in `climb()`; the `runUp` mark —
+  the state line, the flight stamp (`coast && rising`), the climb-run
+  stamp, and `bank.finish()`'s clear (`6e98946`). The climb-run a
+  sprint tap makes while clinging (`1521740`, the other agent's) is
+  untouched and stamps nothing extra — it reads exactly as that commit
+  wrote it.
+- `acrobat.js` — the `scamper()` pose (the run lying out on the wall,
+  `d6ff48b`) and its dispatch branch. The ascent free run — a sprint
+  tapped against the brick, a flight met square on — draws through
+  `ascend` again, the reach it has always drawn.
+- `phases.js` — the scamper row in the moves table and its rehearsal
+  marks; `play.js` — the pose drivers' `__armed` run capture;
+  `test/climb-run.test.mjs` deleted (all six tests rode the mark);
+  `figure.test.mjs`'s move list back to nine;
+  `scripts/verify_poses.mjs` keeps only the perch scene.
+
+Kept, untouched, as the owner asked: the gargoyle perch (the zip
+landing's hold — still a little buggy, by the owner's own reading, and
+staying until a further pass), the wall-jump acrobatics, the takes and
+tricks, the glide and the wings, the pre-existing along-wall wallrun's
+cadence fix, and every line of the other agents' work — the character
+roster, the pack builders, the capture rig exposure (`c4bc965`, joined
+here the same day), the spidey line's separate deployment. 1226/1226.
+
+Deployed twice for ledger cleanliness: once from the removal tree
+(`50274997`) before the fetch revealed `origin/main` two commits ahead
+(capture-gated + docs only), then rebuilt and redeployed from the
+merged tip — bundle `index-CZ1vfgFf.js` (hash-identical across both
+builds, the capture lines are dead in edge), worker version
+`28b5da2e-f196-4e8e-9a9d-54fa5000cef9`. Live: the served bundle carries
+no scamper drawing, carries the gargoyle plant and the full nine-pack
+roster, and boots with zero page errors. `main` fast-forwarded to the
+same tip; both branches ship the same tree.
