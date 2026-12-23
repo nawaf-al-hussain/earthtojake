@@ -317,3 +317,27 @@ Verified on the page with the intro dismissed: miles idle reads
 arms-down for the first time, run strides, jump apex spreads
 articulated, dive frames hold one body with no membranes. npm test 1261
 green. Pack: miles 90 KiB, 88 joints, marker node set.
+
+2026-12-23 — the Spider-Man Unlimited roster joins: 97 new characters from
+the user's 100-rip drop (three sources skipped by content hash — ghost,
+iron, gwen are already on the roster), one generalized builder
+(`scripts/su-native.mjs`, the ghost recipe widened) instead of 97 scripts.
+The suite caught the roster bookkeeping, as it did for miles-fn: the cut
+worker's `looks` (src/player/people/all.js), the records `person` list
+(src/game/look.js), and the outfits test's id/name shapes — widened for
+multi-word slugs and rip titles with numerals and punctuation ("1602
+Spider-Man", "J. Jonah Jameson"), the same shape miles-fn's commit made.
+Pipeline traps named and handled in the builder (all logged, never silent):
+position-less bind matrices (translations ride the scene nodes, IBM inverse
+fallback), two-material suits (two-cell atlas, alexross island trick),
+reduced rigs (upper-arm joint and toe synthesized from their neighbours),
+one mirrored rip (whole file flips X, winding walked backwards), and
+Ezekiel-class binds exported at another scale/offset than their own meshes
+(uniform fit of the bind's ball-to-head span onto the family's 0.03→1.553,
+the mesh riding the same transform — a no-op on the 86 healthy rips, which
+agree with the family to the millimetre). 97/97 build; probes: Black Cat,
+Anti-Venom (two-cell), Spider-Ham (2.03× fit), Blood Spider (Modern)
+(mirror) all boot through the page's own loader with 22 slots decoded and
+idle/run/jump like the family. Suite 1224 pass after the bookkeeping —
+the one failure left (test/free.test.mjs, a heap-pressure assertion) passes
+in isolation twice: environmental, pre-existing.

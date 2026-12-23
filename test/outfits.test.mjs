@@ -259,10 +259,15 @@ test('people: Rook first and by default, each named and kept with the outfit, ne
   assert.ok(!rook.look,'Rook comes with the scene, not a pack of their own')
   assert.equal(new Set(people.map(p=>p.id)).size,people.length)
   for(const p of people){
-    // A name is one word, or two joined by a space or a hyphen
-    // ("Miles Morales", "Spider-Gwen").
-    assert.match(p.id,/^[a-z]+(?:-[a-z]+)?$/)
-    assert.match(p.name,/^[A-Z][a-z]+(?:[ -][A-Z][a-z]+)*(?: \([A-Za-z]+\))?$/)
+    // Ids are lowercase slugs safe for data-person attributes, storage and
+    // URLs (the Spider-Man Unlimited roster carries multi-word rips:
+    // '1602-spider-man', 'agent-venom-flash-thompson-unmasked').
+    assert.match(p.id,/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    // Display names are human-readable rip titles: letters, numerals,
+    // spaces and the punctuation the rips actually carry ("1602
+    // Spider-Man", "J. Jonah Jameson", "Spider-Man (Homecoming)").
+    assert.match(p.name,/^[A-Za-z0-9][A-Za-z0-9 .'\-()&!]*(?: \([A-Za-z0-9 '\-()&!]+\))?$/)
+    assert.ok(p.name.length>=2&&p.name.length<=48)
     assert.equal(person(p.id),p)
     // Pack-borne bodies (Rook, the native spider characters) carry no
     // look module; everyone else cuts their own.

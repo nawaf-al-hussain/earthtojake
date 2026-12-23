@@ -484,3 +484,55 @@ the fourth needs the page.
 [ ] bundle rebuilt; bindCheck clean on the page; phase screenshots clean
 [ ] npm test green; deployed; bindCheck clean on production
 ```
+
+## 4c. The Spider-Man Unlimited roster (scripts/su-native.mjs)
+
+The user's drop — 100 rips from the mobile game, the same Clown001* 57-joint
+Collada family ghost and iron were built from — joins as ONE builder over the
+whole tree instead of one script per character. `scripts/su-native.mjs`
+discovers every character under the owner-local source root
+(`SU_SOURCE`, default the drop's rips/all; a missing tree skips the step
+softly, like spider-native.mjs's out/scans), skips the three sources already
+on the roster BY CONTENT HASH (ghost d2733caf, iron 741e5296, gwen b51f619a —
+a re-rip under a new name cannot double-register), and builds the rest — 97
+packs, out/people/<slug>.bin, registered in src/player/people/index.js,
+src/player/people/all.js (the cut worker's `looks`) and src/game/look.js's
+records `person` list, with `node scripts/su-native.mjs` appended to the
+native chain. Ids are slugs of the rip names; the outfits test's id/name
+shapes were widened for them (multi-word ids, rip titles with numerals and
+punctuation) — the same roster-bookkeeping the miles-fn commit made.
+
+Beyond ghost's own file, three shapes the tree turned out to carry, all
+handled in the one builder:
+  - polygons ride one <polylist> (ghost), several, or a <triangles> block
+    beside one (gwen's shape) — every block triangulates with its own
+    inputs and stride, per its material symbol;
+  - up to TWO materials per suit (the second a lens/alpha layer,
+    *_D_alpha.png): two-cell atlas, the group's UVs remapped into their
+    cell — the alexross island trick;
+  - some rips add a facial chain (Jaw, Jaw_grp, Tongue_a..d — the only
+    joints the family table misses anywhere in the drop): folded into
+    head, logged;
+  - the bind positions come from the scene node tree (some rips write
+    position-less bind matrices — rotation only — with the translations
+    only in the nodes), IBM inverse as the fallback;
+  - two reduced rigs drop the upper-arm joint outright (its twist rides
+    mid-arm) and one drops a toe: both synthesized from their neighbours
+    (shoulder-end extrapolated a quarter way collarbone→palm; toe along
+    the shin), logged;
+  - one rip is mirrored (Blood Spider (Modern): left collarbone at -X):
+    the whole file flips X — mesh, normals, bind — winding walked
+    backwards at the unweld;
+  - and a handful export their bind at another scale/offset than their
+    own vertices (Ezekiel-class: mesh 1.8 m centred at the origin, bind
+    1.42 m from the floor). The fit maps the bind's own ball-to-head span
+    onto the family's (0.03 → 1.553 — all 86 healthy rips agree with the
+    family to the millimetre, so their fit is a no-op) and the mesh rides
+    the same transform, so the game's body constants see a normal body.
+Verification: 97/97 build, the page's own loader decodes all 22 weight
+slots per pack, and in-game probes (Black Cat, Anti-Venom's two-cell
+atlas, Spider-Ham's 2.03× fit, Blood Spider's mirror) idle, run and jump
+with the family's stance. Packs ride the same 4 MiB scene-block delivery
+as the nine originals — fetched only when their character is chosen — so
+the bundle carries just the manifest (~97 entries) and the 36.9 MB of
+blocks stay on the server.
