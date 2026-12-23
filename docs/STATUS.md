@@ -176,3 +176,16 @@ kit/), plus each pack's own baked clips discovered at runtime. Production still
 serves the other agent's nine-pack union (suits live; the animated spider is
 not — its scene route refuses recovery fetches, left untouched to avoid
 clobbering; the superset union is one `heal` + `vite build` + deploy away).
+
+## 2026-12-23 — the animation viewer's wrong-pose bug fixed at the source
+
+Three layered bugs, all verified fixed: (1) the capture build's `!__CAPTURE__`
+guard forced spider for every `?who=` — all six character captures were
+spider's rig, replayed onto other characters' skeletons by name (the wrong
+body parts the viewer showed); the guard is removed (`ed497fa`) and all five
+other characters re-captured with their own rigs (24 clips each). (2) The
+viewer's track-skip test misstrided the flat frame arrays (7 vs 4/3), dropping
+moving bones as static — fixed, plus constant tracks now pin the engine's
+offset rests (jaw, eyes, the solved hips). (3) Captured root frames (the game
+player stands at y≈519, yawed ~144°) now replay as per-clip deltas on a
+caproot node. Live and verified: https://nawaf-al-hussain.github.io/swingverse-anim-viewer/
