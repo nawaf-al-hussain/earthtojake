@@ -433,7 +433,63 @@ content-hash slugs (the four recovered plus Tam 12642b1b60fc7015, Nia
 edge again (the bundle 404'd for a minute, then served) — the same flake
 the 12-21 record saw; later boots stable.
 
-## 2026-12-22 (third record) — the wall run comes to the climb, and the
+## 2026-12-22 (third record) — the whole cast at once: Ghost Spider, Iron Spider and the Alex Ross suit live
+
+The owner asked for every character on the deployment and supplied a fresh
+token. Deployed from `task/native-variants` merge `2a8ae41` — `origin/mp-port`
+`f56a78e` merged into the native line (ghost/iron/alexross builders, the Alex
+Ross rest pose `59de4e9`, the Blender bone-heat weights `8b342df`). The merge
+kept both lines whole: the spidey removal and the glide stay (mp-port's), the
+roster is the union with `miles-fn` keeping its live place and the three new
+natives joining at the end (`look.js`'s append-only order, `index.js`,
+`all.js`), and the native chain carries both lines' builders.
+
+Pack state (all nine verified against their content-hash slugs):
+
+- `gwen` `beb82ded52fc1f9d`, `miles` `cdba259616c11411` — rebuilt from
+  committed sources, byte-identical to production (the recovery below
+  brought the shipped copies back and they hashed the same: cross-check).
+- `spider` `3b45a4be59bab7d6`, `miles-fn` `abda2da99b25da62`, `tam`
+  `12642b1b60fc7015`, `nia` `11152ebb2f00eef9` — owner-local sources absent
+  in this sandbox, so the packs came home the proven way: the `loadPack`
+  ECDH handshake replayed in Node against the live Worker's own scene
+  blocks (session script `scripts/recover-packs.mjs`), each block proving
+  itself against its slug on arrival.
+- `ghost` `4e3840a7393bce25`, `iron` `be298dc78e1685af`,
+  `alexross` `b10d239ab1a0883e` — built from committed sources. The
+  alexross slug differs from the pre-merge sandbox bin because that bin
+  predated `8b342df`'s committed Blender weights; the committed builder's
+  rebuild is deterministic (two runs, same hash) and passes its own
+  verify guards.
+
+Build and verify before deploy: `out/pack.bin` `e3816ec4da9bec41`
+byte-identical to the approved scene (so `pack.mjs`, which wipes
+`out/people`, was skipped); `vite build --mode edge` → entry
+`index-BXRcHUmZ.js`, `__PEOPLE__` carrying all nine packs, zero spidey
+strings, the glide markers in. `test:activity` 1225/1225. Local boots
+through the real worker handler (`scripts/serve.mjs --build edge`):
+`/` (Spider-Man suited on the spire), `?who=alexross` (29 slots),
+`?who=ghost` (22), `?who=iron` (22), `?who=gwen` (22, hood confirmed),
+`?who=miles-fn` (60 slots incl. every finger) — all zero page errors,
+all textured. Ghost Spider's pale bone-white body IS her suit texture
+(checked against `SpidermanGhost_D.png`: white musculature, black
+veining) — not a missing map.
+
+Deployed with the owner's account-owned token — note for the next
+session: the `cfat_`-prefixed tokens verify at
+`/accounts/{account_id}/tokens/verify`, NOT `/user/tokens/verify`
+(which answers "Invalid API Token" for them), and wrangler wants
+`CLOUDFLARE_ACCOUNT_ID` alongside `CLOUDFLARE_API_TOKEN`. Worker
+version `715e296a-6cfd-4f71-9f65-a6603fc60a28`; bindings unchanged
+(`CROWD_ROOM` DO, `PLAY` D1, `ASSETS`, `CROWD` "on"); 19 files
+uploaded, 987 reused. Live checks: `/` 200 serving the new bundle;
+all ten person ids and all nine pack slugs in the served bundle;
+`/crowd` "on"; production boots `?who=alexross` (census 29 slots, the
+red-and-black suit on the spire), `?who=ghost` (22 slots, zero page
+errors) and `?who=iron` (22 slots) — the whole ten-person roster
+plays.
+
+## 2026-12-22 (third record, mp-port) — the wall run comes to the climb, and the
 leap off it is styled: live at `1d5b8446`
 
 The owner's brief, restated: the idle, the walk and the landings were
@@ -820,3 +876,114 @@ State of the world, for any agent reading this before starting work:
   Do not rewind main to reconstruct old work — the old commits are already
   in main's history, and rebuilding them over the current tip destroys the
   deploy ledger that production depends on.
+## 2026-12-22 (fourth record) — the deformation root cause fixed, the whole cast restored
+
+The owner's "still deformed and buggy" traced to the pack format, not the
+weights: every native-person pack's mesh node carried no quantization
+reconstruction, so the page skinned [-1,1] vertices against metre-space
+bones (measured live: geometry y span [-1,1], scene scale (1,1,1), hip at
+metre heights — rest read fine, every animated translation sheared the
+half-scale mesh). alexross and miles now stamp the reconstruction (scale
+0.86, translation y ≈ 0.89) on their mesh nodes (`4dc074c`); the stretch
+audit reads the page's own path (bindMatrix + stride-aware getX/getY/getZ)
+and reports true numbers: alexross crouch 1.46x / ground 2.47x worst (the
+corrupted-space oracle had said 7.96x/2.87x), miles crouch 2.29x / ground
+4.19x worst, the residual now his arm weights — the bone-heat bake (§4b)
+is the ready next step, blocked in this sandbox on Blender's libtbb.
+
+Deployed from merge `1569586` — mp-port `93b1d1e` merged into the native
+line. The merge also restores the roster mp-port's own deploy had lost:
+its sandbox held only six packs, so ghost/iron/alexross dropped off the
+live deployment; the union roster rides again. Pack state, all nine
+verified against their content-hash slugs by replaying the loadPack ECDH
+handshake against the live worker (`session script scripts/recover-packs.mjs`,
+uncommitted): spider `6ba197b21c0f5e12`, miles-fn `abda2da99b25da62`, tam
+`12642b1b60fc7015`, nia `11152ebb2f00eef9` recovered from the shipped
+blocks; gwen `beb82ded52fc1f9d`, ghost `4e3840a7393bce25`, iron
+`be298dc78e1685af` byte-identical to the record; alexross `86204d69366b0f94`
+and miles `4556bc008696b784` rebuilt with the fix. `test:activity`
+1225/1225; browser Manhattan groups green on a fresh run. Built without
+pack.mjs (the wipe trap), `vite build --mode edge` → bundle
+`index-CgcVNJxt.js`/`index-CnBoagdk.js`; deployed with the owner's
+account-owned token + `CLOUDFLARE_ACCOUNT_ID`: worker version
+`b0f0b20d-8db4-44c0-a9c7-46f6d206f281`. Live checks: all nine pack slugs
+in the served bundle and each block proven on fetch; page truth on
+production — alexross scene scale (0.86, 0.86, 0.86), census 29 slots;
+`?who=miles` census 22 slots; landing and idle frames coherent, feet on
+the spire.
+
+## 2026-12-22 (fifth record) — the weights rewrite merged into the reconstruction, roster restored again
+
+The owner asked for the sculta tool (wrong-nebula/sculta) on the still-deformed
+suit. sculta's audit pinned the rip's own topology: 1125 welded verts, one
+watertight component, NM=0, four raw islands touching only at their seam rings
+— the small islands are the HANDS, wrist to fingertip, hanging at shoulder
+height. That topology became the part-ownership weighting in
+`scripts/alexross-native.mjs` (rigid interiors, blend bands at every joint,
+pruned to gwen's decoded profile — scripts/weight_forensics.mjs), kept as the
+fallback when no bake exists; the merge with `5ead093` then put the committed
+bone-heat bake (extracted/alexross/weights-blender.json, 1159/1159 vertices)
+on top as the shipped path, with the knee re-grade and the mesh-node
+reconstruction (scale 0.86, translation y 0.892) from `4dc074c` riding along.
+Audited through the page's own loader (the node-side audits read raw quantized
+ints and their absolute ratios are not trustworthy — §7.4): crouch worst
+x3.31, dive x4.34, stride x2.48, gwen-class; before this session the euclidean
+recipe tore x13.65 at the knee and membranes at every arm raise. Three traps
+recorded in NATIVE-MODELS.md §4b's fifth note: weights measured on the T-pose
+the mesh rests in, not the drooped bind; the crease pass (a coarse mesh's own
+edges outrun its blend bands — gwen's worst is x1.46-1.64, ours was x13.65);
+and lateral bounds on head ownership (the pads peak beside the jaw). The
+suite's Manhattan groups pass with the rebuilt pack; the Sunset visit
+race-clock step times out on this sandbox's software renderer with the
+PRE-change builder too (verified by stash) — environmental, not the pack.
+Deployed from merge `37d1e07` (`5a2f18d` + `5ead093`): bundle
+`index-v7NVSzC6.js`, worker version `674137f7-ef3b-4449-b663-7b71ae645287`,
+owner `cfat_` token via plain `npx wrangler@4.173.1 deploy` (wrangler resolved
+the account from the token; no CLOUDFLARE_ACCOUNT_ID needed). The deploy
+RESTORED the roster: the bundle live before this record served six ids
+(gwen, miles-fn, miles, nia, spider, tam) — ghost, iron and alexross had
+dropped off again after the fourth record; all nine pack slugs now verified
+against the served blocks by replaying the loadPack handshake
+(alexross `86204d69366b0f94` byte-identical to the fourth record's build).
+Page truth on production: `?who=alexross&nativeprobe=1` boots, census 88
+bones / 1459 verts, mesh node scale (0.86,0.86,0.86) translation y 0.892,
+zero page errors. Miles keeps his lane; the euclidean recipe in
+`scripts/miles-native.mjs` now has two proven replacements to copy — the
+bake path (blocked on Blender's libtbb in this sandbox) and the
+part-ownership fallback.
+
+## 2026-12-23 — the Spider-Man Unlimited roster deploys (107 characters), and the deploy that ate the roster
+
+The sixth deploy ships the su roster (97 Spider-Man Unlimited rips + the
+family) — built with `vite build --mode edge` from `dcb9c79`, deployed as
+version `b37359dc-8bfa-4bed-8c59-33c67717ee81` with the plain
+`npx wrangler@4.173.1 deploy`. Verified on production: Black Cat boots with
+22 slots decoded and reads correctly (suit, trim, stance), miles-fn census
+60, spider perches as ever.
+
+The deploy ITSELF taught the lesson this record exists to keep: the deploy
+uploads `out/edge` (wrangler.jsonc assets.directory), NOT `out/build` — an
+`--mode production` build deploys nothing new. The `out/edge` in this
+sandbox was STALE (an early build with an empty people manifest), and the
+plain deploy shipped it: the live roster dropped to zero native characters
+until the rollback. Two gotchas recorded:
+
+  1. `wrangler rollback <version>` reverts the worker script but the ASSET
+     set follows the last UPLOAD — the rolled-back index.html kept serving
+     the stale bundle until a fresh deploy replaced the asset set. A bad
+     deploy is fixed by DEPLOYING AGAIN (correct build), not by rollback.
+  2. The two packs whose sources are owner-lost (spider:
+     out/scans/spiderman/spiderman-animations.gltf; miles-fn:
+     asset-work/miles-rig-free/source/fortnite-miles-morales.glb — neither
+     survived this sandbox) were RECOVERED from the live deployment: the
+     previous bundle (index-ClWAW8Rk.js) carries the full __PEOPLE__
+     manifest (part urls are sha-named), and each block serves over the
+     game's own authenticated handshake — POST the 65-byte raw P256 point
+     with the Origin header, read back 65 (server point) + 12 (iv) +
+     ciphertext, AES-GCM with the raw ECDH shared x-coordinate as the key
+     (WebCrypto deriveKey, no HKDF), AAD = the block path. 746 KB spider +
+     233 KB miles-fn reassembled byte-exact into out/people/, and the
+     rebuilt edge bundle re-manifests them at the same hashes. Until the
+     sources return, spider + miles-fn are RECOVERED BYTES, not rebuilt —
+     `node scripts/spider-native.mjs` and the miles-fn chain step still
+     fail here, and that is expected.

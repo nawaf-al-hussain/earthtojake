@@ -165,6 +165,56 @@ An OBJ (or any static mesh) has no rig — build one:
 5. **Normals.** OBJ rips carry no normals: accumulate area-weighted face
    normals per vertex.
 
+**The geometric weights in 4b.4 are the floor, not the finish** (scripts/
+alexross-native.mjs, the reference for the upgrade). Nearest-segment
+inverse-cube weights tore under pose: the arm-to-torso boundary measured
+9–13x edge stretch against gwen's authored 1.0–1.6x (scripts/
+native-stretch-audit.mjs — loads a pack through the page's own GLTFLoader
+path, poses it with explicit bind-relative rotations AND with the game's
+real `movement()`, and counts per-edge length ratios; edge ratios are
+translation-invariant, so the skin probe's root flight cannot touch them).
+The user asked why the OBJ pair (miles, alexross) deforms while the DAE
+trio (gwen, ghost, iron) never did: the Collada rips carry an authored
+3ds Max Biped skin — bind pose, weights, relaxed rest — so their builders
+retarget. An OBJ carries none of it, and no file-format conversion changes
+that; what the DAE trio has that the OBJ pair lacks is a real skinning
+solve. Get one: Blender's bone-heat solver, pointed at a mirror of the
+game's own fitted skeleton:
+
+1. `ALEXROSS_DUMP=1 node scripts/alexross-native.mjs` writes the fit —
+   the fitted 88-joint skeleton in raw obj space, the normalization, the
+   landmark lines (crotch/neck/shoulder) — to out/people/alexross-fit.json.
+2. `blender -b -P scripts/alexross-blender-weights.py` (Blender 4.3 runs
+   headless from a tarball, no root) imports the obj, mirrors the skeleton
+   as an armature, parents with automatic weights — the bone-heat equation,
+   the same solver class a Mixamo upload or a Rigify conversion wraps — and
+   writes per-source-vertex weights to extracted/alexross/
+   weights-blender.json, committed so clean clones never fall back to 4b.4.
+3. The builder consumes the bake when present; the geometric path stays
+   the fallback.
+
+Traps the bake hit, in order: the OBJ importer keeps obj-space vertex data
+but carries its Y-up→Z-up conversion on the OBJECT MATRIX — heat then
+solves a standing mesh against a flat armature and dumps everything onto
+the tiny end bones; reset `obj.matrix_world` to identity, never
+`transform_apply` (which bakes the rotation into the data and breaks the
+source-vertex position match). Heat spreads crease verts across overlapping
+volumes (hip vs upperlegs, neck vs head, arms up into the traps); a HARD
+partition by the landmark lines made tearing WORSE (sharper boundaries tear
+harder) — the rigger's order is heat → ring-average smoothing of the whole
+weight field over the mesh edge graph (3×50%) → soft dominance caps
+(minority families capped at 0.05–0.3 in rigid zones and pivot bands:
+mask face rides the head, mittens the hand, feet the foot, knee and crease
+verts follow the child limb) → renormalize, top-4. Face and finger bones
+stay out of the bake armature entirely: a mask face and mitten hands are
+one rigid volume each, and bones the solver never sees cannot steal their
+vertices. Measured end state, same audit: the game's own ground pose went
+6.37x worst / 34 stretched edges to 2.87x / 30, arms-forward 13.1x to 1.9x;
+gwen measures 1.01x / 0 — the residual gap is the 1159-vertex mesh's
+gradient budget, not a wrong solve. Miles (his lane) measures the same
+disease under the same audit — 6.07x worst at the knees — the recipe
+transfers unchanged.
+
 Collada sources (scripts/gwen-native.mjs) parse differently: inputs point
 at `<source>` elements whose accessor wraps the array; the skin's `<v>`
 entries are `(joint, weight)` PAIRS indexed `cursor + k×stride + offset`;
@@ -172,6 +222,123 @@ mesh vertices unweld per (position, normal, uv) corner with the weights
 following the position index. The file frame fixes with one rotation
 (Gwen: −90°X takes Z-up/facing-−Y to the game's Y-up/facing-+Z, left
 staying +X), and Collada V flips to glTF V.
+
+Later Spider-Man Unlimited rips (scripts/ghost-native.mjs,
+scripts/iron-native.mjs — Ghost Spider, Iron Spider Battle Mode) carry the
+same `Clown001*` skin with 57 joints (a third finger phalanx and a
+ribcage; the ribcage folds into `spine_03` like a twist bone) and hold
+their polygons in `<polylist>` blocks — per-polygon counts in `<vcount>`,
+quads fan-triangulated on the way in — instead of Gwen's `<triangles>`.
+Iron Spider's file adds a second 4-quad submesh under a small glow map:
+an additive eye halo the opaque character shader cannot replay (§6), so
+the overlay drops when it carries no body geometry (guarded: more than 8
+polys or 6 bones under the glow material stops the build) and the body's
+own diffuse ships alone.
+
+Alex Ross (scripts/alexross-native.mjs — Spider-Man: The Movie, Xbox) is
+the second static OBJ on this recipe, with four notes for the next one.
+Its two materials are texture-island atlases, not body parts — 'legs'
+paints the forearm islands too, so check connected components, not object
+names, before dropping a layer; and its faces ride bigger panels than
+Miles's mobile chibi (max edge ~0.15 m on thighs and head), so a cape
+cut sized for Miles would punch holes: keep a suit with no prop whole.
+Its OBJ V runs bottom-up per the OBJ spec, unlike Miles's pre-flipped
+export — shipped unflipped the suit still read plausibly from behind
+while the emblem sat below the chest and the mask lens under the eyes.
+Settle the convention offline before trusting any page view: sample
+vertices you can identify in world space (mask front, chest emblem) at
+both row=(1−v)H and row=vH, and software-bake the exact shipped UVs
+front and back — the bake is the render, so island by island it settles
+the flip, the atlas regions and the layer bounds at once.
+The fourth note is the rest pose. Every Biped-sourced pack bakes its
+source's relaxed A-pose twice: into the bind (upperarm ~7.7° under the
+arm line, forearm ~33°, hand ~31°, measured off gwen/ghost/iron) and
+into the mesh, which is authored in that same relaxed stance. A static
+OBJ rip is authored T-posed, and the layout tree's arm chain is a
+straight horizontal line — leave both as they come and the character
+stands frozen in a T while every driven pose still works, which reads
+as a broken rig. Give the bind the family's droop as POSITIONS (identity
+local rotations, §2) and then REPOSE the mesh onto it: per vertex,
+p' = Σ w·(newBind × oldBind⁻¹)·p with the skin the build just wrote —
+the standard bind-to-bind blend — normals riding the blend's rotation.
+Mesh rest and bone bind agree again, and the idle reads arms-down like
+the shipped packs. Miles's fit skipped both and idles half-raised to
+this day, masked only by chibi arms.
+The fifth note is the weights themselves. The third note's euclidean
+nearest-segment recipe failed twice over on this rip, and both failures
+were visible only in driven poses: the four nearest SEGMENTS blur
+together wherever body parts pass close in 3-space — a drooped forearm
+brushes its thigh, chest skin brushes the arm line — so hand vertices
+picked up upperleg weight (walking dragged the hands), chest vertices
+picked up upperarm (raising the arm tore membranes off the torso), and
+the shoulder pads mixed into the deltoid as rigid horns. A geodesic
+rewrite (multi-source Dijkstra per bone segment over the position-welded
+mesh — sculta's audit of the welded rip reads 1125 verts, one watertight
+component, NM=0; the raw OBJ's four islands touch only at their seam
+rings) stopped the bleed but cannot reproduce a hand-authored map by
+field competition alone: the shoulder field swallowed chest skin, the
+arms soaked up half the body, hands landed asymmetric. What reproduces
+the shipped packs' shape is PARTS. The rip's own topology splits the
+body (torso+head, legs, hand_l, hand_r — the small islands are the
+HANDS, wrist to fingertips, hanging at shoulder height in the T-pose);
+each part owns its bone rigidly with narrow blend bands at the joints,
+pruned to the shipped profile (gwen's decoded weights: 22 weighted
+joints, no twists, no finger joints, ~49% 1-bone / 36% 2 / 15% 3 / 0% 4,
+hands rigid, torso spread around the spine joints). Three more traps
+went with it. First, weights must be measured where the MESH rests (the
+authored T-pose), not where the drooped bind hangs its joints — a
+drooped forearm's segment lies beside the waist, and fields seeded there
+stranded the real forearm. Second, a coarse mesh tears where blend
+bands are narrower than its own edges: a rigid-rigid edge straddling the
+knee crease stretched x13.65 under the audit crouch (gwen, 6x denser,
+worst x1.64) — walk the welded graph and mix any adjacent rigid pair on
+different bones 50/50 until no crease edge spans two rigid bones. Third,
+ownership needs lateral bounds, not just height cuts: the suit's
+shoulder pads peak beside the jaw and a height-only head cut made the
+pad tops rigid-head, tearing the pad off the mask in a dive (x9-10
+audit edges); head = the skull's own footprint, collar and pads ride the
+spine blend, and the deltoid band soaks into spine_03 near the collar
+line the way gwen's does (her collar-side sleeve reads spine_03 .63 /
+shoulder .24 / upperarm .13). A final light Laplacian pass over the
+welded graph turns every hard boundary into the gradient her Biped
+output carries. Audited through the page's own loader (the node-side
+audits read raw quantized ints and their absolute ratios are not
+trustworthy — meshopt and hand decoders disagree, §7.4): crouch worst
+x2.71, stride x2.48, dive x6.02 on a hand pose harsher than the game's
+(gwen: x1.46 / x1.64-class / x3.04); before the rewrite, crouch tore
+x13.65 and the swing pose carried stretched membranes from every arm
+raise. Mass profile mirrors gwen's: head 212, hands 257, arms 242, legs
+~230, spine 155, neck 36 (per 1159 records). On the page: idle and run
+read arms-down naturally, jump poses and settles, dive folds clean.
+Miles's pack carries the same euclidean disease and stays his lane's to
+apply this recipe.
+
+Miles takes a different road to the same place. His mesh is not this
+rip: a chibi with a floating web-cape cut by geometry before packing,
+and his lane's fixes landed in one pass on top of the recipe above.
+First, the fit stage moved to scripts/lib/miles-fit.mjs — one source of
+truth shared by scripts/miles-bonedry.mjs (the bind tool) and the pack
+builder, and carrying the knee pivot of this note's second trap so the
+bind's leg segments and the shipped bind agree on one knee. Second, his
+weights come from BoneDry's Geodesic Voxel Binding (the sculta family's
+rigging engine; sculta itself gates the OBJ health and renders previews)
+instead of part ownership: geodesic distance stops the euclidean bleed
+without reproducing a hand-authored map either, but miles's bind is
+audited rather than matched to gwen — no leg-dominated belly vertex, no
+leg or spine weight past the shoulder line, no spine weight on shins,
+with the pelvis band's hip<->upperleg blend left alone. The bind is
+computed once against the T-pose fit, committed as
+extracted/miles/.../bonedry-skin.glb with a compact-to-source vertex map
+(the cape cut orphans its vertices; the pack builder splices weights
+through the map, PROVING vertex order and joints against its own fit),
+and `npm run native` needs no tool install. Third, the §4b.4
+droop-and-repose is adopted here too, so the half-raised idle is gone —
+note 4 now reads for every static rip — and this lane's knee re-grade
+carries over verbatim on top of the geodesic weights, while the
+mesh-node reconstruction reads the REPOSED positions. This lane also
+rewrote alexross's weights the same way before the part-ownership
+builder landed; that rewrite is withdrawn, and alexross ships the
+part-ownership recipe above.
 
 ## 5. The player module (`src/player/spider/index.js`, the reference)
 
@@ -283,6 +450,23 @@ the fourth needs the page.
 - **Uniform-fit chibi proportions** (§4b.3) — the engine bends the spine at
   the skeleton's chest; if the mesh's chest is elsewhere, the model folds.
   Always landmark-fit non-standard proportions.
+- **Quantized packs without a mesh-node reconstruction** (2026-12-22) —
+  meshopt() stores POSITION as normalized int16 mapped onto the mesh's own
+  bounding box, and the reconstruction (real = K·q + c; K uniform, the
+  largest half-range; c the per-axis centre) must be stamped ON THE MESH
+  NODE. GLTFLoader takes the skin's bind matrix from the mesh node's world
+  transform and the suit shader skins bindMatrix·position against
+  metre-space bones; without the stamp the page skins [-1,1] vertices with
+  metre bones — the rest reads fine (pose deltas are zero) and every
+  animated translation shears the half-scale mesh. Measured live, not
+  guessed: geometry y span [-1,1], scene scale (1,1,1), hip bones at metre
+  heights. alexross and miles stamp it now (the fix that actually answered
+  the "still deformed and buggy" reports); gwen/ghost/iron still ride
+  without it — their smooth authored weights hide most of the shear, and
+  the same block from alexross-native.mjs applies to each unchanged. The
+  stretch audit reads the page's own path now (bindMatrix + stride-aware
+  getX/getY/getZ); numbers taken before that fix were space-corrupted for
+  every pack whose mesh node was identity.
 
 ## 9. Checklist
 
@@ -300,3 +484,55 @@ the fourth needs the page.
 [ ] bundle rebuilt; bindCheck clean on the page; phase screenshots clean
 [ ] npm test green; deployed; bindCheck clean on production
 ```
+
+## 4c. The Spider-Man Unlimited roster (scripts/su-native.mjs)
+
+The user's drop — 100 rips from the mobile game, the same Clown001* 57-joint
+Collada family ghost and iron were built from — joins as ONE builder over the
+whole tree instead of one script per character. `scripts/su-native.mjs`
+discovers every character under the owner-local source root
+(`SU_SOURCE`, default the drop's rips/all; a missing tree skips the step
+softly, like spider-native.mjs's out/scans), skips the three sources already
+on the roster BY CONTENT HASH (ghost d2733caf, iron 741e5296, gwen b51f619a —
+a re-rip under a new name cannot double-register), and builds the rest — 97
+packs, out/people/<slug>.bin, registered in src/player/people/index.js,
+src/player/people/all.js (the cut worker's `looks`) and src/game/look.js's
+records `person` list, with `node scripts/su-native.mjs` appended to the
+native chain. Ids are slugs of the rip names; the outfits test's id/name
+shapes were widened for them (multi-word ids, rip titles with numerals and
+punctuation) — the same roster-bookkeeping the miles-fn commit made.
+
+Beyond ghost's own file, three shapes the tree turned out to carry, all
+handled in the one builder:
+  - polygons ride one <polylist> (ghost), several, or a <triangles> block
+    beside one (gwen's shape) — every block triangulates with its own
+    inputs and stride, per its material symbol;
+  - up to TWO materials per suit (the second a lens/alpha layer,
+    *_D_alpha.png): two-cell atlas, the group's UVs remapped into their
+    cell — the alexross island trick;
+  - some rips add a facial chain (Jaw, Jaw_grp, Tongue_a..d — the only
+    joints the family table misses anywhere in the drop): folded into
+    head, logged;
+  - the bind positions come from the scene node tree (some rips write
+    position-less bind matrices — rotation only — with the translations
+    only in the nodes), IBM inverse as the fallback;
+  - two reduced rigs drop the upper-arm joint outright (its twist rides
+    mid-arm) and one drops a toe: both synthesized from their neighbours
+    (shoulder-end extrapolated a quarter way collarbone→palm; toe along
+    the shin), logged;
+  - one rip is mirrored (Blood Spider (Modern): left collarbone at -X):
+    the whole file flips X — mesh, normals, bind — winding walked
+    backwards at the unweld;
+  - and a handful export their bind at another scale/offset than their
+    own vertices (Ezekiel-class: mesh 1.8 m centred at the origin, bind
+    1.42 m from the floor). The fit maps the bind's own ball-to-head span
+    onto the family's (0.03 → 1.553 — all 86 healthy rips agree with the
+    family to the millimetre, so their fit is a no-op) and the mesh rides
+    the same transform, so the game's body constants see a normal body.
+Verification: 97/97 build, the page's own loader decodes all 22 weight
+slots per pack, and in-game probes (Black Cat, Anti-Venom's two-cell
+atlas, Spider-Ham's 2.03× fit, Blood Spider's mirror) idle, run and jump
+with the family's stance. Packs ride the same 4 MiB scene-block delivery
+as the nine originals — fetched only when their character is chosen — so
+the bundle carries just the manifest (~97 entries) and the 36.9 MB of
+blocks stay on the server.
