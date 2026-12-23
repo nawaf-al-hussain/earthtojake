@@ -633,3 +633,39 @@ zero page errors. Miles keeps his lane; the euclidean recipe in
 `scripts/miles-native.mjs` now has two proven replacements to copy — the
 bake path (blocked on Blender's libtbb in this sandbox) and the
 part-ownership fallback.
+
+## 2026-12-23 — the Spider-Man Unlimited roster deploys (107 characters), and the deploy that ate the roster
+
+The sixth deploy ships the su roster (97 Spider-Man Unlimited rips + the
+family) — built with `vite build --mode edge` from `dcb9c79`, deployed as
+version `b37359dc-8bfa-4bed-8c59-33c67717ee81` with the plain
+`npx wrangler@4.173.1 deploy`. Verified on production: Black Cat boots with
+22 slots decoded and reads correctly (suit, trim, stance), miles-fn census
+60, spider perches as ever.
+
+The deploy ITSELF taught the lesson this record exists to keep: the deploy
+uploads `out/edge` (wrangler.jsonc assets.directory), NOT `out/build` — an
+`--mode production` build deploys nothing new. The `out/edge` in this
+sandbox was STALE (an early build with an empty people manifest), and the
+plain deploy shipped it: the live roster dropped to zero native characters
+until the rollback. Two gotchas recorded:
+
+  1. `wrangler rollback <version>` reverts the worker script but the ASSET
+     set follows the last UPLOAD — the rolled-back index.html kept serving
+     the stale bundle until a fresh deploy replaced the asset set. A bad
+     deploy is fixed by DEPLOYING AGAIN (correct build), not by rollback.
+  2. The two packs whose sources are owner-lost (spider:
+     out/scans/spiderman/spiderman-animations.gltf; miles-fn:
+     asset-work/miles-rig-free/source/fortnite-miles-morales.glb — neither
+     survived this sandbox) were RECOVERED from the live deployment: the
+     previous bundle (index-ClWAW8Rk.js) carries the full __PEOPLE__
+     manifest (part urls are sha-named), and each block serves over the
+     game's own authenticated handshake — POST the 65-byte raw P256 point
+     with the Origin header, read back 65 (server point) + 12 (iv) +
+     ciphertext, AES-GCM with the raw ECDH shared x-coordinate as the key
+     (WebCrypto deriveKey, no HKDF), AAD = the block path. 746 KB spider +
+     233 KB miles-fn reassembled byte-exact into out/people/, and the
+     rebuilt edge bundle re-manifests them at the same hashes. Until the
+     sources return, spider + miles-fn are RECOVERED BYTES, not rebuilt —
+     `node scripts/spider-native.mjs` and the miles-fn chain step still
+     fail here, and that is expected.
