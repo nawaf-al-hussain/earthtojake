@@ -6,7 +6,7 @@ import {glide} from './glide.js'
 import {hang,hangShapes} from './hang.js'
 import {flips,room as roomFor} from './tricks.js'
 import * as T from 'three'
-import { V, X, Y, Z, PI, TAU, sin, cos, min, max, abs, smooth, sat, mix } from './atelier.js'
+import { V, X, Y, Z, PI, TAU, sin, cos, min, max, smooth, sat, mix } from './atelier.js'
 
 // In the offline capture build, ?trick=name plays a release flourish on
 // demand (flip, twist, barrel or a named flip), so its drawings can be
@@ -1267,20 +1267,24 @@ export function acrobat({rig,root,uniforms}) {
   // run takes hold, since a run made out of a climb arrives flat to it.
   let wallStride=0, wallSide=1, kickSide=0, wallEase=1
   function wallrun(dt,first,v,action) {
-    const away=aside.set(action.runWall.x,0,action.runWall.z).applyAxisAngle(Y,-root.rotation.y)
-    // The wall's side is only trusted when it is clearly signed: mid-turn
-    // the normal can sit on the local axis, and picking a side from a
-    // coin-toss every frame would flicker the whole figure.
-    if (abs(away.x)>.09) wallSide=away.x>0 ? -1 : 1
+    // The wall's hand is the run's own: the normal crossed with the travel
+    // signs which side of her the brick is on — the same answer at the
+    // run's first tick, where the yaw is still catching up and the normal
+    // can sit on the body's axis, and round a corner onto the next face.
+    const wallNormal=action.runWall, travel=action.velocity
+    if (travel) wallSide=(wallNormal.x*travel.z-wallNormal.z*travel.x)<0 ? 1 : -1
     const w=wallSide
     const speed=Math.hypot(v.x,v.z)
     const quick=smooth(6,30,speed)
     wallEase=first ? 0 : min(1,wallEase+dt*6.5)
     const unfold=smooth(.08,1,wallEase)
-    const stride=clamp(speed/1.5,2.6,7.6)
+    // A cycle the drawn stride can show: paced by the travel itself, but
+    // never so fast that the film's own rate misses half the cycle — the
+    // speed over the cap spends itself in a wider swing, not a faster one.
+    const stride=clamp(speed/2.4,2.6,4.1)
     wallStride=first ? 0 : wallStride+dt*TAU*stride
     const drive=sin(wallStride), swing=cos(wallStride)
-    const amp=1-.24*smooth(5.4,7.6,stride)
+    const amp=1-.14*smooth(3.5,4.1,stride)
     const out=mix(9,33-14*quick,unfold)*amp+(1-amp)*5
     const base=roll(w*out).multiply(pitch(mix(5,13+11*quick,unfold)))
     const hip=base.clone().multiply(roll(-w*5*swing*amp)).multiply(yaw(15*drive*amp))
@@ -1302,45 +1306,6 @@ export function acrobat({rig,root,uniforms}) {
     furrow=-.42
     drag=.3*w
     jolt=.25*swing
-  }
-
-  // Up the face at a run made on the brick itself. The wall is the floor
-  // of this run: the body tips out of the crawl until it lies perpendicular
-  // to the face — chest facing up the wall, the spine out over the street,
-  // the feet striking the brick below the hips, the knees folded to reach
-  // it. The stride is paced by the climb itself, so the feet strike instead
-  // of skating, and the whole drawing unfolds out of the crawl that asked.
-  let scamperStride=0, scamperEase=1
-  function scamper(dt,first,v,beat) {
-    const pace=clamp(v.y/1.35,2.6,7.6)
-    scamperEase=first ? 0 : min(1,scamperEase+dt*7)
-    const unfold=smooth(.06,1,scamperEase)
-    scamperStride=first ? 0 : scamperStride+dt*TAU*pace
-    const drive=sin(scamperStride), swing=cos(scamperStride)
-    const amp=1-.2*smooth(5.4,7.6,pace)
-    const rise=smooth(4,14,v.y)
-    // The lie steepens with the pace: out of the crawl the body swings to
-    // the run's perpendicular, a touch flatter while the rise is bought.
-    // The hips drop to the stride and hold just off the brick, so the
-    // folded legs plant the feet on the face under the body.
-    const lie=mix(4,-(71+9*rise),unfold)
-    const base=roll(-6*swing*amp).multiply(pitch(lie))
-    const hip=base.clone().multiply(yaw(9*drive*amp))
-    const back=base.clone().multiply(pitch(6)).multiply(yaw(-13*drive*amp))
-    const head=base.clone().multiply(pitch(8-5*rise)).multiply(yaw(-7*drive*amp)).multiply(roll(-3*swing*amp))
-    pelvis.set(0,mix(.8,.44,unfold)+.05*Math.abs(drive)*amp,mix(.13,.14,unfold)+.03*swing*amp)
-    spine(hip,back,head)
-    for(const side of [1,-1]) {
-      const s=side*drive, c=side*swing
-      leg(side,base,(-4+30*s)*amp+2,8+6*c*amp,5+3*c*amp,140-20*s-22*c,28-12*s,-side*5)
-    }
-    arm(1,24+48*drive*amp,30,10,42+14*swing*amp,.22,14,-10)
-    arm(-1,24-48*drive*amp,30,10,42-14*swing*amp,.22,14,-10)
-    aimX=0
-    aimY=.3+.1*rise
-    furrow=-.5
-    drag=.3*swing
-    jolt=.8-.5*amp*Math.abs(drive)
   }
 
   // Off the wall. The leg on the brick drives straight out into it, the
@@ -1672,10 +1637,6 @@ export function acrobat({rig,root,uniforms}) {
     } else if(move==='zip') dash(action.moveAge??age,v,beat)
     else if(move==='point' && action.anchor) zip(action.moveAge??age,v,action,beat,true)
     else if(move==='wallrun' && action.runWall) wallrun(dt,reset||change,v,action)
-    // Only the run the motor makes on its own (a sprint tapped against the
-    // brick, a flight met square on) draws the scamper. The climb a held
-    // button drives keeps the reach it has always drawn.
-    else if(action.ascent && action.runUp && mode==='air' && !action.anchor) scamper(dt,reset||change,v,beat)
     else if(hoist) ascend(age,dt,first,v,action,beat)
     else if(mode==='swing') {
       const tension=action.tension??1

@@ -16,7 +16,6 @@
 //   perch    ground    the wind-up crouch
 //   skid     ground    movement, braking legs    velocity
 //   roll     land      acrobat tumble()          velocity
-//   scamper  air       acrobat scamper()         ascent (the wall's normal, unseen), runUp
 const onFoot = a => a.mode==='ground' || a.mode==='land'
 const aloft = a => a.mode==='air' || a.mode==='jump' || a.mode==='swing'
 const onLine = a => !!a.anchor && aloft(a)
@@ -29,8 +28,7 @@ export const moves = {
   glide:  {when:a=>!!a.gliding && aloft(a) && !onLine(a)},
   perch:  {when:onFoot},
   skid:   {when:onFoot},
-  roll:   {when:onFoot},
-  scamper:{as:'air', when:()=>false}
+  roll:   {when:onFoot}
 }
 
 // The move in play, or null when the name is unknown or out of place.
@@ -61,7 +59,6 @@ function rehearse(action) {
     case 'skid': return onFoot(action) && Math.hypot(action.velocity.x,action.velocity.z)>9
     case 'roll': return action.mode==='land'
     case 'glide': return aloft(action) && !onLine(action)
-    case 'scamper': return true
   }
   return false
 }
@@ -85,12 +82,6 @@ export function director() {
     const named = staged ? null : moveOf(action)
     const move = staged ? rehearsal : named || (moves.glide.when(action) ? 'glide' : null)
     if (staged && move==='glide') { view.gliding = true; view.glide ??= 1 }
-    // The scamper's rehearsal holds the free run's own marks, so its
-    // drawing is looked at without the motor performing it.
-    if (staged && move==='scamper') {
-      view.ascent ??= {x:0,y:0,z:1}
-      view.runUp = true
-    }
     view.mode = move && moves[move].as || action.mode
     const age = reset || move!==last ? 0 : view.moveAge+dt
     // Only a move the motor itself named carries the motor's age; the

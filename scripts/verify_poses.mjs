@@ -2,8 +2,7 @@
 // Worker's own handler, drives real keys, and bursts screenshots so the
 // poses can be looked at without the capture build. Scenes:
 //   perch — ?rehearse=perch holds the perched crouch at the spawn
-//   wall  — walk off the summit into the shaft, then the crawl, the
-//           scamper, the along-wall run and the held-button climb
+//   wall  — walk off the summit into the shaft, then the crawl holds
 // Usage: node scripts/verify_poses.mjs perch|wall [--size 760x520]
 import { mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -35,7 +34,7 @@ async function boot(){
   page.on('pageerror',e=>errors.push('PAGEERROR: '+e.message.slice(0,200)))
   page.on('console',m=>{if(m.type()==='error')errors.push('CONSOLE: '+m.text().slice(0,150))})
   const port=server.address().port
-  await page.goto(`http://127.0.0.1:${port}/`+(scene==='wall'||scene==='along'
+  await page.goto(`http://127.0.0.1:${port}/`+(scene==='wall'
       ?'?radio=0&quality=low'
       :'?rehearse='+scene+'&radio=0'),
     {waitUntil:'load',timeout:60000})
@@ -60,7 +59,7 @@ async function boot(){
       const axis=hip&&head?[head[0]-hip[0],head[1]-hip[1],head[2]-hip[2]]:null
       const face=Math.sin(rookRoot.rotation.y), cos=Math.cos(rookRoot.rotation.y)
       const a=qa.rookAction||{}
-      return {mode:a.mode,move:a.move??null,runUp:!!a.runUp,ascent:!!a.ascent,
+      return {mode:a.mode,move:a.move??null,
         lie:axis?+(axis[0]*face+axis[2]*cos).toFixed(3):null,
         up:axis?+axis[1].toFixed(3):null,
         hipY:hip?+hip[1].toFixed(1):null}
@@ -107,7 +106,7 @@ async function phase(steps,tag){
   }
 }
 try {
-  if(scene==='perch'||scene==='scamper') {
+  if(scene==='perch') {
     await page.mouse.move(380,260)
     await page.mouse.wheel(0,-380)
     await page.waitForTimeout(400)
@@ -140,7 +139,7 @@ try {
     // polled from the motor (qa.rookAction), so the drive adapts instead
     // of counting seconds blind.
     const state=()=>page.evaluate(()=>({mode:qa.rookAction?.mode,
-      runUp:!!qa.rookAction?.runUp,ascent:!!qa.rookAction?.ascent,
+      ascent:!!qa.rookAction?.ascent,
       anchor:!!qa.rookAction?.anchor,y:qa.rookRoot?.position.y})).catch(()=>null)
     const waitFor=async(test,label,ms)=>{
       const end=Date.now()+ms
@@ -196,46 +195,19 @@ try {
       }
       return target
     }
+    const clampPx=px=>Math.max(-500,Math.min(500,px))
     await phase([
       // Back off the platform edge: the fall hugs the tier face under the
-      // overhang, the drift and the heading both pointing into it. The
-      // zip burst then meets that face square on at speed — the scramble
-      // runs it up the face — and when the run runs out the hands take
-      // the same face and the crawl holds.
+      // overhang, the drift and the heading both pointing into it, and
+      // the hands take the face — the crawl holds while the key presses.
       ()=>walkOff('s'),
-      // Drop clear of the platform's own lip first, or the burst presses
-      // into the face under it and the mantle takes the ledge back.
       ()=>page.waitForTimeout(2200),
-      ()=>page.evaluate(()=>{qa.__armed=true;qa.__runSeen=0;qa.__cap=null}),
-      ()=>page.keyboard.down('Space'),
-      ()=>page.waitForTimeout(400),
-      ()=>page.keyboard.up('Space'),
-      async()=>{for(let i=0;i<90;i++){
-          const c=await page.evaluate(()=>qa.__cap).catch(()=>null)
-          if(c){console.log('measure scamper-run',JSON.stringify(c));return}
-          await page.waitForTimeout(300)}
-        console.log('measure scamper-run: none')},
-      ...[0,1,2,3,4].map(i=>async()=>{await snap(page,'scamper'+i);await page.waitForTimeout(150)}),
-      ()=>measure(page,'scamper-end'),
-      ()=>waitFor(s=>(s.ascent&&!s.runUp)||s.mode==='wall','crawl-hold',12000),
+      ()=>page.keyboard.down('s'),
+      ()=>waitFor(s=>s.mode==='wall'||s.ascent,'crawl-hold',15000),
       ...[0,1,2].map(i=>async()=>{await snap(page,'crawl'+i);await page.waitForTimeout(320)}),
       ()=>measure(page,'crawl'),
       ()=>page.keyboard.up('s'),
-    ],'scamper')
-    // Along the face: take the parapet as before, then the sprint tap
-    // with a lateral ask runs along it instead of up it.
-    if(scene==='along') await phase([
-      ()=>page.keyboard.down('w'),
-      ()=>waitFor(s=>s.mode==='wall','braced-catch',9000),
-      ()=>page.keyboard.down('a'),
-      ()=>page.keyboard.down('Shift'),
-      ()=>page.waitForTimeout(90),
-      ()=>page.keyboard.up('Shift'),
-      ...[0,1,2,3,4,5].map(i=>async()=>{await snap(page,'along'+i);await page.waitForTimeout(170)}),
-      ()=>measure(page,'along'),
-      ()=>page.keyboard.up('w'),
-      ()=>page.keyboard.up('a'),
-    ],'along')
+    ],'crawl')
   }
 } catch(e) {
   errors.push('DRIVER: '+String(e).slice(0,300))

@@ -90,7 +90,7 @@ test('landings are graded by the fall and the speed along the roof',()=>{
 
 test('each move the motor names is drawn by one set of poses',()=>{
   const v={x:0,y:0,z:0,lengthSq:()=>0}
-  assert.deepEqual(Object.keys(moves).sort(),['corner','glide','launch','perch','point','roll','scamper','skid','wallrun','zip'])
+  assert.deepEqual(Object.keys(moves).sort(),['corner','glide','launch','perch','point','roll','skid','wallrun','zip'])
   assert.equal(moveOf({mode:'swing',anchor:{},hand:1}),null)
   assert.equal(moveOf({mode:'air',anchor:{},move:'zip'}),'zip')
   assert.equal(moveOf({mode:'air',anchor:{},move:'point'}),'point')

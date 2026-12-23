@@ -11,7 +11,7 @@ import { winds } from './motion/wind.js'
 import { zipline, ZIP } from './motion/zip.js'
 import { tether } from './motion/tether.js'
 import { stance } from './motion/stance.js'
-import { wallRun, RUN } from './motion/wallrun.js'
+import { wallRun } from './motion/wallrun.js'
 
 // Bumped whenever a change to the movement would alter a timed run. Each
 // leaderboard row records the version it was set on; boards carry over.
@@ -29,9 +29,6 @@ const pace = input => input.walk ? 2.55 : input.run ? 17.4 : 7.6
 // A swing chain cruises at SWING_PACE m/s and earns up to SWING_FLOW more
 // from well-timed releases.
 const SWING_PACE = 35, SWING_FLOW = 25
-// A wall run made from a climb: sprint held keeps the scamper climbing at
-// a stride, a pace the crawl cannot match, until the sprint lets go.
-const WALL_RUN = 13
 // Landing faster than SKID m/s skids, faster than ROLL rolls. The slide
 // lasts about a fixed time, a little longer for the fastest landings, so
 // its length grows with the speed.
@@ -66,7 +63,7 @@ export function createMotor(ctx) {
   const beam = new Vector3(), along = new Vector3()
   const action = {mode:'ground', age:0, velocity:v, hand:0, anchor:null,
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
-    boundary:false, ascent:null, hoist:null, runUp:false, holdDist:0, releaseRise:0,
+    boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
     cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1}
   // `geo` answers what stands where, for whatever asks without moving (courses/place.js).
@@ -86,17 +83,11 @@ export function createMotor(ctx) {
   const overhead = new Vector3(), blockedCourse = new Vector3(), into = new Vector3()
   let pushOff, shoulder, lastYaw, lastPitch, aiming, stepDown
   let blocked, apex, braced, heldDive, dropping, faceTime, lastFace
-  let support, grace, buffer, leapTime, wallWait, lastJump, lastGrip, lastRun, pushing, recast, toe
+  let support, grace, buffer, leapTime, wallWait, lastJump, lastGrip, pushing, recast, toe
   let line, tapped, eta, slide, landed, flicked, level, stalled
-  // A sprint pressed this tick while it was not held last tick.
-  let runTap = false
   // `gliding`: the wing is out this tick. `fuel`: seconds of glide left.
   let gliding = false, fuel = GLIDE.fuel
   let flick, flickAge, flickTry, view, viewHold, settle, settleYaw, lastView, drift, coast, cling, snag, crest, shove
-  // A sprint run that gave its last metres to the hands: the crawl takes
-  // the mantle, and the run is not asked again until a floor or a release
-  // of the sprint clears it.
-  let runDone = false
   // One press of the swing button is one line. `caught`: this press has
   // had its line. `spent`: that line is gone and the button is still
   // down, so it counts as up until it is let go, by hand or for a dive.
@@ -136,8 +127,6 @@ export function createMotor(ctx) {
     if (name !== 'wall' && name !== 'vault') action.wall = action.ironwork = null
     if (name !== 'land' && name !== 'swim') action.impact = 0
     if (name !== 'vault') action.rise = action.crest = 0
-    // Back on a floor the sprint run may be asked for again.
-    if (name === 'ground' || name === 'land') runDone = false
     action.mode = name
     action.age = 0
   }
@@ -154,7 +143,7 @@ export function createMotor(ctx) {
     lastYaw = lastPitch = null
     aiming = 0
     launch.set(0,0,0)
-    lastJump = lastGrip = lastRun = blocked = tapped = landed = flicked = coast = false
+    lastJump = lastGrip = blocked = tapped = landed = flicked = coast = false
     caught = spent = holding = false
     hidden = 0
     hiddenInDive = lostInDive = false
@@ -679,14 +668,10 @@ export function createMotor(ctx) {
     }
     if (action.mode === 'jump' && action.age >= .32) mode('air')
     if (!grip && !coast || buffer > 0) ascent.clear()
-    const rising = coast ? ascent.guide(into,false,dt,true,input.run?WALL_RUN:0)
+    const rising = coast ? ascent.guide(into,false,dt,true)
       : grip && ascent.guide(heading,input.run,dt)
-    // The pose layer tells the run the motor makes on its own from the
-    // climb a held button drives: only the first draws as the scamper.
-    action.runUp = !!(coast && rising)
     if (coast && !rising) {
       coast = false
-      runDone = true
       // Short of the roof the run ends in a hold on the wall. The hands
       // keep it for a moment with the stick at rest: time to choose.
       const face = ascent.spent
@@ -1074,39 +1059,7 @@ export function createMotor(ctx) {
     }
   }
 
-  // A sprint pressed while climbing a plain flat face turns the climb
-  // into a run along it. The climb faces the brick and may carry no
-  // lateral speed at all, so this is a deliberate entry into the runner:
-  // the stick's along-wall component (or, failing that, the climb's own
-  // drift) picks the direction, and the run keeps a share of the climb's
-  // rise to draw its arc with.
-  function sprintRun(intent,input) {
-    if (!input.run || !runTap || action.mode !== 'wall' || action.ironwork || action.lip || walls.curved())
-      return false
-    const n = action.wall, s = walls.face()
-    if (!n || !s || s.tag !== 'building' || s.slope || s.r) return false
-    const ax = -n.z, az = n.x
-    // The stick alone asks for the along-wall run. A straight press keeps
-    // the scamper up the face, whatever drift the climb happens to carry.
-    const d = intent.x*ax+intent.z*az
-    if (Math.abs(d) < .4) return false
-    const sign = d >= 0 ? 1 : -1
-    const speed = clamp(7+.55*v.y,RUN.keep,13)
-    if (!runner.start({s,nx:n.x,nz:n.z},heading,false,flat(v),false,{sign,speed})) return false
-    // The climb faced the brick: turn the body along the wall at once,
-    // or the pose reads the wall on a flickering side for a few frames.
-    const along = runner.along
-    motor.yaw = Math.atan2(along.x,along.z)
-    heading.set(along.x,0,along.z)
-    grace = 0
-    mode('air')
-    move('wallrun')
-    action.touchdown = eta = Infinity
-    return true
-  }
-
   function climb(dt,grip,input) {
-    if (!input.run) runDone = false
     // The line, a jump or a dive can interrupt even a mantle. Only a
     // deliberate jump kicks away. Releasing the wall simply lets go.
     if (walls.short() && (grip || buffer > 0)) {
@@ -1129,27 +1082,6 @@ export function createMotor(ctx) {
       walls.rebound(heading)
       takeOff(18.5)
       wallWait = .33
-    } else if (sprintRun(intent,input)) {
-      // A sprint pressed with the stick steering along the face runs along
-      // it; the straight press below keeps the scamper up the face.
-      return
-    } else if (runTap && !runDone && action.mode === 'wall' && walls.face()) {
-      // A sprint pressed while already climbing leaves the crawl for a run
-      // up the face — the same free run a fast flight brings to a wall
-      // square on, made here without the speed a flight arrives with.
-      // Sprint held from before the catch stays the crawl it always was.
-      // Pulling off the wall, a jump or a dive still owns the wall first.
-      into.copy(walls.normal).negate()
-      if (intent.dot(into) > -.2 &&
-          ascent.enter({s:walls.face(),nx:walls.normal.x,nz:walls.normal.z,speed:flat(v)},
-            into,false,true)) {
-        coast = true
-        // The mark the pose layer reads is stamped the tick the run is
-        // made: this branch returns before the flight's own stamp runs.
-        action.runUp = true
-        mode('air')
-        return
-      }
     } else if (input.dive && !heldDive) {
       // A fresh dive lets go. Finish the fall before reaching again,
       // keeping the separate lockout for a deliberate kick or head hit.
@@ -1341,9 +1273,7 @@ export function createMotor(ctx) {
     }
     tapped = !!(input.jumpDown || (input.jump && !lastJump))
     if (tapped) buffer = .14
-    runTap = !!input.run && !lastRun
     lastJump = !!input.jump
-    lastRun = !!input.run
     zip.tick(dt)
     action.moveAge += dt
     lastGrip = pressed
