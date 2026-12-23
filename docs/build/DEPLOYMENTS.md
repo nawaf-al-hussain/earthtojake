@@ -621,3 +621,56 @@ README's own "if you turn on" clause). The desktop half stays a
 local-tree check, as in the fourth record. The boot check the deploy
 used now lives at `scripts/live_boot_check.mjs`: canvas, HUD, zero page
 errors, the frame moving, a shot for the record — pass it any URL.
+
+## 2026-12-22 (sixth record) — the held climb keeps its reach, a perch
+holds as the gargoyle crouch: live at `28edbca1`
+
+The owner played the reconciled tree and named two things: the wall run
+still read bad and buggy, and it was interfering with the wallrunning
+that was already there; and the zip landing fix had aimed at the wrong
+half — the landing itself was fine, the hold after it was what read
+wrong (the hands folded back behind the body), and it wanted to be
+Spider-Man's gargoyle crouch. One stale-rebase hazard met on the way and
+cleared: the sandbox had come back to the fourth record's mid-rebase
+moment, whose work already lived on `mp-port` as `88781eb`, so the
+stale rebase was aborted and the branch reset to origin before any of
+this was written — nothing of the owner's other agent's was touched
+(`task/native-variants`, `task/union-reconcile` and `main` are theirs).
+
+**Why the wall run interfered, and the fix.** The pose layer had one
+state for two different climbs. The scamper's dispatch read
+`action.ascent` alone, and the climb a held swing button drives stamps
+that same field — so holding E at a wall drew the free run's driving
+legs over the reach the game has always drawn: the interference the
+owner felt as broken existing wallrunning. The motor now says which
+climb it means: the free run (a sprint tapped against the brick, a
+flight met square on, the scramble) stamps `action.runUp`, the held
+climb clears it, and the scamper branch asks for the mark before it
+draws. The mark lands the tick the run is made. A straight sprint press
+also keeps the scamper now whatever drift the climb is carrying — the
+along-wall run is the stick's own ask, not the climb's leftover
+sideways speed.
+
+**The perch holds as the gargoyle crouch.** The forced three-point
+landing beat on a point zip is gone — the landing plays as it always
+did — and the hold after it crouches: the hips low and forward over
+knees turned wide out, the whole foot planted flat, both hands taking
+the surface beside the feet the way the landing brace plants one, the
+fingers curled onto it, the eyes holding the horizon against the fold.
+A slow breath moves the crouch and sways the plant. Verified on the
+test build from four angles (`?rehearse=perch`, which the test build
+carries now — its renderer works where the capture build's does not).
+
+**Test infrastructure.** Three motor tests join climb-run: the
+scamper's runUp mark riding the run, the held-button climb taken over
+from the square-on free run with the mark cleared, and the straight
+press kept over a drifting climb — 1232/1232. The pose-verification
+driver (`scripts/verify_poses.mjs`) walks the real test build through
+the perch and the wall runs and bursts screenshots; the wall scene
+outruns this sandbox's software GL at gameplay pace, and the poses it
+wanted to see ride the deploy for the owner's own eye.
+
+Deployed (owner token, not committed): bundle `index-ClWAW8Rk.js`,
+Worker version `28edbca1-21b3-4513-b427-10cf0f7eda7f`. Live checks: `/`
+200 serving the new bundle; a headless boot plays clean — canvas, the
+spire over the dusk city, zero page errors, the frame advancing.
