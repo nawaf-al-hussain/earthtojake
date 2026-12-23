@@ -10,6 +10,8 @@
   },
   "scripts": {
     "agent:context": "node scripts/agent-context.mjs",
+    "agent:preflight": "node scripts/agent-preflight.mjs",
+    "agent:fresh-session": "node scripts/agent-fresh-session.mjs",
     "pack": "node scripts/pack.mjs",
     "sound": "node scripts/sound/record.mjs",
     "build": "vite build",
