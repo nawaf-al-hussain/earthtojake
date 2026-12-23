@@ -1304,45 +1304,6 @@ export function acrobat({rig,root,uniforms}) {
     jolt=.25*swing
   }
 
-  // Up the face at a run made on the brick itself. The wall is the floor
-  // of this run: the body tips out of the crawl until it lies perpendicular
-  // to the face — chest facing up the wall, the spine out over the street,
-  // the feet striking the brick below the hips, the knees folded to reach
-  // it. The stride is paced by the climb itself, so the feet strike instead
-  // of skating, and the whole drawing unfolds out of the crawl that asked.
-  let scamperStride=0, scamperEase=1
-  function scamper(dt,first,v,beat) {
-    const pace=clamp(v.y/1.35,2.6,7.6)
-    scamperEase=first ? 0 : min(1,scamperEase+dt*7)
-    const unfold=smooth(.06,1,scamperEase)
-    scamperStride=first ? 0 : scamperStride+dt*TAU*pace
-    const drive=sin(scamperStride), swing=cos(scamperStride)
-    const amp=1-.2*smooth(5.4,7.6,pace)
-    const rise=smooth(4,14,v.y)
-    // The lie steepens with the pace: out of the crawl the body swings to
-    // the run's perpendicular, a touch flatter while the rise is bought.
-    // The hips drop to the stride and hold just off the brick, so the
-    // folded legs plant the feet on the face under the body.
-    const lie=mix(4,-(71+9*rise),unfold)
-    const base=roll(-6*swing*amp).multiply(pitch(lie))
-    const hip=base.clone().multiply(yaw(9*drive*amp))
-    const back=base.clone().multiply(pitch(6)).multiply(yaw(-13*drive*amp))
-    const head=base.clone().multiply(pitch(8-5*rise)).multiply(yaw(-7*drive*amp)).multiply(roll(-3*swing*amp))
-    pelvis.set(0,mix(.8,.44,unfold)+.05*Math.abs(drive)*amp,mix(.13,.14,unfold)+.03*swing*amp)
-    spine(hip,back,head)
-    for(const side of [1,-1]) {
-      const s=side*drive, c=side*swing
-      leg(side,base,(-4+30*s)*amp+2,8+6*c*amp,5+3*c*amp,140-20*s-22*c,28-12*s,-side*5)
-    }
-    arm(1,24+48*drive*amp,30,10,42+14*swing*amp,.22,14,-10)
-    arm(-1,24-48*drive*amp,30,10,42-14*swing*amp,.22,14,-10)
-    aimX=0
-    aimY=.3+.1*rise
-    furrow=-.5
-    drag=.3*swing
-    jolt=.8-.5*amp*Math.abs(drive)
-  }
-
   // Off the wall. The leg on the brick drives straight out into it, the
   // other knee comes up across her and the far arm is thrown the way she
   // is going.
@@ -1672,10 +1633,6 @@ export function acrobat({rig,root,uniforms}) {
     } else if(move==='zip') dash(action.moveAge??age,v,beat)
     else if(move==='point' && action.anchor) zip(action.moveAge??age,v,action,beat,true)
     else if(move==='wallrun' && action.runWall) wallrun(dt,reset||change,v,action)
-    // Only the run the motor makes on its own (a sprint tapped against the
-    // brick, a flight met square on) draws the scamper. The climb a held
-    // button drives keeps the reach it has always drawn.
-    else if(action.ascent && action.runUp && mode==='air' && !action.anchor) scamper(dt,reset||change,v,beat)
     else if(hoist) ascend(age,dt,first,v,action,beat)
     else if(mode==='swing') {
       const tension=action.tension??1

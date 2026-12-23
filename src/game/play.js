@@ -132,16 +132,6 @@ export function play(ctx,asset,first){
 
   function animate(first=false){
     const p=motor.position
-    // The pose drivers' run capture: the free run lasts a handful of
-    // ticks, so its pose is read here, in the frame it runs, not by a
-    // driver polling across frames.
-    if (typeof __TEST__!=='undefined' && __TEST__ && globalThis.qa?.__armed) {
-      if (motor.action.runUp) globalThis.qa.__runSeen=(globalThis.qa.__runSeen??0)+1
-      if ((globalThis.qa.__runSeen??0)>=2) {
-        globalThis.qa.__cap=globalThis.qa.snapPose?.()??null
-        globalThis.qa.__armed=false
-      }
-    }
     const wind=.50+Math.sin(t*.97+.052*p.x)*.13+Math.cos(t*1.59+.037*p.z)*.09
     u.time.value=t
     u.wind.value=Math.min(1,wind+.28*lens.flight+.118*Math.sin(2.19*t))

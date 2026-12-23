@@ -17,7 +17,6 @@ export function wallRide(geo,body,p,v,action,rope) {
     face = null
     action.ascent = null
     action.hoist = null
-    action.runUp = false
     action.holdDist = 0
   }
 
