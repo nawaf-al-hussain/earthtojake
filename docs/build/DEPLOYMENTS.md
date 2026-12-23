@@ -674,3 +674,53 @@ Deployed (owner token, not committed): bundle `index-ClWAW8Rk.js`,
 Worker version `28edbca1-21b3-4513-b427-10cf0f7eda7f`. Live checks: `/`
 200 serving the new bundle; a headless boot plays clean — canvas, the
 spire over the dusk city, zero page errors, the frame advancing.
+## 2026-12-23 (seventh record) — the gargoyle plants its hands, the sprint
+run lies out on the wall
+
+**The gargoyle squat actually squats, and the hands touch the ground.**
+The owner's second pass found the held perch still wrong: the crouch was
+a plain wind-up crouch in a deeper hip fold, the shoulders rode too high
+for the arms to reach the deck, and the plant goals — set blind, on a
+rig whose aim convention reads backwards from the guess — sent the hands
+reaching past horizontal, "extended forwards and awkward". The held
+crouch is the gargoyle now: the hips sink .3 of the press lower, the
+torso rolls forward 1.5 radians over the knees, the eyes crane .55
+against the fold, and out of that fold the arms hang almost straight
+with the wrists laid so the curled fingers rest on the surface beside
+the feet. Verified from the test build's rehearsal at several angles;
+the deck gap under the wrist origins fell from half a metre to a hand's
+depth, fingertips on the brick.
+
+**The sprint run runs on the wall, not against it.** The owner: "the
+character must be perpendicular to the wall, but it is not." The old
+scamper kept a runner's stride on an upright body parallel to the brick.
+The wall is this run's floor now: the body tips out of the crawl until
+it lies perpendicular to the face — chest facing up the wall, the spine
+out over the street, the feet striking the brick below the hips, knees
+folded deep to reach it, the lie steepening with the pace, the arms
+pumping along the run. The rehearsal measure reads the hip-to-head axis
+at −.65 against the wall's normal where the upright run read +.45, and
+the test build's camera holds the pose at three orbit angles.
+
+**A staging bug the owner's report exposed.** The perch rehearsal never
+actually perched: `staged` is boolean, so `staged==='perch'` never held
+and the test build drew the wind-up arms where the live zip drew the
+plant — half of what the earlier record claimed to verify was another
+pose. The staged perch now perches by its move name.
+
+**The pose drivers measure instead of guessing.** The test build hangs
+the bones, the live action view and the arm weights off the page's qa
+hooks; the free run's pose is captured inside the game's own frame (a
+swiftshader frame costs about a second of wall time, so no driver poll
+can land inside a run that lasts half a second of game time); the
+scamper joins the moves table as a rehearsal holding its own marks, so
+its drawing is looked at standing still. The wall walk re-taps its
+approach and reboots per phase after context loss. Unit tests 1232/1232
+(the moves table grew a row, so did the figure test's list); the browser
+gate's desktop half passed locally.
+
+Deployed (owner token, not committed): bundle `index-ClWAW8Rk.js`,
+Worker version `4ede3a9c-818b-460e-bddc-33c376aae08e`. Live checks: `/`
+200 serving the new bundle; a headless boot plays clean — canvas, HUD,
+zero page errors, 10,700 frame-pixel changes in three seconds, 93.5%
+non-black pixels.
