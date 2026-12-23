@@ -721,14 +721,28 @@ function arm({joints,pose},leg,body) {
     braceFore=front ? [drive+.26-.56*down,open ? .87 : .17,.37] : [-arc-.17+.27*down,.47*balance,.085]
     braceWrist=front ? [drive+.12-.49*down,open ? .51 : .11,.59] : [-arc+.09,.32*balance,.35]
   }
+  // Held on a perch, both hands take the surface beside the feet: the
+  // same plant the landing brace makes with one hand, held as the pose
+  // itself — elbows folded out wide of the ribs, wrists flexed to lay
+  // the curled fingers onto the perch. A slow breath sways the plant.
+  const hold=body.ready?.down && !body.beam ? body.ready.weight : 0
+  if(hold>0) {
+    const sway=.03*sin(t*1.31+side*1.1)
+    braceUpper=[1.88,.52+sway,.07]
+    braceFore=[1.78,.3,.1]
+    braceWrist=[1.72,.2,.36]
+  }
   // Blend the signed shoulder arcs so a backswing always recovers through
   // the side of the body, even when a long reach is over 180 degrees away.
-  const frame=brace ? chest.clone().slerp(Q(),brace) : chest
+  // The plant goals read in the neutral frame, the way the landing brace
+  // does — the folded chest of the crouch must not tilt them with it.
+  const frame=(brace||hold) ? chest.clone().slerp(Q(),brace||hold) : chest
   function pointArm(fwd,spread,cross,goal) {
     if(goal) {
-      fwd=mix(fwd,goal[0],brace)
-      spread=mix(spread,goal[1],brace)+.179*brace
-      cross=mix(cross,goal[2],brace)
+      const w=max(brace,hold)
+      fwd=mix(fwd,goal[0],w)
+      spread=mix(spread,goal[1],w)+.179*w
+      cross=mix(cross,goal[2],w)
     }
     return frame.clone().multiply(aim(-fwd,-side*cross,side*(spread-PI*.25)))
   }
@@ -738,7 +752,10 @@ function arm({joints,pose},leg,body) {
   const fore=pointArm(lift+flex-.436,.183+.012*side-.045*run+.144*back+release,cross-.218*back,braceFore)
   const lag=-.068+.055*side*move*sin(phase-.62)+.026*sin(t*1.81)-.048*(1-move)*flexion
   const wrist=pointArm(lift+flex+lag-.436,.115+.054*side*move*sin(phase),cross+.095-.132*back,braceWrist)
+  // On a perch the plant is the pose: no backswing over it. The fingers
+  // curl onto the surface (the grip term above), nothing spreads them.
   const open=body.beam ? reach(body.beam,body,side,drive,clavicle,upper,fore,wrist) :
+    hold>0 ? 0 :
     body.ready ? sweep(body.ready,side,chest,clavicle,upper,fore,wrist) : 0
   pose('shoulder'+key,clavicle)
   pose('upperarm'+key,upper)
@@ -750,7 +767,7 @@ function arm({joints,pose},leg,body) {
     const loose=[.153,.282,.342,.41,.089][i]
     const closing=[.82,.91,.93,.96,.256][i]
     const gather=(1-move)*flexion*(.128+.084*sin(.51*i))
-    const grip=run*(.91-.24*dash*smooth(.48,-.82,drive))
+    const grip=run*(.91-.24*dash*smooth(.48,-.82,drive))+(body.ready?.down ? .8*body.ready.press : 0)
     const curlAmount=mix(mix(loose,closing,grip)+curl+gather,.045+.04*i,brace)
     const amount=mix(curlAmount,.037+.043*i+curl,open)
     for(let k=1;k<=3;k++) {
@@ -905,17 +922,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
         stuntDepth=smooth(30,58,action.impact??0)
         paced=false
       }
-      // A zip that sets her down on a point lands ON it, not beside it:
-      // the knees fold on the impact frame, one palm takes the surface
-      // beside the feet, and the perch crouch is already holding under
-      // the figure when the hand lifts — no staggered step, no settle.
-      else if(action?.perched && !stunt) {
-        stunt=feet.stunt='three'
-        stuntAge=stuntTravel=0
-        stuntDepth=.16
-        paced=false
-      }
-    } else if(!stunt && sliding && !rolled && !begin) {
+          } else if(!stunt && sliding && !rolled && !begin) {
       stunt=feet.stunt='roll'
       stuntAge=stuntTravel=stuntDepth=0
       stuntSide=stopSide
@@ -1180,7 +1187,9 @@ export function movement({table,root,uniforms,feet,eyes}) {
         // Keep the ball planted as the heel lifts. A last step after
         // braking can still be falling into place under the crouch.
         const plant=!leg.adjust ? 1 : leg.adjust.old ? smooth(.31,.94,leg.recovery) : 0
-        const heel=plant*(leg.side===ready.lead ? .139 : .438)*ready.press
+        // Held on a perch the whole foot stays on it: the gargoyle crouch
+        // plants flat, it does not rise onto the balls of the feet.
+        const heel=plant*(leg.side===ready.lead ? .139 : .438)*ready.press*(ready.down ? 0 : 1)
         if(!active && !leg.adjust || heel>0 && heel>leg.pitch)leg.pitch=leg.bend=heel
       }
       let drop=curb ? curb.place(leg) : 0
@@ -1242,7 +1251,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
     joints.hip.b.position.copy(center)
     pose('hip',hip)
     for(const leg of legs) leg.knee=leg.solve(leg.hip.add(center),leg.ankle,leg.heading,leg.pitch,leg.bend,
-      kneeAxis(leg,move,sink,steer)+(ready ? -.099*leg.side*ready.press : 0),leg.tilt)
+      kneeAxis(leg,move,sink,steer)+(ready ? -.099*leg.side*ready.press+(ready.down ? .3*leg.side*ready.press : 0) : 0),leg.tilt)
     const accent=sin(phase*2-.57)*move
     let pitch=.031+.024*move+.19*run+.186*dash+.103*lean+.018*accent-.031*breath+
       (landing ? (.923-.408*run+.174*impact.folded)*sink : 0)+(.106+.138*move)*(slope?.pitch||0)

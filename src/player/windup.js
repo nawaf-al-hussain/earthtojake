@@ -29,21 +29,26 @@ export function windup() {
     const dip=smooth(.104,.453,age)
     const settle=smooth(.462,.751,age)
     const pulse=.69*sin(4.06*age-1.34)+.31*sin(6.21*age+.55)
-    const press=weight*(dip-settle*(.117-.036*pulse))
-    const fold=weight*(smooth(.139,.487,age)-settle*(.094-.04*pulse))
+    // Held down on a perch the crouch keeps its depth and fold: only a
+    // slow breath moves them. A wind-up lets the settle carry them back
+    // up, ready to spend.
+    const press=weight*(dip-(down ? .026+.021*pulse : settle*(.117-.036*pulse)))
+    const fold=weight*(smooth(.139,.487,age)-(down ? 0 : settle*(.094-.04*pulse)))
     const focus=weight*smooth(.004,.217,age)
-    Object.assign(pose,{age,weight,lead,lift:lift*weight,press,fold,focus,pulse})
+    Object.assign(pose,{age,weight,lead,lift:lift*weight,press,fold,focus,pulse,down})
     if(release===1)age=0
     return pose
   }
 }
 
-export function setWeight({lead,lift,press,fold,focus,pulse},center,hip,sight) {
+export function setWeight({lead,lift,press,fold,focus,pulse,down},center,hip,sight) {
   center.x=mix(center.x,lead*(.012+.012*pulse),press)
-  center.y+=.002*lift-.31*press
-  center.z+=.016*lift-.177*press+.032*fold
-  hip.slerp(turn(X,.449).multiply(turn(Y,-lead*.154)).multiply(turn(Z,-lead*.069)),press)
-  sight.pitch=mix(sight.pitch,.156+.014*pulse+.086*lift,focus)
+  // On a perch the hips sit lower and a touch forward, folded over the
+  // knees, and the eyes keep the horizon against the deeper fold.
+  center.y+=.002*lift-.31*press-(down ? .085*press : 0)
+  center.z+=.016*lift-.177*press*(down ? .3 : 1)+.032*fold+(down ? .075*press : 0)
+  hip.slerp(turn(X,.449+(down ? .34 : 0)).multiply(turn(Y,-lead*.154)).multiply(turn(Z,-lead*.069)),press)
+  sight.pitch=mix(sight.pitch,(down ? .3 : .156)+.014*pulse+.086*lift,focus)
   sight.yaw=mix(sight.yaw,lead*(.047-.021*pulse),focus)
   sight.eyes[0]=mix(sight.eyes[0],-.043*lead,focus)
   sight.eyes[1]=mix(sight.eyes[1],.257+.163*lift,focus)

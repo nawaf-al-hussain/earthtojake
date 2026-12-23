@@ -1668,7 +1668,10 @@ export function acrobat({rig,root,uniforms}) {
     } else if(move==='zip') dash(action.moveAge??age,v,beat)
     else if(move==='point' && action.anchor) zip(action.moveAge??age,v,action,beat,true)
     else if(move==='wallrun' && action.runWall) wallrun(dt,reset||change,v,action)
-    else if(action.ascent && mode==='air' && !action.anchor) scamper(dt,reset||change,v,beat)
+    // Only the run the motor makes on its own (a sprint tapped against the
+    // brick, a flight met square on) draws the scamper. The climb a held
+    // button drives keeps the reach it has always drawn.
+    else if(action.ascent && action.runUp && mode==='air' && !action.anchor) scamper(dt,reset||change,v,beat)
     else if(hoist) ascend(age,dt,first,v,action,beat)
     else if(mode==='swing') {
       const tension=action.tension??1

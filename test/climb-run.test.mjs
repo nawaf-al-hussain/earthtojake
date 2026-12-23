@@ -24,6 +24,7 @@ function play(seconds,input,turn=()=>0) {
     t = i*beat
     motor.step(t,beat,input(t),turn(t),0)
     ticks.push({t,move:a.move,mode:a.mode,runWall:a.runWall,
+      ascent:!!a.ascent,runUp:!!a.runUp,
       vx:motor.velocity.x,vz:motor.velocity.z,vy:motor.velocity.y,
       x:motor.position.x,z:motor.position.z})
   }
@@ -85,4 +86,48 @@ test('a sprint already held on the ground does not fire either run on arrival',(
   assert(climb > 0,'Never took the wall')
   assert(ticks.slice(climb).every(k=>k.move !== 'wallrun'),'A held sprint fired the run on contact')
   assert(ticks.slice(climb,climb+60).every(k=>k.mode === 'wall' || k.vy < 9),'A held sprint scampered on contact')
+})
+
+test('the run up the face says so: the scamper stamps runUp for the pose layer',()=>{
+  // The pose layer draws the scamper only for the run the motor makes on
+  // its own — the free run — and the mark rides the whole run while the
+  // sprint keeps the pace.
+  const press = t => t < 1 ? {y:1} : {y:1,run:t >= 2}
+  const {ticks} = play(3,press)
+  const up = ticks.findIndex(k=>k.mode==='air' && k.vy > 10)
+  assert(up > 0,'Never ran up the face')
+  assert(ticks[up].runUp,'The scamper did not stamp runUp')
+  assert(ticks[up].ascent,'The scamper has no ascent to draw from')
+  const held = ticks.slice(up,up+40).filter(k=>k.vy > 9)
+  assert(held.length > 20 && held.every(k=>k.runUp),'The free run lost its mark mid-run')
+})
+
+test('a wall met with the swing button held climbs by the hands, not the scamper',()=>{
+  // The square-on flight meets the wall running first (the scramble, the
+  // free run — its mark is right), and the moment the swing button takes
+  // over the same face is climbed by the hands: the reach the game has
+  // always drawn, with the free-run mark gone.
+  const press = t => t < .45 ? {y:1,jump:true} : {y:1,grip:true}
+  const {ticks} = play(4,press)
+  const free = ticks.find(k=>k.ascent && k.runUp)
+  assert(free,'The square-on flight never ran: '+ticks.map(k=>k.mode).filter((m,i,arr)=>m!==arr[i-1]).join(','))
+  const held = ticks.findIndex(k=>k.t >= .55 && k.ascent && k.mode==='air')
+  assert(held > 0,'The swing button never took the climb over')
+  const band = ticks.slice(held,held+60).filter(k=>k.ascent)
+  assert(band.length > 30,'The held climb did not hold: '+band.length)
+  assert(band.every(k=>!k.runUp),'The held climb drew as the scamper')
+})
+
+test('a straight sprint press keeps the scamper even when the climb carries drift',()=>{
+  // The climb was steering sideways; the press was not. The drift belongs
+  // to the climb, not the ask — the straight press is the scamper, never
+  // the along-wall run.
+  const press = t => t < 1 ? {y:1} : {y:1,x:t < 2 ? .8 : 0,run:t >= 2 && t < 2.05}
+  const {ticks} = play(3.5,press)
+  const climb = ticks.findIndex(k=>k.mode==='wall')
+  assert(climb > 0,'Never took the wall')
+  const up = ticks.findIndex((k,i)=>i>climb && k.mode==='air' && k.vy > 10)
+  assert(up > climb,'A straight press over drift never scampered')
+  assert(ticks.slice(up,up+30).every(k=>k.move!=='wallrun'),
+    'The drift stole the straight press into the along-wall run')
 })

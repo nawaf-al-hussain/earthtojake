@@ -66,7 +66,7 @@ export function createMotor(ctx) {
   const beam = new Vector3(), along = new Vector3()
   const action = {mode:'ground', age:0, velocity:v, hand:0, anchor:null,
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
-    boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
+    boundary:false, ascent:null, hoist:null, runUp:false, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
     cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1}
   // `geo` answers what stands where, for whatever asks without moving (courses/place.js).
@@ -681,6 +681,9 @@ export function createMotor(ctx) {
     if (!grip && !coast || buffer > 0) ascent.clear()
     const rising = coast ? ascent.guide(into,false,dt,true,input.run?WALL_RUN:0)
       : grip && ascent.guide(heading,input.run,dt)
+    // The pose layer tells the run the motor makes on its own from the
+    // climb a held button drives: only the first draws as the scamper.
+    action.runUp = !!(coast && rising)
     if (coast && !rising) {
       coast = false
       runDone = true
@@ -1083,8 +1086,9 @@ export function createMotor(ctx) {
     const n = action.wall, s = walls.face()
     if (!n || !s || s.tag !== 'building' || s.slope || s.r) return false
     const ax = -n.z, az = n.x
-    let d = intent.x*ax+intent.z*az
-    if (Math.abs(d) < .22) d = v.x*ax+v.z*az
+    // The stick alone asks for the along-wall run. A straight press keeps
+    // the scamper up the face, whatever drift the climb happens to carry.
+    const d = intent.x*ax+intent.z*az
     if (Math.abs(d) < .4) return false
     const sign = d >= 0 ? 1 : -1
     const speed = clamp(7+.55*v.y,RUN.keep,13)
@@ -1140,6 +1144,9 @@ export function createMotor(ctx) {
           ascent.enter({s:walls.face(),nx:walls.normal.x,nz:walls.normal.z,speed:flat(v)},
             into,false,true)) {
         coast = true
+        // The mark the pose layer reads is stamped the tick the run is
+        // made: this branch returns before the flight's own stamp runs.
+        action.runUp = true
         mode('air')
         return
       }
