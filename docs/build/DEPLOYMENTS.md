@@ -1057,7 +1057,50 @@ forward, and rebuild `out/edge` from the fetched tip before any
 deploy — both traps this record documents came from skipping one of
 those.
 
-## 2026-12-23 (ninth record) — the wall run's stride the film can show; the sprint vocabulary off the wall
+## 2026-12-23 (ninth record) — the sprint wallrunning leaves: the wall runs work like before
+
+The owner's verdict after two rounds against the live site: the sprint
+wallrunning is still so buggy — stop working on it, take it out, let
+the wall runs work like before. Removed, root to branch, in one commit
+per the record above:
+
+- `motor.js` — `sprintRun()` (the climb's handoff to the along-wall
+  runner, `88781eb`) and its branch in `climb()`; the `runUp` mark —
+  the state line, the flight stamp (`coast && rising`), the climb-run
+  stamp, and `bank.finish()`'s clear (`6e98946`). The climb-run a
+  sprint tap makes while clinging (`1521740`, the other agent's) is
+  untouched and stamps nothing extra — it reads exactly as that commit
+  wrote it.
+- `acrobat.js` — the `scamper()` pose (the run lying out on the wall,
+  `d6ff48b`) and its dispatch branch. The ascent free run — a sprint
+  tapped against the brick, a flight met square on — draws through
+  `ascend` again, the reach it has always drawn.
+- `phases.js` — the scamper row in the moves table and its rehearsal
+  marks; `play.js` — the pose drivers' `__armed` run capture;
+  `test/climb-run.test.mjs` deleted (all six tests rode the mark);
+  `figure.test.mjs`'s move list back to nine;
+  `scripts/verify_poses.mjs` keeps only the perch scene.
+
+Kept, untouched, as the owner asked: the gargoyle perch (the zip
+landing's hold — still a little buggy, by the owner's own reading, and
+staying until a further pass), the wall-jump acrobatics, the takes and
+tricks, the glide and the wings, the pre-existing along-wall wallrun's
+cadence fix, and every line of the other agents' work — the character
+roster, the pack builders, the capture rig exposure (`c4bc965`, joined
+here the same day), the spidey line's separate deployment. 1226/1226.
+
+Deployed twice for ledger cleanliness: once from the removal tree
+(`50274997`) before the fetch revealed `origin/main` two commits ahead
+(capture-gated + docs only), then rebuilt and redeployed from the
+merged tip — bundle `index-CZ1vfgFf.js` (hash-identical across both
+builds, the capture lines are dead in edge), worker version
+`28b5da2e-f196-4e8e-9a9d-54fa5000cef9`. Live: the served bundle carries
+no scamper drawing, carries the gargoyle plant and the full nine-pack
+roster, and boots with zero page errors. `main` fast-forwarded to the
+same tip; both branches ship the same tree.
+
+
+## 2026-12-23 (tenth record) — the wall run's stride the film can show; the sprint vocabulary off the wall
 
 **What the owner saw.** Running sideways along a wall played an animation
 whose legs strobed: the 88781eb rework had paced the stride honest to the
@@ -1079,7 +1122,11 @@ catching up and the normal can sit on the body's axis) and round a
 corner onto the next face; the stale-side guard and its coin-toss
 predecessor are gone.
 
-**The sprint vocabulary left the wall** (the owner's standing order):
+**The sprint vocabulary left the wall** (the owner's standing order,
+matching the ninth record's removal — the two were made in parallel;
+this line takes the fuller scope: the climb-run a sprint tap makes
+while clinging goes too, since it came from this line's own 1521740
+anim work and the order was the wall runs working like before):
 the scamper pose, its moves-table row and rehearsal, the motor's sprint
 entries (sprintRun, the run-tap branch), the runUp mark, runDone, the
 WALL_RUN pace, the runner's forced entry, and the qa run capture are all
@@ -1098,3 +1145,13 @@ before deploying): bundle `index-D0Df9v4v.js`, worker version
 the new bundle; the bundle carries the stride cap (`2.6,4.1`) and no
 scamper/sprintRun/runUp symbols; headless boot zero page errors, HUD
 naming Manhattan, 4,224 frame pixels changed in 4 s on the summit.
+
+**The deploy race, owned.** This record's first deploy (worker
+`f8b4d4c2`) was built and shipped from the local tip WITHOUT fetching —
+the exact trap the eighth record closes — and it briefly replaced the
+ninth record's `28b5da2e`, dropping the capture rig exposure
+(`c4bc965`) and the union join (`3f695ec`) off the live worker. Found
+the moment the branch push was rejected; the tree was merged with
+`origin/mp-port` the same hour and the reconciliation deploy below
+restores the union. The fetched-first rule is the rule it always was.
+
