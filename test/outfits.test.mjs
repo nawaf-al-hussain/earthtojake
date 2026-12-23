@@ -265,8 +265,9 @@ test('people: Rook first and by default, each named and kept with the outfit, ne
     assert.match(p.id,/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
     // Display names are human-readable rip titles: letters, numerals,
     // spaces and the punctuation the rips actually carry ("1602
-    // Spider-Man", "J. Jonah Jameson", "Spider-Man (Homecoming)").
-    assert.match(p.name,/^[A-Za-z0-9][A-Za-z0-9 .'\-()&!]*(?: \([A-Za-z0-9 '\-()&!]+\))?$/)
+    // Spider-Man", "J. Jonah Jameson", "Spider-Man (Homecoming)"), and
+    // the accented Latin the rips spell their names with ("Araña").
+    assert.match(p.name,/^[A-Za-z0-9\u00C0-\u024F][A-Za-z0-9\u00C0-\u024F .'\-()&!]*(?: \([A-Za-z0-9\u00C0-\u024F '\-()&!]+\))?$/)
     assert.ok(p.name.length>=2&&p.name.length<=48)
     assert.equal(person(p.id),p)
     // Pack-borne bodies (Rook, the native spider characters) carry no
