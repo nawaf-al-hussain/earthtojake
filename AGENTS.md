@@ -12,12 +12,23 @@ improvements to evaluate, never an authority to copy wholesale.
    will touch, and [`docs/upstream/FEATURE-ADOPTION.md`](docs/upstream/FEATURE-ADOPTION.md)
    before implementing anything that upstream or legacy `main` may already
    have solved.
-3. Run `npm run agent:context` — it prints the branch, commit, working-tree
-   state, test commands, and current status from live repository data.
-4. Inspect `git status` and confirm you are on the branch your task
+3. **Start every session from a fresh context — mechanically.** Bootstrap a
+   brand-new clone with
+   `npm run agent:fresh-session -- --branch <your-branch> --agent <domain>`
+   or, in an existing clone, run
+   `npm run agent:preflight -- --agent <domain>` BEFORE anything else.
+   Preflight fetches origin and hard-fails (exit 1 stale / 2 coordination /
+   3 environment) on a behind, diverged, unshared-history, dirty or
+   mis-owned state, then runs `agent:context` for you. A failed preflight
+   is a stop — never work around one. See
+   [`docs/agents/FRESH-SESSION.md`](docs/agents/FRESH-SESSION.md).
+4. Run `npm run agent:context` — it prints the branch, commit, working-tree
+   state, test commands, and current status from live repository data
+   (preflight already ran it; re-run it whenever you resume a session).
+5. Inspect `git status` and confirm you are on the branch your task
    assigned you. The default working branch is `foundation/agent-onboarding`.
-5. Read the code you are about to change, and its callers, before editing it.
-6. Open [`docs/agents/REGISTRY.md`](docs/agents/REGISTRY.md) — the live
+6. Read the code you are about to change, and its callers, before editing it.
+7. Open [`docs/agents/REGISTRY.md`](docs/agents/REGISTRY.md) — the live
    agent registry — and check in with an entry before your first commit.
    It carries the current branch map, the active scopes, and the shared
    Worker's deployment ledger.
@@ -41,6 +52,12 @@ improvements to evaluate, never an authority to copy wholesale.
   one requires documentation and advance notice to affected agents.
 - **Work only within your assigned scope** (worktree + branch + file list).
   If your task needs a file outside your scope, coordinate first.
+- **Preflight before work; re-preflight after every merge.** Run
+  `npm run agent:preflight` at session start, after any `git fetch` or
+  pull, and after a merge lands on your line. It refuses stale clones,
+  unshared history, dirty worktrees and branches the registry gives to
+  someone else. Those failures are the guardrail working as intended, not
+  an obstacle: fix the state it names, never bypass it.
 - **Run the tests that cover your change** (see
   [`docs/agents/TESTING.md`](docs/agents/TESTING.md)). Never report a test as
   passing unless you ran it in that session. Historical commit messages are
@@ -105,6 +122,11 @@ identity; before your first commit verify it with
 `git var GIT_AUTHOR_IDENT && git var GIT_COMMITTER_IDENT` and never
 override it with `-c user.name=...`, environment variables or per-worktree
 config without the owner's explicit instruction.
+
+**Preflight also guards this identity.** `npm run agent:preflight` fails
+when repo `git config` no longer matches the identity above — fix it with
+the two `git config` lines preflight prints, never by overriding with
+`-c` or environment variables.
 
 Commit to your assigned branch in small, reviewable commits with messages
 that say what changed and why. Push only to `origin` branches you were

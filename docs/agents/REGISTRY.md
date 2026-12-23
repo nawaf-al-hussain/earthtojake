@@ -132,3 +132,39 @@ moving the ledger to a pinned issue titled "Agent registry — live
 coordination log" (append-only comments, no merge contention) and leaving
 a one-line pointer here. Until then, entries append to this file, and if
 two entries ever land on the same lines, keep both — newest last.
+## Machine-readable branch registry (parsed by agent:preflight)
+
+The fenced block below is the machine-readable twin of the Branch map
+above. `npm run agent:preflight` (see `docs/agents/FRESH-SESSION.md`) reads
+it at session start:
+
+- a branch whose `status` contains merged / superseded / dormant / frozen
+  fails preflight with exit 2 — it is not a working branch;
+- a branch whose `owner` differs from the caller's `--agent` domain fails
+  with exit 2 — scope conflict, coordinate per PARALLEL-WORK.md;
+- an `unassigned` branch passes with a warning — claim it here before
+  committing.
+
+Keep this block in sync when you check in or check out: append corrections,
+never rewrite past decisions.
+
+```registry
+{
+  "schema": "etj.registry/1",
+  "updated": "2026-12-23",
+  "branches": [
+    { "name": "main", "owner": "nawaf", "status": "integration target — only the owner merges and deploys" },
+    { "name": "foundation/agent-onboarding", "owner": "nawaf", "status": "active — default onboarding branch" },
+    { "name": "foundation/fresh-session-preflight", "owner": "nawaf", "status": "open PR — fresh-session enforcement kit" },
+    { "name": "mp-port", "owner": "mp", "status": "active — wall-run/climb line, tip moved 2026-12-23" },
+    { "name": "task/native-variants", "owner": "unassigned", "status": "active — claim with a ledger check-in" },
+    { "name": "task/union-reconcile", "owner": "unassigned", "status": "open PR #4 — union merge of native-variants into main" },
+    { "name": "anim/quick-wins-rebased", "owner": "anim", "status": "open PR #3 — Tier 1 animation, keep rebased on main" },
+    { "name": "task/spidey-engine", "owner": "spidey", "status": "active — sanctioned spidey line" },
+    { "name": "anim/quick-wins", "owner": "-", "status": "superseded by anim/quick-wins-rebased — do not reuse" },
+    { "name": "best", "owner": "-", "status": "dormant — stabilization snapshot" },
+    { "name": "task/spidey-mode", "owner": "-", "status": "dormant — merged; spidey mode removed from the live line by owner order" },
+    { "name": "feature/character-animation-system", "owner": "-", "status": "merged — PR #1 open on a stale base, owner to decide" }
+  ]
+}
+```
