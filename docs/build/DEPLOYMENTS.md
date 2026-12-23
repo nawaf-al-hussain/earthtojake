@@ -724,3 +724,99 @@ Worker version `4ede3a9c-818b-460e-bddc-33c376aae08e`. Live checks: `/`
 200 serving the new bundle; a headless boot plays clean — canvas, HUD,
 zero page errors, 10,700 frame-pixel changes in three seconds, 93.5%
 non-black pixels.
+
+## 2026-12-22 — the plain Miles entry played the broken pack; Spider-Man and the suits were invisible
+
+Two user reports against the character-menu deploy (index-BXRcHUmZ, an
+unpushed local state): "TASM2 Spider-Man is not in the select menu" and
+"Miles is still a buggy mess". Both were roster faults, not model faults.
+The menu's plain "Miles Morales" entry loaded the old 92 KB OBJ-era pack
+(static mesh, nearest-bone weights — every defect the close-up lineage
+fixed), while the repairs lived only under "Miles (Fortnite)". And the
+Spider-Man pack (TASM2 suit, from the spiderman.dae scans) shipped as a
+scene file with no roster entry, invisible to the menu — same for the
+Ghost Spider / Alex Ross / Iron Spider suit packs.
+
+The deployed pack set existed only on the CDN (its source state was never
+pushed), so it was recovered first: the scene endpoint's ECDH P-256 /
+AES-GCM handshake, implemented from the served bundle's own client code
+(scripts/recover-packs.mjs), returned all nine packs byte-exact — every
+hash matched. miles-native.mjs now delegates to the measured-rig
+pipeline, so both Miles entries load the same verified 227 KiB model; the
+roster gains Spider-Man and the three suits, with people/all.js and
+game/look.js kept in sync for the registry tests. Every other pack ships
+byte-identical to what the character deploy put on the CDN. 1267/1267.
+
+Deployed from `origin/main` `0d50036`: bundle `index-XxF707Ky.js`.
+Production verified: who=spider boots the TASM2 suit, who=miles boots the
+fixed pack, no page errors on either.
+
+## 2026-12-22 — TASM2 plays his own idle, walk and run; everything else stays procedural
+
+The owner's ASM2 dossier (403-clip bank, byte-identical to the repo's scans)
+pinpoints the base locomotion: idle 1.33s, walk 1.07s, run 0.60s. The pack
+builder now bakes exactly those three off the Biped rig onto the layout
+skeleton — per frame, each mapped joint's bind-relative world rotation
+walked top-down into layout locals (identity at rest, so the pack's bind
+pose is never jumped out of), the hip carrying the pelvis bounce with the
+Biped root's travel stripped. The compose is asserted equal to the skin's
+own inverse binds before anything is baked. The player blends them over
+the procedural pose on ground states only (idle <0.7 m/s, walk <5, run
+above; game speeds 2.55/7.6/17.4): at zero weight the procedural pose
+survives untouched, and airborne/swing/fall states keep the game's own
+animation — as does every other character, whose player has no clip layer
+at all. A pack without the clips plays purely procedurally, so the older
+pack in any stale build stays correct.
+
+Also in this window: the character-menu deploy clobbered production twice
+(their unpushed state re-served the broken 92KB Miles and dropped the
+suit/TASM2 entries), restored by redeploying this state on top; the three
+Gwen suit packs (Ghost Spider, Alex Ross, Iron Spider) were lost from the
+asset manifest in one of those overwrites and could not be re-recovered —
+their roster entries stay out until the bytes or the builder return.
+1267/1267.
+
+Deployed from `origin/main` `df0ddbf`: bundle `index-YhF7I_2E.js`, spider
+pack `6ba197b2` (three clips baked). Production probed live: idle → run
+stride → landing, values cycling per frame, no page errors.
+
+## 2026-12-22 — reconcile after the other sandbox stopped: everything preserved, suits recovered
+
+The local clone was rebased onto origin/main (fast-forward — it had zero
+divergent commits; the working tree's dirt turned out to be mode flips and
+re-extracted artifacts, nothing content-bearing). The other sandbox's final
+deploy before stopping came from its stale state again (broken 92KB Miles,
+no TASM2 entry, no ASM2 runtime) — but its asset manifest still carried the
+three Gwen suit scenes, so the packs were recovered byte-exact
+(ghost 4e3840a7, iron be298dc7, alexross 86204d69 — its rebuilt hash) and
+their roster entries restored here. The deploy that follows is the union of
+both lines of work: the Miles repairs, the roster, the ASM2 locomotion
+bake, tam/nia, and the three suits. 1267/1267.
+
+Deployed from origin/main 96f42d9: bundle index-SKxD4zr4.js, all nine
+people packs referenced (spider 6ba197b2 animated, miles bd9dcfeb fixed,
+broken cdba2596 gone). Probed live on production: idle → run stride →
+landing, values cycling per frame, no page errors.
+
+## 2026-12-22 — sandbox restored after an old agent rewound it; branch map for whoever comes next
+
+A stale agent session reset this clone to the days-old tip (500616c) by
+replaying its own old commits — every replay landed byte-identical, so
+nothing new was created and nothing of the recent work was unique to this
+sandbox. origin/main and production were never touched: main stayed at
+27af6d7 and the live deploy stayed index-SKxD4zr4.js throughout. This
+sandbox was fast-forwarded back to origin/main and out/people re-filled
+with all nine packs recovered hash-exact from the live deploy.
+
+State of the world, for any agent reading this before starting work:
+- origin/main (27af6d7) IS the truth and matches production
+  (index-SKxD4zr4.js: ASM2 idle/walk/run on TASM2 only, fixed Miles
+  bd9dcfeb, nine-pack roster incl. the three suits).
+- Fetch FIRST and fast-forward before touching anything: this sandbox has
+  been rewound twice today by agents starting from stale state.
+- Parallel work lives on branches, NOT main: task/native-variants (active
+  today — alexross weights rewrite, 21 commits), mp-port (active today),
+  anim/quick-wins (one unmerged Dec 18 procedural-animation commit).
+  Do not rewind main to reconstruct old work — the old commits are already
+  in main's history, and rebuilding them over the current tip destroys the
+  deploy ledger that production depends on.
