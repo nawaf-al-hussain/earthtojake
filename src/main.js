@@ -838,7 +838,9 @@ async function start(){
   // address picks one with ?who=<id> (gwen, miles...); without it, Spider-Man
   // plays, as before. The crowd's figures stay drawn as Spider-Man: their
   // tone maps are his.
-  const whoId=(who&&!__CAPTURE__&&__PEOPLE__[who])?who:'spider'
+  // The capture build honors ?who= too: the animation capture needs each
+  // character's own rig, not spider's.
+  const whoId=(who&&__PEOPLE__[who])?who:'spider'
   const spider=!__CAPTURE__&&__PEOPLE__[whoId]?
     person(whoId).then(asset=>({asset})).catch(()=>null):null
   let downloaded=0,built=0,loadError
