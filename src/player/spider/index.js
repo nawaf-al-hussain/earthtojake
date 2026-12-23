@@ -315,5 +315,12 @@ export function makeSpiderPlayer(asset,shared={},look={}){
       bindCheck
     }
   }
+  // The offline capture build can measure the rig between replayed ticks,
+  // same hook the shared player exposes (player/index.js).
+  if(typeof __CAPTURE__!=='undefined' && __CAPTURE__){
+    player.bones=bones
+    player.animations=asset.animations??[]
+    globalThis.rook=player
+  }
   return player
 }
