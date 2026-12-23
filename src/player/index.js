@@ -136,6 +136,13 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     player.uniforms=uniforms
     globalThis.rook=player
   }
+  // The test build answers the pose drivers the same way: the bones and
+  // the root they hang from, reachable from the page's own qa hooks.
+  if(typeof __TEST__!=='undefined' && __TEST__) {
+    const probe=(globalThis.qa??={})
+    probe.rookRoot=root
+    probe.rookBones=bones
+  }
   function update(t,dt,speed,reset,action) {
     player.action=action
     // The solvers read the motor's state through one place: see phases.js.

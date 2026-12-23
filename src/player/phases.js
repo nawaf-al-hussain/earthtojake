@@ -16,6 +16,7 @@
 //   perch    ground    the wind-up crouch
 //   skid     ground    movement, braking legs    velocity
 //   roll     land      acrobat tumble()          velocity
+//   scamper  air       acrobat scamper()         ascent (the wall's normal, unseen), runUp
 const onFoot = a => a.mode==='ground' || a.mode==='land'
 const aloft = a => a.mode==='air' || a.mode==='jump' || a.mode==='swing'
 const onLine = a => !!a.anchor && aloft(a)
@@ -28,7 +29,8 @@ export const moves = {
   glide:  {when:a=>!!a.gliding && aloft(a) && !onLine(a)},
   perch:  {when:onFoot},
   skid:   {when:onFoot},
-  roll:   {when:onFoot}
+  roll:   {when:onFoot},
+  scamper:{as:'air', when:()=>false}
 }
 
 // The move in play, or null when the name is unknown or out of place.
@@ -59,6 +61,7 @@ function rehearse(action) {
     case 'skid': return onFoot(action) && Math.hypot(action.velocity.x,action.velocity.z)>9
     case 'roll': return action.mode==='land'
     case 'glide': return aloft(action) && !onLine(action)
+    case 'scamper': return true
   }
   return false
 }
@@ -82,18 +85,25 @@ export function director() {
     const named = staged ? null : moveOf(action)
     const move = staged ? rehearsal : named || (moves.glide.when(action) ? 'glide' : null)
     if (staged && move==='glide') { view.gliding = true; view.glide ??= 1 }
+    // The scamper's rehearsal holds the free run's own marks, so its
+    // drawing is looked at without the motor performing it.
+    if (staged && move==='scamper') {
+      view.ascent ??= {x:0,y:0,z:1}
+      view.runUp = true
+    }
     view.mode = move && moves[move].as || action.mode
     const age = reset || move!==last ? 0 : view.moveAge+dt
     // Only a move the motor itself named carries the motor's age; the
     // glide counts from the tick its wing opened.
     view.moveAge = named && action.moveAge>=0 ? action.moveAge : age
     // Pulled to a point and left alone, she stays down on it, ready to
-    // spring, until she is asked to move. A rehearsal of the perch holds
-    // the same pose, so it can be looked at without the motor's zip.
+    // spring, until she is asked to move. The rehearsal's staged perch
+    // holds the same pose, so it can be looked at without the motor's
+    // zip — the staged flag is boolean, so the move name is the test.
     const v = action.velocity
     if (reset || !onFoot(action) || v && Math.hypot(v.x,v.z)>1) perched = false
     else if (last==='point' && !move) perched = true
-    else if (staged==='perch') perched = true
+    else if (move==='perch') perched = true
     view.move = last = move
     view.windup = action.windup || move==='perch' || perched
     view.perched = perched

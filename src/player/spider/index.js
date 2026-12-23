@@ -169,12 +169,20 @@ export function makeSpiderPlayer(asset,shared={},look={}){
     get danceName(){return groove.current},
     get dancing(){return groove.active},get travel(){return groove.travel},
     flipDance:groove.flip,pattern}
+  // The test build answers the pose drivers (scripts/verify_poses.mjs):
+  // the bones and the root they hang from, under the page's qa hooks.
+  if(typeof __TEST__!=='undefined' && __TEST__) {
+    const probe=(globalThis.qa??={})
+    probe.rookRoot=root
+    probe.rookBones=bones
+  }
   // No outfits for the suit: a no-op keeps the surface play.js consumes.
   function wear(){}
 
   function update(t,dt,speed,reset,action){
     player.action=action
     action=direct(action,dt,reset)
+    if(typeof __TEST__!=='undefined' && __TEST__)(globalThis.qa??={}).rookAction=action
     bounds.restore()
     hold.restore()
     animate(t,dt,speed,reset,action)

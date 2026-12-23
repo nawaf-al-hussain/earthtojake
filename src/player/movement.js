@@ -723,14 +723,15 @@ function arm({joints,pose},leg,body) {
   }
   // Held on a perch, both hands take the surface beside the feet: the
   // same plant the landing brace makes with one hand, held as the pose
-  // itself — elbows folded out wide of the ribs, wrists flexed to lay
-  // the curled fingers onto the perch. A slow breath sways the plant.
+  // itself — the arms hang almost straight, elbows eased a little out of
+  // the ribs, wrists laid so the curled fingers rest on the perch. A slow
+  // breath sways the plant.
   const hold=body.ready?.down && !body.beam ? body.ready.weight : 0
   if(hold>0) {
     const sway=.03*sin(t*1.31+side*1.1)
-    braceUpper=[1.88,.52+sway,.07]
-    braceFore=[1.78,.3,.1]
-    braceWrist=[1.72,.2,.36]
+    braceUpper=[-.52,.48+sway,.08]
+    braceFore=[-.46,.42,.1]
+    braceWrist=[-.4,.15,.42]
   }
   // Blend the signed shoulder arcs so a backswing always recovers through
   // the side of the body, even when a long reach is over 180 degrees away.
@@ -1280,6 +1281,8 @@ export function movement({table,root,uniforms,feet,eyes}) {
       sight.yaw+.016*sin(t*1.21)+.021*twist-.069*brace,rollBody*.34-.109*sight.yaw+.016*sin(t*1.32))
     pose('head',head)
     const body={t,phase,move,run,dash,chest,breath,steer,settle,catchArm,lead,landing:impact,beam,ready}
+    if(typeof __TEST__!=='undefined' && __TEST__)
+      (globalThis.qa??={}).rookBody={brace:catchArm,readyDown:ready?.down,readyWeight:ready?.weight}
     for(const leg of legs) arm(rig,leg,body)
     if(beam)joints.hip.b.position.add(beam.offset)
     uniforms.look.value.set(...sight.eyes)

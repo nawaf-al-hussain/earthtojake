@@ -43,12 +43,13 @@ export function windup() {
 
 export function setWeight({lead,lift,press,fold,focus,pulse,down},center,hip,sight) {
   center.x=mix(center.x,lead*(.012+.012*pulse),press)
-  // On a perch the hips sit lower and a touch forward, folded over the
-  // knees, and the eyes keep the horizon against the deeper fold.
-  center.y+=.002*lift-.31*press-(down ? .085*press : 0)
-  center.z+=.016*lift-.177*press*(down ? .3 : 1)+.032*fold+(down ? .075*press : 0)
-  hip.slerp(turn(X,.449+(down ? .34 : 0)).multiply(turn(Y,-lead*.154)).multiply(turn(Z,-lead*.069)),press)
-  sight.pitch=mix(sight.pitch,(down ? .3 : .156)+.014*pulse+.086*lift,focus)
+  // On a perch the gargoyle folds: the hips sink low over the heels, the
+  // torso rolls forward until the shoulders ride above the hands, and the
+  // eyes keep the horizon against the deep fold.
+  center.y+=.002*lift-.31*press-(down ? .3*press : 0)
+  center.z+=.016*lift-.177*press*(down ? .3 : 1)+.032*fold+(down ? .115*press : 0)
+  hip.slerp(turn(X,.449+(down ? 1.05 : 0)).multiply(turn(Y,-lead*.154)).multiply(turn(Z,-lead*.069)),press)
+  sight.pitch=mix(sight.pitch,(down ? .55 : .156)+.014*pulse+.086*lift,focus)
   sight.yaw=mix(sight.yaw,lead*(.047-.021*pulse),focus)
   sight.eyes[0]=mix(sight.eyes[0],-.043*lead,focus)
   sight.eyes[1]=mix(sight.eyes[1],.257+.163*lift,focus)

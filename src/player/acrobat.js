@@ -1304,13 +1304,12 @@ export function acrobat({rig,root,uniforms}) {
     jolt=.25*swing
   }
 
-  // Up the face at a stride. The scamper is the run rotated to the
-  // vertical — a sprint pressed against the wall, or a flight met square
-  // on: the chest lies onto the brick, the knees drive up past the hips,
-  // the feet strike ahead and push through, and the arms pump against
-  // them, one reaching up the wall as the opposite knee rises. The stride
-  // is paced by the climb itself, so the feet strike instead of skating,
-  // and the whole drawing unfolds out of the crawl that asked for it.
+  // Up the face at a run made on the brick itself. The wall is the floor
+  // of this run: the body tips out of the crawl until it lies perpendicular
+  // to the face — chest facing up the wall, the spine out over the street,
+  // the feet striking the brick below the hips, the knees folded to reach
+  // it. The stride is paced by the climb itself, so the feet strike instead
+  // of skating, and the whole drawing unfolds out of the crawl that asked.
   let scamperStride=0, scamperEase=1
   function scamper(dt,first,v,beat) {
     const pace=clamp(v.y/1.35,2.6,7.6)
@@ -1320,18 +1319,23 @@ export function acrobat({rig,root,uniforms}) {
     const drive=sin(scamperStride), swing=cos(scamperStride)
     const amp=1-.2*smooth(5.4,7.6,pace)
     const rise=smooth(4,14,v.y)
-    const base=roll(-6*swing*amp).multiply(pitch(mix(4,15+7*rise,unfold)))
+    // The lie steepens with the pace: out of the crawl the body swings to
+    // the run's perpendicular, a touch flatter while the rise is bought.
+    // The hips drop to the stride and hold just off the brick, so the
+    // folded legs plant the feet on the face under the body.
+    const lie=mix(4,-(71+9*rise),unfold)
+    const base=roll(-6*swing*amp).multiply(pitch(lie))
     const hip=base.clone().multiply(yaw(9*drive*amp))
     const back=base.clone().multiply(pitch(6)).multiply(yaw(-13*drive*amp))
-    const head=roll(-3*swing*amp).multiply(pitch(-6-5*rise)).multiply(yaw(-7*drive*amp))
-    pelvis.set(0,.8+.06*Math.abs(drive)*amp,.13+.03*swing*amp)
+    const head=base.clone().multiply(pitch(8-5*rise)).multiply(yaw(-7*drive*amp)).multiply(roll(-3*swing*amp))
+    pelvis.set(0,mix(.8,.44,unfold)+.05*Math.abs(drive)*amp,mix(.13,.14,unfold)+.03*swing*amp)
     spine(hip,back,head)
     for(const side of [1,-1]) {
       const s=side*drive, c=side*swing
-      leg(side,base,(6+62*s)*amp+4,7+5*c*amp,4+3*c*amp,(54+52*c)*amp+8,26-14*s,-side*4)
+      leg(side,base,(-4+30*s)*amp+2,8+6*c*amp,5+3*c*amp,140-20*s-22*c,28-12*s,-side*5)
     }
-    arm(1,26+50*drive*amp,34,10,40+14*swing*amp,.22,14,-10)
-    arm(-1,26-50*drive*amp,34,10,40-14*swing*amp,.22,14,-10)
+    arm(1,24+48*drive*amp,30,10,42+14*swing*amp,.22,14,-10)
+    arm(-1,24-48*drive*amp,30,10,42-14*swing*amp,.22,14,-10)
     aimX=0
     aimY=.3+.1*rise
     furrow=-.5
