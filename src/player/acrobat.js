@@ -1261,11 +1261,7 @@ export function acrobat({rig,root,uniforms}) {
 
   // Along a wall on her shoes. The body leans out from the brick over the
   // feet, the near hand trails on it and the far elbow drives the stride.
-  // The stride is paced by the travel itself — a cycle kept near what a
-  // leg can actually cover, so the shoes plant on the brick instead of
-  // skating over it at speed — and the lean eases out of the brick as the
-  // run takes hold, since a run made out of a climb arrives flat to it.
-  let wallStride=0, wallSide=1, kickSide=0, wallEase=1
+  let wallStride=0, wallSide=1, kickSide=0
   function wallrun(dt,first,v,action) {
     // The wall's hand is the run's own: the normal crossed with the travel
     // signs which side of her the brick is on — the same answer at the
@@ -1276,31 +1272,24 @@ export function acrobat({rig,root,uniforms}) {
     const w=wallSide
     const speed=Math.hypot(v.x,v.z)
     const quick=smooth(6,30,speed)
-    wallEase=first ? 0 : min(1,wallEase+dt*6.5)
-    const unfold=smooth(.08,1,wallEase)
-    // A cycle the drawn stride can show: paced by the travel itself, but
-    // never so fast that the film's own rate misses half the cycle — the
-    // speed over the cap spends itself in a wider swing, not a faster one.
-    const stride=clamp(speed/2.4,2.6,4.1)
-    wallStride=first ? 0 : wallStride+dt*TAU*stride
+    wallStride=first ? 0 : wallStride+dt*TAU*(2.1+1.4*quick)
     const drive=sin(wallStride), swing=cos(wallStride)
-    const amp=1-.14*smooth(3.5,4.1,stride)
-    const out=mix(9,33-14*quick,unfold)*amp+(1-amp)*5
-    const base=roll(w*out).multiply(pitch(mix(5,13+11*quick,unfold)))
-    const hip=base.clone().multiply(roll(-w*5*swing*amp)).multiply(yaw(15*drive*amp))
-    const back=base.clone().multiply(pitch(7)).multiply(yaw(-19*drive*amp))
-    const head=roll(.34*w*out).multiply(pitch(4+6*quick)).multiply(yaw(-w*9))
+    const out=31+11*quick
+    const base=roll(w*out).multiply(pitch(13+11*quick))
+    const hip=base.clone().multiply(roll(-w*5*swing)).multiply(yaw(15*drive))
+    const back=base.clone().multiply(pitch(7)).multiply(yaw(-19*drive))
+    const head=roll(.45*w*out).multiply(pitch(4+6*quick)).multiply(yaw(-w*7))
     // Far enough from the wall for the shoes to land on it under the lean.
-    pelvis.set(-w*max(0,.86*sin(out*D)-.38),.76+.07*Math.abs(drive)*amp,-.04)
+    pelvis.set(-w*max(0,.86*sin(out*D)-.38),.74+.08*Math.abs(drive),-.04)
     spine(hip,back,head)
     // From behind, a stride is depth. What reads is one leg long to the
     // brick while the other knee comes up high and out from the wall.
     for(const side of [1,-1]) {
       const s=side*drive, c=side*swing, up=max(0,s)
-      leg(side,base,17+58*s*amp,side===w ? 6 : 7+17*up*amp,5+9*up*amp,58+46*c*amp,19-13*s,-side*w*6)
+      leg(side,base,17+58*s,side===w ? 6 : 7+17*up,5+9*up,64+51*c,19-13*s,-side*w*6)
     }
-    arm(w,-31+13*drive*amp,52,-6,15+9*swing*amp,.07,14,-22)
-    arm(-w,6+54*w*drive*amp,15,9,74+18*w*drive*amp,.6,9,-9)
+    arm(w,-31+9*drive,52,-6,17+7*swing,.07,14,-22)
+    arm(-w,4+47*w*drive,15,9,82+13*w*drive,.6,9,-9)
     aimX=-.2*w
     aimY=.12
     furrow=-.42
