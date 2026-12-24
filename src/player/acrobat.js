@@ -165,7 +165,12 @@ export function acrobat({rig,root,uniforms}) {
     const catchUp=smooth(.04,.31,age)
     const load=action.tension ?? 1
     const catchTime=action.catchAge??Infinity
+    // The catch unwinds in two envelopes: the torso recovers first, the
+    // legs trail it — the toes keep falling after the shoulders have
+    // sprung back, one whip, not one freeze. The arms and the pelvis ride
+    // the torso's envelope with it.
     const stretch=arrest*(1-smooth(.19,.61,catchTime))
+    const trail=arrest*(1-smooth(.34,.98,catchTime))
     const up=smooth(-4-57*stretch,22+18*stretch,v.y)
     const speed=smooth(7,43,v.length())
     const snap=sin(PI*sat(age/.49))
@@ -508,14 +513,14 @@ export function acrobat({rig,root,uniforms}) {
       bankIn=mix(bankIn,17-19*stream+11*up,stretch)
       twist=mix(twist,24-11*stream,stretch)
       turn=mix(turn,-20+38*stream,stretch)
-      shortLift=mix(shortLift,9+15*stream+52*up,stretch)
-      shortOpen=mix(shortOpen,16+9*up,stretch)
-      shortKnee=mix(shortKnee,66-19*stream+56*up,stretch)
-      shortToe=mix(shortToe,32-17*up,stretch)
-      longLift=mix(longLift,-21+22*up,stretch)
-      longOpen=mix(longOpen,12+5*stream,stretch)
-      longKnee=mix(longKnee,29-15*stream+14*up,stretch)
-      longToe=mix(longToe,37,stretch)
+      shortLift=mix(shortLift,9+15*stream+52*up,trail)
+      shortOpen=mix(shortOpen,16+9*up,trail)
+      shortKnee=mix(shortKnee,66-19*stream+56*up,trail)
+      shortToe=mix(shortToe,32-17*up,trail)
+      longLift=mix(longLift,-21+22*up,trail)
+      longOpen=mix(longOpen,12+5*stream,trail)
+      longKnee=mix(longKnee,29-15*stream+14*up,trail)
+      longToe=mix(longToe,37,trail)
       reach=mix(reach,-31-20*stream+56*up,stretch)
       spread=mix(spread,65-23*stream+19*up,stretch)
       elbow=mix(elbow,18+27*up,stretch)
