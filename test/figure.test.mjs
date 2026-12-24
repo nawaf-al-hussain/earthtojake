@@ -69,6 +69,17 @@ test('legs keep their footing on the roof while the upper body is held',()=>{
   assert(distinct(roll.leg)<=17,'A roll holds the whole figure')
 })
 
+test('a wall run draws its stride every frame, like a run on the roof',()=>{
+  const run=play(60,1,{mode:'air',age:1,move:'wallrun',runWall:{x:0,y:0,z:1}})
+  assert.equal(distinct(run.leg),60,'Shoes on the brick are never held')
+  assert(distinct(run.arm)<=17,'The body above keeps the film look')
+  const plain=play(60,1,{mode:'air',age:1})
+  assert.deepEqual(plain.arm,plain.leg,'A plain fall holds the whole figure together')
+  // The named move without the wall is no wall run: it holds as a fall.
+  const nameless=play(60,1,{mode:'air',age:1,move:'wallrun'})
+  assert.deepEqual(nameless.arm,nameless.leg,'A wall run needs its wall to keep live feet')
+})
+
 test('a catch, a release and a landing are keyed on their own frame',()=>{
   const anchor={}
   const at=31
@@ -79,6 +90,23 @@ test('a catch, a release and a landing are keyed on their own frame',()=>{
   assert.equal(arm[at+2],t+2/60)
   const later=arm.slice(at+8)
   assert(distinct(later)<later.length*.3,'then the count settles back on twos')
+})
+
+test('a move the motor renames inside one mode is keyed on its own frame',()=>{
+  // skid into perch: same mode, same scope, same hand and anchor — only the
+  // name changes. The eye still expects the new pose on the tick it happens.
+  const at=31
+  const ground=play(60,1,{mode:'ground',age:1,move:'skid'},null,{[at]:{move:'perch'}})
+  const t=(at+1)/60
+  assert.equal(ground.arm[at],t,'The renamed move shows on the tick it happens')
+  assert.equal(ground.arm[at+1],t+1/60,'and the frames after it play on ones')
+  // zip into point on the same line: the air case of the same blind spot.
+  const anchor={}
+  const air=play(60,1,{mode:'air',age:1,move:'zip',hand:1,anchor},null,{[at]:{move:'point'}})
+  assert.equal(air.arm[at],t,'A retargeted zip is keyed like a catch')
+  // and a move-less frame beside them changes nothing.
+  const calm=play(60,1,{mode:'ground',age:1,move:'perch'})
+  assert(distinct(calm.arm)<=17,'A steady perch still draws on twos')
 })
 
 test('landings are graded by the fall and the speed along the roof',()=>{

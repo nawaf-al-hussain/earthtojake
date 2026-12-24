@@ -37,7 +37,12 @@ function reach(action, stunt) {
   switch (action.mode) {
     // The pushing toe stays on the roof for the first few ticks of a leap.
     case 'jump': return action.age < .12 ? UPPER : WHOLE
-    case 'air': return WHOLE
+    // A wall run is a run on a vertical floor: the stride lives below the
+    // waist, so the hips and the legs draw on every frame like a roof run's
+    // do, and only the body above holds its drawing. Held feet would skate
+    // along the brick between drawings. The normal (runWall) is the contact
+    // itself — a move named without a wall is no wall run.
+    case 'air': return action.runWall ? UPPER : WHOLE
     case 'swing': return action.hoist != null ? NONE : WHOLE
     case 'ground': case 'land': return action.beam ? NONE : UPPER
     default: return NONE
@@ -48,7 +53,7 @@ export function poseHold(bones) {
   const n = bones.length
   const live = new Float64Array(n*7), held = new Float64Array(n*7)
   const upper = bones.map(b => !/^(root|hip|upperleg|lowerleg|foot|ball)/.test(b.name))
-  let shown = false, since = 0, event = -1, mode, hand, anchor, act, scope = NONE, fresh = true
+  let shown = false, since = 0, event = -1, mode, move, hand, anchor, act, scope = NONE, fresh = true
   const pace = createFlow()
 
   function read(store) {
@@ -78,10 +83,16 @@ export function poseHold(bones) {
     const free = reach(action, stunt)
     const {rate} = pace.step(dt, action, free === WHOLE)
     const next = cadence.twos ? free : NONE
-    const changed = reset || fresh || next !== scope || action.mode !== mode || stunt !== act ||
+    // A move the motor renames inside one mode (skid into perch, a corner
+    // handed back to its swing) is a new action to the eye: it keys its own
+    // drawing like a catch does. The flow clock already tracks the move's
+    // name; this key was the one place that missed it.
+    const changed = reset || fresh || next !== scope || action.mode !== mode ||
+      (action.move ?? null) !== move || stunt !== act ||
       (action.hand || 0) !== hand || (action.anchor || null) !== anchor
     scope = next
     mode = action?.mode
+    move = action?.move ?? null
     hand = action?.hand || 0
     anchor = action?.anchor || null
     act = stunt

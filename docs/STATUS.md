@@ -1,14 +1,19 @@
 # STATUS — current development state
 
-**Updated:** 2026-12-20 · **Integration line:** `main` @ this merge — the
-spider lines and the foundation line are one: `feature/character-
-animation-system` (TASM2 Spider-Man on the game's own rig, suite
-1083/1083, live on the Worker) + PR #2's spidey mode (SpiderFuser on
-the ported swing engine: the swing-math port, grapple search, skinned
-character, facing slerp — `docs/spidey/`) + the swing-sphere
-extrapolation (`5b85464`) + the foundation docs sessions; foundation @
-`b86568e`, main @ `cb8f131`. The spidey mode is additive and opt-in
-(`?mode=spidey`), the default game is untouched.**
+**Updated:** 2026-12-24 · **Integration line:** `main` @ afae583 + this
+session — the cadence keys renamed moves and keeps a wall run's feet live
+(below-the-waist draws like a roof run; `test/figure.test.mjs` regression
+cases; 1231/1231), the wall-run stride fix re-verified on a fresh capture
+build (`scripts/verify_wallrun.mjs`), and the TASM2 spider pack came home:
+`scripts/restore-spider.mjs` recovers all packs from the live bundle by
+their content-hash slugs (105/105) and the sandbox's held pack proved
+byte-exact the production TASM2 (`3b45a4be59bab7d6`, the 2026-12-21
+four-pack deploy's). The edge bundle is rebuilt with 106 packs + the scene
+(107 blocks, bundle `index-OA231jJg.js`) and preflighted through the
+production pack protocol (`scripts/boot_proxy.js`): `?who=spider` and
+`?who=rook` boot to `dawn=ready`, zero page errors, the suited figure on
+the pad. **Deploy is blocked on a fresh owner Cloudflare token** (the
+inherited one answers 9109; `docs/build/DEPLOYMENTS.md` eighth record).**
 
 Keep this file short and current — `npm run agent:context` reads it verbatim
 into its report. An agent finishing a session should update the phase line,
@@ -122,15 +127,14 @@ Blockers and Next tasks, and note it in the session's commit message.
 
 ## Blockers
 
-- **Deploy is blocked on a valid owner Cloudflare API token** (the token
-  supplied 2026-12-20 fails `/user/tokens/verify` — "Invalid API Token",
-  code 1000; nothing deployed, nothing retried). Everything else the
-  deploy needs is green in this sandbox
-  (`docs/build/PRODUCTION-BUILD.md` §2026-12-20). Optional owner inputs
-  for full-figure parity: Renderpeople archives + Blender 5.2 (re-rig
-  new people), MPFB 2 source (Tam/Nia via `scripts/person.py`), the
-  SpiderFuser GLB (spidey's real character; the proxy falls back without
-  it), and the animation line's spider work still lives on their branch.
+- **Deploy is blocked on a fresh owner Cloudflare API token.** Every
+  previous deploy used a session-fresh owner token, never stored; the
+  token this session inherited answers the Cloudflare API with
+  "Invalid access token" (code 9109). The deployable state is complete
+  and preflighted (`docs/build/DEPLOYMENTS.md` eighth record): the edge
+  bundle carries the 106-pack roster plus the restored TASM2 spider pack,
+  both boots clean through the production pack protocol locally. One
+  command away: `CLOUDFLARE_API_TOKEN=<owner token> npx wrangler@4.173.1 deploy`.
 - **Legacy `main` embeds a plaintext Vercel API token** in
   `scripts/wait_vercel.py` (foundation source verified clean; discovered
   2026-12-18 during the check investigation). The owner should revoke that

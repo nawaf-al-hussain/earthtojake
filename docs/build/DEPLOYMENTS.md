@@ -1223,3 +1223,55 @@ the handshake probe serves all probed packs (alexross `9534c316`, miles
 tam, nia); production boots — `?who=alexross` idle/run/jump/swing healthy
 (the dive pose clean, no stretch, the geodesic weights holding),
 `?who=black-cat` boots, zero page errors.
+
+## 2026-12-24 (eighth record) — TASM2 restored to the pack set: the production pack came home, the cadence gains a move key and a live-footed wall run; deploy blocked on a fresh owner token
+
+**What the owner saw.** The TASM2 Spider-Man was gone from the game — the
+rook slot played the city's own procedural spider-man. The seventh record
+says why: the spider pack's build inputs (`out/scans/spiderman/`,
+owner-local) are owner-lost, so the roster rebuild shipped 106 packs and
+stood spider down. What that record did not know: **this sandbox still held
+the built pack** — `out/people/spider.bin` (746,249 B), dated 2026-12-22
+03:06, byte-exact the pack the 2026-12-21 four-pack deploy restored to
+production (the record's "spider 729 KiB"; slug `3b45a4be59bab7d6` by
+content hash, re-verified here; the descriptor carries the `spider-native`
+marker, 88 layout joints, 2,370 verts, "Spiderman-mesh diffuse" — the
+native re-rig, no clips).
+
+**The packs (106).** `scripts/restore-spider.mjs` (committed) recovers the
+whole set from the live deployment's own bundle: it reads the `__PEOPLE__`
+map the bundle inlines (quoted and bare keys, one part entry per block),
+pulls every block through the game's loadPack handshake, and byte-verifies
+each against its slug — 105/105 recovered. The roster stays untouched:
+Rook, Tam, Nia, Kai, Gwen, Miles, Miles (Fortnite), Ghost Spider, Iron
+Spider, Alex Ross and the 97 Spider-Man Unlimited rips; spider rejoins as
+the scene's built-in default, not a roster id, exactly as before.
+
+**The animation line** (the consultation's P0, on the merged tip
+`afae583`): `cadence.js` gains the move name in the pose-hold change key —
+a move the motor renames inside one mode (skid→perch, a corner handed back
+to its swing) now keys its own drawing like a catch, closing a
+one-drawing lag the flow clock had already learned to see; and a wall run
+now draws below the waist on every frame (`reach()` answers UPPER for
+`runWall`) — the same contract a roof run has, so held feet can no longer
+skate along the brick, while the body above keeps the film look. Two new
+regression tests in `test/figure.test.mjs` key both behaviours at the
+frame they happen. The landed stride fix was re-verified on a fresh
+capture build (`scripts/verify_wallrun.mjs`: 3.33 Hz period, hands and
+feet on the brick from the first tick, the crawl stays, no scamper);
+`npm run test:activity` **1231/1231**.
+
+**Built and preflighted, not deployed.** `vite build --mode edge` from the
+merged tip with all 106 packs: bundle `index-OA231jJg.js` (1,556 KB),
+**107 scene blocks** (the 106 packs + the scene). Local boot through the
+production pack protocol (`scripts/boot_proxy.js`): `?who=spider` fetches
+`3b45a4be59bab7d6-0`, decrypts it, boots to `dawn=ready` with zero page
+errors and the suited figure on the pad (screenshot saved);
+`?who=rook` boots clean too. **The deploy itself is blocked**: the owner
+token this session inherited answers code 9109 (Invalid access token) —
+every previous deploy used a session-fresh owner token, none stored. One
+command away once a valid token exists:
+
+```bash
+CLOUDFLARE_API_TOKEN=<owner token> npx wrangler@4.173.1 deploy
+```
