@@ -340,6 +340,20 @@ rewrote alexross's weights the same way before the part-ownership
 builder landed; that rewrite is withdrawn, and alexross ships the
 part-ownership recipe above.
 
+**Restored (the seventh deploy record).** The withdrawal lasted one merge:
+the owner's verdict on the part-ownership suit still stood, the BoneDry
+bind had been left committed in dc20c46, and the union had dropped it —
+the shipped alexross builder fell back to the four-nearest-segment weights
+the geodesic pass was written to replace. alexross-native.mjs reads the
+committed extracted/alexross/bonedry-skin.glb again (scripts/lib/
+alexross-fit.mjs back alongside it, shared with scripts/alexross-bonedry.mjs),
+and carries the mesh-node reconstruction stamp the miles builder gained —
+computed from the REPOSED positions, so the quantized pack decodes to
+metres: measured on the rebuilt pack, scale (0.86, 0.86, 0.86),
+translation y 0.892, the same stamp the fourth record shipped. The
+part-ownership bake (extracted/alexross/weights-blender.json) stays
+committed as the documented fallback.
+
 ## 5. The player module (`src/player/spider/index.js`, the reference)
 
 `play.js` picks the player builder by `isSpider(asset)` (the marker node),
