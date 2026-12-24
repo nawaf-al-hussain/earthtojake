@@ -1400,3 +1400,73 @@ The desktop section runs the real course past the recount, the results
 card and the leaderboard (48s/376s/387s, the count 17573/20344 reading
 again), so the game plays; the outage step needs a bisect on its own
 before the next animation commit that touches the swing.
+
+## 11. 2026-12-25 — the perch set right, the whip finished, the trick gate's manner
+
+**The perch the player actually saw was broken, and the diagnosis had to
+come from the render, not the probe.** The shipped gargoyle planted both
+hands *behind* the hips — the arm goals rode a negative swing (the same
+sign the wind-up's backswing uses) — so the figure read as a hunched
+crab, shoulders shrugged, arms locked down and back, nothing under them.
+The bare-rig probe had blessed it: its own crouch geometry differs from
+the game's, so its numbers pointed the wrong way (in the game the hands
+sat behind; in the probe, ahead and high). The ground truth is the test
+build's own render: `scripts/verify_poses.mjs` boots `out/test` through
+the Worker's handshake and orbits the camera, and it learned `--vary` so
+a single take can be pinned (`?vary=` — performance.js reads it in both
+debug builds, the seeded variation the hold draws from). Both takes
+re-aimed: the gargoyle's palms plant on the surface *ahead* of the
+shoulders, between the splayed knees, elbows soft, shoulders quiet; the
+rest sits back on its heels with the arms dropping ahead of it, hands
+hanging over the edge. The perch tests re-banded to the corrected
+design, and the crab got a guard of its own: a negative swing fails the
+reach band first (`test/perch-takes.test.mjs`). Captured evidence:
+`out/shots/verify-perch-v15/`, `-v85/`.
+
+**The catch's envelope split is done.** Stage two gives the shoulders
+their own fast load: the arms snap into the catch and spring back by
+catchTime .34, ahead of the torso's .19–.61, and the legs still trail
+both at .34–.98 — one whip, top-down: shoulders, torso, toes. The test
+grew a catch-free twin: the same swing run twice on fresh rigs, once
+with the catch and once without, so the arms read against what a plain
+streaming swing holds (`test/catch-trail.test.mjs`, four tests: the
+arms load at the catch, the shoulders spring back while the legs still
+fall, the release runs one way, the whole whip is spent by the second
+beat).
+
+**The trick gate's manner is a setting.** B (and its pad and touch
+buttons) has always toggled the gate; now the pause card offers the
+choice between that Toggle and Hold — the gate rides the button, open
+while held, closed the moment it is let go. Kept as `swing-tricks` like
+the camera assist's own key, cycled between Auto cam and Vibrate
+(menu.js's grid, `Trick gate` with Hold and Toggle as its two names),
+and the motor is untouched: controls.js answers for the button either
+way, the motor still flips on the edge it receives
+(`src/game/input/tricks.js`, `test/trick-gate.test.mjs`;
+`scripts/trick_card_check.mjs` boots the test build, clicks the row,
+and reads the choice back after a reload — Toggle, Hold, kept, kept).
+
+**The race outage bisect is closed.** The tenth record's known red —
+step 3 waiting for a results card that never opened — turned out to be
+the driver's page dying mid-wait: the locator's log ends "Target page,
+context or browser has been closed", the signature of the WebGL context
+loss the page reloads itself on under swiftshader, not a hidden card.
+Reproduced on the clean worktree before any of this record's work, and
+now hardened honestly: a section whose page dies gets one clean re-run,
+a real assertion failure still stands (`test/race.mjs`). On this line the
+section runs green end to end again — all three scenarios, 369 s, the
+retry unspent this time: the death is intermittent, the cover is not.
+
+**Suite 1259/1259** (474 + 330 + 455 across three chunks — the menu
+grid's lists learned the new row; the trick gate's own four tests; the
+perch bands and the catch twin).
+
+**Built, deployed.** `vite build --mode edge` from the working tree
+(scene blocks regenerated from the fetched `pack.bin`, **107**): bundle
+`index-COCMN6YR.js`, 1,560,046 B. Deployed (owner token, env var, never
+stored, never committed): worker version
+`02bbc2e9-57af-4591-bb1c-b0ef5222ae9e`. Live verification: the
+handshake probe answers spider `3b45a4be59bab7d6-0` 200 (746,342 B —
+byte-exact the production TASM2, unchanged) and the roster control 200
+(347,618 B); the production boot runs clean — zero page errors, 19,744
+frame pixels changed in 3 s, 98.8% lit.

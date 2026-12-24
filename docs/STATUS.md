@@ -1,40 +1,48 @@
 # STATUS — current development state
 
-**Updated:** 2026-12-24 · **Integration line:** `main` @ b713c9e — the
-consultation's queue is landed and **deployed** (the tenth record:
-worker `8c7a058a`, bundle `index-D0heF41P.js`, 107 scene blocks, the
-pack set re-recovered 105/105 by slug, spider byte-exact the production
-TASM2; three production boots — default, `?who=spider`, `?who=black-cat`
-— zero page errors). Suite **1254/1254**. The new work, in order:
-**perch variants** — a seeded variation picks, on the frame the hold
-begins, between the gargoyle that leans on its hands and a rest that
-sits back on its heels with the forearms folded across the thighs, the
-feet planted flat through both (`test/perch-takes.test.mjs`); the **held
-web-line idle** — hanging still sinks into a lazy dangle, the knees
-soften, the free arm rests low, the chin wanders, the hand never leaves
-the strand, an arc's dead point never arms it, and the gesture re-arms
-the moment the line moves (`test/line-idle.test.mjs`); the **catch's
-envelope split, stage one** — the torso recovers first, the legs trail
-on a later envelope, so the toes keep falling after the shoulders have
-sprung back (`test/catch-trail.test.mjs`; the consultation's "one
-envelope at a time" — stage two, the shoulders' fast load, waits for its
-own visual pass). The race test's own play-count fixture joined the fold
-window's era first (`raced()`'s 2026-12-12 literal — the same bomb
-f0d7edb defused elsewhere). The sandbox rewind mid-session is owned in
-the tenth record: the repo came back at `b6c42ce`, the unpushed commits
-were rebuilt from the session record and re-verified, and the rule is
-now **push every commit the moment it passes its gate**. Known red, not
-from this line: `test:race --only outage` step 3 hangs on the results
-card — reproduced on a clean worktree at `d83a093`, before any of this
-record's animation work; the desktop section runs the real course past
-the recount, card and leaderboard, so the game plays. The line behind
-it, deployed in the ninth record (worker `cbcdd77f`): the zip's arrival,
-the trick command, the swing's timing, the landing's takes (a14cb77);
-the cadence keys renamed moves and keeps a wall run's feet live; the
-wall-run stride re-verified (`scripts/verify_wallrun.mjs`); the TASM2
-spider pack came home (`scripts/restore-spider.mjs`; the eighth record,
-closed). Still queued: the catch's stage two, the trick-gate Hold and
-Toggle-Maintain modes (settings pass), and the race outage bisect.
+**Updated:** 2026-12-25 · **Integration line:** `main` @ the eleventh
+deploy record — the consultation's queue is landed through stage two and
+**deployed** (worker `02bbc2e9`, bundle `index-COCMN6YR.js`, 107 scene
+blocks; the handshake probe answers spider `3b45a4be59bab7d6-0` 200,
+746,342 B — the TASM2 pack still byte-exact — and the production boot
+runs clean, zero page errors, 98.8% lit). Suite **1259/1259**. The new
+work, in order: the **perch takes fixed** — the shipped gargoyle planted
+its hands *behind* the hips (negative arm swing) and shrugged the
+shoulders into a crab; both takes re-aimed forward through the test
+build's own renders (gargoyle palms planted on the surface ahead of the
+shoulders, rest sitting back with the arms dropping ahead of it), the
+tests re-banded with the crab guard — a negative swing fails the reach
+band first (`test/perch-takes.test.mjs`; the bare-rig probe reads the
+goals but the test build's renders are the ground truth, so
+`scripts/verify_poses.mjs` learned `--vary` and
+`src/player/performance.js` learned the `?vary=` pin for both debug
+builds); the **catch's envelope split, stage two** — the shoulders load
+fast and spring back first (.085–.34), the torso follows (.19–.61), the
+legs trail both (.34–.98), one whip top-down
+(`test/catch-trail.test.mjs` grew a catch-free twin pass so the arms
+read against the same swing without a catch); the **trick gate's manner
+is a setting** — Toggle (a tap flips it, as it always was) or Hold (the
+gate rides B and its pad and touch buttons: open while held, closed the
+moment it is let go), kept as `swing-tricks`, cycled on the pause card
+between Auto cam and Vibrate, the motor untouched — controls.js answers
+for the button either way (`test/trick-gate.test.mjs`,
+`scripts/trick_card_check.mjs` proves the row cycles and persists).
+The **race outage bisect is closed**: the failure is the driver's own
+page dying mid-wait (the WebGL context loss the page reloads on, under
+swiftshader — the browser was *closed*, not a hidden card), reproduced
+on the clean worktree before any of this work; the race driver now
+gives a section one clean re-run when its page dies, and a real
+assertion failure still stands. The line behind it, deployed in the
+tenth record (worker `8c7a058a`): the perch variants' first shape, the
+held web-line idle, the catch's stage one, the race fixture's date bomb
+(81e41a0); the zip's arrival, the trick command, the swing's timing,
+the landing's takes (a14cb77); the cadence keys renamed moves and keeps
+a wall run's feet live; the wall-run stride re-verified
+(`scripts/verify_wallrun.mjs`); the TASM2 spider pack came home
+(`scripts/restore-spider.mjs`; the eighth record, closed). Still
+queued: the trick-gate Maintain behavior if it is wanted beyond
+Hold/Toggle, and the catch's stage three if the whip wants a pelvis
+envelope of its own.
 
 Keep this file short and current — `npm run agent:context` reads it verbatim
 into its report. An agent finishing a session should update the phase line,
