@@ -1455,6 +1455,10 @@ export function acrobat({rig,root,uniforms}) {
     const descend=(action.dive || action.velocity?.y < -6) && (phase<.22 || phase>.48)
     const abort=somersault && (descend || (action.touchdown??Infinity)<.43)
     const move=action.move||null
+    // The trick gate rides the motor's action as a read-only fact. The
+    // flourishes answer it here, drawn and heard only: the motor never
+    // moves for it, so flight, clock and race run the same without.
+    const armed=!!action.trickGate
     const change=abort || hoist!==riding || mode!==action.mode || (reach!==0 && reach!==hand) || move!==lastMove
     if(action.mode!=='jump') kickSide=0
     else if(lastMove==='wallrun' && move!=='wallrun') kickSide=wallSide
@@ -1482,7 +1486,7 @@ export function acrobat({rig,root,uniforms}) {
         const lift=max(rise,beat.vy), room=action.clearance
         const clear=!action.dive && (action.touchdown??Infinity)>.43
         // A whole somersault comes at most once every few seconds.
-        const full=clear && choice && t>=nextTurn
+        const full=clear && (choice||armed) && t>=nextTurn
         const turns=[]
         if(full && room>8 && rise>22 && beat.speed>=18) turns.push('flip')
         // Thrown hard upward she tucks and goes over backwards. Let go fast
@@ -1497,7 +1501,7 @@ export function acrobat({rig,root,uniforms}) {
         // Two whole turns: rare, and only with a long fall to finish both.
         if(full && rise>28 && beat.speed>=30 && room>9 && roomFor(action,flips.double.span)) turns.push('double')
         const open=turns.filter(name=>name!==lastTrick)
-        const keen=beat.variation>.3 || lift>19 || timed
+        const keen=armed || beat.variation>.3 || lift>19 || timed
         const n=beat.variation*7.31
         // The capture build can ask for a flourish by name; production
         // always draws only what the release itself earned.
@@ -1522,8 +1526,9 @@ export function acrobat({rig,root,uniforms}) {
             if(!(trickAxis.lengthSq()>.5)) trickAxis.copy(X)
           } else trickAxis.copy(X)
           // A finished flourish asks for the next one sooner: the release
-          // vocabulary is there to be worked.
-          nextTurn=t+2.6
+          // vocabulary is there to be worked, faster still with the gate
+          // open.
+          nextTurn=t+(armed?1.4:2.6)
         } else if(pick) {
           trick=pick
           trickTime=1e-4
@@ -1583,6 +1588,39 @@ export function acrobat({rig,root,uniforms}) {
       startHip.copy(lastHip)
     }
     mode=action.mode
+    // A commanded flourish in plain air: with the gate open she answers
+    // the trick button with the tucked vocabulary when the fall has room
+    // for it, one drawing at a time on the same cadence a release earns.
+    // Drawn and heard only, like every flourish.
+    if(armed && !reset && mode==='air' && !action.anchor && !action.gliding &&
+      !action.dive && !trick && !somersault && (action.touchdown??Infinity)>.43 && t>=nextTurn) {
+      const airTurns=[]
+      if(roomFor(action,flips.back.span)) airTurns.push('back','front')
+      if(roomFor(action,flips.cork.span)) airTurns.push('cork')
+      if(roomFor(action,flips.double.span)) airTurns.push('double')
+      if((action.touchdown??Infinity)>.55) airTurns.push('twist')
+      const open=airTurns.filter(name=>name!==lastTrick)
+      const pick=open.length ? open[Math.floor(beat.variation*7.31)%open.length] : null
+      if(pick) {
+        trick=pick
+        trickTime=1e-4
+        lastTrick=pick
+        if(flips[pick]) {
+          trickSpan=flips[pick].span
+          trickSide=flips[pick].side
+          if(pick==='cork') {
+            const course=action.velocity
+            trickAxis.copy(course).applyAxisAngle(Y,-root.rotation.y).normalize()
+            if(!(trickAxis.lengthSq()>.5)) trickAxis.copy(X)
+          } else trickAxis.copy(X)
+        } else {
+          trickSpan=.58-.1*smooth(20,45,beat.speed)
+          trickSide=beat.hand
+          trickAxis.copy(Y)
+        }
+        nextTurn=t+1.9
+      }
+    }
     if(reach) hand=reach
     const v=action.velocity?.clone().applyAxisAngle(Y,-root.rotation.y) || V(0,0,speed)
     const steer=root.rotation.y-lastYaw

@@ -10,7 +10,8 @@ const shortcuts = {
   [MAP_KEY]:'map'
 }
 const actions = {
-  KeyE:'grip', Space:'jump', KeyQ:'dive', KeyX:'glide', ControlLeft:'dive', ControlRight:'dive'
+  KeyE:'grip', Space:'jump', KeyQ:'dive', KeyX:'glide', KeyB:'trick',
+  ControlLeft:'dive', ControlRight:'dive'
 }
 const directions = new Set([
   'KeyW','KeyA','KeyS','KeyD','KeyC','ShiftLeft','ShiftRight',
@@ -57,9 +58,9 @@ export function controls(canvas, config) {
   state.haptics = !!config.haptics?.on
   state.multiplayer = !!config.multiplayer?.on
   const keys = new Set()
-  const jump = button(), grip = button(), dive = button(), glide = button()
+  const jump = button(), grip = button(), dive = button(), glide = button(), trick = button()
   let gripWins = false
-  const held = {jump, grip, dive, glide}
+  const held = {jump, grip, dive, glide, trick}
   const ui = overlay(on, state, invoke, !!config.haptics?.able)
   const pointer = pointers(on, canvas, state, held, ui, invoke, role=>config.haptics?.tap(role))
   const pad = gamepad(on, state, held, ui, invoke)
@@ -123,6 +124,7 @@ export function controls(canvas, config) {
     jump.reset()
     dive.reset()
     glide.reset()
+    trick.reset()
     gripWins = false
     pointer.reset()
     pad.reset()
@@ -153,7 +155,7 @@ export function controls(canvas, config) {
     const x = steering ? right - left : pointer.x + pad.x
     const y = steering ? forward - back : pointer.y + pad.y
     const length = Math.max(1, Math.hypot(x,y))
-    const jumped = jump.value, gripped = grip.value, diving = dive.value
+    const jumped = jump.value, gripped = grip.value, diving = dive.value, tricked = trick.value
     const swing = grip.tick(), plunge = dive.tick()
     // Overlap is normal when exchanging Q for E at the bottom of a
     // dive. Honour the new press before the previous finger lifts.
@@ -167,6 +169,7 @@ export function controls(canvas, config) {
       grip:swing, gripDown:swing && !gripped, gripUp:!swing && gripped,
       dive:plunge && !(swing && gripWins),
       glide:glide.tick(),
+      trick:trick.tick(), trickDown:trick.value && !tricked,
       // The swing button thrown sideways: -1 left, 1 right.
       whip:pointer.whip,
       // A thumb on the swing button aims the swing with the view.

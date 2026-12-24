@@ -65,7 +65,7 @@ export function createMotor(ctx) {
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
-    cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1}
+    cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1, trickGate:false}
   // `geo` answers what stands where, for whatever asks without moving (courses/place.js).
   const motor = {position:p, velocity:v, yaw:Math.PI, runSpeed:0, action, reset, step, cast:geo.cast, geo, street:feet.street,
     limits:limits(geo)}
@@ -85,6 +85,11 @@ export function createMotor(ctx) {
   let blocked, apex, braced, heldDive, dropping, faceTime, lastFace
   let support, grace, buffer, leapTime, wallWait, lastJump, lastGrip, pushing, recast, toe
   let line, tapped, eta, slide, landed, flicked, level, stalled
+  // The trick command's presentation gate: pressed once it opens, pressed
+  // again it closes, a landing closes it. The poses read it to answer the
+  // player with the flourish vocabulary; the motor itself never moves for
+  // it, so flight, clock and race run the same with or without.
+  let trickGate = false
   // `gliding`: the wing is out this tick. `fuel`: seconds of glide left.
   let gliding = false, fuel = GLIDE.fuel
   let flick, flickAge, flickTry, view, viewHold, settle, settleYaw, lastView, drift, coast, cling, snag, crest, shove
@@ -122,6 +127,7 @@ export function createMotor(ctx) {
     action.move = null
     lastFace = null
     stepDown = false
+    if (name === 'ground' || name === 'land') trickGate = false
     if (name !== 'jump') pushOff = shoulder = null
     if (name !== 'wall') action.lip = null
     if (name !== 'wall' && name !== 'vault') action.wall = action.ironwork = null
@@ -1274,6 +1280,8 @@ export function createMotor(ctx) {
     tapped = !!(input.jumpDown || (input.jump && !lastJump))
     if (tapped) buffer = .14
     lastJump = !!input.jump
+    if (input.trickDown) trickGate = !trickGate
+    action.trickGate = trickGate
     zip.tick(dt)
     action.moveAge += dt
     lastGrip = pressed
