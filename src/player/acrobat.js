@@ -165,11 +165,12 @@ export function acrobat({rig,root,uniforms}) {
     const catchUp=smooth(.04,.31,age)
     const load=action.tension ?? 1
     const catchTime=action.catchAge??Infinity
-    // The catch unwinds in two envelopes: the torso recovers first, the
-    // legs trail it — the toes keep falling after the shoulders have
-    // sprung back, one whip, not one freeze. The arms and the pelvis ride
-    // the torso's envelope with it.
+    // The catch unwinds in three envelopes: the shoulders load fast and
+    // spring back first, the torso follows, the legs trail both — the
+    // toes keep falling after the shoulders have sprung back, one whip,
+    // not one freeze. The pelvis rides the torso's envelope with it.
     const stretch=arrest*(1-smooth(.19,.61,catchTime))
+    const shoulder=arrest*(1-smooth(.085,.34,catchTime))
     const trail=arrest*(1-smooth(.34,.98,catchTime))
     const up=smooth(-4-57*stretch,22+18*stretch,v.y)
     const speed=smooth(7,43,v.length())
@@ -521,9 +522,9 @@ export function acrobat({rig,root,uniforms}) {
       longOpen=mix(longOpen,12+5*stream,trail)
       longKnee=mix(longKnee,29-15*stream+14*up,trail)
       longToe=mix(longToe,37,trail)
-      reach=mix(reach,-31-20*stream+56*up,stretch)
-      spread=mix(spread,65-23*stream+19*up,stretch)
-      elbow=mix(elbow,18+27*up,stretch)
+      reach=mix(reach,-31-20*stream+56*up,shoulder)
+      spread=mix(spread,65-23*stream+19*up,shoulder)
+      elbow=mix(elbow,18+27*up,shoulder)
       turn+=6*shock
       bankIn-=7*shock
     }
