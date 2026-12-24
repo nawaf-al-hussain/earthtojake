@@ -1337,3 +1337,66 @@ three. The zip arrives where the eye already looks, B draws the tucked
 vocabulary, the swing rides its crest, and the roll takes its second
 take — live.
 
+
+## 2026-12-24 (tenth record) — the perch takes, the held-line idle and the catch's trailing whip ship; the sandbox rewind is owned; the browser race's own outage step fails on the line below the newest work
+
+**The animation line** (the consultation's queue, in the order it fixed):
+the perch takes a second shape — a seeded variation picks, on the frame
+the hold begins, between the gargoyle that leans on its hands and a rest
+that sits back on its heels with the forearms folded across the thighs,
+the feet planted flat through both; hanging still on the line sinks into
+a lazy dangle — the knees soften (44/88 degrees against the streaming
+14/28), the free arm rests low, the chin wanders, the hand never leaves
+the strand, and an arc's dead point never arms it; and the catch unwinds
+in two envelopes — the torso recovers first, the legs trail it on a later
+one (.34→.98 against .19→.61), so the toes keep falling after the
+shoulders have sprung back (72→69→56→39→27.5 degrees at the knee, one
+way, no re-tuck). The race test's own play-count fixture joined the fold
+window's era first: raced() staged its sessions at 2026-12-12, the same
+time bomb f0d7edb defused in the other two drivers, gone off four days
+late. Suite **1254/1254** on the tip.
+
+**The rewind, owned.** Mid-session the sandbox was restored from its
+2026-12-23 snapshot: the local repo came back at `b6c42ce` on `mp-port`
+— the fetched tip, the ninth record's push and three unpushed commits
+were gone, and the catch-envelope work uncommitted with them. What the
+push had already carried (`d83a093`) stayed safe on origin and was
+fast-forwarded back; the three unpushed commits and the uncommitted
+envelope were rebuilt from the session's own record and re-verified
+(1254/1254 again) before anything else moved. The lesson is one line:
+**push every commit the moment it passes its gate** — a commit that
+exists only on a sandbox disk is one snapshot away from not existing.
+
+**The packs again (106, none committed — the recovery recipe is).** The
+rewind also took the recovered pack set back to nine files; the Unlimited
+source stays owner-lost. The committed path answered a third time:
+`scripts/restore-spider.mjs` pulled every pack from the live bundle's
+`__PEOPLE__` map through the loadPack handshake, byte-verified per slug —
+**105/105** — and `spider.bin` proved byte-exact the production TASM2
+(`3b45a4be59bab7d6`) once more.
+
+**Built, preflighted, deployed.** `out/edge` wiped and rebuilt from the
+fetched tip `b713c9e`: bundle `index-D0heF41P.js`, **107 scene blocks**.
+Local preflight through the real Worker handler (`scripts/serve.mjs`):
+`?who=spider` and `?who=black-cat` boot the city with zero page errors.
+Deployed (owner token, passed fresh at the prompt, never stored, never
+committed): worker version `8c7a058a-283a-4aa1-a71a-4dcd043f4b11`. Live
+verification: the served page names `index-D0heF41P.js`; the handshake
+probe answers spider `3b45a4be59bab7d6-0` 200 (746,342 B) and the roster
+control 200 (347,618 B); production boots — default, `?who=spider`,
+`?who=black-cat` — zero page errors (the first check's one 404 was the
+deploy's own asset propagation racing the probe; the chunk answers 200
+and every retry boots clean).
+
+**Known red, not from this line: `test:race --only outage`, step 3.**
+The browser race's outage section hangs waiting for the results card
+after the board comes back (`.offer` clicked, no submit follows, the
+card never opens). Reproduced on a clean worktree at `d83a093` — before
+any of this record's animation work — so the perch takes, the idle and
+the envelope are cleared of it; it arrived with an earlier line (the
+stride cap, the trick command or the zip's arrival, all of which redraw
+the swing) or is a swiftshader timing artifact in the driver itself.
+The desktop section runs the real course past the recount, the results
+card and the leaderboard (48s/376s/387s, the count 17573/20344 reading
+again), so the game plays; the outage step needs a bisect on its own
+before the next animation commit that touches the swing.
