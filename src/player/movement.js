@@ -729,9 +729,20 @@ function arm({joints,pose},leg,body) {
   const hold=body.ready?.down && !body.beam ? body.ready.weight : 0
   if(hold>0) {
     const sway=.03*sin(t*1.31+side*1.1)
-    braceUpper=[-.52,.48+sway,.08]
-    braceFore=[-.46,.42,.1]
-    braceWrist=[-.4,.15,.42]
+    if(body.ready.take) {
+      // The rest: nothing takes the perch's surface. Both forearms fold
+      // down across the thighs, the hands resting soft beside their knees,
+      // the wrists loose — no grip to curl. The same goals on both sides:
+      // pointArm mirrors them, and the crouch's own lean reads as the
+      // ease between them.
+      braceUpper=[-.18,.2+sway,.08]
+      braceFore=[-1.15,-1.2,.06]
+      braceWrist=[-.5,.1,.04]
+    } else {
+      braceUpper=[-.52,.48+sway,.08]
+      braceFore=[-.46,.42,.1]
+      braceWrist=[-.4,.15,.42]
+    }
   }
   // Blend the signed shoulder arcs so a backswing always recovers through
   // the side of the body, even when a long reach is over 180 degrees away.
@@ -768,7 +779,7 @@ function arm({joints,pose},leg,body) {
     const loose=[.153,.282,.342,.41,.089][i]
     const closing=[.82,.91,.93,.96,.256][i]
     const gather=(1-move)*flexion*(.128+.084*sin(.51*i))
-    const grip=run*(.91-.24*dash*smooth(.48,-.82,drive))+(body.ready?.down ? .8*body.ready.press : 0)
+    const grip=run*(.91-.24*dash*smooth(.48,-.82,drive))+(body.ready?.down ? (body.ready.take ? .1 : .8)*body.ready.press : 0)
     const curlAmount=mix(mix(loose,closing,grip)+curl+gather,.045+.04*i,brace)
     const amount=mix(curlAmount,.037+.043*i+curl,open)
     for(let k=1;k<=3;k++) {
@@ -1167,7 +1178,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
       if(beam)center.addScaledVector(beam.offset,-carry)
       hip.slerp(touchPose.rotation,carry*(1-smooth(.78,1.54,hip.angleTo(touchPose.rotation))))
     }
-    ready=prepare(dt,init||beam,action?.windup && !active && !beam,active,stopSide,action?.perched)
+    ready=prepare(dt,init||beam,action?.windup && !active && !beam,active,stopSide,action?.perched,rig.beat?.variation)
     if(ready)setWeight(ready,center,hip,sight)
     feet.contact=touch&&!begin ? lead : 0
     if(curb) {
