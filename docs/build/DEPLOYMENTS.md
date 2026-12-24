@@ -1291,3 +1291,49 @@ control block answers 200 beside it. Full boots on production
 city with zero page errors, 18,642 / 3,765 pixels changed across 3 s,
 and the screenshot shows the suited TASM2 figure on the pad. The eighth
 record's blocker is closed.
+
+## 2026-12-24 (ninth record) — the four animation commits ship: the routine deploy the eighth record's animation line waited for
+
+**What was pending.** The eighth record deployed through `3050a82`; the
+animation line's next four commits — `e260702` (the zip's gather plays in
+time and the arrival lands where the line points), `4e3bf0c` (the trick
+command: B opens a presentation gate the flourishes answer), `dc65593`
+(the swing's timing: the chained-cast gesture saturates at the fourth
+link, the pose rides the crest, the gaze leads the bank) and `a14cb77`
+(the roll's over-the-shoulder second take, the three-point's far palm
+riding the blow) — sat tested (1244/1244) but undeployed. STATUS.md said
+"the next routine deploy carries it"; this is that deploy.
+
+**The packs again (106, none committed — the recovery recipe is).** This
+sandbox's `out/people/` held only nine packs and the Unlimited source
+(`SU_SOURCE`, the drop's rips/all) is owner-lost from every sandbox since
+the seventh record. The committed path answered again:
+`scripts/restore-spider.mjs` read the live bundle's `__PEOPLE__` map
+(`index-OA231jJg.js`, the eighth record's) and pulled every pack through
+the loadPack handshake, byte-verified per slug — **105/105** — and the
+held `spider.bin` proved byte-exact the production TASM2
+(`3b45a4be59bab7d6`, 746,249 B) once more. No pack was rebuilt from a
+guess; every byte came from the production set.
+
+**Built and preflighted.** `out/edge` wiped and rebuilt from the fetched
+tip `a14cb77` (the stale-build trap checked): bundle
+`index-C-b5iC-q.js` (1,558,737 B, sha256 `2b626756…`), **107 scene
+blocks** (the 106 packs + the scene). Local preflight through the real
+Worker handler (`scripts/serve.mjs --build edge`, the same `/scene/*`
+protocol as production): `?who=spider`, default and `?who=black-cat` all
+boot the city with **zero page errors** (9,646 / 38,605 / 41,290 frame
+pixels across 3 s).
+
+**Deployed** (owner token, passed fresh at the prompt, never stored and
+never committed): worker version
+`cbcdd77f-9cf2-43ca-ad92-733fd5ecaa89`, 15 files uploaded (1,088 already
+held). Live verification: the served page names
+`index-C-b5iC-q.js`; the handshake probe answers spider
+`3b45a4be59bab7d6-0` 200 with 746,342 B and the roster control block 200
+with 347,618 B; `/crowd` answers "on". Production boots
+(`scripts/live_boot_check.mjs`): default 11,602 px, `?who=spider` 3,595
+px, `?who=black-cat` 2,751 px across 3 s — zero page errors on all
+three. The zip arrives where the eye already looks, B draws the tucked
+vocabulary, the swing rides its crest, and the roll takes its second
+take — live.
+

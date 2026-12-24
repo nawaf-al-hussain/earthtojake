@@ -1,43 +1,36 @@
 # STATUS — current development state
 
-**Updated:** 2026-12-24 · **Integration line:** `main` @ afae583 + this
-session — the cadence keys renamed moves and keeps a wall run's feet live
-(below-the-waist draws like a roof run; `test/figure.test.mjs` regression
-cases; 1231/1231), the wall-run stride fix re-verified on a fresh capture
-build (`scripts/verify_wallrun.mjs`), and the TASM2 spider pack came home:
-`scripts/restore-spider.mjs` recovers all packs from the live bundle by
-their content-hash slugs (105/105) and the sandbox's held pack proved
-byte-exact the production TASM2 (`3b45a4be59bab7d6`, the 2026-12-21
-four-pack deploy's). The edge bundle is rebuilt with 106 packs + the scene
-(107 blocks, bundle `index-OA231jJg.js`) and preflighted through the
-production pack protocol (`scripts/boot_proxy.js`): `?who=spider` and
-`?who=rook` boot to `dawn=ready`, zero page errors, the suited figure on
-the pad. **Deployed** the same day a fresh owner token arrived: the
-preflighted edge went up as-is, bundle `index-OA231jJg.js` live
-byte-identical, worker version `3436d27d-c33c-44bb-949f-09784281833d`;
-the handshake probe (`scripts/probe-live.mjs`, now committed) serves
-spider `3b45a4be59bab7d6-0` and a roster control block; full boots on
-production show the city and the suited TASM2 figure on the pad, zero
-page errors (`docs/build/DEPLOYMENTS.md` eighth record, closed). The
-animation line resumed on the consulted order: the zip's gather now plays
-in time at the zip's own 48-78 m/s (the old fixed 4.5 metre window held
-the tuck inside a single drawing) and the arrival follows the line — the
-perch fold above the chest, a run-through below it so the step that
-follows plants where the eye already looks (`test/zip-arrival.test.mjs`
-pins both at the frame they happen; 1235/1235; the next routine deploy
-carries it). The consultation's P1 continued: the trick command (B opens a
-presentation gate the flourishes answer — a plain fall with room draws the
-tucked vocabulary on the release cadence; drawn and heard only, local only,
-the motor never moves for it — `test/air-trick.test.mjs`), the swing's
-timing (the chained-cast gesture builds and saturates at the fourth link,
-the pose rides the crest a beat past the apex, the gaze takes a corner
-before the shoulders bank into it — `test/swing-polish.test.mjs`), and the
-landing's takes and taps (the roll's over-the-shoulder second take picked
-by the seeded variation, the three-point's far palm rides the blow and
-lifts with the eyes — `test/landing-takes.test.mjs`; 1244/1244). Still
-queued: perch variants, the held web-line idle, and the catch-envelope
-split last; the Hold and Toggle-Maintain trick-gate modes wait for the
-settings pass.
+**Updated:** 2026-12-24 · **Integration line:** `main` @ a14cb77 — the
+animation line's four newest commits (the zip's arrival, the trick
+command, the swing's timing, the landing's takes) are **deployed** (the
+ninth record: worker `cbcdd77f`, bundle `index-C-b5iC-q.js`, 107 scene
+blocks; the pack set re-recovered from the live bundle by
+`scripts/restore-spider.mjs`, 105/105 slug-verified, spider.bin
+byte-exact the production TASM2; local preflight through the real Worker
+handler `scripts/serve.mjs --build edge` and three production boots —
+default, `?who=spider`, `?who=black-cat` — zero page errors). Suite
+1244/1244 on the deployed tip. The line behind it: the cadence keys
+renamed moves and keeps a wall run's feet live (below-the-waist draws
+like a roof run; `test/figure.test.mjs` regression cases), the wall-run
+stride fix re-verified on a fresh capture build
+(`scripts/verify_wallrun.mjs`), and the TASM2 spider pack came home
+(`scripts/restore-spider.mjs`; the eighth record, closed). The animation
+line's landed order: the zip's gather plays in time at the zip's own
+48-78 m/s and the arrival follows the line — the perch fold above the
+chest, a run-through below it so the step that follows plants where the
+eye already looks (`test/zip-arrival.test.mjs` pins both at the frame
+they happen); the trick command (B opens a presentation gate the
+flourishes answer — a plain fall with room draws the tucked vocabulary on
+the release cadence; drawn and heard only, local only, the motor never
+moves for it — `test/air-trick.test.mjs`); the swing's timing (the
+chained-cast gesture builds and saturates at the fourth link, the pose
+rides the crest a beat past the apex, the gaze takes a corner before the
+shoulders bank into it — `test/swing-polish.test.mjs`); the landing's
+takes and taps (the roll's over-the-shoulder second take picked by the
+seeded variation, the three-point's far palm rides the blow and lifts
+with the eyes — `test/landing-takes.test.mjs`). Still queued: perch
+variants, the held web-line idle, and the catch-envelope split last; the
+Hold and Toggle-Maintain trick-gate modes wait for the settings pass.
 
 Keep this file short and current — `npm run agent:context` reads it verbatim
 into its report. An agent finishing a session should update the phase line,
