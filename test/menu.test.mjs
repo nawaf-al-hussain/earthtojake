@@ -109,13 +109,14 @@ test('each setting shows only to the players it is for, where the device can do 
   // the grid.
   assert.deepEqual(SETTINGS.filter(s=>/sound|music|effects/i.test(s.do)).map(s=>s.do),['toggleSound','toggleMusic'])
   assert.equal(SETTINGS.at(-1).do,'toggleMusic')
-  // What each player is offered with everything the device can do.
+  // What each player is offered with everything the device can do. The
+  // trick gate rides the input's manner, so it shows beside the camera's.
   const shown = (mode, device) => SETTINGS.filter(s=>offered(s,mode,device)).map(s=>s.name)
-  assert.deepEqual(shown('touch',everything),['Sound','Sky','Graphics','Auto cam','Vibrate','Radio'])
-  assert.deepEqual(shown('touch',{pulse:false, fullscreen:true}),['Sound','Sky','Graphics','Auto cam','Radio'])
-  assert.deepEqual(shown('keys',{...everything, rumble:true}),['Sound','Sky','Graphics','Auto cam','Fullscreen','Radio'])
-  assert.deepEqual(shown('controller',{...everything, rumble:true}),['Sound','Sky','Graphics','Auto cam','Vibrate','Fullscreen','Radio'])
-  assert.deepEqual(shown('controller',{...everything, rumble:false}),['Sound','Sky','Graphics','Auto cam','Fullscreen','Radio'])
+  assert.deepEqual(shown('touch',everything),['Sound','Sky','Graphics','Auto cam','Trick gate','Vibrate','Radio'])
+  assert.deepEqual(shown('touch',{pulse:false, fullscreen:true}),['Sound','Sky','Graphics','Auto cam','Trick gate','Radio'])
+  assert.deepEqual(shown('keys',{...everything, rumble:true}),['Sound','Sky','Graphics','Auto cam','Trick gate','Fullscreen','Radio'])
+  assert.deepEqual(shown('controller',{...everything, rumble:true}),['Sound','Sky','Graphics','Auto cam','Trick gate','Vibrate','Fullscreen','Radio'])
+  assert.deepEqual(shown('controller',{...everything, rumble:false}),['Sound','Sky','Graphics','Auto cam','Trick gate','Fullscreen','Radio'])
   // The card starts as the first player sees it.
   const hidden = (card, name) => new RegExp('data-do="'+name+'"[^>]* hidden>').test(card)
   const keys = markup({state:{}, device:everything, mode:'keys'})

@@ -41,6 +41,11 @@ export const SETTINGS = [
   {do:'quality', name:'Graphics', choice:true, show:s=>({value:title(s.quality||'auto'), icon:'gauge'})},
   // The camera assist: on, the view turns by itself to follow the player.
   {do:'toggleAssist', name:'Auto cam', label:'Auto camera, follows you', show:onOff('assist','auto','manual')},
+  // The trick gate's manner: a tap toggles it and the gate stays until
+  // the next tap, or the gate rides the button — tricks fire while it is
+  // held and stop the moment it is let go.
+  {do:'toggleTricks', name:'Trick gate', label:'Trick gate', choice:true,
+    show:s=>({value:s.tricks==='hold'?'Hold':'Toggle', icon:s.tricks==='hold'?'grip':'jump'})},
   // One switch for the phone's pulse and the gamepad's rumble: shown where
   // the phone can vibrate (navigator.vibrate, which an iPhone lacks) or the
   // pad in use can rumble.

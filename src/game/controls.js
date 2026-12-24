@@ -50,13 +50,15 @@ export function controls(canvas, config) {
   // `assist` is the view that follows by itself, `haptics` the pulse
   // under a pressed button, and `multiplayer` others in the city.
   const state = { paused:false, sound:false, music:false, night:false, hide:false, boundary:false, summit:false,
-    board:false, quality:'auto', assist:false, haptics:false, multiplayer:false }
+    board:false, quality:'auto', assist:false, haptics:false, multiplayer:false, tricks:'toggle' }
   // The saved settings, so the first frame does not announce them.
   state.sound = !!config.sound?.on
   state.music = !!config.sound?.music
   state.assist = !!config.assist?.on
   state.haptics = !!config.haptics?.on
   state.multiplayer = !!config.multiplayer?.on
+  // The trick gate's manner: a tap toggles it, or it rides the button.
+  state.tricks = config.tricks?.mode === 'hold' ? 'hold' : 'toggle'
   const keys = new Set()
   const jump = button(), grip = button(), dive = button(), glide = button(), trick = button()
   let gripWins = false
@@ -134,8 +136,9 @@ export function controls(canvas, config) {
     let dirty = false
     for (const key in state) {
       if (next[key] === undefined) continue
-      // Every option is a switch except the graphics mode, which has a name.
-      const value = key === 'quality' ? next[key] : !!next[key]
+      // Every option is a switch except the graphics mode and the trick
+      // gate's manner, which have names.
+      const value = key === 'quality' || key === 'tricks' ? next[key] : !!next[key]
       if (value === state[key]) continue
       state[key] = value
       dirty = true
@@ -161,6 +164,11 @@ export function controls(canvas, config) {
     // dive. Honour the new press before the previous finger lifts.
     if (swing && !gripped) gripWins = true
     else if (plunge && !diving) gripWins = false
+    // The trick gate's manner: held, it rides the button — every edge
+    // flips it, so the gate opens on the press and closes the moment the
+    // button is let go. Toggled, only the press speaks, and the gate
+    // stays until the next tap. The motor just flips on the edge.
+    const ridesButton = state.tricks === 'hold'
     return {
       x:x/length, y:y/length,
       walk:keys.has('KeyC'),
@@ -169,7 +177,7 @@ export function controls(canvas, config) {
       grip:swing, gripDown:swing && !gripped, gripUp:!swing && gripped,
       dive:plunge && !(swing && gripWins),
       glide:glide.tick(),
-      trick:trick.tick(), trickDown:trick.value && !tricked,
+      trick:trick.tick(), trickDown:ridesButton ? trick.value !== tricked : trick.value && !tricked,
       // The swing button thrown sideways: -1 left, 1 right.
       whip:pointer.whip,
       // A thumb on the swing button aims the swing with the view.

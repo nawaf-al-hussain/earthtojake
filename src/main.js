@@ -9,6 +9,7 @@ import {controls} from './game/controls.js'
 import {outfitPanel} from './game/input/outfits.js'
 import {createSound} from './sound.js'
 import {cameraAssist} from './game/input/assist.js'
+import {trickGate} from './game/input/tricks.js'
 import {lookSettings} from './game/input/sense.js'
 import {multiplayer} from './game/multiplayer.js'
 import {haptics} from './game/input/haptics.js'
@@ -240,7 +241,7 @@ function castOf(game,wardrobe,spider=null){
 }
 
 function realtime(ctx,game,wardrobe,spider=null){
-  const assist=cameraAssist(),pulse=haptics(),sense=lookSettings()
+  const assist=cameraAssist(),pulse=haptics(),sense=lookSettings(),tricks=trickGate()
   // Sound and the radio are on by default. Browsers let them start on the first key or tap.
   for(const type of ['keydown','pointerdown','pointerup','touchend'])addEventListener(type,()=>{sound.start()},{capture:true})
   // Both records carry the look played in: three short ids, nothing more.
@@ -298,6 +299,7 @@ function realtime(ctx,game,wardrobe,spider=null){
     openRadio(){radio?.toggle(true)},
     assist,
     sense,
+    tricks,
     haptics:pulse,
     multiplayer:online,
     toggleAssist(){assist.set(!assist.on);sync()},
@@ -310,6 +312,7 @@ function realtime(ctx,game,wardrobe,spider=null){
       sync()
     },
     toggleHaptics(){pulse.set(!pulse.on);sync()},
+    toggleTricks(){tricks.cycle();sync()},
     board(){tabbed=false;panel.board('menu')},
     // Tab, from play or the pause menu: the leaderboard, and Tab again to leave it.
     leaderboard(){
@@ -630,7 +633,7 @@ function realtime(ctx,game,wardrobe,spider=null){
   }
   function sync(){
     ui.sync({...state,sound:sound.on,music:sound.music,assist:assist.on,haptics:pulse.on,multiplayer:online.on,
-      boundary:game.motor.action.boundary,quality:quality.mode,board:board.available})
+      boundary:game.motor.action.boundary,quality:quality.mode,board:board.available,tricks:tricks.mode})
     sound.update(game.listen())
     radio?.sync()
     pending=0;lastStep=prev=performance.now()
