@@ -11,6 +11,10 @@ import { homedir } from 'node:os'
 
 const scene=process.argv[2]||'perch'
 const size=(process.argv.includes('--size')?process.argv[process.argv.indexOf('--size')+1]:'760x520').split('x').map(Number)
+// ?vary=F pins a perch take (performance.js): below .5 the gargoyle, from
+// .5 the rest. The shots land in their own folder so the takes compare.
+const varyIdx=process.argv.indexOf('--vary')
+const vary=varyIdx>=0?process.argv[varyIdx+1]:null
 // The scene blocks answer only through the Worker's own handshake, so the
 // build is served by the same handler the deployment uses.
 const {serve}=await import('./serve.mjs')
@@ -24,7 +28,7 @@ const {chromium}=await import('playwright-core')
 let browser=await chromium.launch({executablePath,
   args:['--use-angle=swiftshader','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--enable-webgl']})
 
-const dest='out/shots/verify-'+scene
+const dest='out/shots/verify-'+scene+(vary?'-v'+vary.replace('.',''):'')
 mkdirSync(dest,{recursive:true})
 const errors=[]
 let shot=0
@@ -36,7 +40,7 @@ async function boot(){
   const port=server.address().port
   await page.goto(`http://127.0.0.1:${port}/`+(scene==='wall'
       ?'?radio=0&quality=low'
-      :'?rehearse='+scene+'&radio=0'),
+      :'?rehearse='+scene+'&radio=0'+(vary?'&vary='+vary:'')),
     {waitUntil:'load',timeout:60000})
   await page.waitForSelector('canvas',{timeout:40000})
   await page.waitForFunction(()=>document.querySelector('.hud, .ink, #dawn.ready'),null,{timeout:90000}).catch(()=>{})

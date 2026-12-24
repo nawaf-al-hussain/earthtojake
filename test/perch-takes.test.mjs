@@ -1,10 +1,11 @@
 // The perch takes two shapes, picked by the seeded variation the arrival
-// drew: the gargoyle leans on its hands (both palms on the surface beside
-// the feet, the torso folded down over them), and the rest sits back —
-// the same depth in the hips under a prouder torso, nothing touching the
-// surface, the near forearm laid across its knee and the far hand hanging
-// soft between the legs. The feet stay planted flat through both: only
-// the drawing changes, never the footing. Every bone stays finite.
+// drew: the gargoyle leans forward onto its hands (both palms planted on
+// the surface AHEAD of the shoulders, between the splayed knees — a
+// negative swing would plant them behind the hips and shrug the shoulders
+// into a crab), and the rest sits back on its heels under a prouder torso,
+// arms reaching down ahead of it, hands hanging soft over the edge. The
+// feet stay planted flat through both: only the drawing changes, never
+// the footing. Every bone stays finite.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Bone,Group,Vector2,Vector3,Vector4} from 'three'
@@ -97,31 +98,39 @@ function settled(rows){
     footL:mean('footL'),footR:mean('footR'),hip:mean('hip'),head:mean('head')}
 }
 
-test('the gargoyle plants its hands on the surface beside the feet',()=>{
+test('the gargoyle plants its hands on the surface ahead of the shoulders',()=>{
   const p=settled(hold(own(),.15))
-  // Both palms reach for the surface low and wide, out beside the feet —
-  // the shipped gargoyle's own read, bounded against regression.
-  assert.ok(p.handL.y<p.footL.y+.42&&p.handL.y>p.footL.y+.3,
+  // Both palms reach forward and down for the surface, out beside the
+  // splayed knees. The height band keeps them riding low without
+  // floating; the reach band is the crab guard — a negative swing plants
+  // the hands behind the hips and this fails first.
+  assert.ok(p.handL.y<p.footL.y+.42&&p.handL.y>p.footL.y+.22,
     'the left palm rides low for the surface: '+(p.handL.y-p.footL.y).toFixed(3))
-  assert.ok(p.handR.y<p.footR.y+.42&&p.handR.y>p.footR.y+.3,
+  assert.ok(p.handR.y<p.footR.y+.42&&p.handR.y>p.footR.y+.22,
     'the right palm rides low for the surface: '+(p.handR.y-p.footR.y).toFixed(3))
-  assert.ok(p.handL.x-p.footL.x>.3,'the left palm sits beside its foot: '+(p.handL.x-p.footL.x).toFixed(3))
+  assert.ok(p.handL.z-p.footL.z>.25&&p.handR.z-p.footR.z>.25,
+    'the palms plant ahead of the body, not behind the hips: '
+      +(p.handL.z-p.footL.z).toFixed(3)+' / '+(p.handR.z-p.footR.z).toFixed(3))
+  assert.ok(p.handL.x-p.footL.x>.3,'the left palm sits beside its knee: '+(p.handL.x-p.footL.x).toFixed(3))
   // The torso rides down over the hands: the head stays below the shoulders.
   assert.ok(p.head.y-p.hip.y<.45,'the gargoyle folds over its hands: '+(p.head.y-p.hip.y).toFixed(3))
 })
 
-test('the rest sits back: nothing touches the surface, the hands find their knees',()=>{
+test('the rest sits back: the hands hang ahead of it, clear of the surface',()=>{
   const p=settled(hold(own(),.85))
   // Both hands clear of the surface by a palm's height or more.
   assert.ok(p.handL.y>p.footL.y+.16,'the near hand rides above the surface: '+(p.handL.y-p.footL.y).toFixed(3))
   assert.ok(p.handR.y>p.footR.y+.16,'the far hand rides above the surface: '+(p.handR.y-p.footR.y).toFixed(3))
-  // Each forearm folds down toward its own knee: palm near the knee joint.
+  // The arms reach down AHEAD of the body — elbows inside the knees, the
+  // hands hanging over the edge. Behind the hips is the crab, not a rest.
+  assert.ok(p.handL.z-p.footL.z>.15&&p.handR.z-p.footR.z>.15,
+    'the rest reaches ahead of itself, not behind: '
+      +(p.handL.z-p.footL.z).toFixed(3)+' / '+(p.handR.z-p.footR.z).toFixed(3))
+  // Each hand hangs nearer its own knee than the gargoyle's wide plant:
+  // the reach stops at the knees instead of planting past them. The bare
+  // rig leans on its lead side, so the far hand rides a little wider.
   const near=p.handL.distanceTo(p.kneeL),far=p.handR.distanceTo(p.kneeR)
-  assert.ok(near<.25,'the near palm rests by its knee: '+near.toFixed(3))
-  assert.ok(far<.36,'the far palm rests by its knee: '+far.toFixed(3))
-  // Both hands inboard of the gargoyle's wide plant: no palm reaches wide.
-  assert.ok(Math.abs(p.handL.x)<.45&&Math.abs(p.handR.x)<.5,
-    'the rest keeps its hands inboard: '+p.handL.x.toFixed(3)+' / '+p.handR.x.toFixed(3))
+  assert.ok(near<.42&&far<.5,'the hands stay inside the knee span: '+near.toFixed(3)+' / '+far.toFixed(3))
   // A prouder torso than the gargoyle's: the head rides above the hips.
   assert.ok(p.head.y>p.hip.y,'the rest keeps its head up: '+p.head.y.toFixed(3))
 })
@@ -137,13 +146,14 @@ test('both takes keep the footing: the feet never move between them',()=>{
 
 test('the variation mixes the takes, and the same draw keeps its take',()=>{
   const a=settled(hold(own(),.15)),b=settled(hold(own(),.85)),c=settled(hold(own(),.15))
-  // Two draws, two shapes: the hands read apart by more than a hand's width.
+  // Two draws, two shapes: the gargoyle plants further forward than the
+  // rest's hanging reach — the hands read apart by a palm's width.
   const gap=a.handL.distanceTo(b.handL)
-  assert.ok(gap>.15,'the two takes read apart: '+gap.toFixed(3))
+  assert.ok(gap>.08,'the two takes read apart: '+gap.toFixed(3))
   // The same draw, the same shape — the take is the seed's, not the clock's.
   assert.ok(a.handL.distanceTo(c.handL)<.01,'the same draw repeats its take')
   // A hold re-picks only when it begins: two arrivals, two chances to mix.
   const mine=own()
   const first=settled(hold(mine,.15)),second=settled(hold(mine,.85))
-  assert.ok(first.handL.distanceTo(second.handL)>.15,'a fresh arrival re-rolls the take')
+  assert.ok(first.handL.distanceTo(second.handL)>.08,'a fresh arrival re-rolls the take')
 })

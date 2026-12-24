@@ -730,18 +730,24 @@ function arm({joints,pose},leg,body) {
   if(hold>0) {
     const sway=.03*sin(t*1.31+side*1.1)
     if(body.ready.take) {
-      // The rest: nothing takes the perch's surface. Both forearms fold
-      // down across the thighs, the hands resting soft beside their knees,
-      // the wrists loose — no grip to curl. The same goals on both sides:
-      // pointArm mirrors them, and the crouch's own lean reads as the
-      // ease between them.
-      braceUpper=[-.18,.2+sway,.08]
-      braceFore=[-1.15,-1.2,.06]
-      braceWrist=[-.5,.1,.04]
+      // The rest: nothing takes the perch's surface. Sitting back on the
+      // heels, the elbows brace just inside the splayed knees and the
+      // forearms drop soft between them, hands hanging loose over the
+      // edge — a watcher's pose, no grip to curl. The same goals on both
+      // sides: pointArm mirrors them, and the crouch's own lean reads as
+      // the ease between them.
+      braceUpper=[.45,.3+sway,.05]
+      braceFore=[.12,.22,.05]
+      braceWrist=[.05,.18,.14]
     } else {
-      braceUpper=[-.52,.48+sway,.08]
-      braceFore=[-.46,.42,.1]
-      braceWrist=[-.4,.15,.42]
+      // The gargoyle: hands planted on the surface AHEAD of the shoulders,
+      // between the splayed knees — the arms slant forward and down from
+      // the ribcage, the elbows stay soft, the wrists lay the curled
+      // fingers on the perch. A negative swing here would plant them
+      // behind the hips and shrug the shoulders into a crab.
+      braceUpper=[.42,.38+sway,.05]
+      braceFore=[.1,.3,.08]
+      braceWrist=[-.05,.22,.18]
     }
   }
   // Blend the signed shoulder arcs so a backswing always recovers through

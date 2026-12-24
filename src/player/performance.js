@@ -23,12 +23,21 @@ const emphasis = {
   swing: [3,3,3,3,3,2,2]
 }
 
-// In the offline capture build, ?take=N pins a pose family so its take can
-// be looked at on every solver without waiting for the draw to offer it.
+// In the offline capture and test builds, ?take=N pins a pose family so
+// its take can be looked at on every solver without waiting for the draw
+// to offer it. ?vary=F pins the seeded variation the same way, so a perch
+// draws its gargoyle (below .5) or its rest (from .5) on demand.
+const debug = (typeof __CAPTURE__!=='undefined' && __CAPTURE__) ||
+  (typeof __TEST__!=='undefined' && __TEST__)
 const pinned = (() => {
-  if (typeof __CAPTURE__==='undefined' || !__CAPTURE__) return null
+  if (!debug) return null
   const take = Number(new URLSearchParams(globalThis.location?.search ?? '').get('take'))
   return take>=1 && take<=6 ? take : null
+})()
+const pinnedVary = (() => {
+  if (!debug) return null
+  const vary = Number(new URLSearchParams(globalThis.location?.search ?? '').get('vary'))
+  return vary>=0 && vary<=1 ? vary : null
 })()
 
 // Record the impulse once, while the grounded stride and its support foot
@@ -61,7 +70,8 @@ export function repertoire() {
       grounded=-Infinity
       style=last=-1
       mode=null
-      Object.assign(beat,{origin:'stand',foot:1,push:1,plant:0,touch:-1,style:0,hand:1,variation:.5,
+      Object.assign(beat,{origin:'stand',foot:1,push:1,plant:0,touch:-1,style:0,hand:1,
+        variation:pinnedVary!==null?pinnedVary:.5,
         count:0,rush:0,chain:0,age:0,speed:0,vy:0,fromWall:false,fromWater:false,links:0,dive:false})
     }
     const v=action?.velocity
