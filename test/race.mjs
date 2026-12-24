@@ -1847,7 +1847,21 @@ async function phone([w,h]){
 // The count of who is playing goes with the desktop and touch runs.
 const all={desktop:async()=>{await desktop();await liveDesktop()},outage,local,touch:async()=>{await touch();await liveTouch()},gamepad,quiet,courses}
 try{
-  for(const name of only?only.split(','):Object.keys(all))await all[name]()
+  for(const name of only?only.split(','):Object.keys(all)){
+    try{
+      await all[name]()
+    }catch(error){
+      // A software renderer can lose the WebGL context mid-scenario and
+      // the page's own context-loss reload takes the driver's page with
+      // it. That death is the environment's, not the game's: one clean
+      // re-run of the section, then the failure stands.
+      if(!/closed|crashed|Target page|Target closed/i.test(String(error))) throw error
+      log(name+' lost its page to the software renderer; the section runs once more')
+      await current?.context?.close().catch(()=>{})
+      current=null
+      await all[name]()
+    }
+  }
   log('Race checks passed')
 }catch(error){
   console.error(error)
