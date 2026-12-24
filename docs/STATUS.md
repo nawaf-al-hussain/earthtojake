@@ -18,7 +18,14 @@ byte-identical, worker version `3436d27d-c33c-44bb-949f-09784281833d`;
 the handshake probe (`scripts/probe-live.mjs`, now committed) serves
 spider `3b45a4be59bab7d6-0` and a roster control block; full boots on
 production show the city and the suited TASM2 figure on the pad, zero
-page errors (`docs/build/DEPLOYMENTS.md` eighth record, closed).
+page errors (`docs/build/DEPLOYMENTS.md` eighth record, closed). The
+animation line resumed on the consulted order: the zip's gather now plays
+in time at the zip's own 48-78 m/s (the old fixed 4.5 metre window held
+the tuck inside a single drawing) and the arrival follows the line — the
+perch fold above the chest, a run-through below it so the step that
+follows plants where the eye already looks (`test/zip-arrival.test.mjs`
+pins both at the frame they happen; 1235/1235; the next routine deploy
+carries it).
 
 Keep this file short and current — `npm run agent:context` reads it verbatim
 into its report. An agent finishing a session should update the phase line,
@@ -132,14 +139,10 @@ Blockers and Next tasks, and note it in the session's commit message.
 
 ## Blockers
 
-- **Deploy is blocked on a fresh owner Cloudflare API token.** Every
-  previous deploy used a session-fresh owner token, never stored; the
-  token this session inherited answers the Cloudflare API with
-  "Invalid access token" (code 9109). The deployable state is complete
-  and preflighted (`docs/build/DEPLOYMENTS.md` eighth record): the edge
-  bundle carries the 106-pack roster plus the restored TASM2 spider pack,
-  both boots clean through the production pack protocol locally. One
-  command away: `CLOUDFLARE_API_TOKEN=<owner token> npx wrangler@4.173.1 deploy`.
+- The eighth record's deploy landed at worker `3436d27d-c33c-44bb-
+  949f-09784281833d` (TASM2 live, verified by the P-256 handshake probe
+  and full boots — `docs/build/DEPLOYMENTS.md` eighth record, closed).
+  The zip-arrival animation work rides the next routine deploy.
 - **Legacy `main` embeds a plaintext Vercel API token** in
   `scripts/wait_vercel.py` (foundation source verified clean; discovered
   2026-12-18 during the check investigation). The owner should revoke that

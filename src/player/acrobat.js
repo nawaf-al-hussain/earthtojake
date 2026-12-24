@@ -1191,8 +1191,12 @@ export function acrobat({rig,root,uniforms}) {
 
   // Hauled straight to a point. The first tug folds the elbows and snaps
   // the knees up. Then the spine lies along the line, head first, with both
-  // fists on it and the legs streaming. The shoes come through for the perch.
-  function zip(age,v,action,beat,perch) {
+  // fists on it and the legs streaming. Where the line points at the door
+  // decides the arrival: a point above the chest raises her up onto it, the
+  // shoes folding under for the perch; a point at or below her keeps the
+  // spine on the line and reaches the legs down toward the surface, knees
+  // soft, so the step that follows plants where the eye already looks.
+  function zip(age,v,action,beat) {
     const h=hand
     const anchor=action.anchor.clone().sub(root.position).applyAxisAngle(Y,-root.rotation.y)
     const line=anchor.clone().sub(V(0,1.27,0))
@@ -1200,20 +1204,27 @@ export function acrobat({rig,root,uniforms}) {
     line.normalize()
     const yank=sin(PI*sat(age/.24))
     const away=smooth(.06,.3,age)
-    const arrive=perch ? smooth(6.2,1.7,distance)*smooth(.1,.3,age) : 0
     const tail=sin(age*9.3+beat.variation*PI)
     const climb=Math.atan2(line.y,Math.hypot(line.x,line.z))/D
-    const lean=mix(mix(17+24*yank,clamp(82-climb,6,104),away),-16,arrive)
+    // The gather plays in time, not ground: at the zip's 48-78 m/s the old
+    // fixed 4.5 metre window held the tuck inside a single drawing. Above
+    // the chest the perch fold, below it the reaching run-through.
+    const gather=clamp(1.7+.22*v.length(),6.2,15)
+    const below=smooth(.14,-.34,climb)
+    const arrive=smooth(gather,1.7,distance)*smooth(.1,.3,age)
+    const tuck=arrive*(1-below)
+    const run=arrive-tuck
+    const lean=mix(mix(17+24*yank,clamp(82-climb,6,104),away),-16,tuck)
     const base=roll(-21*line.x-13*bank+h*5*(1-arrive)).multiply(pitch(lean))
     const hip=base.clone().multiply(yaw(h*(7-5*arrive)))
-    const back=base.clone().multiply(pitch(15*yank-11*away*(1-arrive)+13*arrive)).multiply(yaw(-h*9*away))
-    const head=roll(-9*line.x).multiply(pitch(clamp(lean-56*away-9*arrive,-24,34)))
+    const back=base.clone().multiply(pitch(15*yank-11*away*(1-arrive)+13*tuck)).multiply(yaw(-h*9*away))
+    const head=roll(-9*line.x).multiply(pitch(clamp(lean-56*away-9*tuck,-24,34)))
       .multiply(yaw(13*bank))
     pelvis.set(-h*.021,.905-.05*yank+.03*arrive,-.05-.05*away*(1-arrive))
     spine(hip,back,head)
     const snap=yank*(1-away)
-    leg(h,base,-15+57*snap+79*arrive+3*tail,6,5,13+71*snap+84*arrive,36-25*arrive,4)
-    leg(-h,base,5+46*snap+96*arrive-3*tail,8,8,37+52*snap+66*arrive,31-21*arrive,-5)
+    leg(h,base,-15+57*snap+79*tuck+50*run+3*tail,6,5,13+71*snap+84*tuck+24*run,36-25*tuck-6*run,4)
+    leg(-h,base,5+46*snap+96*tuck+55*run-3*tail,8,8,37+52*snap+66*tuck+18*run,31-21*tuck-5*run,-5)
     // The second fist takes the line a hand's breadth below the first.
     lastBend=clamp(21+44*yank+33*arrive,9,65)
     pull(h,anchor,lastBend)
@@ -1635,7 +1646,7 @@ export function acrobat({rig,root,uniforms}) {
       const expression=swim(t,dt,reset||change,v,bank,action)
       ;({aimX,aimY,furrow,drag,jolt}=expression)
     } else if(move==='zip') dash(action.moveAge??age,v,beat)
-    else if(move==='point' && action.anchor) zip(action.moveAge??age,v,action,beat,true)
+    else if(move==='point' && action.anchor) zip(action.moveAge??age,v,action,beat)
     else if(move==='wallrun' && action.runWall) wallrun(dt,reset||change,v,action)
     else if(hoist) ascend(age,dt,first,v,action,beat)
     else if(mode==='swing') {
