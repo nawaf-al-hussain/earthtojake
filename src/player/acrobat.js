@@ -153,7 +153,7 @@ export function acrobat({rig,root,uniforms}) {
 
   // The hand takes the load first. A delayed copy of strand tension drives
   // the pelvis, so a fast catch lifts the shoulder before the knees react.
-  let carried=0, lastBend=0, arrest=0, drawTime=0, wrap=0, wrapGaze=0, crestLag=0
+  let carried=0, lastBend=0, arrest=0, drawTime=0, wrap=0, wrapGaze=0, crestLag=0, idleAge=0
   function switchLead(beat) {
     return beat.links && beat.variation>(beat.style===3 ? .75 : .5)
       && (beat.style===0 || beat.style===1 || beat.style===3 || beat.style===5)
@@ -466,6 +466,35 @@ export function acrobat({rig,root,uniforms}) {
         }
       }
     }
+    // Hanging still on the line, long past the catch and the cast's
+    // carry: the gesture sinks into a lazy dangle and sways there. The
+    // line's own hand never leaves it — the hold is drawn by the IK — and
+    // the idle lets go the moment the line moves again, so nothing reads
+    // detached. An arc's dead point never lasts long enough to arm it.
+    const still=smooth(3.2,1.6,v.length())*smooth(.61,1.05,catchTime)
+    idleAge=age>dt ? max(0,min(9,idleAge+(still>0 ? dt*still : -dt*3))) : 0
+    const idle=smooth(.85,1.6,idleAge)
+    if(idle>0) {
+      const sway=sin(age*.62+beat.variation*PI)
+      lean=mix(lean,-8-4*sway,idle)
+      bankIn=mix(bankIn,5,idle)
+      twist=mix(twist,9+5*sway,idle)
+      turn=mix(turn,6,idle)
+      fold=mix(fold,7*sway,idle)
+      bend=mix(bend,18,idle)
+      longLift=mix(longLift,16+5*sway,idle)
+      longKnee=mix(longKnee,50+8*sway,idle)
+      longOpen=mix(longOpen,15,idle)
+      longToe=mix(longToe,22,idle)
+      shortLift=mix(shortLift,42+6*sway,idle)
+      shortKnee=mix(shortKnee,84-6*sway,idle)
+      shortOpen=mix(shortOpen,18,idle)
+      shortToe=mix(shortToe,10+9*sway,idle)
+      reach=mix(reach,-15-4*sway,idle)
+      spread=mix(spread,44,idle)
+      elbow=mix(elbow,33,idle)
+      cross=mix(cross,8,idle)
+    }
     // A fast catch sweeps the body out behind the leading arm. Follow
     // the change in velocity through the bottom of the curve. The toes
     // keep falling for a moment while the shoulders load and spring back.
@@ -565,6 +594,7 @@ export function acrobat({rig,root,uniforms}) {
     const overhead=Math.atan2(local.z,max(.15,local.y))/D
     if(overhead < -23) back.multiply(pitch(max(-29,overhead+23)))
     const gaze=h*(5+16*(1-catchUp)+8*hang-23*crest)+15*bank+29*wrapGaze
+      +idle*6*sin(age*.62+beat.variation*PI+1.3)
     const focus=pitch(clamp(lean*.36-11*up,-26,16)).multiply(yaw(gaze)).multiply(roll(.48*tilt))
     pelvis.set(-h*(.037+.026*depth),.866+.049*catchUp-.055*snap-.048*jerk+.081*pullUp,-.06*line.z-.105*stretch)
     spine(hip,back,focus)
