@@ -1,5 +1,5 @@
 import {coast} from './coast.js'
-import {freeFlight} from './performance.js'
+import {freeFlight,chainBuild} from './performance.js'
 import {swimming} from './swim.js'
 import {descent} from './descent.js'
 import {glide} from './glide.js'
@@ -153,12 +153,12 @@ export function acrobat({rig,root,uniforms}) {
 
   // The hand takes the load first. A delayed copy of strand tension drives
   // the pelvis, so a fast catch lifts the shoulder before the knees react.
-  let carried=0, lastBend=0, arrest=0, drawTime=0, wrap=0
+  let carried=0, lastBend=0, arrest=0, drawTime=0, wrap=0, wrapGaze=0, crestLag=0
   function switchLead(beat) {
     return beat.links && beat.variation>(beat.style===3 ? .75 : .5)
       && (beat.style===0 || beat.style===1 || beat.style===3 || beat.style===5)
   }
-  function swing(age,v,action,beat,righting) {
+  function swing(age,v,action,beat,righting,dt) {
     const h=hand
     const anchor=action.anchor ? action.anchor.clone().sub(root.position).applyAxisAngle(Y,-root.rotation.y) : V(h*4,18,16)
     const line=anchor.clone().sub(V(0,1.27,0)).normalize()
@@ -173,7 +173,12 @@ export function acrobat({rig,root,uniforms}) {
     const jerk=sat((load-carried)*2.38)
     const hang=smooth(.19,.59,age)*(1-tight)
     const pass=smooth(.59,-.31,line.z)
-    const crest=tight*smooth(-2,14,v.y)*smooth(.42,-.26,line.z)
+    // The apex follow-through: the pose rides the crest a beat past the
+    // physics apex — the same lag the catch weight rides, gentler. A new
+    // move seeds it straight.
+    const crestNow=tight*smooth(-2,14,v.y)*smooth(.42,-.26,line.z)
+    crestLag=dt>0 && age>dt ? mix(crestLag,crestNow,1-Math.exp(-dt*7)) : crestNow
+    const crest=crestLag
     const foot=switchLead(beat) ? -h : h
     const stride=(beat.push||beat.foot)*foot
     const arc=sin(PI*pass)
@@ -327,9 +332,11 @@ export function acrobat({rig,root,uniforms}) {
 
     // In a run of casts, take the momentum of the last release into a
     // larger gesture. Lead with the free hand, change feet at the bottom,
-    // then let the lower body overtake the shoulder on the way up.
+    // then let the lower body overtake the shoulder on the way up. The
+    // gesture builds over the run and saturates: each link carries less
+    // new energy than the last, the fourth and beyond at full carry.
     const links=beat.links||0
-    const carry=links ? .46+.54*speed : 0
+    const carry=links ? (.46+.54*speed)*chainBuild(links) : 0
     const sweepUp=smooth(.02,.36,age)
     const highPoint=sin(PI*smooth(.01,.97,age))
     if(links) {
@@ -557,7 +564,7 @@ export function acrobat({rig,root,uniforms}) {
     local.copy(line).applyQuaternion(back.clone().invert())
     const overhead=Math.atan2(local.z,max(.15,local.y))/D
     if(overhead < -23) back.multiply(pitch(max(-29,overhead+23)))
-    const gaze=h*(5+16*(1-catchUp)+8*hang-23*crest)+15*bank+29*wrap
+    const gaze=h*(5+16*(1-catchUp)+8*hang-23*crest)+15*bank+29*wrapGaze
     const focus=pitch(clamp(lean*.36-11*up,-26,16)).multiply(yaw(gaze)).multiply(roll(.48*tilt))
     pelvis.set(-h*(.037+.026*depth),.866+.049*catchUp-.055*snap-.048*jerk+.081*pullUp,-.06*line.z-.105*stretch)
     spine(hip,back,focus)
@@ -1693,8 +1700,11 @@ export function acrobat({rig,root,uniforms}) {
       // The corner is the anchor: the wall is on the side the line leaves.
       const side=move==='corner' && action.anchor ? Math.sign(cornerSide(action.anchor))||hand : 0
       wrap=reset ? side : mix(wrap,side,1-Math.exp(-dt*7))
+      // The gaze leads the corner: the eyes and the head take the side a
+      // beat before the shoulders bank into it, and give it back sooner.
+      wrapGaze=reset ? side : mix(wrapGaze,side,1-Math.exp(-dt*13))
       if(Math.abs(wrap)<.004) wrap=0
-      swing(age,v,action,beat,righting)
+      swing(age,v,action,beat,righting,dt)
     } else if(mode==='wall') wall(age,dt,reset||change,v,beat,action.lip)
     else if(mode==='vault') vault(age,action,beat)
     else {

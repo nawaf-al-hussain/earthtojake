@@ -1,5 +1,14 @@
 import {sin,cos,PI,sat,smooth,mix,rng} from './atelier.js'
 
+// How much of the last release's momentum a chained cast carries into its
+// gesture. The run builds and saturates: each link carries less new energy
+// than the last, the fourth and beyond at full carry. Shared with the
+// swing's timing tests.
+export function chainBuild(links) {
+  const ceiling = 1-Math.exp(-.38*4)
+  return links ? (1-Math.exp(-.38*Math.min(links,4)))/ceiling : 0
+}
+
 // Pose families, in the same order as the launch and flight drawings below:
 // reach, split stride, folded knees, turning across the body, broad float,
 // and two takes only a cast can offer: the speed line and the lazy hang.
