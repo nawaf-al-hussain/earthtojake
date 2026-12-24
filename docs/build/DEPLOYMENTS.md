@@ -1168,3 +1168,45 @@ collapses to the same minified expression in production, so the live
 worker `6c2bb260` already serves the full union and no re-deploy was
 made.
 
+
+## 2026-12-24 (eleventh record) — the wall run's four formulas restored to upstream, live at 3f568d12
+
+The owner's verdict after seeing the sideways wall run on the live site:
+restore upstream's four wallrun() formulas — the stride rate
+(`2.1+1.4*quick`), the constant lean out of the brick (`31+11*quick`,
+`13+11*quick` pitch) and the full stride amplitude through hips, legs,
+arms and the pelvis bob — while keeping everything the line added
+elsewhere: the acrobatics, the landing drawings, the wall-jump
+flourishes, and the sprint wallrunning's removal (the ninth record's,
+which stands). The travel-paced stride (`clamp(speed/2.4,2.6,4.1)`),
+the eased lean (`wallEase`/`unfold`, `mix(9,33-14*quick,…)`) and every
+amplitude dampening (`amp=1-.24*…`, then `1-.14*smooth(3.5,4.1,…)`)
+are gone from wallrun(). Kept from the film-rate line: the side of the
+brick read from the wall normal crossed with the travel — not one of
+the four, and it answers at the run's first tick where the yaw is
+still catching up.
+
+Committed as `7164432` on `mp-port` (rebased on `ae36404`; the rebase
+conflicted exactly on the wallrun head and nowhere else). Node suite
+1229/1229. Probe (headless Chromium, capture build of the merged tip):
+the glancing street entry — the run's own start since the sprint
+vocabulary left — caught a 56 m face at a slant and held 12 sampled
+frames of strides at 15.4→12.2 m/s (the upstream decay curve), 25.3 m
+along the brick, 88 bones, zero NaN quaternions, skeleton spread
+≤1.67 m, zero page errors, and a clean exit to the street. The four
+formulas were diffed against `upstream/main` line by line before the
+rebase and byte-checked in the minified bundle after it.
+
+**Deployed** (owner token, not committed; out/edge rebuilt from the
+rebased tip — `npm run pack`/`native` cannot run in this sandbox while
+the licensed scans are absent, so the edge build reused the recovered
+`out/pack.bin` and `out/people/*.bin`, which carry no code): bundle
+`index-UKlLqkKz.js`, worker version `3f568d12-f54d-4b15-94e4-02fed03c2a9c`.
+Live verification: `/` 200 serving the new bundle; the live bundle is
+sha256-identical to the locally probed build (`a51be61e…`); it carries
+the upstream stride (`2.1+1.4*`), the constant lean (`31+11*`), the
+full leg amplitude (`64+51*`) and far-arm (`82+13*`), and no film-rate
+stride (`speed/2.4`) anywhere. The headless boot of the live URL could
+not complete in this sandbox's software GL (two attempts, 7 minutes —
+the local capture build of the same bundle boots and runs the probe
+clean, so the boot check rides on the byte-identity).
