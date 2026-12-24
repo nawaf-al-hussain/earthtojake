@@ -1168,3 +1168,58 @@ collapses to the same minified expression in production, so the live
 worker `6c2bb260` already serves the full union and no re-deploy was
 made.
 
+
+## 2026-12-24 (seventh record) — the roster restored over the union: 107 characters live again, the BoneDry alexross un-withdrawn
+
+**What the owner saw.** The deployment served a bundle (`index-UKlLqkKz.js`,
+worker `3f568d12`, deployed 2026-12-24 00:28) whose code carries NO people
+manifest at all — every pack-fetching symbol gone, so the whole 107-character
+roster (Rook, Tam, Nia, Kai, Spider-Gwen, Miles, Miles (Fortnite), Ghost
+Spider, Iron Spider, Alex Ross and the 97 Spider-Man Unlimited rips) had
+dropped off the live site, the same "deploy that ate the roster" class the
+sixth record kept. The 00:28 upload DID carry seven older pack blocks as
+assets (the handshake still served them) but the bundle referenced none.
+
+**The union.** Built from the newest line, not from a stale local tree:
+`origin/main` (tenth record: the stride cap, the capture ?who= guard, the
+Araña name shape) merged into the native line AFTER restoring the work that
+merge had dropped — `e031e32`'s resolution kept the old euclidean
+alexross builder and threw away the BoneDry bind (fit lib, committed
+bonedry-skin.glb, bind script) while documenting the rewrite "withdrawn".
+The restoration (`f02fbdb`) returns dc20c46's files byte-identical and
+ports the mesh-node reconstruction stamp from the miles builder — reading
+the REPOSED positions — onto the geodesic alexross: measured on the rebuilt
+pack, scale (0.86, 0.86, 0.86), translation y 0.892, the fourth record's
+stamp exactly. NATIVE-MODELS.md's withdrawal note is corrected. The merge
+(`9ca6843`) is conflict-free; `test:activity` 1229/1229.
+
+**The packs (106, none committed — the recovery recipe is).** Rebuilt from
+sources this sandbox holds: the 97 Unlimited rips (SU_SOURCE at the drop's
+rips/all — 103 zips, 97 built after the three content-hash skips, "built 97
+of 97 | failed 0", ids re-verified one-for-one against index.js's
+registration), gwen/ghost/iron/miles from their extracted rips (gwen's
+slug `beb82ded` reproduces the fourth record's hash byte-exactly — the
+builder is deterministic), and alexross on the restored BoneDry bind (new
+slug `9534c316`, 125 KiB, 88 joints). Recovered from the live worker's own
+authenticated handshake (scripts/recover-packs.mjs, COMMITTED this time —
+the sixth record's copy was left uncommitted and died with its sandbox):
+miles-fn `abda2da9`, tam `12642b1b`, nia `11152ebb`, byte-exact. Spider's
+Biped archive (out/scans/spiderman/) is owner-lost in every sandbox since
+the sixth record and the runtime GLB exports cannot stand in — the animated
+file ships identity inverse binds and the static one transposed (row-major)
+matrices with per-axis-normalized vertices, a format only the game's own
+bake path decodes (the "bare mixer explodes the mesh" observation); a
+rebuild from them would be a different-looking guess, so none was shipped.
+Spider is the scene's built-in default (not one of the 107 roster ids) and
+stands down to the city's own spider-man without a pack — the documented
+a91bdcf behaviour — until the archive returns.
+
+**Deployed** (owner token, out/edge rebuilt from the merged tip before
+deploying): bundle `index-CjpP4po4.js` (1,556 KB, 106 scene refs), worker
+version `765a3ef9-2504-43b0-8478-44cc6acca537`. Live verification: the
+served manifest's 106 slugs diff clean against the built out/edge/scene;
+the handshake probe serves all probed packs (alexross `9534c316`, miles
+`68eed7a6`, gwen `beb82ded`, black-cat `378dedb1`, miles-fn `abda2da9`,
+tam, nia); production boots — `?who=alexross` idle/run/jump/swing healthy
+(the dive pose clean, no stretch, the geodesic weights holding),
+`?who=black-cat` boots, zero page errors.
