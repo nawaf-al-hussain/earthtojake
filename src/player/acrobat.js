@@ -1261,30 +1261,46 @@ export function acrobat({rig,root,uniforms}) {
 
   // Along a wall on her shoes. The body leans out from the brick over the
   // feet, the near hand trails on it and the far elbow drives the stride.
-  let wallStride=0, wallSide=0, kickSide=0
+  // The stride is paced by the travel itself — a cycle kept near what a
+  // leg can actually cover, so the shoes plant on the brick instead of
+  // skating over it at speed — and the lean eases out of the brick as the
+  // run takes hold, since a run made out of a climb arrives flat to it.
+  let wallStride=0, wallSide=1, kickSide=0, wallEase=1
   function wallrun(dt,first,v,action) {
-    const away=aside.set(action.runWall.x,0,action.runWall.z).applyAxisAngle(Y,-root.rotation.y)
-    const w=away.x>0 ? -1 : 1
-    wallSide=w
-    const quick=smooth(6,30,Math.hypot(v.x,v.z))
-    wallStride=first ? 0 : wallStride+dt*TAU*(2.1+1.4*quick)
+    // The wall's hand is the run's own: the normal crossed with the travel
+    // signs which side of her the brick is on — the same answer at the
+    // run's first tick, where the yaw is still catching up and the normal
+    // can sit on the body's axis, and round a corner onto the next face.
+    const wallNormal=action.runWall, travel=action.velocity
+    if (travel) wallSide=(wallNormal.x*travel.z-wallNormal.z*travel.x)<0 ? 1 : -1
+    const w=wallSide
+    const speed=Math.hypot(v.x,v.z)
+    const quick=smooth(6,30,speed)
+    wallEase=first ? 0 : min(1,wallEase+dt*6.5)
+    const unfold=smooth(.08,1,wallEase)
+    // A cycle the drawn stride can show: paced by the travel itself, but
+    // never so fast that the film's own rate misses half the cycle — the
+    // speed over the cap spends itself in a wider swing, not a faster one.
+    const stride=clamp(speed/2.4,2.6,4.1)
+    wallStride=first ? 0 : wallStride+dt*TAU*stride
     const drive=sin(wallStride), swing=cos(wallStride)
-    const out=31+11*quick
-    const base=roll(w*out).multiply(pitch(13+11*quick))
-    const hip=base.clone().multiply(roll(-w*5*swing)).multiply(yaw(15*drive))
-    const back=base.clone().multiply(pitch(7)).multiply(yaw(-19*drive))
-    const head=roll(.45*w*out).multiply(pitch(4+6*quick)).multiply(yaw(-w*7))
+    const amp=1-.14*smooth(3.5,4.1,stride)
+    const out=mix(9,33-14*quick,unfold)*amp+(1-amp)*5
+    const base=roll(w*out).multiply(pitch(mix(5,13+11*quick,unfold)))
+    const hip=base.clone().multiply(roll(-w*5*swing*amp)).multiply(yaw(15*drive*amp))
+    const back=base.clone().multiply(pitch(7)).multiply(yaw(-19*drive*amp))
+    const head=roll(.34*w*out).multiply(pitch(4+6*quick)).multiply(yaw(-w*9))
     // Far enough from the wall for the shoes to land on it under the lean.
-    pelvis.set(-w*max(0,.86*sin(out*D)-.38),.74+.08*Math.abs(drive),-.04)
+    pelvis.set(-w*max(0,.86*sin(out*D)-.38),.76+.07*Math.abs(drive)*amp,-.04)
     spine(hip,back,head)
     // From behind, a stride is depth. What reads is one leg long to the
     // brick while the other knee comes up high and out from the wall.
     for(const side of [1,-1]) {
       const s=side*drive, c=side*swing, up=max(0,s)
-      leg(side,base,17+58*s,side===w ? 6 : 7+17*up,5+9*up,64+51*c,19-13*s,-side*w*6)
+      leg(side,base,17+58*s*amp,side===w ? 6 : 7+17*up*amp,5+9*up*amp,58+46*c*amp,19-13*s,-side*w*6)
     }
-    arm(w,-31+9*drive,52,-6,17+7*swing,.07,14,-22)
-    arm(-w,4+47*w*drive,15,9,82+13*w*drive,.6,9,-9)
+    arm(w,-31+13*drive*amp,52,-6,15+9*swing*amp,.07,14,-22)
+    arm(-w,6+54*w*drive*amp,15,9,74+18*w*drive*amp,.6,9,-9)
     aimX=-.2*w
     aimY=.12
     furrow=-.42
@@ -1446,7 +1462,7 @@ export function acrobat({rig,root,uniforms}) {
       const release=!reset && mode==='swing' && action.mode==='air' && !riding && elapsed>.21
       // A release the motor grades as well timed is always answered.
       const timed=(action.releaseQuality??0)>.7
-      const choice=arrest>.3 || beat.style===2 || beat.variation>.76 || timed
+      const choice=arrest>.3 || beat.style===2 || beat.variation>.62 || timed
       somersault=0
       if(release) {
         // A different shape at the top of every arc. A high or fast release
@@ -1464,13 +1480,13 @@ export function acrobat({rig,root,uniforms}) {
         if(full && beat.speed>=30 && lift<9 && roomFor(action,flips.front.span)) turns.push('front')
         if(clear && room>6 && lift>9 && lift<34) turns.push('twist')
         if(clear && room>8 && beat.speed>=27 && lift>-3 && lift<14) turns.push('barrel')
-        // Two whole turns: rare, and only with a long fall to finish both.
-        if(full && rise>28 && beat.speed>=30 && room>9 && roomFor(action,flips.double.span)) turns.push('double')
         // The corkscrew: a fast release off a big rise, drilled round the
         // line of travel instead of going over the shoulder.
         if(full && rise>24 && beat.speed>=26 && room>7 && roomFor(action,flips.cork.span)) turns.push('cork')
+        // Two whole turns: rare, and only with a long fall to finish both.
+        if(full && rise>28 && beat.speed>=30 && room>9 && roomFor(action,flips.double.span)) turns.push('double')
         const open=turns.filter(name=>name!==lastTrick)
-        const keen=beat.variation>.38 || lift>19 || timed
+        const keen=beat.variation>.3 || lift>19 || timed
         const n=beat.variation*7.31
         // The capture build can ask for a flourish by name; production
         // always draws only what the release itself earned.
@@ -1480,7 +1496,7 @@ export function acrobat({rig,root,uniforms}) {
         lastTrick=pick
         if(pick==='flip') {
           somersault=1.12-.128*smooth(32,84,Math.hypot(rise,beat.speed))
-          nextTurn=t+3.4
+          nextTurn=t+2.6
           flipUntil=t+.7
         } else if(flips[pick]) {
           trick=pick
@@ -1494,7 +1510,9 @@ export function acrobat({rig,root,uniforms}) {
             trickAxis.copy(course).applyAxisAngle(Y,-root.rotation.y).normalize()
             if(!(trickAxis.lengthSq()>.5)) trickAxis.copy(X)
           } else trickAxis.copy(X)
-          nextTurn=t+3.4
+          // A finished flourish asks for the next one sooner: the release
+          // vocabulary is there to be worked.
+          nextTurn=t+2.6
         } else if(pick) {
           trick=pick
           trickTime=1e-4

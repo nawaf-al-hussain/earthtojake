@@ -89,6 +89,39 @@ export function play(ctx,asset,first){
   ctx.action=motor.action
   const lens=createLens(camera,motor,ctx)
   const fiber=createFiber(ctx)
+  // The pose drivers aim the free run: the view yaw to steer by, and the
+  // yaw of the nearest tall face to run at.
+  if (typeof __TEST__!=='undefined' && __TEST__) {
+    const probe=(globalThis.qa??={})
+    probe.viewYaw=()=>lens.yaw
+    probe.dumpShapes=(range=80)=>{
+      const p=motor.position
+      const geo=motor.geo
+      const shapes=geo.query(p.x-range,p.z-range,p.x+range,p.z+range,[],
+        Math.max(0,p.y-420),p.y+50)||[]
+      return shapes.map(s=>({x:s.x,z:s.z,h:s.h,y:s.y,tag:s.tag,w:s.w,d:s.d,dist:+Math.hypot(s.x-p.x,s.z-p.z).toFixed(1)}))
+        .sort((a,b)=>a.dist-b.dist)
+    }
+    probe.aimAtNearest=(range=70)=>{
+      const p=motor.position
+      const geo=motor.geo
+      // The neighbours stand far below the crown; the window must reach
+      // down to the street or the query returns nothing.
+      const shapes=geo.query(p.x-range,p.z-range,p.x+range,p.z+range,[],
+        Math.max(0,p.y-420),p.y+50)||[]
+      let best=null,bestD=1e9
+      for(const s of shapes){
+        if(!s.h||s.h<50||s.dynamic)continue
+        if(s.tag!=='building'&&s.tag!=='bridgewall')continue
+        // The burst flies level: only a face that rises to near the
+        // crown can be met at all.
+        if((s.y??0)+s.h<p.y-90)continue
+        const d=Math.hypot(s.x-p.x,s.z-p.z)
+        if(d>2&&d<bestD){bestD=d;best=s}
+      }
+      return best?{yaw:Math.atan2(best.x-p.x,best.z-p.z),dist:bestD,h:best.h}:null
+    }
+  }
   // The city's race, or a course a player made in its place (course below).
   const own=createRoutes(ctx)
   let routes=own

@@ -245,6 +245,9 @@ export default defineConfig(({command,mode})=>{
     publicDir:false,
     define:{
       __SCENE_PARTS__:JSON.stringify(parts),__PEOPLE__:JSON.stringify(people),__CAPTURE__:capture,__EDGE__:!capture,
+      // The test build carries the capture build's rehearsal hooks (?rehearse=),
+      // so its poses can be looked at with the renderer they ship in.
+      __TEST__:target==='test',
       // Where the game lives and what it is called, for the race's share card.
       __SITE__:JSON.stringify({origin:site.origin,title:site.title}),
       // Origin allowed to report play counts, e.g. https://example.com. Empty disables it.

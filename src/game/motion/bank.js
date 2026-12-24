@@ -198,7 +198,7 @@ export function wallRide(geo,body,p,v,action,rope) {
     return true
   }
 
-  function guide(heading,power,dt,free=false,pace=0) {
+  function guide(heading,power,dt,free=false) {
     spent = null
     if (!face) return false
     const hit = geo.overlap(face,p.x,p.z,.86)
@@ -215,22 +215,11 @@ export function wallRide(geo,body,p,v,action,rope) {
       v.y *= .83
       return false
     }
-    const lip = height-p.y
     if (free) {
-      // A sprint run keeps its pace while the wall runs long. The last
-      // metres belong to the hands: under the lip the coping overhangs,
-      // and the crawl's own mantle clears what a body pinned to the face
-      // cannot. The run is made without the line, so ending here reads as
-      // the hands taking over, the same hold a run out of speed ends in.
-      if (pace && lip < 2.4) {
-        spent = face
-        finish()
-        return false
-      }
-      if (pace && lip > 5.2 && v.y < pace) v.y = pace
       if (v.y < 1.5) {
         // Out of speed within reach of the top: one pull gets over it.
         // Further down the hands take over from here.
+        const lip = height-p.y
         if (lip < 5.2 && !pulled) {
           pulled = true
           v.y = Math.sqrt(47*(lip+.54))

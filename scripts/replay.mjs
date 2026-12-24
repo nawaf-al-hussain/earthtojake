@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util'
 const {values,positionals}=parseArgs({
   allowPositionals:true,options:{
     low:{type:'boolean'},help:{type:'boolean'},footing:{type:'boolean'},size:{type:'string',default:'1200x675'},
-    select:{type:'string'},source:{type:'string',default:'out/capture'}
+    select:{type:'string'},source:{type:'string',default:'out/capture'},query:{type:'string'}
   }})
 if(values.help||positionals.length!==(values.footing?0:2)){
   console.log(`Usage: node scripts/replay.mjs LABEL FRAMES [--size 1200x675] [--low] [--select 0,2]
@@ -54,7 +54,7 @@ try{
       '.woff':'font/woff','.woff2':'font/woff2','.mp3':'audio/mpeg'}
     return route.fulfill({path,contentType:type[extname(path)]||'application/octet-stream'})
   })
-  await page.goto('http://localhost/?proof'+(values.low?'&low':''))
+  await page.goto('http://localhost/?proof'+(values.low?'&low':'')+(values.query?'&'+values.query:''))
   await page.waitForFunction(()=>window.study||document.querySelector('#dawn.error'),{},{timeout:150000})
   if(errors.length)throw Error(errors.join('\n'))
   console.log('Ready in',Math.round(performance.now()-start),'ms')

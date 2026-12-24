@@ -159,3 +159,33 @@ Blockers and Next tasks, and note it in the session's commit message.
 5. Phase 4 identity/deployment review (branding strings, `wrangler.jsonc`
    D1 id, domain assumptions) before any production cutover; revoke the
    legacy Vercel token (`docs/build/DEPLOYMENTS.md`).
+
+## 2026-12-23 — the animation viewer + the rewind hazard fixed
+
+The sandbox's snapshot restores kept rewinding this repo directory (branch to
+`500616c`, `out/` stale) — diagnosis recorded, no in-sandbox process to stop.
+The durable fix: origin/main is authoritative (`scripts/heal-earthtojake.sh`
+outside the repo restores tree + packs + rebuilds in one command; the capture
+hook is committed — `c4bc965`); all refs bundled to `asset-work/git-backup.bundle`,
+packs to `asset-work/packs-backup`, build inputs backed up beside them. The
+animation viewer is live at https://nawaf-al-hussain.github.io/swingverse-anim-viewer/
+— every procedural state (18) + the six dances captured from the engine itself
+for six characters (spider, gwen, miles, miles-fn, tam, nia; 24 clips each,
+scripts/anim-capture.mjs in the outer workspace + a copy in the viewer repo's
+kit/), plus each pack's own baked clips discovered at runtime. Production still
+serves the other agent's nine-pack union (suits live; the animated spider is
+not — its scene route refuses recovery fetches, left untouched to avoid
+clobbering; the superset union is one `heal` + `vite build` + deploy away).
+
+## 2026-12-23 — the animation viewer's wrong-pose bug fixed at the source
+
+Three layered bugs, all verified fixed: (1) the capture build's `!__CAPTURE__`
+guard forced spider for every `?who=` — all six character captures were
+spider's rig, replayed onto other characters' skeletons by name (the wrong
+body parts the viewer showed); the guard is removed (`ed497fa`) and all five
+other characters re-captured with their own rigs (24 clips each). (2) The
+viewer's track-skip test misstrided the flat frame arrays (7 vs 4/3), dropping
+moving bones as static — fixed, plus constant tracks now pin the engine's
+offset rests (jaw, eyes, the solved hips). (3) Captured root frames (the game
+player stands at y≈519, yawed ~144°) now replay as per-clip deltas on a
+caproot node. Live and verified: https://nawaf-al-hussain.github.io/swingverse-anim-viewer/

@@ -697,13 +697,13 @@ function arm({joints,pose},leg,body) {
   const drift=.027*sin(t*1.94+side)+.022*sin(.83*t)-.052*settle-.04*flexion
   const swing=mix(-.176+side*.061+drift,-.211+.438*drive+.028*side,move)
   const lift=mix(swing,-.089+.118*dash+(.789+.331*dash)*drive+.029*side,run)
-  const bend=mix(.325+.094*side+.029*breath+.174*flexion,.388+.163*drive,move)
+  const bend=mix(.325+.094*side+.029*breath+.174*flexion+.055*(1-move)*(1+.35*breath),.388+.163*drive,move)
   const flex=mix(bend,1.633+.155*drive+.073*side*sin(phase-.53)+dash*(.22*drive-.136),run)
   const back=run*smooth(.55,-.78,drive)
   const wide=smooth(.166,.269,side*(knee.x-joints.hip.b.position.x))
   const out=.317+.012*side+.102*move-.124*run+.051*dash+.077*run*(1-drive*drive)
     +.102*back-.062*steer*side+.065*abs(steer)+.115*wide
-  const clavicle=chest.clone().multiply(aim(0,-side*(.048+.037*move*drive),side*(breath*.019-.038+.055*run)))
+  const clavicle=chest.clone().multiply(aim(0,-side*(.048+.037*move*drive),side*(breath*.034-.038+.055*run)))
   let braceUpper,braceFore,braceWrist
   if(brace>0) {
     // Retain some of the flight silhouette as the arms absorb the impact.
@@ -721,14 +721,29 @@ function arm({joints,pose},leg,body) {
     braceFore=front ? [drive+.26-.56*down,open ? .87 : .17,.37] : [-arc-.17+.27*down,.47*balance,.085]
     braceWrist=front ? [drive+.12-.49*down,open ? .51 : .11,.59] : [-arc+.09,.32*balance,.35]
   }
+  // Held on a perch, both hands take the surface beside the feet: the
+  // same plant the landing brace makes with one hand, held as the pose
+  // itself — the arms hang almost straight, elbows eased a little out of
+  // the ribs, wrists laid so the curled fingers rest on the perch. A slow
+  // breath sways the plant.
+  const hold=body.ready?.down && !body.beam ? body.ready.weight : 0
+  if(hold>0) {
+    const sway=.03*sin(t*1.31+side*1.1)
+    braceUpper=[-.52,.48+sway,.08]
+    braceFore=[-.46,.42,.1]
+    braceWrist=[-.4,.15,.42]
+  }
   // Blend the signed shoulder arcs so a backswing always recovers through
   // the side of the body, even when a long reach is over 180 degrees away.
-  const frame=brace ? chest.clone().slerp(Q(),brace) : chest
+  // The plant goals read in the neutral frame, the way the landing brace
+  // does — the folded chest of the crouch must not tilt them with it.
+  const frame=(brace||hold) ? chest.clone().slerp(Q(),brace||hold) : chest
   function pointArm(fwd,spread,cross,goal) {
     if(goal) {
-      fwd=mix(fwd,goal[0],brace)
-      spread=mix(spread,goal[1],brace)+.179*brace
-      cross=mix(cross,goal[2],brace)
+      const w=max(brace,hold)
+      fwd=mix(fwd,goal[0],w)
+      spread=mix(spread,goal[1],w)+.179*w
+      cross=mix(cross,goal[2],w)
     }
     return frame.clone().multiply(aim(-fwd,-side*cross,side*(spread-PI*.25)))
   }
@@ -738,7 +753,10 @@ function arm({joints,pose},leg,body) {
   const fore=pointArm(lift+flex-.436,.183+.012*side-.045*run+.144*back+release,cross-.218*back,braceFore)
   const lag=-.068+.055*side*move*sin(phase-.62)+.026*sin(t*1.81)-.048*(1-move)*flexion
   const wrist=pointArm(lift+flex+lag-.436,.115+.054*side*move*sin(phase),cross+.095-.132*back,braceWrist)
+  // On a perch the plant is the pose: no backswing over it. The fingers
+  // curl onto the surface (the grip term above), nothing spreads them.
   const open=body.beam ? reach(body.beam,body,side,drive,clavicle,upper,fore,wrist) :
+    hold>0 ? 0 :
     body.ready ? sweep(body.ready,side,chest,clavicle,upper,fore,wrist) : 0
   pose('shoulder'+key,clavicle)
   pose('upperarm'+key,upper)
@@ -750,7 +768,7 @@ function arm({joints,pose},leg,body) {
     const loose=[.153,.282,.342,.41,.089][i]
     const closing=[.82,.91,.93,.96,.256][i]
     const gather=(1-move)*flexion*(.128+.084*sin(.51*i))
-    const grip=run*(.91-.24*dash*smooth(.48,-.82,drive))
+    const grip=run*(.91-.24*dash*smooth(.48,-.82,drive))+(body.ready?.down ? .8*body.ready.press : 0)
     const curlAmount=mix(mix(loose,closing,grip)+curl+gather,.045+.04*i,brace)
     const amount=mix(curlAmount,.037+.043*i+curl,open)
     for(let k=1;k<=3;k++) {
@@ -905,7 +923,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
         stuntDepth=smooth(30,58,action.impact??0)
         paced=false
       }
-    } else if(!stunt && sliding && !rolled && !begin) {
+          } else if(!stunt && sliding && !rolled && !begin) {
       stunt=feet.stunt='roll'
       stuntAge=stuntTravel=stuntDepth=0
       stuntSide=stopSide
@@ -1123,11 +1141,11 @@ export function movement({table,root,uniforms,feet,eyes}) {
     const sway=move*sin(phase-.246)
     const twist=move*cos(phase-.079+.408*run+.58*dash)
     const bob=move*cos(phase*2-(.54+1.34*run-1.08*dash))
-    const hipTilt=.058*weight+.047*sway-.023*steer+.19*(slope?.bank||0)
+    const hipTilt=.15*weight+.047*sway-.023*steer+.19*(slope?.bank||0)
     const hipYaw=-(.091+.047*dash)*twist-.109*steer-.066*brace
     const hip=aim(.036+.082*run+.076*dash+.28*sink,hipYaw-.13*lead*sink,hipTilt-.065*lead*sink)
-    const center=V(.051*weight+.006*sin(.98*t)+sway*(.034-.019*run)+steer*(.014+.036*run),
-      .923-.024*move-.058*run-.011*dash-bob*(.021+.025*run-.005*dash)+.0029*breath-.011*settle,
+    const center=V(.12*weight+.006*sin(.98*t)+.011*sin(.37*t+1.1)*(1-move)*(1-run)+sway*(.034-.019*run)+steer*(.014+.036*run),
+      .923-.024*move-.058*run-.011*dash-bob*(.021+.025*run-.005*dash)+.0042*breath-.017*settle-.02*abs(weight),
       -.025+.025*move-.049*run-.033*dash+.004*sin(phase*2)*move)
     if(beam) {
       center.x+=.36*beam.roll-.026*weight*beam.weight
@@ -1170,7 +1188,9 @@ export function movement({table,root,uniforms,feet,eyes}) {
         // Keep the ball planted as the heel lifts. A last step after
         // braking can still be falling into place under the crouch.
         const plant=!leg.adjust ? 1 : leg.adjust.old ? smooth(.31,.94,leg.recovery) : 0
-        const heel=plant*(leg.side===ready.lead ? .139 : .438)*ready.press
+        // Held on a perch the whole foot stays on it: the gargoyle crouch
+        // plants flat, it does not rise onto the balls of the feet.
+        const heel=plant*(leg.side===ready.lead ? .139 : .438)*ready.press*(ready.down ? 0 : 1)
         if(!active && !leg.adjust || heel>0 && heel>leg.pitch)leg.pitch=leg.bend=heel
       }
       let drop=curb ? curb.place(leg) : 0
@@ -1232,13 +1252,13 @@ export function movement({table,root,uniforms,feet,eyes}) {
     joints.hip.b.position.copy(center)
     pose('hip',hip)
     for(const leg of legs) leg.knee=leg.solve(leg.hip.add(center),leg.ankle,leg.heading,leg.pitch,leg.bend,
-      kneeAxis(leg,move,sink,steer)+(ready ? -.099*leg.side*ready.press : 0),leg.tilt)
+      kneeAxis(leg,move,sink,steer)+(ready ? -.099*leg.side*ready.press+(ready.down ? .3*leg.side*ready.press : 0) : 0),leg.tilt)
     const accent=sin(phase*2-.57)*move
-    let pitch=.031+.024*move+.19*run+.186*dash+.103*lean+.018*accent-.021*breath+
+    let pitch=.031+.024*move+.19*run+.186*dash+.103*lean+.018*accent-.031*breath+
       (landing ? (.923-.408*run+.174*impact.folded)*sink : 0)+(.106+.138*move)*(slope?.pitch||0)
     let yawBody=(.103+.099*run+.035*dash)*twist+.074*brace+.197*sight.yaw+.073*steer+
       (landing ? impact.twist*lead*sink : 0)
-    let rollBody=.047*weight-.039*sway-(.147+.125*run+.137*dash)*steer*move+.01*sin(1.764*t)+
+    let rollBody=.11*weight-.039*sway-(.147+.125*run+.137*dash)*steer*move+.01*sin(1.764*t)+
       (landing ? impact.tilt*lead*sink : 0)-.088*(slope?.bank||0)+(beam?.roll||0)
     if(ready) {
       pitch=mix(pitch-.079*ready.lift,.866,ready.fold)
@@ -1257,10 +1277,12 @@ export function movement({table,root,uniforms,feet,eyes}) {
     pose('spine_02',aim(pitch*.92,mix(hipYaw,yawBody,.83),.86*rollBody))
     pose('spine_03',chest)
     pose('neck',aim(.078+.054*run+.46*pitch-.59*sight.pitch,mix(yawBody,sight.yaw,.52),rollBody*.81))
-    const head=aim(.028+.031*(1-move)+.043*run+.016*accent-.012*breath-sight.pitch+.302*sink,
+    const head=aim(.028+.031*(1-move)+.043*run+.016*accent-.019*breath-sight.pitch+.302*sink,
       sight.yaw+.016*sin(t*1.21)+.021*twist-.069*brace,rollBody*.34-.109*sight.yaw+.016*sin(t*1.32))
     pose('head',head)
     const body={t,phase,move,run,dash,chest,breath,steer,settle,catchArm,lead,landing:impact,beam,ready}
+    if(typeof __TEST__!=='undefined' && __TEST__)
+      (globalThis.qa??={}).rookBody={brace:catchArm,readyDown:ready?.down,readyWeight:ready?.weight}
     for(const leg of legs) arm(rig,leg,body)
     if(beam)joints.hip.b.position.add(beam.offset)
     uniforms.look.value.set(...sight.eyes)

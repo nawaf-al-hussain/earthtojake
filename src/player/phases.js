@@ -47,7 +47,8 @@ export function landingOf(impact,speed) {
 // In the offline capture build, ?rehearse=zip (or point, corner, launch,
 // perch, skid, roll, glide) plays a move over ordinary swinging, so its
 // poses can be looked at without the motor performing it.
-const rehearsal = typeof __CAPTURE__!=='undefined' && __CAPTURE__ &&
+const rehearsal = ((typeof __CAPTURE__!=='undefined' && __CAPTURE__) ||
+  (typeof __TEST__!=='undefined' && __TEST__)) &&
   new URLSearchParams(globalThis.location?.search ?? '').get('rehearse')
 function rehearse(action) {
   switch (rehearsal) {
@@ -87,10 +88,13 @@ export function director() {
     // glide counts from the tick its wing opened.
     view.moveAge = named && action.moveAge>=0 ? action.moveAge : age
     // Pulled to a point and left alone, she stays down on it, ready to
-    // spring, until she is asked to move.
+    // spring, until she is asked to move. The rehearsal's staged perch
+    // holds the same pose, so it can be looked at without the motor's
+    // zip — the staged flag is boolean, so the move name is the test.
     const v = action.velocity
     if (reset || !onFoot(action) || v && Math.hypot(v.x,v.z)>1) perched = false
     else if (last==='point' && !move) perched = true
+    else if (move==='perch') perched = true
     view.move = last = move
     view.windup = action.windup || move==='perch' || perched
     view.perched = perched

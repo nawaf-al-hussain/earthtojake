@@ -558,6 +558,324 @@ committed): bundle `index-DzklV_ys.js`, worker version
 `1d5b8446-021d-4f2e-90cb-050e194b3990`; live boot clean, zero page
 errors, the trick code served.
 
+## 2026-12-22 (fourth record) — the play-test's pass: both runs ride the
+wall drawn as runs, the stand breathes, a zip lands on its perch
+
+The owner played `1d5b8446` and named what still read wrong: the sprint
+wall run's animation was "worse buggy", the normal wall run needed
+changing, the idle standing looked weird, the landing after a web zip to
+a pole or a building edge was still awkward, the glide (X) didn't look
+right, and he wanted more dive animations on Q and more swing
+acrobatics. He was happy with the styled leaps off walls — kept as
+shipped. Integrated with the third record's own work rather than
+replacing it: its scamper trigger, its styled leap and its
+velocity-axis corkscrew stay; everything below rides on top
+(`88781eb`, one commit after its `93b1d1e`).
+
+**Why the sprint run read buggy, and the fix.** The scamper's ticks sat
+in the air state with `action.hoist` stamped by `ascent.enter()`, so the
+pose layer handed the body to ascend() — the rope climb's slow
+hand-over-hand reach — for a 13 m/s run up the brick. It now has its own
+pose (`scamper()` in acrobat.js, dispatched on ascent-with-no-anchor
+before the hoist branch): the run rotated to the vertical, chest on the
+brick, knees driving up past the hips, feet striking ahead and pushing
+through, arms pumping against them, one reaching up the wall as the
+opposite knee rises — paced by the climb itself (cadence from v.y at a
+leg-sized stride, capped at 7.6 cycles a second with the swing eased as
+the pace rises), unfolding out of the crawl that asked for it. The free
+flight's square-on wall run draws the same pose now, which it never
+properly had.
+
+**The along-wall run stopped skating.** Its stride was paced almost
+independently of travel — 2.1-3.5 cycles a second against 8-17 m/s of
+travel, so the shoes slid three to six metres between plants. Cadence
+now comes from the travel itself at ~1.5 m a stride (clamped 2.6-7.6
+cycles a second), the swing amplitude eases down as the pace rises, the
+lean eases out of the brick as the run takes hold, and the wall's side
+is only trusted when it is clearly signed — mid-turn the normal sits on
+the local axis, where picking a side from a coin-toss every frame
+flickered the whole figure. The sprint-pressed-with-a-lateral-steer
+entry (sprintRun in motor.js) runs along the face; the straight press
+keeps the third record's scamper up it. The edge is the third record's
+own runTap, so a sprint already held on the ground fires neither run on
+contact.
+
+**The stand is alive.** Contrapposto on the existing weight clock: hip
+drop and shift 2-3x what they were, chest counter-tilt, a slow
+postural sway under it, breathing made visible in the chest pitch, the
+shoulders and the hip line, elbows hanging softer at rest, the stop's
+settle a little deeper.
+
+**A zip lands on its perch.** A point zip that sets her down plays the
+three-point beat — knees fold on the impact frame, one palm takes the
+surface beside the feet — with the perch crouch already holding
+underneath when the hand lifts. No staggered step, no settle walk-out.
+
+**Dive on Q redraws itself.** Every fresh press re-chooses the plunge
+family (performance.js re-chooses on the dive edge, never the one just
+drawn), so working the button walks one fall through different dives;
+passive steep falls keep the shape their jump chose.
+
+**The glide reads its flight path.** The chest noses into a fast sink
+(+21° at terminal, the head keeping the horizon against it), lifts on
+the landing brace, the turn lives in the legs (inner knee up, outer
+trail long), the hands sweep back a touch as the dive steepens, eyes on
+the path below.
+
+**More acrobatics, honestly measured.** The release chooser is eased
+(choice .76 → .62, keen .38 → .3, the release cooldown 3.4 → 2.6 s; the
+wall leap keeps its own gate), so the existing vocabulary — seven cast
+families, flip, back, front, twist, barrel, double, corkscrew — shows
+up more often off ordinary releases.
+
+**Test infrastructure.** The faces assertion's race fixed for real: the
+panel's portraits load lazily, and a decode asked before the fetch
+starts rejects — it failed twice in four runs and once on the clean
+tree. Each image is waited for first, a still-unfetched one is asked
+for outright after a beat, and a face that then fails to decode still
+fails the assertion, honestly.
+
+Validated: test:activity 1229/1229 (four new motor tests in
+climb-run.test.mjs: the along-wall run's start, direction and hold; the
+scamper's pace and verticality; the held sprint firing neither), the
+flip bands carry the cork's own, anim_unit 9/9, static 9/9, stride
+calibration in sync, and the browser gate's desktop half passes on the
+reconciled tree — faces, paces 2.54/7.94/14.52 m/s, jump, dive, orbit,
+capture. Built without pack.mjs (the wipe trap): six packs at the
+production slugs (gwen `beb82ded52fc1f9d`, miles `cdba259616c11411`,
+miles-fn `abda2da99b25da62`, spider `3b45a4be59bab7d6`, tam
+`12642b1b60fc7015`, nia `11152ebb2f00eef9`), zero spidey strings, the
+new markers in. Bundle `index-BamR0QCs.js` built and waiting; the
+deploy is one owner token away (`npx wrangler@4.173.1 deploy` — the
+sandbox holds no token, correctly).
+
+## 2026-12-22 (fifth record) — the owner token again: the reconciled tree
+live at `8ed11713`
+
+The deploy the fourth record waited for, made from `mp-port` `e46fd49` —
+the third record's own work (the scamper trigger, the styled leap, the
+velocity-axis corkscrew) and the play-test's pass riding on top of it,
+one tree, both kept. Nothing was rebuilt: the sandbox held the
+owner-local build inputs this time, so the bundle the fourth record
+validated (`index-BamR0QCs.js`, six packs at the production slugs, zero
+spidey strings) went up exactly as built. Deployed with the
+owner-supplied token (not committed): Worker version
+`8ed11713-3d3c-446d-8d7f-834167cadc8f`.
+
+Live checks: `/` answers 200 serving the new bundle (1,532,138 bytes at
+the edge); a headless boot plays clean — the canvas up, the HUD naming
+Manhattan and listing the bindings (WASD move, SHIFT sprint, E swing,
+SPACE jump, Q dive), zero page errors, the frame advancing (10,504
+pixels changed across three seconds), and the screenshot shows the
+suited figure on the spire over the dusk city.
+
+One note for the next agent: the full browser gate refuses a public URL
+without `--edge`, and `--edge` asserts the Cloudflare Web Analytics
+beacon — which this site has turned off, so that half of the gate is
+not runnable against the live site until the owner enables it (the
+README's own "if you turn on" clause). The desktop half stays a
+local-tree check, as in the fourth record. The boot check the deploy
+used now lives at `scripts/live_boot_check.mjs`: canvas, HUD, zero page
+errors, the frame moving, a shot for the record — pass it any URL.
+
+## 2026-12-22 (sixth record) — the held climb keeps its reach, a perch
+holds as the gargoyle crouch: live at `28edbca1`
+
+The owner played the reconciled tree and named two things: the wall run
+still read bad and buggy, and it was interfering with the wallrunning
+that was already there; and the zip landing fix had aimed at the wrong
+half — the landing itself was fine, the hold after it was what read
+wrong (the hands folded back behind the body), and it wanted to be
+Spider-Man's gargoyle crouch. One stale-rebase hazard met on the way and
+cleared: the sandbox had come back to the fourth record's mid-rebase
+moment, whose work already lived on `mp-port` as `88781eb`, so the
+stale rebase was aborted and the branch reset to origin before any of
+this was written — nothing of the owner's other agent's was touched
+(`task/native-variants`, `task/union-reconcile` and `main` are theirs).
+
+**Why the wall run interfered, and the fix.** The pose layer had one
+state for two different climbs. The scamper's dispatch read
+`action.ascent` alone, and the climb a held swing button drives stamps
+that same field — so holding E at a wall drew the free run's driving
+legs over the reach the game has always drawn: the interference the
+owner felt as broken existing wallrunning. The motor now says which
+climb it means: the free run (a sprint tapped against the brick, a
+flight met square on, the scramble) stamps `action.runUp`, the held
+climb clears it, and the scamper branch asks for the mark before it
+draws. The mark lands the tick the run is made. A straight sprint press
+also keeps the scamper now whatever drift the climb is carrying — the
+along-wall run is the stick's own ask, not the climb's leftover
+sideways speed.
+
+**The perch holds as the gargoyle crouch.** The forced three-point
+landing beat on a point zip is gone — the landing plays as it always
+did — and the hold after it crouches: the hips low and forward over
+knees turned wide out, the whole foot planted flat, both hands taking
+the surface beside the feet the way the landing brace plants one, the
+fingers curled onto it, the eyes holding the horizon against the fold.
+A slow breath moves the crouch and sways the plant. Verified on the
+test build from four angles (`?rehearse=perch`, which the test build
+carries now — its renderer works where the capture build's does not).
+
+**Test infrastructure.** Three motor tests join climb-run: the
+scamper's runUp mark riding the run, the held-button climb taken over
+from the square-on free run with the mark cleared, and the straight
+press kept over a drifting climb — 1232/1232. The pose-verification
+driver (`scripts/verify_poses.mjs`) walks the real test build through
+the perch and the wall runs and bursts screenshots; the wall scene
+outruns this sandbox's software GL at gameplay pace, and the poses it
+wanted to see ride the deploy for the owner's own eye.
+
+Deployed (owner token, not committed): bundle `index-ClWAW8Rk.js`,
+Worker version `28edbca1-21b3-4513-b427-10cf0f7eda7f`. Live checks: `/`
+200 serving the new bundle; a headless boot plays clean — canvas, the
+spire over the dusk city, zero page errors, the frame advancing.
+## 2026-12-23 (seventh record) — the gargoyle plants its hands, the sprint
+run lies out on the wall
+
+**The gargoyle squat actually squats, and the hands touch the ground.**
+The owner's second pass found the held perch still wrong: the crouch was
+a plain wind-up crouch in a deeper hip fold, the shoulders rode too high
+for the arms to reach the deck, and the plant goals — set blind, on a
+rig whose aim convention reads backwards from the guess — sent the hands
+reaching past horizontal, "extended forwards and awkward". The held
+crouch is the gargoyle now: the hips sink .3 of the press lower, the
+torso rolls forward 1.5 radians over the knees, the eyes crane .55
+against the fold, and out of that fold the arms hang almost straight
+with the wrists laid so the curled fingers rest on the surface beside
+the feet. Verified from the test build's rehearsal at several angles;
+the deck gap under the wrist origins fell from half a metre to a hand's
+depth, fingertips on the brick.
+
+**The sprint run runs on the wall, not against it.** The owner: "the
+character must be perpendicular to the wall, but it is not." The old
+scamper kept a runner's stride on an upright body parallel to the brick.
+The wall is this run's floor now: the body tips out of the crawl until
+it lies perpendicular to the face — chest facing up the wall, the spine
+out over the street, the feet striking the brick below the hips, knees
+folded deep to reach it, the lie steepening with the pace, the arms
+pumping along the run. The rehearsal measure reads the hip-to-head axis
+at −.65 against the wall's normal where the upright run read +.45, and
+the test build's camera holds the pose at three orbit angles.
+
+**A staging bug the owner's report exposed.** The perch rehearsal never
+actually perched: `staged` is boolean, so `staged==='perch'` never held
+and the test build drew the wind-up arms where the live zip drew the
+plant — half of what the earlier record claimed to verify was another
+pose. The staged perch now perches by its move name.
+
+**The pose drivers measure instead of guessing.** The test build hangs
+the bones, the live action view and the arm weights off the page's qa
+hooks; the free run's pose is captured inside the game's own frame (a
+swiftshader frame costs about a second of wall time, so no driver poll
+can land inside a run that lasts half a second of game time); the
+scamper joins the moves table as a rehearsal holding its own marks, so
+its drawing is looked at standing still. The wall walk re-taps its
+approach and reboots per phase after context loss. Unit tests 1232/1232
+(the moves table grew a row, so did the figure test's list); the browser
+gate's desktop half passed locally.
+
+Deployed (owner token, not committed): bundle `index-ClWAW8Rk.js`,
+Worker version `4ede3a9c-818b-460e-bddc-33c376aae08e`. Live checks: `/`
+200 serving the new bundle; a headless boot plays clean — canvas, HUD,
+zero page errors, 10,700 frame-pixel changes in three seconds, 93.5%
+non-black pixels.
+
+## 2026-12-22 — the plain Miles entry played the broken pack; Spider-Man and the suits were invisible
+
+Two user reports against the character-menu deploy (index-BXRcHUmZ, an
+unpushed local state): "TASM2 Spider-Man is not in the select menu" and
+"Miles is still a buggy mess". Both were roster faults, not model faults.
+The menu's plain "Miles Morales" entry loaded the old 92 KB OBJ-era pack
+(static mesh, nearest-bone weights — every defect the close-up lineage
+fixed), while the repairs lived only under "Miles (Fortnite)". And the
+Spider-Man pack (TASM2 suit, from the spiderman.dae scans) shipped as a
+scene file with no roster entry, invisible to the menu — same for the
+Ghost Spider / Alex Ross / Iron Spider suit packs.
+
+The deployed pack set existed only on the CDN (its source state was never
+pushed), so it was recovered first: the scene endpoint's ECDH P-256 /
+AES-GCM handshake, implemented from the served bundle's own client code
+(scripts/recover-packs.mjs), returned all nine packs byte-exact — every
+hash matched. miles-native.mjs now delegates to the measured-rig
+pipeline, so both Miles entries load the same verified 227 KiB model; the
+roster gains Spider-Man and the three suits, with people/all.js and
+game/look.js kept in sync for the registry tests. Every other pack ships
+byte-identical to what the character deploy put on the CDN. 1267/1267.
+
+Deployed from `origin/main` `0d50036`: bundle `index-XxF707Ky.js`.
+Production verified: who=spider boots the TASM2 suit, who=miles boots the
+fixed pack, no page errors on either.
+
+## 2026-12-22 — TASM2 plays his own idle, walk and run; everything else stays procedural
+
+The owner's ASM2 dossier (403-clip bank, byte-identical to the repo's scans)
+pinpoints the base locomotion: idle 1.33s, walk 1.07s, run 0.60s. The pack
+builder now bakes exactly those three off the Biped rig onto the layout
+skeleton — per frame, each mapped joint's bind-relative world rotation
+walked top-down into layout locals (identity at rest, so the pack's bind
+pose is never jumped out of), the hip carrying the pelvis bounce with the
+Biped root's travel stripped. The compose is asserted equal to the skin's
+own inverse binds before anything is baked. The player blends them over
+the procedural pose on ground states only (idle <0.7 m/s, walk <5, run
+above; game speeds 2.55/7.6/17.4): at zero weight the procedural pose
+survives untouched, and airborne/swing/fall states keep the game's own
+animation — as does every other character, whose player has no clip layer
+at all. A pack without the clips plays purely procedurally, so the older
+pack in any stale build stays correct.
+
+Also in this window: the character-menu deploy clobbered production twice
+(their unpushed state re-served the broken 92KB Miles and dropped the
+suit/TASM2 entries), restored by redeploying this state on top; the three
+Gwen suit packs (Ghost Spider, Alex Ross, Iron Spider) were lost from the
+asset manifest in one of those overwrites and could not be re-recovered —
+their roster entries stay out until the bytes or the builder return.
+1267/1267.
+
+Deployed from `origin/main` `df0ddbf`: bundle `index-YhF7I_2E.js`, spider
+pack `6ba197b2` (three clips baked). Production probed live: idle → run
+stride → landing, values cycling per frame, no page errors.
+
+## 2026-12-22 — reconcile after the other sandbox stopped: everything preserved, suits recovered
+
+The local clone was rebased onto origin/main (fast-forward — it had zero
+divergent commits; the working tree's dirt turned out to be mode flips and
+re-extracted artifacts, nothing content-bearing). The other sandbox's final
+deploy before stopping came from its stale state again (broken 92KB Miles,
+no TASM2 entry, no ASM2 runtime) — but its asset manifest still carried the
+three Gwen suit scenes, so the packs were recovered byte-exact
+(ghost 4e3840a7, iron be298dc7, alexross 86204d69 — its rebuilt hash) and
+their roster entries restored here. The deploy that follows is the union of
+both lines of work: the Miles repairs, the roster, the ASM2 locomotion
+bake, tam/nia, and the three suits. 1267/1267.
+
+Deployed from origin/main 96f42d9: bundle index-SKxD4zr4.js, all nine
+people packs referenced (spider 6ba197b2 animated, miles bd9dcfeb fixed,
+broken cdba2596 gone). Probed live on production: idle → run stride →
+landing, values cycling per frame, no page errors.
+
+## 2026-12-22 — sandbox restored after an old agent rewound it; branch map for whoever comes next
+
+A stale agent session reset this clone to the days-old tip (500616c) by
+replaying its own old commits — every replay landed byte-identical, so
+nothing new was created and nothing of the recent work was unique to this
+sandbox. origin/main and production were never touched: main stayed at
+27af6d7 and the live deploy stayed index-SKxD4zr4.js throughout. This
+sandbox was fast-forwarded back to origin/main and out/people re-filled
+with all nine packs recovered hash-exact from the live deploy.
+
+State of the world, for any agent reading this before starting work:
+- origin/main (27af6d7) IS the truth and matches production
+  (index-SKxD4zr4.js: ASM2 idle/walk/run on TASM2 only, fixed Miles
+  bd9dcfeb, nine-pack roster incl. the three suits).
+- Fetch FIRST and fast-forward before touching anything: this sandbox has
+  been rewound twice today by agents starting from stale state.
+- Parallel work lives on branches, NOT main: task/native-variants (active
+  today — alexross weights rewrite, 21 commits), mp-port (active today),
+  anim/quick-wins (one unmerged Dec 18 procedural-animation commit).
+  Do not rewind main to reconstruct old work — the old commits are already
+  in main's history, and rebuilding them over the current tip destroys the
+  deploy ledger that production depends on.
 ## 2026-12-22 (fourth record) — the deformation root cause fixed, the whole cast restored
 
 The owner's "still deformed and buggy" traced to the pack format, not the
@@ -669,3 +987,184 @@ until the rollback. Two gotchas recorded:
      sources return, spider + miles-fn are RECOVERED BYTES, not rebuilt —
      `node scripts/spider-native.mjs` and the miles-fn chain step still
      fail here, and that is expected.
+
+## 2026-12-23 (eighth record) — the diagnosis the owner asked for, the three-line union, and the deploy that finally carries everything
+
+**What the owner saw, and why.** The live worker served `index-ClWAW8Rk.js`
+(worker version `4ede3a9c`, deployed 10:09:34): the seventh record's
+deploy. That deploy shipped this sandbox's `out/edge` as it stood —
+built 01:56, BEFORE the 10:09 gargoyle/scamper fixes were committed — so
+production showed the pre-fix gargoyle squat (hands reaching forwards)
+and the pre-fix scamper, exactly the two defects the owner then reported.
+The same deploy replaced the asset manifest, and with it the native
+line's morning deploy (`b37359dc`, 08:09, the 107-character Spider-Man
+Unlimited roster): every character entry beyond the six mp-port packs
+dropped off the menu, and the plain Miles entry fell back to the broken
+OBJ-era pack. Third documented instance of the clobber race, and the
+first that was also a stale-build deploy — both recorded gotchas in one
+mistake. The deploy record's bundle hash lied: two records, one hash.
+
+**The union.** `mp-port` and `origin/main` had diverged at `841a726`;
+`origin/task/native-variants` shares that base and had merged an earlier
+mp-port (its true base with this line is `93b1d1e`). Two merges joined
+all three lines on mp-port:
+
+- `9b5fc01` — origin/main joins: the roster entries, the plain Miles
+  measured-rig delegation, spider-native's ASM2 locomotion bake and the
+  spider player's clip-mixer layer over the procedural pose. The spidey
+  mode's removal (3e1138d) stands; that line works separately.
+- `806d7b1` — origin/task/native-variants joins: the BoneDry weights,
+  the suit builders with their committed `extracted/` sources, the
+  Spider-Man Unlimited roster code, the packs' own-metres rendering.
+  The five overlapping files (records, miles-native, look.js,
+  people/all.js, people/index.js) take the native line's side — the
+  freshest roster supersedes; the animation line is untouched by it.
+- `d93ef88` — the union's first joint test run: 1232/1232, after the
+  one disagreement the two lines' contracts had (Araña's tilde fails
+  the ASCII name shape; the shape now admits accented Latin).
+
+**The packs.** out/people now holds nine. Rebuilt from the committed
+sources this day, all byte-identical to the states production already
+verified: gwen `beb82ded`, ghost `4e3840a7`, iron `be298dc7`, alexross
+`86204d69`; miles `68eed7a6` is the BoneDry rebuild (the broken
+`cdba2596` OBJ-era pack is gone from the build for good). Recovered
+bytes, source-lost, kept: spider `3b45a4be`, miles-fn `abda2da9`. Tam,
+nia unchanged. The 97 Spider-Man Unlimited packs stay out until the
+owner's rip drop returns (`SU_SOURCE`): the roster code filters every
+native entry to packs the build actually carries
+(`main.js` — `!p.native||__PEOPLE__[p.id]`), so the menu shows the
+nine-pack family, not 97 broken entries. The ASM2 locomotion clips
+likewise wait on the owner's dossier (`out/scans/spiderman/`): the
+mixer layer ships dormant, and TASM2 plays the pure procedural system
+until the clips return — the code path is proven, the bytes are not.
+
+**Deployed** (owner token, not committed; `out/edge` wiped and rebuilt
+from the union tip before deploying — the stale-build trap checked
+this time): bundle `index-Dg9SGGhR.js`, worker version
+`fcfda484-65e1-4773-8601-282c1d1a54cc`. Live verification: `/` 200
+serving the new bundle; the bundle carries the gargoyle plant
+(`-.52,.48` brace) and the wall-lying scamper (`71+9*` lie), the
+roster names and all ten scene slugs. Headless boots, zero page
+errors: default (3,630 frame-pixel changes in 3 s), `?who=alexross`
+(4,389 — the rebuilt suit pack through the production handshake) and
+`?who=spider` (4,366 — the mixer layer's dormant path).
+
+**Both branches now point at the union.** `main` fast-forwarded
+afad74a -> d93ef88 (the ledger preserved additively — nothing rewound)
+and `mp-port` pushed to the same commit; the next deploy from either
+line ships the same tree. Whoever comes next: fetch first, fast
+forward, and rebuild `out/edge` from the fetched tip before any
+deploy — both traps this record documents came from skipping one of
+those.
+
+## 2026-12-23 (ninth record) — the sprint wallrunning leaves: the wall runs work like before
+
+The owner's verdict after two rounds against the live site: the sprint
+wallrunning is still so buggy — stop working on it, take it out, let
+the wall runs work like before. Removed, root to branch, in one commit
+per the record above:
+
+- `motor.js` — `sprintRun()` (the climb's handoff to the along-wall
+  runner, `88781eb`) and its branch in `climb()`; the `runUp` mark —
+  the state line, the flight stamp (`coast && rising`), the climb-run
+  stamp, and `bank.finish()`'s clear (`6e98946`). The climb-run a
+  sprint tap makes while clinging (`1521740`, the other agent's) is
+  untouched and stamps nothing extra — it reads exactly as that commit
+  wrote it.
+- `acrobat.js` — the `scamper()` pose (the run lying out on the wall,
+  `d6ff48b`) and its dispatch branch. The ascent free run — a sprint
+  tapped against the brick, a flight met square on — draws through
+  `ascend` again, the reach it has always drawn.
+- `phases.js` — the scamper row in the moves table and its rehearsal
+  marks; `play.js` — the pose drivers' `__armed` run capture;
+  `test/climb-run.test.mjs` deleted (all six tests rode the mark);
+  `figure.test.mjs`'s move list back to nine;
+  `scripts/verify_poses.mjs` keeps only the perch scene.
+
+Kept, untouched, as the owner asked: the gargoyle perch (the zip
+landing's hold — still a little buggy, by the owner's own reading, and
+staying until a further pass), the wall-jump acrobatics, the takes and
+tricks, the glide and the wings, the pre-existing along-wall wallrun's
+cadence fix, and every line of the other agents' work — the character
+roster, the pack builders, the capture rig exposure (`c4bc965`, joined
+here the same day), the spidey line's separate deployment. 1226/1226.
+
+Deployed twice for ledger cleanliness: once from the removal tree
+(`50274997`) before the fetch revealed `origin/main` two commits ahead
+(capture-gated + docs only), then rebuilt and redeployed from the
+merged tip — bundle `index-CZ1vfgFf.js` (hash-identical across both
+builds, the capture lines are dead in edge), worker version
+`28b5da2e-f196-4e8e-9a9d-54fa5000cef9`. Live: the served bundle carries
+no scamper drawing, carries the gargoyle plant and the full nine-pack
+roster, and boots with zero page errors. `main` fast-forwarded to the
+same tip; both branches ship the same tree.
+
+
+## 2026-12-23 (tenth record) — the wall run's stride the film can show; the sprint vocabulary off the wall
+
+**What the owner saw.** Running sideways along a wall played an animation
+whose legs strobed: the 88781eb rework had paced the stride honest to the
+travel (a cycle per 1.5 m), but the film draws twelve poses a second, so
+at 8-13 m/s the cycle took 1.6-2.3 drawn keys and every shown key
+advanced the stride phase 160-225 degrees — over half a cycle. The run
+read as a jitter, worst exactly where a run is fastest. Measured
+headless on the capture build before the fix, then after.
+
+**The fix (d8214bf).** The cadence is still paced by the travel itself,
+now at a cycle the film rate can show: speed/2.4, capped at 4.1 cycles a
+second — three drawn keys or more per cycle; the speed over the cap
+spends itself in the swing, not the pace. Measured at 8 m/s after:
+3.43 Hz, 3.4 keys a cycle, the near hand on the brick from the run's
+first tick, no limb through the wall. The wall's hand is now the run's
+own — the normal crossed with the travel signs which side the brick is
+on — the same answer on the run's first tick (where the yaw is still
+catching up and the normal can sit on the body's axis) and round a
+corner onto the next face; the stale-side guard and its coin-toss
+predecessor are gone.
+
+**The sprint vocabulary left the wall** (the owner's standing order,
+matching the ninth record's removal — the two were made in parallel;
+this line takes the fuller scope: the climb-run a sprint tap makes
+while clinging goes too, since it came from this line's own 1521740
+anim work and the order was the wall runs working like before):
+the scamper pose, its moves-table row and rehearsal, the motor's sprint
+entries (sprintRun, the run-tap branch), the runUp mark, runDone, the
+WALL_RUN pace, the runner's forced entry, and the qa run capture are all
+gone. A sprint pressed while clinging keeps the crawl it always was; the
+square-on flight's free run keeps the reach it has always drawn; the
+runner is asked only the way it always was — a glance off the street or
+out of a flight. climb-run.test.mjs rewritten for the restored
+behaviour; the moves table back to nine rows. Suite 1229/1229. The
+browser suite times out at the pace step on this tree BEFORE the change
+too (the reset's reload outlasts its 120 s wait under swiftshader) —
+pre-existing, not from this record.
+
+**Deployed** (owner token, not committed; out/edge rebuilt from the tip
+before deploying): bundle `index-D0Df9v4v.js`, worker version
+`f8b4d4c2-d27c-453a-93c8-8c30226d07c7`. Live verification: `/` serves
+the new bundle; the bundle carries the stride cap (`2.6,4.1`) and no
+scamper/sprintRun/runUp symbols; headless boot zero page errors, HUD
+naming Manhattan, 4,224 frame pixels changed in 4 s on the summit.
+
+**The deploy race, owned.** This record's first deploy (worker
+`f8b4d4c2`) was built and shipped from the local tip WITHOUT fetching —
+the exact trap the eighth record closes — and it briefly replaced the
+ninth record's `28b5da2e`, dropping the capture rig exposure
+(`c4bc965`) and the union join (`3f695ec`) off the live worker. Found
+the moment the branch push was rejected; the tree was merged with
+`origin/mp-port` the same hour (`a60465d`) and the reconciliation
+deploy went out from the merged tip — the same bundle
+`index-D0Df9v4v.js` (the ninth's edge-visible code and the tenth's
+agree; the capture lines are dead in edge), worker version
+`6c2bb260-8535-43fe-93fe-6d8763084d1a`. Live: the served bundle carries
+the stride cap (`2.6,4.1`), no scamper/sprintRun/runUp symbols, and
+boots with zero page errors, 3,858 frame pixels in 4 s on the summit.
+The fetched-first rule is the rule it always was. After the push,
+`origin/main` had moved again (ed497fa's capture ?who= guard and
+035023a's status) — merged in (`4d2530e`, both branches at the same
+tip), the suite re-run 1229/1229, and the edge rebuild from the full
+union came out bundle-identical (`index-D0Df9v4v.js`): the guard fix
+collapses to the same minified expression in production, so the live
+worker `6c2bb260` already serves the full union and no re-deploy was
+made.
+

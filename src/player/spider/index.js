@@ -152,6 +152,31 @@ export function makeSpiderPlayer(asset,shared={},look={}){
   const feet=[V(),V()]
   const eyes=V()
   const animate=movement({table,root,uniforms,feet,eyes})
+  // The baked ASM2 locomotion (scripts/spider-native.mjs): his own bank's
+  // idle/walk/run, retargeted onto the layout rig at build time. A mixer
+  // blends them over the procedural pose on the ground states only — every
+  // other state, and every other character, stays the game's procedural
+  // system. Without the clips in the pack this layer is absent and he is
+  // the pure procedural character.
+  const bank=asset.animations??[]
+  const byName=n=>bank.find(a=>a.name===n)
+  const LOCOMOTION={idle:byName('asm2-idle'),walk:byName('asm2-walk'),run:byName('asm2-run')}
+  let clipMixer=null,clipActions=null,clipState=null,clipWeight=0
+  const driven=[]
+  if(LOCOMOTION.idle&&LOCOMOTION.walk&&LOCOMOTION.run){
+    clipMixer=new T.AnimationMixer(asset.scene)
+    clipActions=Object.fromEntries(Object.entries(LOCOMOTION).map(([k,c])=>{
+      const a=clipMixer.clipAction(c)
+      a.setLoop(T.LoopRepeat,Infinity)
+      return [k,a]}))
+    const clipBones=new Set()
+    for(const c of Object.values(LOCOMOTION))
+      for(const tr of c.tracks)clipBones.add(tr.name.replace(/\..*$/,''))
+    for(const n of clipBones){
+      const b=bones.find(x=>x.name===n)
+      if(b)driven.push({bone:b,pos:n==='hip'})
+    }
+  }
   const groove=dance(table.rig)
   const follow=hairSpring(table,root)
   const hold=poseHold(bones)
@@ -169,20 +194,58 @@ export function makeSpiderPlayer(asset,shared={},look={}){
     get danceName(){return groove.current},
     get dancing(){return groove.active},get travel(){return groove.travel},
     flipDance:groove.flip,pattern}
+  // The test build answers the pose drivers (scripts/verify_poses.mjs):
+  // the bones and the root they hang from, under the page's qa hooks.
+  if(typeof __TEST__!=='undefined' && __TEST__) {
+    const probe=(globalThis.qa??={})
+    probe.rookRoot=root
+    probe.rookBones=bones
+  }
   // No outfits for the suit: a no-op keeps the surface play.js consumes.
   function wear(){}
 
   function update(t,dt,speed,reset,action){
     player.action=action
     action=direct(action,dt,reset)
+    if(typeof __TEST__!=='undefined' && __TEST__)(globalThis.qa??={}).rookAction=action
     bounds.restore()
     hold.restore()
     animate(t,dt,speed,reset,action)
     const dancing=groove(dt,!action||action.mode==='ground',speed,reset)
     if(dancing)root.updateMatrixWorld(true)
+    // The clip layer: captured procedural pose, mixer pose on top, blended
+    // by a weight that eases in on the ground states and back out — at
+    // weight zero the procedural pose survives untouched.
+    if(clipMixer){
+      const target=!dancing&&(!action||action.mode==='ground'||action.mode==='land')
+        ?(speed<.7?'idle':speed<5?'walk':'run'):null
+      if(reset){clipWeight=0;clipState=null;clipMixer.stopAllAction()}
+      clipWeight+=((target?1:0)-clipWeight)*(1-Math.exp(-dt*9))
+      if(clipWeight<.01&&!target){
+        if(clipState){clipState=null;clipMixer.stopAllAction()}
+      }else{
+        for(const d of driven)
+          if(d.pos)d.restP=d.bone.position.clone()
+          else d.restQ=d.bone.quaternion.clone()
+        if(target&&target!==clipState){
+          if(clipState)clipActions[clipState].fadeOut(.15)
+          clipState=target
+          clipActions[target].reset().fadeIn(.15).setEffectiveTimeScale(
+            target==='run'?Math.min(Math.max(speed/5.7,.8),2.2)
+              :target==='walk'?Math.min(Math.max(speed/1.4,.8),1.5):1)
+        }
+        clipMixer.update(dt)
+        for(const d of driven){
+          if(d.pos)d.bone.position.copy(d.restP).lerp(d.bone.position,clipWeight)
+          else{d.restQ.slerp(d.bone.quaternion,clipWeight);d.bone.quaternion.copy(d.restQ)}
+        }
+        root.updateMatrixWorld(true)
+      }
+    }
     follow(dt,reset,uniforms.curlLag.value)
     const still=dancing&&!groove.travel
-    if(hold.apply(t,dt,reset,action,feet.stunt||(groove.turned?'turn':still?'dance':null)))
+    if(clipWeight<.5&&hold.apply(t,dt,reset,action,
+      feet.stunt||(groove.turned?'turn':still?'dance':null)))
       root.updateMatrixWorld(true)
     if(player.limits)bounds.apply(dt,reset,action,player.limits)
     const velocity=action?.velocity||where.set(0,0,speed).applyAxisAngle(up,root.rotation.y)
@@ -251,6 +314,13 @@ export function makeSpiderPlayer(asset,shared={},look={}){
             +by('hip').position.z.toFixed(3)]}},
       bindCheck
     }
+  }
+  // The offline capture build can measure the rig between replayed ticks,
+  // same hook the shared player exposes (player/index.js).
+  if(typeof __CAPTURE__!=='undefined' && __CAPTURE__){
+    player.bones=bones
+    player.animations=asset.animations??[]
+    globalThis.rook=player
   }
   return player
 }
