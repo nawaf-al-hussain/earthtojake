@@ -12,8 +12,13 @@ four-pack deploy's). The edge bundle is rebuilt with 106 packs + the scene
 (107 blocks, bundle `index-OA231jJg.js`) and preflighted through the
 production pack protocol (`scripts/boot_proxy.js`): `?who=spider` and
 `?who=rook` boot to `dawn=ready`, zero page errors, the suited figure on
-the pad. **Deploy is blocked on a fresh owner Cloudflare token** (the
-inherited one answers 9109; `docs/build/DEPLOYMENTS.md` eighth record).**
+the pad. **Deployed** the same day a fresh owner token arrived: the
+preflighted edge went up as-is, bundle `index-OA231jJg.js` live
+byte-identical, worker version `3436d27d-c33c-44bb-949f-09784281833d`;
+the handshake probe (`scripts/probe-live.mjs`, now committed) serves
+spider `3b45a4be59bab7d6-0` and a roster control block; full boots on
+production show the city and the suited TASM2 figure on the pad, zero
+page errors (`docs/build/DEPLOYMENTS.md` eighth record, closed).
 
 Keep this file short and current — `npm run agent:context` reads it verbatim
 into its report. An agent finishing a session should update the phase line,

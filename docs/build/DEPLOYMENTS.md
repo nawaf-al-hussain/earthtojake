@@ -1275,3 +1275,19 @@ command away once a valid token exists:
 ```bash
 CLOUDFLARE_API_TOKEN=<owner token> npx wrangler@4.173.1 deploy
 ```
+
+**Deployed** (owner token, passed fresh at the prompt, never stored and
+never committed): the preflighted `out/edge` went up as-is — bundle
+`index-OA231jJg.js` byte-identical live (sha256 `81cf5ed1…`, the tested
+artifact itself), worker version `3436d27d-c33c-44bb-949f-09784281833d`,
+15 files uploaded (1,088 already held). Live verification: the served
+page names the same bundle; scene blocks answer only the loadPack
+handshake, so the check is the P-256 POST (`scripts/probe-live.mjs`,
+committed this time — the sixth record's lost-tool lesson applied):
+spider `3b45a4be59bab7d6-0` answers 200 with 746,342 B (the 77-byte
+handshake header + the 746,249-byte pack + the 16-byte tag) and a roster
+control block answers 200 beside it. Full boots on production
+(`scripts/live_boot_check.mjs`): `?who=spider` and `?who=rook` draw the
+city with zero page errors, 18,642 / 3,765 pixels changed across 3 s,
+and the screenshot shows the suited TASM2 figure on the pad. The eighth
+record's blocker is closed.
