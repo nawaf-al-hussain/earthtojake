@@ -243,8 +243,15 @@ const posts=(calls,path)=>calls.filter(c=>c.method==='POST'&&c.path===path)
 // roamed, as play counts would hold them, then the Worker's scheduled
 // recount.
 async function raced(db,sql,n,roamed=1){
+  // The staged sessions' day has to sit inside the recount's seven-day
+  // horizon (the fold reads real "now" by design), so the day is anchored
+  // to the visit — noon-free, three days back — and not to a literal that
+  // dies the way 2026-12-12 did on 2026-12-19 (the same time bomb
+  // f0d7edb defused in race.test.mjs and history.test.mjs; this one hid
+  // in the browser driver and went off four days later).
+  const day=new Date(Date.now()-3*86400000).toISOString().slice(0,10)
   sql.exec(`WITH RECURSIVE k(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM k WHERE i<${n+roamed-1})
-    INSERT INTO play_sessions SELECT 's'||i,'p'||i,'2026-12-12',0,0,'touch',1,0,60000,0,0,0,0,0,0,
+    INSERT INTO play_sessions SELECT 's'||i,'p'||i,'${day}',0,0,'touch',1,0,60000,0,0,0,0,0,0,
       CASE WHEN i<${n} THEN 1 ELSE 0 END,0,0,0,0,0,0,0,0,0,'rook','dusk','white' FROM k`)
   assert.deepEqual(await recount(db),{racers:n,players:n+roamed})
 }
