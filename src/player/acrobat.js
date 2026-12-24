@@ -1405,6 +1405,31 @@ export function acrobat({rig,root,uniforms}) {
     jolt=k(.9,.2,-.6,-.2,.4,.1)
   }
 
+  // The roll's second take: over the shoulder, a barrel of a roll that
+  // tucks harder and spins round the figure's own z instead of straight
+  // over the back. Picked by the seeded variation at the start of each
+  // roll, so a run of landings mixes its takes.
+  function tumbleSide(u,h) {
+    const k=(...list)=>keys(u,...list)
+    const over=sin(PI*sat(u))
+    const base=roll(-h*31*over).multiply(yaw(h*k(30,132,236,318,368,392)*sat(u*.999)))
+      .multiply(pitch(k(18,44,52,40,26,14)))
+    const fold=k(46,78,86,74,52,32)
+    const back=base.clone().multiply(pitch(fold)).multiply(yaw(-h*11*over))
+    const head=base.clone().multiply(pitch(fold-6+k(6,28,34,26,10,-14)))
+    pelvis.set(-h*.08*over,k(.6,.55,.42,.38,.46,.62),k(-.05,.03,.09,.04,-.03,-.05))
+    spine(base,back,head)
+    leg(h,base,k(88,74,116,127,109,86),14,10,k(108,92,138,141,127,102),k(10,26,22,14,4,-4),6)
+    leg(-h,base,k(52,42,90,118,121,95),16,11,k(92,58,112,127,131,108),k(16,32,24,16,6,-2),-6)
+    arm(-h,k(66,108,94,72,55,34),k(26,22,30,38,40,36),k(14,20,26,18,14,10),k(31,27,79,91,67,44),.31,16,-12)
+    arm(h,k(56,104,84,66,47,12),k(30,26,36,42,44,42),18,k(52,38,88,96,71,44),.31,14,-14)
+    aimX=-.24*h
+    aimY=k(-.45,-.55,.05,.25,.12,.2)
+    furrow=-.62
+    drag=h*over
+    jolt=k(.85,.3,-.5,-.15,.4,.1)
+  }
+
   // A drop with nowhere to run it off. One shoe flat, the other knee and
   // the opposite palm on the roof, the free arm thrown back, then the eyes
   // come up first.
@@ -1426,6 +1451,11 @@ export function acrobat({rig,root,uniforms}) {
     }
     plant(-h,V(-h*.2,.03+.5*rise,.37-.2*rise),true,rise)
     arm(h,-12-57*low,36+25*low,7,25,.32,14,-12)
+    // The far palm taps through the compression and lifts with the eyes:
+    // a second contact at the impact, gone before the picture settles on
+    // its one hand. Not a plant — the palm only rides the blow.
+    const tap=low*(1-smooth(.04,.22,age))
+    if(tap>.01)plant(h,V(h*.24,.02+.3*rise,.42-.06*low),true,tap)
     aimX=-.15*h
     aimY=mix(-.6,.2,up)
     furrow=-.7*low
@@ -1795,7 +1825,15 @@ export function acrobat({rig,root,uniforms}) {
     motion.set(drag,jolt,motion.z,motion.w)
   }
   // Poses played on the roof, for movement.js. Each draws the whole figure.
-  fly.tumble=(u,side)=>{ tumble(u,side); expression() }
+  let rollTake=-1, lastRollU=-1
+  fly.tumble=(u,side)=>{
+    // A fresh roll re-rolls the take: the seeded variation mixes the
+    // straight-over-the-back roll with the over-the-shoulder one.
+    if(u<lastRollU) rollTake=Math.floor(rig.beat.variation*1.999)%2
+    lastRollU=u
+    ;(rollTake===1?tumbleSide:tumble)(u,side)
+    expression()
+  }
   fly.threePoint=(age,side,depth,rise)=>{ threePoint(age,side,depth,rise); expression() }
   return fly
 }

@@ -25,7 +25,19 @@ the tuck inside a single drawing) and the arrival follows the line — the
 perch fold above the chest, a run-through below it so the step that
 follows plants where the eye already looks (`test/zip-arrival.test.mjs`
 pins both at the frame they happen; 1235/1235; the next routine deploy
-carries it).
+carries it). The consultation's P1 continued: the trick command (B opens a
+presentation gate the flourishes answer — a plain fall with room draws the
+tucked vocabulary on the release cadence; drawn and heard only, local only,
+the motor never moves for it — `test/air-trick.test.mjs`), the swing's
+timing (the chained-cast gesture builds and saturates at the fourth link,
+the pose rides the crest a beat past the apex, the gaze takes a corner
+before the shoulders bank into it — `test/swing-polish.test.mjs`), and the
+landing's takes and taps (the roll's over-the-shoulder second take picked
+by the seeded variation, the three-point's far palm rides the blow and
+lifts with the eyes — `test/landing-takes.test.mjs`; 1244/1244). Still
+queued: perch variants, the held web-line idle, and the catch-envelope
+split last; the Hold and Toggle-Maintain trick-gate modes wait for the
+settings pass.
 
 Keep this file short and current — `npm run agent:context` reads it verbatim
 into its report. An agent finishing a session should update the phase line,
