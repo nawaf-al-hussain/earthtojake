@@ -39,7 +39,7 @@ function reach(action, stunt) {
     case 'jump': return action.age < .12 ? UPPER : WHOLE
     case 'air': return WHOLE
     case 'swing': return action.hoist != null ? NONE : WHOLE
-    case 'ground': case 'land': return action.beam ? NONE : UPPER
+    case 'ground': case 'land': return action.beam || action.perched ? NONE : UPPER
     default: return NONE
   }
 }
