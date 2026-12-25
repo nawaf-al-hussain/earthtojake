@@ -14,19 +14,24 @@ an enhanced, independently maintained version of the original Swingverse
 branding, roadmap and engineering standards. Upstream improvements are
 adopted selectively, never wholesale.
 
-## What the source foundation is
+## The one mainline
 
-The working branch `foundation/agent-onboarding` (identical to `best`) is
-the **source-based implementation**: the complete game built from readable
-source under `src/`, plus a full multiplayer integration on top of upstream
-commit `61a97dc`. This is the direction for all future development.
+`main` is the **only branch** — the single mainline. It holds the deployed
+game (worker `swing`,
+<https://swing.ghostcity-mp.workers.dev>, tagged
+`release/final-2026-12-25`): the complete game built from readable source
+under `src/`, with the full multiplayer integration, and the union of the
+former foundation, mp-port and legacy-diagnostic lines. Every former line
+is archived as a tag (`archive/<name>-2026-12-25`,
+[`docs/decisions/ADR-002-one-mainline.md`](decisions/ADR-002-one-mainline.md))
+— nothing was thrown away, and an archived line returns with
+`git branch <name> <tag>` and the owner's say-so. Work builds on `main`'s
+latest tip; a `task/<topic>` branch lives only as long as its task.
 
-The `main` branch is a **separate, older implementation** built by patching
-the original site's minified bundle (`prototype/public/mods/mp.js`,
-`relay/`). It contains valuable experiments and diagnostics and is audited
-feature-by-feature in
-[`docs/migration/LEGACY-FEATURE-PARITY.md`](migration/LEGACY-FEATURE-PARITY.md).
-The two histories share no common ancestor; never merge them blindly.
+The original project ([upstream](https://github.com/earthtojake/swingverse),
+the `upstream` remote) is a source of selective improvements only —
+evaluated per the adoption registry, never copied wholesale (see
+[`docs/upstream/FEATURE-ADOPTION.md`](upstream/FEATURE-ADOPTION.md)).
 
 ## How the application starts
 

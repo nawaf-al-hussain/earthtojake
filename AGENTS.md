@@ -10,12 +10,16 @@ improvements to evaluate, never an authority to copy wholesale.
 1. Read [`docs/START-HERE.md`](docs/START-HERE.md) first.
 2. Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the subsystem you
    will touch, and [`docs/upstream/FEATURE-ADOPTION.md`](docs/upstream/FEATURE-ADOPTION.md)
-   before implementing anything that upstream or legacy `main` may already
-   have solved.
+   before implementing anything that upstream or an archived line may
+   already have solved.
 3. Run `npm run agent:context` — it prints the branch, commit, working-tree
    state, test commands, and current status from live repository data.
-4. Inspect `git status` and confirm you are on the branch your task
-   assigned you. The default working branch is `foundation/agent-onboarding`.
+4. Inspect `git status` and `git log --oneline -1`. You work on `main` —
+   the only branch — at its latest tip: `git fetch origin && git checkout
+   main && git merge --ff-only origin/main` before starting, because a
+   sandbox can hold a stale checkout (a stale tip cost the project two
+   live regressions in December 2025). A `task/<topic>` branch exists
+   only while one task runs — see "One mainline" below.
 5. Read the code you are about to change, and its callers, before editing it.
 
 ## Working rules
@@ -25,9 +29,10 @@ improvements to evaluate, never an authority to copy wholesale.
   decision in the adoption registry, including deliberate rejections.
 - **Never blindly overwrite local implementations.** The source foundation
   often solves a problem differently and on purpose.
-- **Never blindly merge `main` into the foundation.** The two histories have
-  no common ancestor; `main` is audited feature-by-feature instead
-  ([`docs/migration/LEGACY-FEATURE-PARITY.md`](docs/migration/LEGACY-FEATURE-PARITY.md)).
+- **Stack on the tip, never fork sideways.** All work builds on `main`'s
+  latest commit; no second line carries overlapping code — that is the
+  failure mode behind the December 2025 regressions
+  ([`docs/decisions/ADR-002-one-mainline.md`](docs/decisions/ADR-002-one-mainline.md)).
 - **Do not edit generated or packed output** (`out/`, `data/island/*.bin`,
   `share/`) when source files exist. Regenerate with the tools instead.
 - **Preserve contracts.** Player-state representation, the wire protocol
@@ -51,6 +56,35 @@ improvements to evaluate, never an authority to copy wholesale.
   validation.
 - **Never commit secrets.** Tokens, keys, credentials and production
   identifiers stay out of source and history.
+
+## One mainline (2026-12-25, ADR-002)
+
+`main` is the project's only branch. It holds the deployed game, or sits
+ahead of it only by commits the full suite passed on and the deploy
+records describe. The 2026-12-25 consolidation deleted every other
+branch after tagging each tip (`release/final-2026-12-25`,
+`archive/*-2026-12-25`); nothing was thrown away — an archived line
+comes back with `git branch <name> <tag>` and the owner's say-so.
+
+- **One task branch at a time**, named `task/<topic>`, created from
+  `main`'s tip and merged back (or deleted) before the session ends.
+  Two lines carrying overlapping code is the exact mechanism that broke
+  the wall run and hid the TASM2 menu entry in December 2025 — never
+  again.
+- **Work that must not ship yet is parked on a tag**
+  (`archive/<name>-<date>`), never a long-lived branch.
+- **Deploys happen only from `main`'s tip**, only after the full
+  preflight: pack inputs verified against the roster line
+  (`node scripts/restore-spider.mjs --force` byte-verifies the packs),
+  out/edge rebuilt from the tip, the full suite green,
+  `scripts/preflight_boot.mjs` boots clean and `scripts/menu_drive.mjs`
+  reads the roster. Then `npx wrangler@4.173.1 deploy`, the worker
+  version and bundle hash recorded in `docs/build/DEPLOYMENTS.md`, and
+  the deploy tagged.
+- **A rollback re-lands what it loses.** The fourteenth record's
+  rollback restored an older build and silently dropped two fixes the
+  owner had already been given; any rollback is followed by re-landing
+  the lost fixes onto `main` before the next owner report.
 
 ## Where things live
 
@@ -78,7 +112,8 @@ identity; before your first commit verify it with
 override it with `-c user.name=...`, environment variables or per-worktree
 config without the owner's explicit instruction.
 
-Commit to your assigned branch in small, reviewable commits with messages
-that say what changed and why. Push only to `origin` branches you were
-assigned — never `main`. Leave the working tree clean and
-`npm run agent:context` accurate when your session ends.
+Commit in small, reviewable commits with messages that say what changed
+and why. A task branch merges back to `main` (suite green, preflight
+passed) or is deleted before the session ends — no branch outlives its
+task. Leave the working tree clean and `npm run agent:context` accurate
+when your session ends.

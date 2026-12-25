@@ -3,20 +3,26 @@
 ## Worktrees, not shared checkouts
 
 Every concurrent agent gets its own branch **and its own worktree** so the
-file system never races:
+file system never races. The branch is cut from `main`'s latest tip
+(fetched first):
 
 ```sh
-git -C <main clone> worktree add ../wt-<task> -b task/<topic> foundation/agent-onboarding
+git -C <main clone> fetch origin && git -C <main clone> merge --ff-only origin/main
+git -C <main clone> worktree add ../wt-<task> -b task/<topic> main
 cd ../wt-<task> && npm ci   # node_modules are per-worktree
 ```
 
 - Branch naming: `task/<topic>` for scoped tasks, `upstream/<topic>` for
-  upstream evaluations, `exp/<topic>` for experiments. Long-lived topic
-  branches (`mp-port`, `anim/quick-wins`) exist from before — do not reuse
-  them.
+  upstream evaluations, `exp/<topic>` for experiments. Every long-lived
+  topic branch (`mp-port`, `anim/quick-wins`, `foundation/*`, `best`, …)
+  was deleted on 2026-12-25 after its tip was tagged
+  (`archive/*-2026-12-25`, ADR-002) — a task branch lives exactly as
+  long as its task and merges back to `main` (or is deleted) before the
+  session ends. Never restart a former line name; stack on the tip
+  instead.
 - One branch per task; one agent per branch per worktree.
-- Merge order is the integration owner's (see `WORKFLOW.md`); agents never
-  merge each other's branches into the integration branch directly.
+- The owning session merges its own task branch into `main` (tests
+  green, see `WORKFLOW.md`); agents never merge each other's branches.
 
 ## Subsystem ownership map
 

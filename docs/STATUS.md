@@ -284,3 +284,26 @@ crown at 12,418 frame pixels, zero errors (`scripts/menu_pick.mjs`, the
 panel-pauses-the-world lesson in the sixteenth record). mp-port keeps
 its line; the next union reconciles the perch takes, the catch
 envelopes and the trick gate's manners.
+
+## 2026-12-25 — the branches consolidated: one mainline (ADR-002)
+
+The owner called the consolidation: the current deployment is the final
+version and the multi-branch layout is retired. `main` is now the only
+branch (local and origin), fast-forwarded to the deployed tip
+(`8fe9e90`, tagged `release/final-2026-12-25`); every other branch —
+local and remote, twelve on origin — was deleted after its tip was
+tagged (`archive/*-2026-12-25`), so nothing is lost. Work parked on
+`archive/mp-port-2026-12-25`: the perch handoff pair, the catch
+envelopes, the trick gate's maintain manner — each returns as an
+ordinary task on `main` if wanted. The recurrence causes are named in
+[`docs/decisions/ADR-002-one-mainline.md`](decisions/ADR-002-one-mainline.md):
+parallel lines carrying overlapping code, stale branch pointers (local
+`main`/`mp-port` sat 38 commits behind the deployed line),
+onboarding docs pointing agents at a different default branch, rollback
+arithmetic dropping fixes, and stale build inputs. The guardrails are
+written into AGENTS.md ("One mainline"), `docs/START-HERE.md`,
+`docs/agents/WORKFLOW.md` and `docs/agents/PARALLEL-WORK.md`: fetch +
+ff-only onto `main` at session start; one `task/<topic>` branch per
+task, merged or deleted before the session ends; deploys only from
+`main`'s tip after the full preflight; every deploy tagged and
+recorded; any rollback re-lands what it loses.

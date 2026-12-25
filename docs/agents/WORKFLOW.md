@@ -45,8 +45,9 @@ Shared contract files (do not edit silently):
 
 ## Integration
 
-Only the integration owner lands work into the shared integration branch
-(`foundation/agent-onboarding`):
+A task's own session lands its work into the shared mainline (`main`) —
+from `main`'s latest tip, after the covering tests and the full suite are
+green:
 
 1. Read the task's report: files, commits, tests run, limitations.
 2. Inspect the diff — look for conflicting assumptions (constants changed
