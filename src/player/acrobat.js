@@ -166,6 +166,10 @@ export function acrobat({rig,root,uniforms}) {
     const load=action.tension ?? 1
     const catchTime=action.catchAge??Infinity
     const stretch=arrest*(1-smooth(.19,.61,catchTime))
+    // The legs hold the catch a beat longer than the torso does: their
+    // envelope opens later and lets go later, so the tuck reads as checked
+    // by the line from the hips down, not as one stiff shape (stage one).
+    const trail=arrest*(1-smooth(.34,.98,catchTime))
     const up=smooth(-4-57*stretch,22+18*stretch,v.y)
     const speed=smooth(7,43,v.length())
     const snap=sin(PI*sat(age/.49))
@@ -463,8 +467,8 @@ export function acrobat({rig,root,uniforms}) {
     // the change in velocity through the bottom of the curve. The toes
     // keep falling for a moment while the shoulders load and spring back.
     const pullUp=stretch*smooth(.08,.4,catchTime)
+    const stream=smooth(7,81,Math.hypot(v.x,v.z))
     if(stretch>0) {
-      const stream=smooth(7,81,Math.hypot(v.x,v.z))
       const shock=sin(PI*smooth(.07,.4,catchTime))*stretch
       lean=mix(lean,66+9*stream-27*up,stretch)
       fold=mix(fold,-21+11*stream-12*up,stretch)
@@ -472,19 +476,23 @@ export function acrobat({rig,root,uniforms}) {
       bankIn=mix(bankIn,17-19*stream+11*up,stretch)
       twist=mix(twist,24-11*stream,stretch)
       turn=mix(turn,-20+38*stream,stretch)
-      shortLift=mix(shortLift,9+15*stream+52*up,stretch)
-      shortOpen=mix(shortOpen,16+9*up,stretch)
-      shortKnee=mix(shortKnee,66-19*stream+56*up,stretch)
-      shortToe=mix(shortToe,32-17*up,stretch)
-      longLift=mix(longLift,-21+22*up,stretch)
-      longOpen=mix(longOpen,12+5*stream,stretch)
-      longKnee=mix(longKnee,29-15*stream+14*up,stretch)
-      longToe=mix(longToe,37,stretch)
       reach=mix(reach,-31-20*stream+56*up,stretch)
       spread=mix(spread,65-23*stream+19*up,stretch)
       elbow=mix(elbow,18+27*up,stretch)
       turn+=6*shock
       bankIn-=7*shock
+    }
+    // The checked legs: the knees stay gathered while the torso already
+    // springs back, and open on a longer tail into the bottom of the arc.
+    if(trail>0) {
+      shortLift=mix(shortLift,9+15*stream+52*up,trail)
+      shortOpen=mix(shortOpen,16+9*up,trail)
+      shortKnee=mix(shortKnee,66-19*stream+56*up,trail)
+      shortToe=mix(shortToe,32-17*up,trail)
+      longLift=mix(longLift,-21+22*up,trail)
+      longOpen=mix(longOpen,12+5*stream,trail)
+      longKnee=mix(longKnee,29-15*stream+14*up,trail)
+      longToe=mix(longToe,37,trail)
     }
     // Through the bottom of a big arc the line carries many times her
     // weight. It draws her out long, from the fist to the toes, with the
