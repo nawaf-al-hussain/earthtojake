@@ -70,7 +70,16 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [],
+  "sessions": [
+    {
+      "agent": "native",
+      "branch": "task/native-variants",
+      "worktree": "/home/z/my-project/earthtojake",
+      "scope": ["scripts/knee-forensics.mjs", "scripts/alexross-native.mjs", "scripts/miles-native.mjs", "scripts/lib/", "docs/NATIVE-MODELS.md"],
+      "since": "2026-12-25T19:25:00Z",
+      "task": "§5 knee forensics on the native people line: failing-frame segment lengths vs bind rest, rigid repose counterfactual (miles/alexross); then the attempt-8 rigid repose. No deploy."
+    }
+  ],
   "lastDeploy": {
     "when": "2026-12-25",
     "bundle": "index-BQtJgUfb.js",
@@ -100,3 +109,4 @@ ledger rows back to 2026-12-18) is preserved at
 | --- | --- | --- |
 | 2026-12-25 ~09:50 | primary | Landed the one-mainline consolidation + this registry: `main` fast-forwarded to the deployed tip (`8fe9e90`), every other branch archived as tags and deleted, policy rewritten (ADR-002, AGENTS.md, START-HERE, WORKFLOW, PARALLEL-WORK); pushed as `239aaa6`. No deploy — production untouched, verified serving `index-BQtJgUfb.js`. |
 | 2026-12-25 ~10:30 | primary | Landed the coordination upgrade (fresh-session kit ported from `archive/foundation-fresh-session-preflight-2026-12-25`, adapted to the one mainline; `deploy:check` added; `agent:context` updated). Sandbox rewind this day observed and rebuilt from origin in one command — the mainline-first discipline proved out. |
+| 2026-12-25 ~19:25 | native | Checked in on `task/native-variants`: the branch was fully merged into main (0 unique commits, 103 behind), fast-forwarded onto the mainline tip `04e56ef` — no other session's work touched. Scope claimed for the §5 knee forensics on the native people line (failing-frame segment lengths + rigid repose counterfactual for miles/alexross) and the attempt-8 rigid repose. No deploy — the owner's deploy freeze holds. |
