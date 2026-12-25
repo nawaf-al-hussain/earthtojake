@@ -550,3 +550,53 @@ with the family's stance. Packs ride the same 4 MiB scene-block delivery
 as the nine originals — fetched only when their character is chosen — so
 the bundle carries just the manifest (~97 entries) and the 36.9 MB of
 blocks stay on the server.
+
+## §5 knee forensics (2026-12-26, task/native-variants @ scripts/knee-forensics.mjs)
+
+ChatGPT's attempt-8 spec §5 claimed a torn knee at the failing swing frame,
+presumptively owned by the translation-only repose. The forensics measured
+it — packs rebuilt fresh from the current line (`node scripts/miles-native.mjs`,
+`node scripts/alexross-native.mjs`, `node scripts/gwen-native.mjs`), driven by
+the page's own `movement()`/`acrobat()` swing (240 frames @ 60 fps, the audit's
+ground recipe as control, which reproduces the committed audit's x7.26 on
+miles exactly), with a rigid counterfactual: the same skeleton, the bind
+frames replaced by the analytic per-segment Z rotations the droop spec
+implies (DROPE={UP:7.7,FORE:33.2,HAND:31.2}; measured droops match the spec
+to ±0.00°, joint positions drift 0.000 mm, axis‖Z planarity holds), the mesh
+carried by the composite per-bone rigid rotation.
+
+Findings, measured:
+
+1. Skeleton segment lengths (hip→knee→ankle, shoulder→elbow→wrist) are
+   INVARIANT — ratio 1.0000 in every frame, every pack, both variants. The
+   knee never separates at the skeleton level; the §5 "torn knee" as a
+   skeletal event is refuted. The only driven skeleton change is root→hip:
+   miles 0.953 (−4.2 cm), gwen 0.803 (−13.0 cm), alexross **1.2615
+   (+19.0 cm)** — movement's pelvis-height writes assume the layout's ~0.95 m
+   hip against each pack's own bind (0.883 / 1.046 / 0.726 m), so short binds
+   stretch and tall binds compress. Real, but at the pelvis, not the knee —
+   the deploy ledger's "identity leg chain" named this family.
+2. Mesh tearing at the failing frame, knee region: miles x9.55 (34/72 edges
+   >1.15) vs gwen x1.32 (0) and alexross x1.00 (0) — pack-specific, not
+   harness, not family-wide. The dump traces it: the worst miles edges are
+   ~0.7 mm DEGENERATE bind edges whose endpoints carry weights from BOTH
+   legs on one vertex (e.g. lowerleg_l 37% + lowerleg_r 30% + upperleg_r 21%
+   + upperleg_l 11%), separating to ~15 cm in pose. The leg mesh tears from
+   the crotch outward; the visible "torn knee" is the far end of a
+   bilateral-weight tear, and no bind frame choice can fix a 0.7 mm edge
+   whose two sides follow opposite legs.
+3. The rigid counterfactual does NOT eliminate the tearing — miles worst
+   edge x22.23 → x34.46, knee x9.55 → x11.55; alexross x5.40 → x5.13, knee
+   stays x1.00 — because the bilateral weights ride along under any frame
+   convention. The translation-only repose is therefore NOT the owner of
+   the mesh tearing; the geodesic bleed across near-touching regions
+   (crotch left↔right legs, waist spine_01+hip+both-leg mixes) is. The
+   counterfactual also shows leg-dominated vertices moving 8.6 cm under an
+   ARMS-ONLY carry — arm weight spills into leg territory on the same packs.
+4. Consequence for attempt-8: the analytic rigid repose, as specced, is not
+   the fix for the tearing. The evidence points at the revised plan's own
+   branch — constrained weight surgery on the known regions (de-bilateral
+   the crotch/waist mixes, re-own the spill), and a per-pack pelvis-height
+   normalization for the root→hip stretch. Numbers: report saved alongside
+   this session's delivery; run `node scripts/knee-forensics.mjs miles gwen
+   alexross` to reproduce (deterministic, offline, ~40 s).
