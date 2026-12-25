@@ -118,6 +118,12 @@ export const people = [
   {id:'spiderham', name:'spiderham', outfit:'tide', native:true},
   {id:'spidermanhomecoming', name:'spidermanhomecoming', outfit:'tide', native:true},
   {id:'spidervenom', name:'spidervenom', outfit:'tide', native:true},
+  // Spider-Man himself, the TASM2 pack (docs/NATIVE-MODELS.md), joins at the
+  // end like every native before him. The scene's default has played him
+  // all along, but the menu gave no way to pick him — the 2026-12-22 report
+  // ("TASM2 Spider-Man is not in the select menu") again, after the roster
+  // rebuild stood him down to the default slot alone.
+  {id:'spider', name:'Spider-Man', outfit:'tide', native:true},
 ]
 export const rook = people[0]
 export const person = id => people.find(p => p.id === id)

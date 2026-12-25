@@ -106,7 +106,8 @@ export const looks = {
     'spidergwen2',
     'spiderham',
     'spidermanhomecoming',
-    'spidervenom'],
+    'spidervenom',
+    'spider'],
   outfit:outfits.map(set=>set.id),
   rope:webs.map(r=>r.id),
 }
