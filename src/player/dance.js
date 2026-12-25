@@ -180,11 +180,15 @@ function fingerGun(u) {
   // Feet a shoulder apart, both turned with the body.
   s.legs=[leg(1,{x:mix(.12,.13,raise),z:mix(0,-.05,raise),yaw:.16+turn*.75}),
     leg(-1,{x:mix(-.12,-.11,raise),z:mix(0,.05,raise),yaw:-.16+turn*.6})]
-  s.hip=[.03,turn*.85,0]
-  s.chest=[.03-.03*kick,turn,0]
+  // Weight sunk into the back hip, the shoulders counter-tilted, and each
+  // shot knocking the whole frame back a touch.
+  s.cx=-.045*raise
+  s.cy=-.018*raise-.012*kick
+  s.hip=[.03,turn*.85,.11*raise]
+  s.chest=[.03-.09*kick,turn,-.08*raise]
   // The head comes back round to face down the arm, level.
   s.neck=[.04,turn*.55,0]
-  s.head=[.02-.02*kick,.12*raise,0]
+  s.head=[.02-.09*kick,.12*raise,-.13*raise]
   // Shoulder, elbow and wrist on one level line toward the target, the hand on its edge.
   const aim={up:1.68,out:1.31,cross:.11,elbow:-.05,wrist:.47,twist:.63}
   s.arms=[
@@ -223,13 +227,15 @@ const POSES = {
 function wave(u) {
   const s=stand(), up=smooth(.05,.35,u)-smooth(2.2,2.5,u)
   const swing=sin(TAU*u/.55)*smooth(.25,.45,u)*up
-  s.cx=-.03*up
+  const bob=sin(TAU*u/.55)*up
+  s.cx=-.055*up+.014*swing
+  s.cy=-.014*up*(1-bob*bob)
   s.legs=[leg(1,{x:.14,yaw:.2,pitch:.25*up,bend:.2*up,knee:-.1}),leg(-1,{x:-.11})]
-  s.hip=[.03,-.05*up,.06*up]
-  s.chest=[.02,.05*up,-.04*up]
-  s.head=[.02,.08*up,.1*up+.03*swing]
+  s.hip=[.03,-.14*up,.13*up+.025*swing]
+  s.chest=[.02-.05*up,.12*up,-.1*up-.02*swing]
+  s.head=[.02-.07*up,.12*up,.2*up+.05*swing]
   const A=POSES.waveUp, W=POSES.waveSwing
-  s.arms=[arm(),
+  s.arms=[arm({out:.33+.3*up,elbow:.36+.25*up}),
     arm({up:mix(-.15,A.up,up)+W.up*swing,out:mix(.33,A.out,up)+W.out*swing,cross:mix(.17,A.cross,up)+W.cross*swing,
       elbow:mix(.36,A.elbow,up)+W.elbow*swing,wrist:A.wrist*up+W.wrist*swing,twist:A.twist*up+W.twist*swing,fist:mix(.25,A.fist,up)})]
   return s
