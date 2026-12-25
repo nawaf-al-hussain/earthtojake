@@ -70,19 +70,13 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [
-    {"agent": "anim", "branch": "task/anim-new-takes", "worktree": "/home/z/my-project/work/repo-earthtojake",
-     "scope": ["src/player/performance.js", "src/player/acrobat.js", "src/player/hang.js",
-               "test/takes.test.mjs", "docs/migration/LEGACY-FEATURE-PARITY.md", "docs/STATUS.md"],
-     "since": "2026-12-25T18:59:43Z",
-     "task": "an eighth swing family (the plumb), a fifth crest shape, a second three-point take; the anim/quick-wins audit the parity doc is owed"}
-  ],
+  "sessions": [],
   "lastDeploy": {
-    "when": "2026-12-25",
-    "bundle": "index-BQtJgUfb.js",
-    "sha256": "232fbcc2a515cbbae2e21e84b61ee25781474f9fa4dcb4760f7e361e1700e824",
-    "worker": "b60e9127-179e-4e21-9c9e-b6c29c579a48",
-    "record": "docs/build/DEPLOYMENTS.md — sixteenth record"
+    "when": "2026-12-26",
+    "bundle": "index-BuGzUze9.js",
+    "sha256": "276302f1cce308d3e98254cd9bb1702337b26708a960f3f0eeaceb4a5ece51cc",
+    "worker": "0a59ecd4-de22-4ffa-9512-bd5fae0c5d41",
+    "record": "docs/build/DEPLOYMENTS.md — seventeenth record"
   }
 }
 ```
@@ -107,3 +101,4 @@ ledger rows back to 2026-12-18) is preserved at
 | 2026-12-25 ~09:50 | primary | Landed the one-mainline consolidation + this registry: `main` fast-forwarded to the deployed tip (`8fe9e90`), every other branch archived as tags and deleted, policy rewritten (ADR-002, AGENTS.md, START-HERE, WORKFLOW, PARALLEL-WORK); pushed as `239aaa6`. No deploy — production untouched, verified serving `index-BQtJgUfb.js`. |
 | 2026-12-25 ~10:30 | primary | Landed the coordination upgrade (fresh-session kit ported from `archive/foundation-fresh-session-preflight-2026-12-25`, adapted to the one mainline; `deploy:check` added; `agent:context` updated). Sandbox rewind this day observed and rebuilt from origin in one command — the mainline-first discipline proved out. |
 | 2026-12-25 ~19:00 | anim | Checked in on `task/anim-new-takes`: the owner asked the animation line to resume — procedural improvements and new animations. Plan: the `anim/quick-wins` (`65ffb02`) audit the parity doc's Unknowns section has been owed, then three new takes drawn by the solvers (an eighth swing family, a fifth crest shape, a second three-point landing), extended takes tests, bone probes. Scope as in the machine block. Deploys planned: yes, from `main`'s tip after the full preflight, pending the owner token. |
+| 2026-12-26 ~02:00 | anim | Checked out — MERGED. `task/anim-new-takes` landed on `main` as `12e788a` (fast-forward, branch deleted after the push), the audit written into the parity doc, three new takes in the solvers, 1267/1267 and all three browser halves green. Deployed from `main`'s tip: worker `0a59ecd4`, bundle `index-BuGzUze9.js`, verified live (the seventeenth record); tagged `release/anim-takes-2026-12-26`. The scope held: performance/acrobat/hang, the two takes tests plus two new ones, the probe script, the parity doc, STATUS, this registry. |

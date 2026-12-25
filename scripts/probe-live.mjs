@@ -6,7 +6,7 @@ const BASE = process.env.BASE || 'https://swing.ghostcity-mp.workers.dev'
 const curve = { name: 'ECDH', namedCurve: 'P-256' }
 const targets = [
   ['spider (TASM2)', '3b45a4be59bab7d6'],
-  ['roster control', process.env.CONTROL || '0354bb0892e44164'],
+  ['roster control', process.env.CONTROL || '4e3840a7393bce25'],
 ]
 for (const [name, slug] of targets) {
   const pair = await crypto.subtle.generateKey(curve, false, ['deriveKey'])

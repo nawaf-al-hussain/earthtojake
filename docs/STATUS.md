@@ -415,3 +415,13 @@ together — and swing, release and dive all stay finite.
 were measured against (a jump stint now spends the first seeded draw)
 and reads side-agnostically, because which side taps rides the lead
 foot. Full suite 1267/1267.
+
+**Deployed the same session** (the seventeenth record): `main`'s tip
+(`12e788a`) built to `index-BuGzUze9.js` (sha256 `276302f1…`) and
+shipped — worker `0a59ecd4`, verified live (the page names the bundle
+and the served copy is byte-exact; the spider pack 200 byte-exact; the
+roster drive, the boot and the Spider-Man pick all zero errors; the
+figure animating on the crown). One constraint recorded: `out/scans/`
+emptied with the sandbox rewind, so the rebuild ran the JS bundling
+over the standing packs and blocks — the pack/native regeneration is
+owed the scans. Tagged `release/anim-takes-2026-12-26`.

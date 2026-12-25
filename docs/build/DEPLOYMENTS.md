@@ -1625,3 +1625,57 @@ drew it (the stride `2.1+1.4*quick`, the lean `31+11*quick`, the full
 stride amplitude, the pelvis bob). mp-port keeps its line unchanged; the
 next union reconciles only the perch takes, the catch envelopes and the
 trick gate's manners.
+
+## 2026-12-26 (seventeenth record) — the animation line's three new takes deployed: the plumb, the reach and the bow live on production
+
+**The rebuild.** This deploy DID rebuild — the animation work is game
+JS, so the edge bundle was re-bundled from the landed source
+(`12e788a`, the three new takes and the quick-wins audit). One
+constraint, recorded plainly: `out/scans/` emptied with the sandbox
+rewind, so `npm run edge`'s pack and native steps cannot run (they
+read the licensed sources, never committed). The build therefore ran
+`vite build --mode edge` directly over the existing build inputs —
+`out/pack.bin`, `out/people/*.bin`, `data/island` — which are
+byte-identical to what production already held: the person-pack block
+slugs on production match this build's exactly (spider
+`3b45a4be59bab7d6`, miles-fn `abda2da99b25da62`, tam `12642b1b60fc7015`,
+nia `11152ebb2f00eef9` all still 200). The scene-level blocks re-slugged
+with the rebuilt scene — the sixteenth record's control slug
+`0354bb0892e44164` is not in this build (expected; the probe's control
+now rides `4e3840a7393bce25`, 200, 380,316 B). Until the scans return,
+deploys re-bundle the JS over the standing packs and blocks — the same
+state the sixteenth's unrebuilt deploy came from.
+
+**The bundle.** `index-BuGzUze9.js`, 1,545,792 B, sha256
+`276302f1cce308d3e98254cd9bb1702337b26708a960f3f0eeaceb4a5ece51cc`,
+the served copy carrying the new takes (`case 7`, the plumb, read from
+the served bytes). Worker version
+`0a59ecd4-de22-4ffa-9512-bd5fae0c5d41`,
+<https://swing.ghostcity-mp.workers.dev>.
+
+**Preflight, all green before the deploy.** The full node suite
+1267/1267 — the takes tests extended to eight families and five crest
+shapes, both three-point takes banded on the real rig
+(`three-point-takes.test.mjs`), the plumb's hold pinned
+(`plumb-swing.test.mjs`, ?take=7: knees under 50°, chest within 40° of
+vertical, feet together), the tap-palm test re-steered to the take it
+measures. Browser acceptance green on all three halves
+(`--minimal`, `--keys`, `--touch`), gaits 2.53 / 7.94 / 14.52 m/s —
+the gait model untouched. The edge build booted locally with zero
+page errors, 12,238 frame pixels in 3 s.
+
+**Live checks, all green.** The page names `index-BuGzUze9.js` and the
+served bundle is byte-exact the local one (re-hashed after download,
+`276302f1…`). The handshake probe answers spider (TASM2)
+`3b45a4be59bab7d6-0` HTTP 200, 746,342 B, byte-exact the production
+pack. The roster drive: the Spider-Man row present and last of the
+roster (`rook…spider`), zero errors. The live boot draws MANHATTAN
+with zero page errors, 3,724 frame pixels changed in 3 s, 98.5 % lit
+pixels. And the pick, on production: the Character panel's Spider-Man
+row picked, the menu closed, the TASM2 figure drawn and animating on
+the crown — 5,100 frame pixels in 3 s, zero page errors
+(`out/shots/prod-pick-anim-b.png`). The new poses themselves ride the
+solved tests and the acceptance runs' jumps, dives and landings; a
+deliberate swing-to-plumb pass on the live site is not scriptable
+without a driver that plays, and the suites already exercise the same
+solver bytes.
