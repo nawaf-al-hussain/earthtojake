@@ -16,6 +16,7 @@ import { webWings } from './wings.js'
 import { figureShadows } from './shade.js'
 import { bounded } from './bounded.js'
 import { dance } from './dance.js'
+import { open as trickOpen, spends as trickSpends, auto as trickAuto } from './trickGate.js'
 
 const u = value => ({value})
 
@@ -147,6 +148,16 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     player.action=action
     // The solvers read the motor's state through one place: see phases.js.
     action=direct(action,dt,reset)
+    // The air-trick gate rides this figure's action view alone: the
+    // city's figures are animated from the wire through their own
+    // director (crowd/actors.js) and never see these fields, so their
+    // releases keep the chooser they were drawn with.
+    if(action) {
+      action.trickGate=true
+      action.trickEager=trickOpen()
+      action.trickSpends=trickSpends()
+      action.trickAuto=trickAuto()
+    }
     bounds.restore()
     hold.restore()
     animate(t,dt,speed,reset,action)

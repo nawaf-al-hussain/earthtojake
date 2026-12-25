@@ -24,6 +24,8 @@ const button = (action, label, glyph, code='') => `
 // A switch that is on or off: lit when on, faded and struck through when off.
 const onOff = (field, on, off) => s => s[field] ? {on:true, value:'On', icon:on} : {on:false, value:'Off', icon:off}
 const title = word => word[0].toUpperCase()+word.slice(1)
+// The air-trick gate's settings, in the order the switch cycles them.
+const TRICKS = {auto:'Auto', hold:'Hold', 'toggle-clear':'Auto clear', 'toggle-maintain':'Maintain'}
 
 // The settings, in order. Adding one is one entry here: `do` is the action
 // a tap invokes, `name` the short word on it and `label` its full name for
@@ -50,6 +52,14 @@ export const SETTINGS = [
   // phone's own screen needs none.
   {do:'fullscreen', name:'Fullscreen', only:['keys','controller'], able:device=>device.fullscreen,
     show:onOff('fullscreen','full','full')},
+  // The air-trick gate: who asks for a flourish. Auto answers a release
+  // that earns it on its own. The other three wait for the trick key (Z):
+  // held for the whole flight (hold), one tap arming the next flourish
+  // and spending itself on it (auto clear), or one tap keeping them
+  // coming until it is tapped again (maintain — the third way). A
+  // keyboard's setting for now: the key is Z.
+  {do:'trickGate', name:'Tricks', choice:true, only:['keys'],
+    show:s=>({value:TRICKS[s.trickMode]||'Auto', icon:'flip'})},
   // The music: the radio, or the game's own score where the radio is not
   // offered (radio/index.js names it then), on or off, as M and the switch
   // under the map do.

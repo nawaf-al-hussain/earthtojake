@@ -20,6 +20,7 @@ import {lookOf,looks} from './game/look.js'
 import {perf} from './perf.js'
 import {firstView,atBottom,picked,probe} from './probe.js'
 import {figureShadows} from './player/shade.js'
+import {cycle as trickCycle, get as trickMode} from './player/trickGate.js'
 import {graphics,returns} from './graphics.js'
 import {looker} from './render/fault.js'
 import {vitals,refusal,family} from './vitals.js'
@@ -289,6 +290,9 @@ function realtime(ctx,game,wardrobe,spider=null){
       sync()
     },
     quality(){gfx.cycle();sync()},
+    // The air-trick gate: the pause menu's switch cycles auto, hold,
+    // toggle · auto clear and toggle · maintain (player/trickGate.js).
+    trickGate(){trickCycle();sync()},
     toggleSound(){sound.toggle();sync()},
     // M, and the tuner's power switch: the music on or off, the radio or the
     // game's own score.
@@ -630,7 +634,7 @@ function realtime(ctx,game,wardrobe,spider=null){
   }
   function sync(){
     ui.sync({...state,sound:sound.on,music:sound.music,assist:assist.on,haptics:pulse.on,multiplayer:online.on,
-      boundary:game.motor.action.boundary,quality:quality.mode,board:board.available})
+      trickMode:trickMode(),boundary:game.motor.action.boundary,quality:quality.mode,board:board.available})
     sound.update(game.listen())
     radio?.sync()
     pending=0;lastStep=prev=performance.now()

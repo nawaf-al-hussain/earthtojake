@@ -3,6 +3,7 @@ import { pointers } from './input/pointers.js'
 import { gamepad } from './input/gamepad.js'
 import { switches, arrows } from './dances.js'
 import { MAP_KEY } from './routes/plot.js'
+import { key as trickKey, release as trickRelease, get as trickMode } from '../player/trickGate.js'
 
 const shortcuts = {
   KeyP:'togglePause', Escape:'togglePause', Slash:'togglePause',
@@ -49,7 +50,7 @@ export function controls(canvas, config) {
   // `assist` is the view that follows by itself, `haptics` the pulse
   // under a pressed button, and `multiplayer` others in the city.
   const state = { paused:false, sound:false, music:false, night:false, hide:false, boundary:false, summit:false,
-    board:false, quality:'auto', assist:false, haptics:false, multiplayer:false }
+    board:false, quality:'auto', assist:false, haptics:false, multiplayer:false, trickMode:trickMode() }
   // The saved settings, so the first frame does not announce them.
   state.sound = !!config.sound?.on
   state.music = !!config.sound?.music
@@ -80,12 +81,22 @@ export function controls(canvas, config) {
 
   function keyboard(e) {
     const {code} = e
+    const typing = e.isComposing || e.target.isContentEditable || e.target.matches?.('textarea, input, select')
+    // The trick gate's key: held for the hold mode, one press per arming
+    // for the toggles. Letting go always reaches it; a press only counts
+    // in play, away from fields and OS shortcuts. The pose layer owns
+    // the gate — nothing here reaches the motor.
+    if (code === 'KeyZ') {
+      const down = e.type !== 'keyup'
+      const blocked = state.paused || typing || e.defaultPrevented || e.metaKey || e.altKey || e.ctrlKey
+      trickKey(down, down && blocked, e.repeat)
+      if (e.type === 'keyup') return
+    }
     if (e.type === 'keyup') {
       keys.delete(code)
       held[actions[code]]?.set(code, false)
       return
     }
-    const typing = e.isComposing || e.target.isContentEditable || e.target.matches?.('textarea, input, select')
     // Tab opens and closes the leaderboard. Shift+Tab, and Tab in a text
     // field, still move focus.
     if (code === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !typing) {
@@ -124,6 +135,7 @@ export function controls(canvas, config) {
     dive.reset()
     glide.reset()
     gripWins = false
+    trickRelease()
     pointer.reset()
     pad.reset()
   }
@@ -132,8 +144,8 @@ export function controls(canvas, config) {
     let dirty = false
     for (const key in state) {
       if (next[key] === undefined) continue
-      // Every option is a switch except the graphics mode, which has a name.
-      const value = key === 'quality' ? next[key] : !!next[key]
+      // Every option is a switch except the named ones, which carry a word.
+      const value = key === 'quality' || key === 'trickMode' ? next[key] : !!next[key]
       if (value === state[key]) continue
       state[key] = value
       dirty = true

@@ -5,6 +5,7 @@ import {descent} from './descent.js'
 import {glide} from './glide.js'
 import {hang,hangShapes} from './hang.js'
 import {flips,room as roomFor} from './tricks.js'
+import {consume as spendTrick} from './trickGate.js'
 import * as T from 'three'
 import { V, X, Y, Z, PI, TAU, sin, cos, min, max, smooth, sat, mix } from './atelier.js'
 
@@ -1464,9 +1465,15 @@ export function acrobat({rig,root,uniforms}) {
       // Decide once, while the last grip still remembers the catch.
       const rise=action.releaseRise??beat.vy
       const release=!reset && mode==='swing' && action.mode==='air' && !riding && elapsed>.21
-      // A release the motor grades as well timed is always answered.
+      // A release the motor grades as well timed is always answered —
+      // and one the player is asking for (the trick gate open) is
+      // answered ahead of the grading. The gate rides the local figure's
+      // action; the city's figures draw without it. The room, cadence and
+      // never-twice-running gates stay shut for everybody.
       const timed=(action.releaseQuality??0)>.7
-      const choice=arrest>.3 || beat.style===2 || beat.variation>.62 || timed
+      const gated=action.trickGate===true
+      const eager=gated && action.trickEager===true
+      const choice=arrest>.3 || beat.style===2 || beat.variation>.62 || timed || eager
       somersault=0
       if(release) {
         // A different shape at the top of every arc. A high or fast release
@@ -1490,14 +1497,23 @@ export function acrobat({rig,root,uniforms}) {
         // Two whole turns: rare, and only with a long fall to finish both.
         if(full && rise>28 && beat.speed>=30 && room>9 && roomFor(action,flips.double.span)) turns.push('double')
         const open=turns.filter(name=>name!==lastTrick)
+        // The gate answers instead of the lottery when it is open, and
+        // holds the whole vocabulary back when it is shut: hold mode with
+        // the key up draws no flourish at all, exactly as a toggle with
+        // its latch off. Auto — and every figure without the gate —
+        // keeps the release's own grading.
         const keen=beat.variation>.3 || lift>19 || timed
+        const answer=eager || (!gated || action.trickAuto===true) && keen
         const n=beat.variation*7.31
         // The capture build can ask for a flourish by name; production
         // always draws only what the release itself earned.
         const want=rehearsedTrick && (rehearsedTrick==='flip' || rehearsedTrick==='twist' ||
           rehearsedTrick==='barrel' || flips[rehearsedTrick]) ? rehearsedTrick : null
-        const pick=want || (keen && open.length ? open[Math.floor((n-Math.floor(n))*open.length)] : null)
+        const pick=want || (answer && open.length ? open[Math.floor((n-Math.floor(n))*open.length)] : null)
         lastTrick=pick
+        // The auto-clear latch spends itself on the flourish it earned;
+        // the maintain latch keeps coming until it is tapped again.
+        if(pick && gated && action.trickSpends===true) spendTrick()
         if(pick==='flip') {
           somersault=1.12-.128*smooth(32,84,Math.hypot(rise,beat.speed))
           nextTurn=t+2.6
