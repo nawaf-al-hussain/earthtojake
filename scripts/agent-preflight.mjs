@@ -304,7 +304,7 @@ if (existsSync(REGISTRY)) {
             ]);
           }
         }
-        if (mine && s.branch === branch && s.agent !== AGENT && !expired) {
+        if (AGENT && s.branch === branch && s.agent !== AGENT && !expired) {
           fail(EXIT.COORD, [
             `BRANCH OWNED: "${branch}" is claimed by "${s.agent}" (since ${s.since || '?'}).`,
             'If ownership legitimately moved, the registry is updated FIRST (append, never rewrite).',
