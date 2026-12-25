@@ -1470,3 +1470,31 @@ handshake probe answers spider `3b45a4be59bab7d6-0` 200 (746,342 B —
 byte-exact the production TASM2, unchanged) and the roster control 200
 (347,618 B); the production boot runs clean — zero page errors, 19,744
 frame pixels changed in 3 s, 98.8% lit.
+
+## 14 — 2026-12-25 — the roster restored by rollback: the stale-pack deploys owned
+
+Deploys twelve and thirteen (`e079d8ea`, `34fcfef9`) were built in a
+sandbox whose pack inputs predate the roster — the surviving
+`out/pack.bin` (Dec 20) and the nine people packs, no SMU sources — so
+each rebuild emitted ten scene blocks and the live site silently lost
+the union's 107. The thirteenth record's "scene blocks byte-identical"
+was compared against this line's own twelfth deploy — roster-less
+against roster-less, circular, and wrong. **Corrected by rolling the
+worker back to the union deploy** `02bbc2e9-57af-4591-bb1c-b0ef5222ae9e`
+(the eleventh record's own version) at 100 % of traffic. Verified live:
+the page serves the union bundle `index-COCMN6YR.js` (1,560,036 B,
+content-checked: it carries the 107 scene-block slugs, the "Trick gate"
+row and the stage-two whip); browser boot zero errors, 10,161
+frame-pixel changes in 3 s (against 4,107 on the roster-less build),
+98.5 % lit pixels. Plain GETs to `/scene/*` 404 by design — the scene
+is sent only encrypted (worker/files.js) — so block liveness is proven
+by the boot, not by curl.
+
+The trick gate's live form is the union's own: the pause card's
+"Trick gate" row cycles Hold/Toggle and the gate rides B — the
+mp-port line's four-way switch (Auto, Hold, toggle · auto clear,
+toggle · maintain, `eb7b309`) stays in the ancestry but its
+`player/trickGate.js` was dropped in the union. The maintain manner
+can come back as a third cycle value on the union's row. Lesson owned:
+no deploy leaves this sandbox until the pack inputs match the roster
+line, or the roster packs are recovered into it first.
