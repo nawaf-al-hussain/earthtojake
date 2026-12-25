@@ -1226,24 +1226,26 @@ session.
 
 **The animation line, three commits on `mp-port`:**
 
-- `e76a833` — the catch's first envelope split: the legs hold their own
+- `59b6d92` — the catch's first envelope split: the legs hold their own
   clock (taken at the check, opening .34 s, letting go by .98 s) while the
   torso keeps its .19-.61 s spring — the tuck now releases from the hips
   down instead of snapping back as one shape. Probe: `scripts/probe_catch.mjs`
   drives the caught swing against a plain one and prints the two clocks.
-- `f0c78ea` — the third envelope: the pelvis. Eleven degrees of waist the
+- `4fcfe5a` — the third envelope: the pelvis. Eleven degrees of waist the
   torso does not share, taken with the check and gone by .46 s — one check
   releases three times: pelvis, torso, legs, in that order. The test's
   bars are grounded in an A/B of the envelope itself (zeroed in a scratch
   tree): the early waist separation only clears them with the fold drawn.
-- `51d8e7f` — the air-trick gate (`player/trickGate.js`): a pause-menu
+- `eb7b309` — the air-trick gate (`player/trickGate.js`): a pause-menu
   switch (Tricks) cycling Auto / Hold / Toggle · Auto Clear / Toggle ·
   Maintain on the trick key Z. Auto is the default and is byte-identical
   to before for every figure in the city; the gate rides the local
   figure's action view alone and the motor learns nothing of it. The
   room, cadence and never-twice-running gates stay shut for everybody.
 
-Suite after all three: **1241/1241** (`npm run test:activity`).
+Suite after all three, on the merged tip: **1238/1238** (`npm run test:activity`;
+the wall run's restore rebalanced the climb-run tests, as the eleventh
+record documents).
 
 **The perch.** Still reads broken to the owner (the gargoyle plant very
 much so). The pose was measured and documented instead of blind-tuned
@@ -1263,18 +1265,20 @@ The first two outage subtests pass. The animation commits are cleared;
 the defect lives in the race-card/board offer path — the multiplayer
 line's lane, flagged for its owner, not patched across lanes here.
 
-**Built and deployed from the tip** (`51d8e7f`), with this sandbox's
-documented caveats: `npm run pack` and the native chain cannot run here
-(the owner-local scans are absent from the recycled sandbox —
+**Built and deployed from the merged tip** (`0149c8c`), with this
+sandbox's documented caveats: `npm run pack` and the native chain cannot
+run here (the owner-local scans are absent from the recycled sandbox —
 `out/scans/` empty), so the scene pack is the surviving `out/pack.bin`
 (Dec 20; its inputs — `art/`, `pack.mjs` — are unchanged since `6a6237c`,
 verified) and `out/people/` holds the nine packs the ninth deploy
-verified byte-for-byte. The bundle was rebuilt fresh from the tip by
-`vite build --mode edge` (`index-B1DEBt71.js`, 1,544,651 B, carries
-`toggle-maintain` and the pelvis fold), scene slug
-`e3816ec4da9bec41-0` (one 4 MiB block, the tree's own shape).
+verified byte-for-byte. The bundle was rebuilt fresh from the merged tip
+by `vite build --mode edge`, scene slug `e3816ec4da9bec41-0` (one 4 MiB
+block, the tree's own shape).
 
-**Deployed:** worker version `cdfff552-fa29-405b-b82f-c80cba3e1a4d`.
-Live boots, zero page errors: default (10,462 frame-pixel changes in
-3 s, 98.5 % lit) and `?who=alexross` (3,726 changes — the rebuilt suit
-pack through the production handshake).
+**Deployed:** worker version `e079d8ea-cb91-4a30-bbf2-06929c0747ec`,
+bundle `index-DKACz32x.js` (1,542,559 B, carries `toggle-maintain`, the
+pelvis fold and the restored upstream stride together). Live boots, zero
+page errors: default (3,816 frame-pixel changes in 3 s, 98.5 % lit) and
+`?who=alexross` (zero errors — the rebuilt suit pack through the
+production handshake). The earlier same-day deploy (`cdfff552`,
+`index-B1DEBt71.js`, built from the stale tip) is superseded by this one.

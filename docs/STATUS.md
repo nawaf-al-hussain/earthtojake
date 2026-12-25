@@ -1,19 +1,21 @@
 # STATUS — current development state
 
-**Updated:** 2026-12-25 · **Animation lane (`mp-port` @ `421c96d`, deployed
-as worker version `cdfff552`):** the catch reads three clocks now — legs
-trail the torso (`e76a833`), the pelvis folds under the check ahead of
-the spine (`f0c78ea`) — and the air-trick gate ships (`51d8e7f`): a
-pause-menu switch (Auto / Hold / Toggle · Auto Clear / Toggle · Maintain,
-the trick key Z, keys-only for now) whose Auto default is byte-identical
-to the old chooser for every figure in the city. Suite **1241/1241**.
-The perch (the gargoyle plant) is still owner-reported broken; the
-complete handoff for it lives in `download/PERCH-FIX-PROMPT.md`. The
-`race.mjs --only outage` failure is bisected: it reproduces on the clean
-pre-change build (outage subtest 3, the results card stays hidden after
-the board's `.offer` click, race.mjs:804) — pre-existing, in the
-race-card/board offer path, flagged for the multiplayer line's owner.
-Deploy record: `docs/build/DEPLOYMENTS.md` tenth record.
+**Updated:** 2026-12-25 · **Animation lane (`mp-port` @ `0149c8c`, deployed
+as worker version `e079d8ea`, bundle `index-DKACz32x.js`):** the catch
+reads three clocks now — legs trail the torso (`59b6d92`), the pelvis
+folds under the check ahead of the spine (`4fcfe5a`) — and the air-trick
+gate ships (`eb7b309`): a pause-menu switch (Auto / Hold / Toggle · Auto
+Clear / Toggle · Maintain, the trick key Z, keys-only for now) whose Auto
+default is byte-identical to the old chooser for every figure in the
+city. Suite **1238/1238** on the merged tip (the wall run's restore from
+the eleventh record rebalanced the climb-run tests). The perch (the
+gargoyle plant) is still owner-reported broken; the complete handoff for
+it lives in `download/PERCH-FIX-PROMPT.md`. The `race.mjs --only outage`
+failure is bisected: it reproduces on the clean pre-change build (outage
+subtest 3, the results card stays hidden after the board's `.offer`
+click, race.mjs:804) — pre-existing, in the race-card/board offer path,
+flagged for the multiplayer line's owner. Deploy record:
+`docs/build/DEPLOYMENTS.md` twelfth record.
 
 The state below is the 2026-12-20 snapshot, kept for history; the union
 and the roster eras are recorded in `docs/build/DEPLOYMENTS.md` instead.
