@@ -246,3 +246,24 @@ toggle · maintain, `eb7b309`) stays in the ancestry but its
 can come back as a third cycle value on the union's row. Lesson owned:
 no deploy leaves this sandbox until the pack inputs match the roster
 line, or the roster packs are recovered into it first.
+
+## 2026-12-25 — the two faults named, the fix built and preflighted, deploy pending the owner token
+
+After the fourteenth record's rollback the owner saw the TASM2 Spider-Man
+"broken" and the horizontal wall run broken again. Diagnosis from the
+live worker and the render, not from the records alone: the TASM2 pack
+is served byte-exact and boots correctly — what is gone is the menu's
+plain "Spider-Man" entry (the seventh record's redesign stood spider
+down to the scene default alone; the 2026-12-22 report returned); and
+the wall run draws the union's travel-paced stride because the four
+formulas (`7164432`, mp-port) never joined this line (they live in
+`acrobat.js`, not `motion/wallrun.js`). `task/live-restore` (fetched
+`55c0710` + two) cherry-picks the four formulas onto this line and
+appends Spider-Man to the roster end-wise; the pack set was recovered
+from production first (105/105 + spider byte-exact — the fourteenth
+record's lesson applied before building); out/edge rebuilt from the tip
+(107 scene blocks, `index-BQtJgUfb.js`); 1259/1259; five local boots and
+the Character panel's 108 rows verified, zero page errors. The deploy
+waits on a session-fresh owner token — the command is in the fifteenth
+record. mp-port keeps its line; the next union reconciles the perch
+takes, the catch envelopes and the trick gate's manners.

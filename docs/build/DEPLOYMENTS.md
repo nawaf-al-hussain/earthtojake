@@ -1498,3 +1498,85 @@ toggle · maintain, `eb7b309`) stays in the ancestry but its
 can come back as a third cycle value on the union's row. Lesson owned:
 no deploy leaves this sandbox until the pack inputs match the roster
 line, or the roster packs are recovered into it first.
+
+## 2026-12-25 (fifteenth record) — what the owner saw after the rollback, the two faults named, and the deploy built and preflighted against them
+
+**What the owner saw.** After the fourteenth record's rollback the roster
+was whole again (107), but two earlier reports returned: the TASM2
+Spider-Man "model is broken" and the horizontal wall run "broken again —
+it was fixed in the previous conflicted deploy". Neither is the model's
+bytes and neither is a new regression; both are the rollback's own
+arithmetic:
+
+- TASM2: the pack was never gone this time. The handshake probe answers
+  `/scene/3b45a4be59bab7d6-0` HTTP 200 (746,342 B — byte-exact the
+  production pack) on the rolled-back worker, and headless boots of the
+  default, `?who=spider` and `?who=rook` all draw the suited figure with
+  zero page errors. What the roster rebuild took away is the way to PICK
+  him: the seventh record stood spider down to "the scene's built-in
+  default, not a roster id", and the menu's plain "Spider-Man" entry —
+  the very entry the 2026-12-22 fix added after the owner's "TASM2
+  Spider-Man is not in the select menu" — has been missing from the
+  select menu since. The owner's "broken" is that report, again.
+- Wall run: the rollback restored the eleventh record's build, whose
+  wall-run drawing is the union's — the travel-paced stride, the eased
+  lean, the damped amplitude (d8214bf's line as the union carried it) —
+  because the four-formulas restoration (`7164432`, the mp-port line,
+  12-24) never joined this line. The formulas live in `acrobat.js`, not
+  in `motion/wallrun.js` (which both tips share — the travel physics
+  never diverged); the drawing is all that differed.
+
+**The fix line** (`task/live-restore`, fetched tip `55c0710` plus two):
+
+- `8253801` — `7164432` cherry-picked onto the fetched tip: the four
+  upstream formulas (stride `2.1+1.4*quick`, lean `31+11*quick`, the full
+  stride amplitude through hips, legs, arms, the pelvis bob) replace the
+  travel-paced drawing; the brick's side read from the normal crossed
+  with the travel stays. Auto-merged clean — the region was untouched on
+  this line.
+- `a417f42` — Spider-Man joins the roster as an entry:
+  `{id:'spider', name:'Spider-Man', outfit:'tide', native:true}`,
+  appended at the END like every native before him (look.js's person
+  list rides the room's records and never shifts a place; the registry
+  test keeps look.js equal to people/index.js; the cutting worker's
+  all.js knows him). The menu's filter shows him because the build
+  carries his pack.
+
+**The packs (106).** The fourteenth record's lesson applied BEFORE
+building: `scripts/restore-spider.mjs --force` read the live bundle's
+`__PEOPLE__` map (`index-COCMN6YR.js`, the rolled-back union) and pulled
+every pack through the loadPack handshake, byte-verified per slug —
+**105/105** — and `spider.bin` proved byte-exact the production TASM2
+(`3b45a4be59bab7d6`, 746,249 B) once more. out/people holds 106; nothing
+was rebuilt from a guess.
+
+**Built and preflighted.** out/edge wiped and rebuilt from the branch
+tip: bundle `index-BQtJgUfb.js` (1,559,949 B, sha256 `232fbcc2…`),
+**107 scene blocks** (the 106 packs + the scene); the bundle carries the
+four formulas (`2.1+1.4`, `31+11`), 104 native entries (108 people with
+Spider-Man last) and the 106-entry people map. Suite 691 + 555 + 13 =
+**1259/1259** in the eleventh record's chunks. Local boots through the
+real Worker handler (`scripts/serve.mjs --build edge`): default,
+`?who=spider`, `?who=rook`, `?who=gwen`, `?who=black-cat` — the city
+builds on all five, zero page errors (swiftshader's cold cache makes a
+pack's first boot slow; the patient preflight `scripts/preflight_boot.mjs`
+waits it out). The menu driven to the Character panel
+(`scripts/menu_drive.mjs`): **108 people rows, "Spider-Man" last**, zero
+errors.
+
+**Deployed**: pending the one thing no record can store — the owner
+token. None is kept here (the eighth record's lesson stands). One
+command once it exists, then the usual live checks (the served page
+names `index-BQtJgUfb.js`; the probe answers spider 200 and the roster
+control 200; the boots; and new this time — the Character panel's
+Spider-Man row picked on production):
+
+```bash
+CLOUDFLARE_API_TOKEN=<owner token> npx wrangler@4.173.1 deploy
+```
+
+The mp-port line stands as it was (`b9b4b5b`); the four formulas now
+live on both lines, so the next union reconciles only the perch takes,
+the catch envelopes and the trick gate's manners — the fourteenth
+record's suggestion (the maintain manner as a third cycle value on the
+union's row) still stands.
