@@ -1,6 +1,24 @@
 # STATUS — current development state
 
-**Updated:** 2026-12-20 · **Integration line:** `main` @ this merge — the
+**Updated:** 2026-12-25 · **Animation lane (`mp-port` @ `421c96d`, deployed
+as worker version `cdfff552`):** the catch reads three clocks now — legs
+trail the torso (`e76a833`), the pelvis folds under the check ahead of
+the spine (`f0c78ea`) — and the air-trick gate ships (`51d8e7f`): a
+pause-menu switch (Auto / Hold / Toggle · Auto Clear / Toggle · Maintain,
+the trick key Z, keys-only for now) whose Auto default is byte-identical
+to the old chooser for every figure in the city. Suite **1241/1241**.
+The perch (the gargoyle plant) is still owner-reported broken; the
+complete handoff for it lives in `download/PERCH-FIX-PROMPT.md`. The
+`race.mjs --only outage` failure is bisected: it reproduces on the clean
+pre-change build (outage subtest 3, the results card stays hidden after
+the board's `.offer` click, race.mjs:804) — pre-existing, in the
+race-card/board offer path, flagged for the multiplayer line's owner.
+Deploy record: `docs/build/DEPLOYMENTS.md` tenth record.
+
+The state below is the 2026-12-20 snapshot, kept for history; the union
+and the roster eras are recorded in `docs/build/DEPLOYMENTS.md` instead.
+
+**Integration line:** `main` @ this merge — the
 spider lines and the foundation line are one: `feature/character-
 animation-system` (TASM2 Spider-Man on the game's own rig, suite
 1083/1083, live on the Worker) + PR #2's spidey mode (SpiderFuser on
