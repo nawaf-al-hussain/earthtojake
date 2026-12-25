@@ -307,3 +307,51 @@ ff-only onto `main` at session start; one `task/<topic>` branch per
 task, merged or deleted before the session ends; deploys only from
 `main`'s tip after the full preflight; every deploy tagged and
 recorded; any rollback re-lands what it loses.
+
+## 2026-12-25 — the agent coordination system upgraded: mechanical enforcement
+
+The owner asked for a coordination system for many simultaneous agents
+that cannot conflict and cannot undo each other's work. The prose rules
+from the consolidation are now mechanics, ported from
+`archive/foundation-fresh-session-preflight-2026-12-25` (the kit that
+never reached the deployed line) and adapted to the one mainline:
+
+- **`npm run agent:preflight -- --agent <domain>`** (new script,
+  `scripts/agent-preflight.mjs`): hard-fails (exit 1) a stale clone,
+  unshared local commits, a diverged/rewound mainline, a dirty worktree,
+  or a branch outside the `main | task/* | upstream/* | exp/*` policy;
+  hard-fails (exit 2) when another LIVE session claims overlapping file
+  scope in the registry, or your branch is owned by another agent;
+  hard-fails (exit 3) on identity or origin failures. `--pre-land` mode
+  additionally fails a branch behind `origin/main` (rebase first) or
+  unpushed — rebasing is how no one's work gets undone. Fixes the
+  archived kit's `fail(EXIT.ENV, int])` typo.
+- **`npm run agent:fresh-session -- --agent <domain>`**: brand-new clone
+  of `main` from origin, identity written, preflight inside it — a
+  session cannot inherit a previous session's stale state.
+- **`docs/agents/REGISTRY.md`** (rebuilt for one mainline): the live
+  ledger — check-in/check-out rules, the `etj.registry/2` machine block
+  with `sessions[]` (agent, branch, worktree, claimed file scope, since)
+  and `lastDeploy` (bundle, full sha256, worker version). Claims expire
+  after 24 h; takeover is by append. The pre-2026-12-25 registry lives at
+  `archive/foundation-agent-onboarding-2026-12-25:docs/agents/REGISTRY.md`.
+- **`npm run deploy:check`** (new script,
+  `scripts/deploy_stale_check.mjs`): fetches production and verifies it
+  serves exactly the bundle `lastDeploy` records (name + full sha256);
+  any mismatch hard-stops a deploy — production changed outside the
+  recorded process and must be investigated, never clobbered blind.
+  `npm run deploy` chains it before building.
+- **`agent:context` updated**: prints ahead/behind vs `origin/main`, the
+  active registry sessions, the last deploy, and the one-mainline
+  constraint (the stale "main ↔ foundation, never merge" lines are gone).
+- **Docs wired**: AGENTS.md session protocol (preflight → registry
+  check-in → work → `--pre-land` → land → check-out),
+  `docs/agents/FRESH-SESSION.md` (ported, one-mainline incident list),
+  `PARALLEL-WORK.md` (claims + rebase rule), `WORKFLOW.md` (integration
+  steps + session discipline).
+
+**Live evidence the same day**: hours after the consolidation this
+sandbox's clone rewound itself to the pre-consolidation state (stale
+`mp-port` checkout, tags gone) — rebuilt from origin in one command
+because the mainline is always pushed. The kit now makes that state
+unworkable at session start instead of something an agent works through.

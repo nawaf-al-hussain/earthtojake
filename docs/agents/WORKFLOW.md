@@ -49,23 +49,36 @@ A task's own session lands its work into the shared mainline (`main`) —
 from `main`'s latest tip, after the covering tests and the full suite are
 green:
 
-1. Read the task's report: files, commits, tests run, limitations.
-2. Inspect the diff — look for conflicting assumptions (constants changed
+1. Re-run `npm run agent:preflight -- --agent <domain> --pre-land` — it
+   hard-fails if `origin/main` moved under your branch (rebase first),
+   your branch is unpushed, you have no registry session entry, or
+   another live session now claims overlapping files.
+2. Read the task's report: files, commits, tests run, limitations.
+3. Inspect the diff — look for conflicting assumptions (constants changed
    on both sides, imports reoriented, duplicated helpers).
-3. Run the covering tests, plus `npm run test:activity` as the gate.
-4. Verify behavior claims — a report of "works" without a recorded test
+4. Run the covering tests, plus `npm run test:activity` as the gate.
+5. Verify behavior claims — a report of "works" without a recorded test
    run is not verification.
-5. Merge or apply forward; update `docs/upstream/FEATURE-ADOPTION.md`,
+6. Merge or apply forward; update `docs/upstream/FEATURE-ADOPTION.md`,
    `docs/STATUS.md` and, for multiplayer behavior, `docs/ARCHITECTURE.md`.
-6. Push. Never force-push.
+7. Push. Never force-push. Check out of `docs/agents/REGISTRY.md`
+   (remove your `sessions[]` entry, append your close-out ledger line).
+
+If the landing deploys: `npm run deploy` chains `deploy:check`, and the
+registry's `lastDeploy` block + `docs/build/DEPLOYMENTS.md` get the new
+bundle, worker version and tag (REGISTRY.md rule 6).
 
 ## Session discipline
 
-- Start: `npm run agent:context` → confirm branch/commit/clean tree → read
-  `docs/STATUS.md`.
+- Start: `agent:fresh-session` (preferred) or `agent:preflight -- --agent
+  <domain>` → registry check-in (scope claim) → read `docs/STATUS.md`.
+- During: after every fetch/merge/rebase re-run preflight; if the
+  mainline moved, rebase and re-run covering tests.
 - End: tests recorded → docs updated → small reviewable commits → push →
+  `--pre-land` clean → land on `main` → registry check-out →
   leave `agent:context` accurate → report per `AGENTS.md` (what changed,
   what was verified, what was not).
 - If a task cannot finish in one session: commit the completed portion,
-  update `docs/STATUS.md` with the remaining steps, hand the scope contract
-  back unexpired but unfulfilled.
+  push the task branch, note the remaining steps in `docs/STATUS.md` and
+  keep your registry claim (it expires after 24 h — a takeover then
+  happens by append, never by silent edits).

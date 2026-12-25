@@ -12,15 +12,23 @@ improvements to evaluate, never an authority to copy wholesale.
    will touch, and [`docs/upstream/FEATURE-ADOPTION.md`](docs/upstream/FEATURE-ADOPTION.md)
    before implementing anything that upstream or an archived line may
    already have solved.
-3. Run `npm run agent:context` — it prints the branch, commit, working-tree
-   state, test commands, and current status from live repository data.
-4. Inspect `git status` and `git log --oneline -1`. You work on `main` —
+3. Run `npm run agent:preflight -- --agent <your-domain>` — it mechanically
+   hard-fails a stale clone, a dirty worktree, a wrong branch name, an
+   overlapping scope claim from another live session, or a misconfigured
+   identity. It is a stop, not a warning
+   ([`docs/agents/FRESH-SESSION.md`](docs/agents/FRESH-SESSION.md)).
+4. **Check in to [`docs/agents/REGISTRY.md`](docs/agents/REGISTRY.md)** —
+   append your ledger entry and fill a `sessions[]` entry in the machine
+   block claiming your file scope. Preflight reads that block: two live
+   sessions cannot claim the same files. Check out when done.
+5. Inspect `git status` and `git log --oneline -1`. You work on `main` —
    the only branch — at its latest tip: `git fetch origin && git checkout
-   main && git merge --ff-only origin/main` before starting, because a
-   sandbox can hold a stale checkout (a stale tip cost the project two
-   live regressions in December 2025). A `task/<topic>` branch exists
-   only while one task runs — see "One mainline" below.
-5. Read the code you are about to change, and its callers, before editing it.
+   main && git merge --ff-only origin/main` before starting (preflight
+   enforces this), because a sandbox can rewind to a stale checkout — it
+   happened again on 2026-12-25, hours after the consolidation. A
+   `task/<topic>` branch exists only while one task runs — see "One
+   mainline" below.
+6. Read the code you are about to change, and its callers, before editing it.
 
 ## Working rules
 
@@ -40,8 +48,10 @@ improvements to evaluate, never an authority to copy wholesale.
   D1 schema, game-loop timing and rendering lifecycle are shared contracts.
   See [`docs/agents/PARALLEL-WORK.md`](docs/agents/PARALLEL-WORK.md). Changing
   one requires documentation and advance notice to affected agents.
-- **Work only within your assigned scope** (worktree + branch + file list).
-  If your task needs a file outside your scope, coordinate first.
+- **Work only within your claimed scope** (worktree + branch + registry
+  claim). If your task needs a file another session claims, or a file
+  outside your scope, coordinate first — preflight enforces the claim
+  list mechanically.
 - **Run the tests that cover your change** (see
   [`docs/agents/TESTING.md`](docs/agents/TESTING.md)). Never report a test as
   passing unless you ran it in that session. Historical commit messages are
@@ -74,13 +84,18 @@ comes back with `git branch <name> <tag>` and the owner's say-so.
 - **Work that must not ship yet is parked on a tag**
   (`archive/<name>-<date>`), never a long-lived branch.
 - **Deploys happen only from `main`'s tip**, only after the full
-  preflight: pack inputs verified against the roster line
+  preflight: `npm run deploy` chains `deploy:check` first — the live
+  Worker must still serve exactly the bundle the registry's `lastDeploy`
+  block records, or the deploy hard-fails (production changed outside
+  the process; investigate and re-land before clobbering). Then pack
+  inputs verified against the roster line
   (`node scripts/restore-spider.mjs --force` byte-verifies the packs),
   out/edge rebuilt from the tip, the full suite green,
   `scripts/preflight_boot.mjs` boots clean and `scripts/menu_drive.mjs`
-  reads the roster. Then `npx wrangler@4.173.1 deploy`, the worker
-  version and bundle hash recorded in `docs/build/DEPLOYMENTS.md`, and
-  the deploy tagged.
+  reads the roster. Then `npx wrangler@4.173.1 deploy`, and the deploy
+  is recorded: worker version and bundle hash in
+  `docs/build/DEPLOYMENTS.md`, full sha256 in REGISTRY.md's
+  `lastDeploy` block, a tag on the commit.
 - **A rollback re-lands what it loses.** The fourteenth record's
   rollback restored an older build and silently dropped two fixes the
   owner had already been given; any rollback is followed by re-landing

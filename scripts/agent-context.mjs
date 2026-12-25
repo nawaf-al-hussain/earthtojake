@@ -44,7 +44,29 @@ else {
   if (status.split('\n').length > 20) say('  … (truncated)')
 }
 for (const line of git(['remote', '-v']).split('\n').filter(Boolean)) say(`remote: ${line}`)
-say(`merge-base main ↔ foundation: ${git(['merge-base', 'main', 'HEAD'], 'none — unrelated histories (do not merge)')}`)
+const mainTipC = git(['rev-parse', 'origin/main'], '')
+if (mainTipC) {
+  const ab = git(['rev-list', '--left-right', '--count', 'HEAD...origin/main'], '?\t?')
+  const parts = ab.split(/\s+/)
+  const behind = parts[0] || '?'
+  const ahead = parts[1] || '?'
+  say(`mainline: origin/main @ ${mainTipC.slice(0, 12)} — this HEAD is ${ahead} ahead / ${behind} behind it`)
+  if (branch !== 'main' && behind !== '0') say('  NOTE: behind the mainline — rebase onto origin/main before landing (ADR-002)')
+} else say('origin/main unknown — run agent:preflight (it fetches)')
+
+hr('live coordination (docs/agents/REGISTRY.md)')
+const reg = read('docs/agents/REGISTRY.md', '')
+const regBlock = reg.match(/```registry\s*([\s\S]*?)```/)
+if (regBlock) {
+  try {
+    const r = JSON.parse(regBlock[1])
+    const sessions = Array.isArray(r.sessions) ? r.sessions : []
+    say(`schema: ${r.schema || '?'}   active sessions: ${sessions.length}`)
+    for (const s of sessions) say(`  • ${s.agent} on ${s.branch} (${s.worktree || '?'}) since ${s.since || '?'} — scope: ${(s.scope || []).join(', ') || '<none>'}`)
+    const ld = r.lastDeploy
+    if (ld) say(`last deploy: ${ld.bundle} (${ld.when || '?'}, worker ${ld.worker || '?'}) — verify with npm run deploy:check`)
+  } catch (e) { say(`registry block unreadable (${e.message}) — fix the JSON in docs/agents/REGISTRY.md`) }
+} else say('no ```registry block in docs/agents/REGISTRY.md — coordination checks skipped')
 
 hr('upstream baseline')
 const baselineFile = read('docs/upstream/baseline.json')
@@ -81,7 +103,8 @@ say(`           D1 (PLAY/STATS), R2 archive (optional), Tally DO, CROWD=on/off k
 hr('constraints (short form — full: AGENTS.md, docs/agents/PARALLEL-WORK.md)')
 say(`• shared contracts, do not change silently: wire.js, room.js, motor.js,`)
 say(`  play.js, worker/index.js + *.sql, wrangler.jsonc, render lifecycle`)
-say(`• main ↔ foundation share NO ancestor: never merge; mine main via the parity doc`)
+say(`• one mainline (ADR-002): main is the only branch — stack on its fetched tip,`)
+say(`  task/<topic> branches live only while their task runs; no side lines ever again`)
 say(`• upstream = candidates, never wholesale: evaluate → registry → selective port`)
 say(`• no force-push / branch deletion / history rewrite / default-branch change`)
 say(`• generated outputs (out/, data/island/*.bin, share/) are tool-produced`)

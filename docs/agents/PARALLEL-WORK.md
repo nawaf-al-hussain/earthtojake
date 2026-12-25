@@ -10,8 +10,15 @@ file system never races. The branch is cut from `main`'s latest tip
 git -C <main clone> fetch origin && git -C <main clone> merge --ff-only origin/main
 git -C <main clone> worktree add ../wt-<task> -b task/<topic> main
 cd ../wt-<task> && npm ci   # node_modules are per-worktree
+npm run agent:preflight -- --agent <domain>   # must exit 0 before any work
 ```
 
+- **Claim your scope in [`REGISTRY.md`](REGISTRY.md) before the first
+  commit** — ledger line + `sessions[]` entry in the machine block.
+  Preflight reads that block and hard-fails (exit 2) if another live
+  session claims overlapping files: two agents never edit the same files
+  at the same time. Check out (remove the `sessions[]` entry) when the
+  task lands or stops.
 - Branch naming: `task/<topic>` for scoped tasks, `upstream/<topic>` for
   upstream evaluations, `exp/<topic>` for experiments. Every long-lived
   topic branch (`mp-port`, `anim/quick-wins`, `foundation/*`, `best`, …)
@@ -21,8 +28,14 @@ cd ../wt-<task> && npm ci   # node_modules are per-worktree
   session ends. Never restart a former line name; stack on the tip
   instead.
 - One branch per task; one agent per branch per worktree.
+- **When `origin/main` moves under you** (another session landed):
+  `git fetch origin && git rebase origin/main` in your worktree, re-run
+  your covering tests, re-run preflight. Preflight `--pre-land`
+  hard-fails a branch that is behind the mainline at landing time —
+  rebasing is how no one's work gets undone.
 - The owning session merges its own task branch into `main` (tests
-  green, see `WORKFLOW.md`); agents never merge each other's branches.
+  green, `--pre-land` clean, see `WORKFLOW.md`); agents never merge
+  each other's branches.
 
 ## Subsystem ownership map
 
