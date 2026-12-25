@@ -57,6 +57,11 @@ const landing=extra=>({mode:'air',age:0,dive:false,touchdown:0,clearance:0,
   beam:null,water:null,gliding:false,trickGate:false,...extra})
 
 // Land once (or twice, with the air windows given) and read the hands.
+// A window is [out, back, mid?]: at `out` the mode becomes `mid` (air
+// unless named), at `back` it becomes land again — except a stint of
+// 'jump', which returns to the air it came from. A jump stint also
+// spends one seeded beat draw, which is how a test pins WHICH three-
+// point take the landing will draw.
 function land(mine,pace,airWindows){
   const s={x:0,y:0,z:0,yaw:0,pace,action:landing({speed:pace,velocity:new Vector3(0,-6,pace)})}
   const rows=[]
@@ -64,9 +69,12 @@ function land(mine,pace,airWindows){
   for(let f=0;f<Math.round(3.2*60);f++){
     t+=1/60;s.action.age=t;s.action.moveAge=t
     s.z+=(s.action.mode==='air'?8:pace)/60
-    for(const [out,back] of airWindows)
-      if(Math.abs(t-out)<.008)s.action.mode='air'
-      else if(Math.abs(t-back)<.008){s.action.mode='land';s.action.velocity.set(0,0,pace);s.action.impact=30}
+    for(const [out,back,mid] of airWindows)
+      if(Math.abs(t-out)<.008)s.action.mode=mid||'air'
+      else if(Math.abs(t-back)<.008){
+        s.action.mode=mid==='jump' ? 'air' : 'land'
+        if(mid!=='jump'){s.action.velocity.set(0,0,pace);s.action.impact=30}
+      }
     mine.frame(s,t,1/60,f===0)
     assert.ok(finite(mine.bones),'the landing stays finite')
     rows.push({t,act:mine.feet.act,
@@ -78,14 +86,19 @@ function land(mine,pace,airWindows){
 }
 
 test('the far palm rides the blow and lifts with the eyes',()=>{
-  const rows=land(own(),1,[[-1,.16]])
+  // The thrown-back take draws this: a jump stint first spends the first
+  // seeded draw, so the landing's variation lands on it (.048). Which
+  // SIDE taps rides the lead foot, so the reads are side-agnostic: the
+  // tap palm is the lower hand at the impact and the higher one after.
+  const rows=land(own(),1,[[.05,.08,'jump'],[-1,.16]])
   const at=t=>rows.find(r=>Math.abs(r.t-t)<.025)
   const impact=at(.2),held=at(.7)
   // At the impact the tap palm sits lowest of the two; by the time the
   // eyes come up it has crossed above the palm that stays planted.
-  assert.ok(impact&&impact.L-impact.R<-.04,
-    `the tap palm takes the blow: ${(impact.L-impact.R).toFixed(3)}`)
-  assert.ok(held&&held.L-held.R>.03,
+  const gap=impact&&impact.L-impact.R
+  assert.ok(gap!==undefined&&Math.abs(gap)>.04,
+    `the tap palm takes the blow: ${gap?.toFixed(3)}`)
+  assert.ok(held&&gap*(held.L-held.R)<0&&Math.abs(held.L-held.R)>.03,
     `the tap palm lifts with the eyes: ${(held.L-held.R).toFixed(3)}`)
 })
 

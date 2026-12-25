@@ -296,10 +296,42 @@ investigation). Decisions live in `docs/upstream/FEATURE-ADOPTION.md`.
 
 ## Unknowns / needs investigation
 
-- Whether `anim/quick-wins` (`65ffb02`, "fixed-step mixer, stride-
+- ~~Whether `anim/quick-wins` (`65ffb02`, "fixed-step mixer, stride-
   calibrated locomotion, procedural pose layer") contains movement/animation
-  improvements worth adopting — unassessed; audit before any `src/player/`
-  animation task.
+  improvements worth adopting~~ — **audited 2026-12-26, before the
+  animation line's new-takes task; verdict: superseded, no adoption.**
+  The commit targets the retired `prototype/` layout (a mixer driving one
+  packed `Walk` clip), and each of its four ideas is either already
+  present in stronger form on the source foundation or guards a bug class
+  that does not exist here:
+  1. *Fixed-step mixer* — the prototype's mixer advanced on render dt;
+     the foundation's procedural rig has no mixer at all (solvers are
+     dt-driven, drawings held on twos by `cadence.js`), and the one real
+     mixer (the spider pack, `spider/animator.js`) advances in real
+     seconds, so no render-rate skew exists to fix. Same verdict as
+     parity row 9: bug class absent.
+  2. *Stride-calibrated locomotion* (`timeScale = speed/naturalSpeed`,
+     measured off the planted foot) — the foundation's gait derives the
+     cadence formula from speed directly (`movement.js` `gait()`, the
+     stride span is literally `speed/cadence`), and the spider pack's
+     gait loops pace `timeScale = horizontal/pace` clamped to a band —
+     the same calibration by construction, with no clip's authored speed
+     to drift from.
+  3. *Idle settle / no moonwalk* — there is no walk layer under the idle
+     to moonwalk: the idle is its own solver pose, and the spider
+     controller drops to idle under 0.15 m/s (`speeds.rest`).
+  4. *Root-motion compensation* — the foundation's packs are in-place
+     (pelvis translation ≤ 2 cm per loop, verified in
+     `docs/plans/SPIDER-ANIMATION.md` §2), so the ±1.45 m drift the
+     prototype compensated does not occur.
+  Its pose-layer vocabulary (rope two-bone reach, dive-to-velocity, air
+  tuck, landing hip sink with knee compensation, acceleration lean,
+  breathing) all exist, richer, in the solvers (`acrobat.js` `pull()`,
+  `plunge()`, the tucks in `hang.js`/`tricks.js`, `movement.js`
+  `contact()`, the arm drive); its debug hooks (`?pose`, `?calibrate`,
+  determinism hash) are covered by `?rehearse=`, `?take=`, `?trick=`,
+  `?vary=`, `?twos=0` and `replay.mjs`. The line stays archived
+  (`archive/anim-quick-wins-2026-12-25`); nothing to port.
 - Whether `mp-port` (`a0da9a6`) contains integration glue that
   `deea976` supersedes — unassessed; consult only if a parity question
   arises.

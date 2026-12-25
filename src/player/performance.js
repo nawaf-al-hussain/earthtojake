@@ -11,16 +11,17 @@ export function chainBuild(links) {
 
 // Pose families, in the same order as the launch and flight drawings below:
 // reach, split stride, folded knees, turning across the body, broad float,
-// and two takes only a cast can offer: the speed line and the lazy hang.
-// Prefer economical shapes at rest and longer lines at a full sprint.
+// and three takes only a cast can offer: the speed line, the lazy hang,
+// and the plumb. Prefer economical shapes at rest and longer lines at a
+// full sprint.
 const emphasis = {
-  stand: [6,1,3,2,6,0,0],
-  stride:[4,7,3,3,4,0,0],
-  run:   [5,8,4,5,3,0,0],
-  bound: [4,8,6,5,2,0,0],
-  edge:  [1,2,2,4,8,0,0],
-  wall:  [3,5,3,4,2,0,0],
-  swing: [3,3,3,3,3,2,2]
+  stand: [6,1,3,2,6,0,0,0],
+  stride:[4,7,3,3,4,0,0,0],
+  run:   [5,8,4,5,3,0,0,0],
+  bound: [4,8,6,5,2,0,0,0],
+  edge:  [1,2,2,4,8,0,0,0],
+  wall:  [3,5,3,4,2,0,0,0],
+  swing: [3,3,3,3,3,2,2,2]
 }
 
 // In the offline capture and test builds, ?take=N pins a pose family so
@@ -32,7 +33,7 @@ const debug = (typeof __CAPTURE__!=='undefined' && __CAPTURE__) ||
 const pinned = (() => {
   if (!debug) return null
   const take = Number(new URLSearchParams(globalThis.location?.search ?? '').get('take'))
-  return take>=1 && take<=6 ? take : null
+  return take>=1 && take<=7 ? take : null
 })()
 const pinnedVary = (() => {
   if (!debug) return null
@@ -55,7 +56,7 @@ export function repertoire() {
     let n=draw()*total
     last=style
     style=0
-    while(style<6 && (n-=chances[style])>=0) style++
+    while(style<weights.length-1 && (n-=chances[style])>=0) style++
     if(pinned!=null) style=pinned
     return style
   }
@@ -129,7 +130,7 @@ export function repertoire() {
     // passively earned steep falls keep the shape their jump chose.
     const diving=!!action?.dive && !action.anchor && !action.ascent
     if(diving && !beat.dive) {
-      style=choose([1,1,1.5,1,1,1,.8])
+      style=choose([1,1,1.5,1,1,1,.8,.7])
       Object.assign(beat,{style,variation:draw(),dive:true})
     } else if(!diving && beat.dive) beat.dive=false
     beat.age=Math.max(0,t-since)
@@ -194,6 +195,15 @@ const lines = [
       [ 22,30,10,34,.16,  8,  6],[-26,44, 8,28,.10, 12,-10]],
     [[18,10,-6,12,  8],[ 46,14,7,58,16, 5],[ 64,18,9,72,12,-6],
       [ 30,34,11,40,.14,  8,  4],[-18,50, 9,34,.10, 11, -9]]
+  ],
+  // The plumb: a straight hang under the line. Legs together and a touch
+  // ahead of the fall, toes down, the free arm folded up behind the head,
+  // the chest open and quiet — the composed one, almost still.
+  [
+    [[-4, 3,-5,-7, 9],[ -8, 4, 3,18,30, 3],[-12, 5,-2,14,28,-3],
+      [-38,10, 6,74,.08, 14, -8],[126,18,-6,88,.12,-10,  6]],
+    [[-1, 5,-3,-4, 6],[ -6, 5, 2,12,26, 2],[ -9, 6,-1,10,24,-2],
+      [-30,12, 5,62,.08, 12, -6],[118,16,-5,80,.12, -9,  5]]
   ]
 ]
 

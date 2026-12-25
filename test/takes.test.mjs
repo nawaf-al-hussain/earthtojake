@@ -7,6 +7,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { repertoire } from '../src/player/performance.js'
 import { flips, room, airLeft } from '../src/player/tricks.js'
+import { hangShapes } from '../src/player/hang.js'
 
 const flying = (extra={}) => ({mode:'air', dive:false, touchdown:Infinity, clearance:150,
   velocity:{x:0,y:-10,z:20}, ...extra})
@@ -15,7 +16,7 @@ const flying = (extra={}) => ({mode:'air', dive:false, touchdown:Infinity, clear
 const cast = (extra={}) => ({mode:'swing', age:.2, hand:1, anchor:{x:0,y:40,z:10},
   tension:.8, velocity:{x:0,y:-4,z:16}, ...extra})
 
-test('every cast offers one of the seven families, never the one just drawn',()=>{
+test('every cast offers one of the eight families, never the one just drawn',()=>{
   const beat=repertoire()
   let t=0, previous=-1
   const seen=new Set()
@@ -23,15 +24,15 @@ test('every cast offers one of the seven families, never the one just drawn',()=
     t+=.3
     // A new cast each time: the hand alternates, so the take is redrawn.
     const b=beat(t,.016,8,false,cast({hand:i%2 ? 1 : -1}))
-    assert.ok(Number.isInteger(b.style)&&b.style>=0&&b.style<=6,'style in range')
+    assert.ok(Number.isInteger(b.style)&&b.style>=0&&b.style<=7,'style in range')
     assert.notEqual(b.style,previous,'no immediate repeat')
     previous=b.style
     seen.add(b.style)
   }
-  for(const family of [0,1,2,3,4,5,6])assert.ok(seen.has(family),`family ${family} offered`)
+  for(const family of [0,1,2,3,4,5,6,7])assert.ok(seen.has(family),`family ${family} offered`)
 })
 
-test('a run on the ground never offers the two cast-only families',()=>{
+test('a run on the ground never offers the cast-only families',()=>{
   const beat=repertoire()
   let t=0
   for(let i=0;i<200;i++){
@@ -81,4 +82,32 @@ test('a flip starts only with the air to finish it',()=>{
   // finishes a single does not finish it.
   assert(room(flying({velocity:{x:0,y:34,z:6}}),flips.double.span))
   assert(!room(flying({clearance:2, velocity:{x:0,y:12,z:10}}),flips.double.span))
+})
+
+// The crest of the arc between two lines: five shapes now, the reach
+// added 2026-12-26. Bump the count when a shape joins, and keep every
+// shape pair a (crest, fall) pair of five rows — torso of six values,
+// each leg six, each arm seven.
+test('the crest cycles five shapes, each a well-formed pair of drawings',async()=>{
+  assert.equal(hangShapes,5)
+  // Walk every shape through the real draw(): the limb rows land as
+  // spread arguments, the torso terms as pitch/roll/yaw values, so a
+  // malformed row surfaces as a thrown error or a NaN, not a silent pose.
+  const {hang} = await import('../src/player/hang.js')
+  const Q=()=>{const o={};o.clone=()=>Q();o.multiply=()=>Q();return o}
+  const finite=v=>assert.ok(Number.isFinite(v),'torso term finite')
+  let spines=0
+  const {draw}=hang({
+    spine:()=>{spines++},
+    pelvis:{set:(x,y,z)=>{assert.ok(Number.isFinite(x+y+z),'pelvis finite')}},
+    leg:(side,base,...row)=>{assert.equal(row.length,6,'leg row arity');assert.ok(row.every(Number.isFinite),'leg row finite')},
+    arm:(side,...row)=>{assert.equal(row.length,7,'arm row arity');assert.ok(row.every(Number.isFinite),'arm row finite')},
+    pitch:v=>{finite(v);return Q()},roll:v=>{finite(v);return Q()},yaw:v=>{finite(v);return Q()}
+  })
+  // Drive every shape: the figure argument picks it directly, crest and
+  // fall both, each hand — each draw must come out clean.
+  for(let figure=0;figure<hangShapes;figure++)
+    for(const hand of [1,-1])
+      draw({hand,variation:.5,age:.4,vy:11},{x:8,y:-3,z:0},.2,figure)
+  assert.ok(spines>=hangShapes*2,'each shape drew both drawings')
 })

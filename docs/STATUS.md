@@ -355,3 +355,63 @@ sandbox's clone rewound itself to the pre-consolidation state (stale
 `mp-port` checkout, tags gone) — rebuilt from origin in one command
 because the mainline is always pushed. The kit now makes that state
 unworkable at session start instead of something an agent works through.
+
+## 2026-12-26 — the animation line resumed: three new takes drawn by the solvers, and the quick-wins audit resolved
+
+The owner asked the animation line back to work — procedural animation
+improvement and new animations. Two halves:
+
+- **The audit the parity doc has been owed.**
+  `LEGACY-FEATURE-PARITY.md`'s Unknowns section flagged
+  `anim/quick-wins` (`65ffb02`, "fixed-step mixer, stride-calibrated
+  locomotion, procedural pose layer") as unassessed and mandated an
+  audit before any `src/player/` animation task. Done: verdict
+  **superseded, no adoption** — the commit targets the retired
+  `prototype/` layout, its fixed-step mixer guards a render-rate skew
+  the foundation's mixer-free solvers (and the spider pack's
+  real-second mixer) cannot have, its stride calibration is the
+  foundation's gait by construction, its idle-settle and root-motion
+  compensation guard bug classes that do not exist here (in-place
+  packs, a solver-owned idle), and its pose-layer vocabulary (rope
+  reach, dive-to-velocity, air tuck, landing sink, acceleration lean)
+  all exist richer in `movement.js`/`acrobat.js`. The full reasoning is
+  written into the parity doc; the line stays archived.
+
+- **Three new takes, drawn by the solvers every character shares** —
+  the procedural rig draws them for Carla, the bridge retargets them
+  onto Spider-Man in every state, and the crowd renders them for
+  remotes and figures, with no wire change:
+  - **The plumb, the eighth swing family** (`performance.js` lines[7] +
+    `emphasis`, a data-driven chooser bound, `?take=7`): a straight
+    hang under the line — legs together a touch ahead of the fall,
+    toes down, the free arm folded up behind the head, the chest open,
+    a slow sway. Cast-only like the speed line and the lazy hang, and
+    carried through `swing()`, `release()` and `plunge()` (a dive
+    drawn from it keeps the vertical, folded-arm read).
+  - **The reach, the fifth crest shape** (`hang.js`): laid out for the
+    far line already at the crest — the free hand thrown long, the old
+    hand trailing low, the legs staggered like a stride through the
+    sky, lengthening on the fall. The chooser picks it through the
+    existing `hangShapes` cycle.
+  - **The bow, the three-point's second take** (`acrobat.js`
+    `threePoint` + a take latch beside the roll's): the chest folds
+    over the front thigh, the free forearm braces across it, the head
+    stays low and comes up last — against the thrown-back arm the
+    first take draws. Same feet, same palms, same contact either way;
+    picked by the seeded variation at each stunt start (a fresh rig's
+    first landing rolls too).
+
+**Tests.** `takes.test.mjs` rides to eight families (cast-only 7 never
+on the ground, determinism kept) and now walks every crest shape
+through the real `draw()` for arity and finiteness. New
+`three-point-takes.test.mjs`: both takes on the real rig — contact and
+the deep hip held, the bow's fold and brace banded against the
+thrown-back take's higher chest and out-swept hands (the seam is
+measured, `scripts/probe_new_takes.mjs`), the seeded stream drawing
+the same take every run. New `plumb-swing.test.mjs` (?take=7): the
+hold hangs — knees under 50°, chest within 40° of vertical, feet
+together — and swing, release and dive all stay finite.
+`landing-takes.test.mjs` keeps its tap-palm bands on the take they
+were measured against (a jump stint now spends the first seeded draw)
+and reads side-agnostically, because which side taps rides the lead
+foot. Full suite 1267/1267.

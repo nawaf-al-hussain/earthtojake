@@ -334,6 +334,31 @@ export function acrobat({rig,root,uniforms}) {
         cross=8
         break
       }
+      case 7: { // The plumb. A straight hang under the hand: the legs
+        // together a touch ahead of the fall, toes down, the free arm
+        // folded up behind the head, the chest open and quiet — a slow
+        // pendulum through the bottom, almost still.
+        const sway=sin(PI*sat(age/.82))
+        lean-=5+3*tail
+        fold+=4*tail
+        twist=8+3*tail
+        turn=4
+        bankIn=4
+        longLift=-6+5*sway
+        longKnee=14+6*sway
+        longOpen=10
+        longToe=30
+        shortLift=-2+7*sway
+        shortKnee=18+5*tail
+        shortOpen=9
+        shortToe=27
+        reach=-34-5*tail
+        spread=30+6*hang
+        elbow=76
+        cross=10
+        bend-=6*sway
+        break
+      }
     }
 
     // In a run of casts, take the momentum of the last release into a
@@ -703,7 +728,9 @@ export function acrobat({rig,root,uniforms}) {
     const low=style===1 ? 1 : 0
     const flat=style===5 ? 1 : 0
     const soft=style===6 ? 1 : 0
+    const hung=style===7 ? 1 : 0
     const lean=(11+19*speed)*u-17*rise+low*(23+12*speed)+chain*(17*low-17*coil)+flat*(15+8*speed)-9*soft
+      -hung*(12+10*speed)*u
     const tilt=h*(-13+u*30-29*banked+20*stride+7*flat-5*soft+(foot===h ? 0 : 28*u)+chain*(26*coil-22*banked-14*reach))-19*bank
     const base=roll(tilt).multiply(pitch(lean))
     const hip=base.clone().multiply(yaw(h*(16-29*stride+9*u-6*flat*u)))
@@ -711,15 +738,15 @@ export function acrobat({rig,root,uniforms}) {
     pelvis.set(h*(u-.5)*.11,.896+.056*toss-.08*coil,-.09*u)
     spine(hip,back,roll(tilt*.52).multiply(pitch(lean*.37-9-9*rise)).multiply(yaw(-h*19+12*bank)))
     leg(foot,base,6-19*u+62*stride+53*coil+flat*(-13-6*u)+soft*(26-8*u),14+8*banked+chain*(14*stride+16*reach),11,
-      24+23*u+49*stride+54*coil+flat*(-10+6*u)+soft*(22+6*u),22-12*coil-6*flat,7)
-    leg(-foot,base,71-73*stride+22*coil-45*low-19*u+flat*(-36+8*u)+soft*(18-6*u),16+8*banked+chain*(13*banked+9*stride),21,
-      99-37*stride-46*low+28*coil-23*u+flat*(-52+10*u)+soft*(30+8*u),10+13*low,-6)
+      24+23*u+49*stride+54*coil+flat*(-10+6*u)+soft*(22+6*u)-hung*(8+6*u),22-12*coil-6*flat+hung*6,7)
+    leg(-foot,base,71-73*stride+22*coil-45*low-19*u+flat*(-36+8*u)+soft*(18-6*u)-hung*(50+10*u),16+8*banked+chain*(13*banked+9*stride),21,
+      99-37*stride-46*low+28*coil-23*u+flat*(-52+10*u)+soft*(30+8*u)-hung*(34+8*u),10+13*low+hung*14,-6)
     const wrist=1.35-1.32*open-.3*flat
     const elbow=mix(lastBend,21+33*low+18*stride+33*soft,u)
     arm(h,141+18*flat-26*soft-(121+51*low+78*stride-72*reach+chain*(24*low+27*banked-32*reach))*u,31+(26+22*banked-15*stride+24*coil*chain-10*flat+6*soft)*u,
       29-23*u,elbow,wrist,12,-14+22*toss)
-    arm(-h,-20+u*(67+68*stride-74*low-85*coil)+chain*(79*reach-42*low+29*stride)+flat*(10-26*u)-soft*(12+10*u),55+24*banked-22*stride+9*reach+26*coil+chain*(23*stride-29*low)-14*flat+10*soft,10,
-      26+34*stride+17*coil,.09,22,-17)
+    arm(-h,-20+u*(67+68*stride-74*low-85*coil)+chain*(79*reach-42*low+29*stride)+flat*(10-26*u)-soft*(12+10*u)+hung*(98-36*u),55+24*banked-22*stride+9*reach+26*coil+chain*(23*stride-29*low)-14*flat+10*soft-hung*18,10,
+      26+34*stride+17*coil+hung*46,.09,22,-17)
     aimX=-.32*h+.26*bank
     aimY=.31*rise
     furrow=-.13*speed
@@ -747,22 +774,23 @@ export function acrobat({rig,root,uniforms}) {
     const spiral=beat.style===4 ? 1 : 0
     const arrow=beat.style===5 ? 1 : 0
     const cradle=beat.style===6 ? 1 : 0
-    const lean=clamp(88+angle-14*(1-high)+11*tuck+2*breathe-6*arrow+4*cradle,87,166)
-    const tilt=h*(9+14*beat.variation+31*spiral-13*split+8*sweep+6*breathe-5*arrow+7*cradle)-29*bank
+    const plumb=beat.style===7 ? 1 : 0
+    const lean=clamp(88+angle-14*(1-high)+11*tuck+2*breathe-6*arrow+4*cradle+plumb*(9+3*breathe),87,166)
+    const tilt=h*(9+14*beat.variation+31*spiral-13*split+8*sweep+6*breathe-5*arrow+7*cradle+plumb*3)-29*bank
     const base=roll(tilt).multiply(pitch(lean))
     const hip=base.clone().multiply(yaw(h*(-8+24*glide+11*tuck-4*cradle)))
     const back=base.clone().multiply(yaw(h*(9+16*spiral-28*glide+10*cradle))).multiply(pitch(4+12*tuck-6*spread+6*cradle))
     const head=roll(tilt*.77).multiply(pitch(lean-41+8*tuck-8*cradle)).multiply(yaw(13*bank))
     pelvis.set(-h*.047,.954-.055*sweep,-.116+.086*high)
     spine(hip,back,head)
-    leg(h,base,-7+34*tuck+46*split-10*arrow+8*cradle,6+9*turn+8*glide,7,
-      17+14*sweep+46*tuck+61*split+7*trail-12*arrow+16*cradle,28-11*split+6*arrow,5)
-    leg(-h,base,9+18*spiral+13*glide+44*tuck-22*split-8*arrow+10*cradle,
-      9+13*spiral+7*glide+9*cradle,13,37+27*spiral+54*tuck-21*split+14*sweep-8*trail-14*arrow+18*cradle,24-17*tuck,-6)
-    arm(h,-28+166*spear+65*glide-18*split-46*arrow+26*cradle,
-      18+49*glide+18*turn+15*sweep+21*spiral+7*trail-6*arrow+14*cradle,13+16*spear,17+22*tuck,.056,16,-12)
-    arm(-h,-44+122*spiral+28*glide+11*tuck-38*arrow+22*cradle,
-      23+48*glide+13*turn+12*sweep+18*split-9*trail-8*arrow+16*cradle,14,18+26*split+22*tuck,.12,11,-8)
+    leg(h,base,-7+34*tuck+46*split-10*arrow+8*cradle-plumb*2,6+9*turn+8*glide,7,
+      17+14*sweep+46*tuck+61*split+7*trail-12*arrow+16*cradle-plumb*11,28-11*split+6*arrow+plumb*6,5)
+    leg(-h,base,9+18*spiral+13*glide+44*tuck-22*split-8*arrow+10*cradle-plumb*13,
+      9+13*spiral+7*glide+9*cradle,13,37+27*spiral+54*tuck-21*split+14*sweep-8*trail-14*arrow+18*cradle-plumb*20,24-17*tuck+plumb*8,-6)
+    arm(h,-28+166*spear+65*glide-18*split-46*arrow+26*cradle+plumb*72,
+      18+49*glide+18*turn+15*sweep+21*spiral+7*trail-6*arrow+14*cradle,13+16*spear+plumb*10,17+22*tuck+plumb*38,.056,16,-12)
+    arm(-h,-44+122*spiral+28*glide+11*tuck-38*arrow+22*cradle+plumb*66,
+      23+48*glide+13*turn+12*sweep+18*split-9*trail-8*arrow+16*cradle,14,18+26*split+22*tuck+plumb*30,.12+plumb*.08,11,-8)
     aimX=.35*bank
     aimY=-.36-.14*high
     furrow=-.44
@@ -1458,14 +1486,19 @@ export function acrobat({rig,root,uniforms}) {
   // A drop with nowhere to run it off. One shoe flat, the other knee and
   // the opposite palm on the roof, the free arm thrown back, then the eyes
   // come up first.
-  function threePoint(age,h,depth,rise) {
+  function threePoint(age,h,depth,rise,take=0) {
     // Down at once: the picture holds the frame of the impact.
     const low=smooth(-.05,.017,age)*(1-rise)
     const up=smooth(.17,.36,age)
+    // The bow, the second take: the chest folds over the front thigh, the
+    // free forearm braces across it, and the head stays low — it comes up
+    // last and not so far. The first take throws the arm back and lifts
+    // the eyes first. Same feet, same palms, same contact either way.
+    const bow=take===1
     pelvis.set(-h*.04*low,mix(.86,.455-.04*depth,low),-.07*low)
-    const hip=roll(-h*7*low).multiply(pitch(8+27*low)).multiply(yaw(h*18*low))
-    const back=roll(-h*4*low).multiply(pitch(13+47*low)).multiply(yaw(-h*15*low))
-    const head=roll(-h*3*low).multiply(pitch(6+low*mix(47,-9,up))).multiply(yaw(-h*9*low*up))
+    const hip=roll(-h*7*low).multiply(pitch(8+(bow?34:27)*low)).multiply(yaw(h*(bow?10:18)*low))
+    const back=roll(-h*4*low).multiply(pitch(13+(bow?68:47)*low)).multiply(yaw(-h*(bow?8:15)*low))
+    const head=roll(-h*3*low).multiply(pitch(6+low*mix(bow?30:47,bow?-2:-9,up))).multiply(yaw(-h*9*low*up))
     spine(hip,back,head)
     for(const {side,solve,socket,reach} of legs) {
       const front=side===h
@@ -1475,16 +1508,17 @@ export function acrobat({rig,root,uniforms}) {
       solve(start,end,side*(front ? .19 : .4),front ? 0 : .97*low,front ? 0 : .5*low,side*(front ? .3 : .72))
     }
     plant(-h,V(-h*.2,.03+.5*rise,.37-.2*rise),true,rise)
-    arm(h,-12-57*low,36+25*low,7,25,.32,14,-12)
+    if(bow) arm(h,-4-38*low,22+26*low,14+10*low,62,.32,9,-6)
+    else arm(h,-12-57*low,36+25*low,7,25,.32,14,-12)
     // The far palm taps through the compression and lifts with the eyes:
     // a second contact at the impact, gone before the picture settles on
     // its one hand. Not a plant — the palm only rides the blow.
     const tap=low*(1-smooth(.04,.22,age))
     if(tap>.01)plant(h,V(h*.24,.02+.3*rise,.42-.06*low),true,tap)
     aimX=-.15*h
-    aimY=mix(-.6,.2,up)
+    aimY=mix(bow?-.55:-.6,bow?.05:.2,up)
     furrow=-.7*low
-    drag=-.4*h*low
+    drag=(bow?-.5:-.4)*h*low
     jolt=1-2*smooth(0,.12,age)
   }
 
@@ -1859,6 +1893,16 @@ export function acrobat({rig,root,uniforms}) {
     ;(rollTake===1?tumbleSide:tumble)(u,side)
     expression()
   }
-  fly.threePoint=(age,side,depth,rise)=>{ threePoint(age,side,depth,rise); expression() }
+  let threeTake=-1, lastThreeAge=-1
+  fly.threePoint=(age,side,depth,rise)=>{
+    // A fresh three-point re-rolls its take, the way the roll does: the
+    // seeded variation mixes the thrown-back arm with the braced bow. The
+    // first one on a fresh rig rolls too (age starts at 0, the last age
+    // at -Infinity — so the disjunction catches the never-rolled state).
+    if(age<lastThreeAge || threeTake<0) threeTake=Math.floor(rig.beat.variation*1.999)%2
+    lastThreeAge=age
+    threePoint(age,side,depth,rise,threeTake)
+    expression()
+  }
   return fly
 }

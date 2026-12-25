@@ -70,7 +70,13 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [],
+  "sessions": [
+    {"agent": "anim", "branch": "task/anim-new-takes", "worktree": "/home/z/my-project/work/repo-earthtojake",
+     "scope": ["src/player/performance.js", "src/player/acrobat.js", "src/player/hang.js",
+               "test/takes.test.mjs", "docs/migration/LEGACY-FEATURE-PARITY.md", "docs/STATUS.md"],
+     "since": "2026-12-25T18:59:43Z",
+     "task": "an eighth swing family (the plumb), a fifth crest shape, a second three-point take; the anim/quick-wins audit the parity doc is owed"}
+  ],
   "lastDeploy": {
     "when": "2026-12-25",
     "bundle": "index-BQtJgUfb.js",
@@ -100,3 +106,4 @@ ledger rows back to 2026-12-18) is preserved at
 | --- | --- | --- |
 | 2026-12-25 ~09:50 | primary | Landed the one-mainline consolidation + this registry: `main` fast-forwarded to the deployed tip (`8fe9e90`), every other branch archived as tags and deleted, policy rewritten (ADR-002, AGENTS.md, START-HERE, WORKFLOW, PARALLEL-WORK); pushed as `239aaa6`. No deploy — production untouched, verified serving `index-BQtJgUfb.js`. |
 | 2026-12-25 ~10:30 | primary | Landed the coordination upgrade (fresh-session kit ported from `archive/foundation-fresh-session-preflight-2026-12-25`, adapted to the one mainline; `deploy:check` added; `agent:context` updated). Sandbox rewind this day observed and rebuilt from origin in one command — the mainline-first discipline proved out. |
+| 2026-12-25 ~19:00 | anim | Checked in on `task/anim-new-takes`: the owner asked the animation line to resume — procedural improvements and new animations. Plan: the `anim/quick-wins` (`65ffb02`) audit the parity doc's Unknowns section has been owed, then three new takes drawn by the solvers (an eighth swing family, a fifth crest shape, a second three-point landing), extended takes tests, bone probes. Scope as in the machine block. Deploys planned: yes, from `main`'s tip after the full preflight, pending the owner token. |
