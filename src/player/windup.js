@@ -32,7 +32,7 @@ export function windup() {
     // Held down on a perch the crouch keeps its depth and fold: only a
     // slow breath moves them. A wind-up lets the settle carry them back
     // up, ready to spend.
-    const press=weight*(dip-(down ? .026+.021*pulse : settle*(.117-.036*pulse)))
+    const press=weight*(dip-(down ? .026+.009*pulse : settle*(.117-.036*pulse)))
     const fold=weight*(smooth(.139,.487,age)-(down ? 0 : settle*(.094-.04*pulse)))
     const focus=weight*smooth(.004,.217,age)
     Object.assign(pose,{age,weight,lead,lift:lift*weight,press,fold,focus,pulse,down})
@@ -42,15 +42,16 @@ export function windup() {
 }
 
 export function setWeight({lead,lift,press,fold,focus,pulse,down},center,hip,sight) {
-  center.x=mix(center.x,lead*(.012+.012*pulse),press)
+  const lean=down ? 0 : lead
+  center.x=mix(center.x,lean*(.012+.012*pulse),press)
   // On a perch the gargoyle folds: the hips sink low over the heels, the
   // torso rolls forward until the shoulders ride above the hands, and the
   // eyes keep the horizon against the deep fold.
-  center.y+=.002*lift-.31*press-(down ? .3*press : 0)
+  center.y+=.002*lift-.31*press-(down ? .355*press : 0)
   center.z+=.016*lift-.177*press*(down ? .3 : 1)+.032*fold+(down ? .115*press : 0)
-  hip.slerp(turn(X,.449+(down ? 1.05 : 0)).multiply(turn(Y,-lead*.154)).multiply(turn(Z,-lead*.069)),press)
-  sight.pitch=mix(sight.pitch,(down ? .55 : .156)+.014*pulse+.086*lift,focus)
-  sight.yaw=mix(sight.yaw,lead*(.047-.021*pulse),focus)
+  hip.slerp(turn(X,.449+(down ? .35 : 0)).multiply(turn(Y,-lean*.154)).multiply(turn(Z,-lean*.069)),press)
+  sight.pitch=mix(sight.pitch,(down ? .1 : .156)+.014*pulse+.086*lift,focus)
+  sight.yaw=mix(sight.yaw,lean*(.047-.021*pulse),focus)
   sight.eyes[0]=mix(sight.eyes[0],-.043*lead,focus)
   sight.eyes[1]=mix(sight.eyes[1],.257+.163*lift,focus)
   sight.eyes[3]=mix(sight.eyes[3],-.71+.38*lift,focus)

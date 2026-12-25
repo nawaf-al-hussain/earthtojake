@@ -686,6 +686,56 @@ function contact(action,beat,speed) {
     style:beat.style,variation:beat.variation}
 }
 
+// The gargoyle's hand plant: two bones from the posed shoulder to a wrist
+// target on the deck, the palm laid flat with the fingers forward and a
+// little out. Solved rather than posed, so the palms stay down whatever the
+// breath, the crouch and the roof under them do.
+const WRIST=.05, APART=.19, AHEAD=.43
+function turnOnto(from,fromRef,to,toRef) {
+  const basis=(d,r)=>{
+    const x=d.clone().normalize()
+    const y=r.clone().addScaledVector(x,-r.dot(x)).normalize()
+    return new T.Matrix4().makeBasis(x,y,x.clone().cross(y))
+  }
+  return Q().setFromRotationMatrix(basis(to,toRef).multiply(basis(from,fromRef).transpose()))
+}
+function plantArm(joints,side,key,{root,action},hold,upper,fore,wrist) {
+  const at=name=>{
+    const b=joints[name].b
+    b.updateWorldMatrix(true,false)
+    return root.worldToLocal(b.getWorldPosition(V()))
+  }
+  const shoulder=at('upperarm'+key)
+  const a=shoulder.distanceTo(at('lowerarm'+key)), b=at('lowerarm'+key).distanceTo(at('hand'+key))
+  // Measured from the planted feet, not the breathing shoulders, so the
+  // palms stay where they were put.
+  const target=V(at('hip').x+side*APART,WRIST,at('foot'+key).z+AHEAD)
+  const reachOn=lift=>target.setY(WRIST+lift)
+  if(action?.sample) {
+    // A sloped or stepped roof carries the palm with it; a drop past the
+    // ledge does not drag the hand down after it.
+    const spot=root.localToWorld(target.clone())
+    const under=action.sample(spot.x,spot.z)
+    const lift=under ? under.y-root.position.y : 0
+    if(abs(lift)<.25) reachOn(lift)
+  }
+  const line=target.clone().sub(shoulder)
+  const length=clamp(line.length(),abs(a-b)+.01,a+b-.001)
+  line.normalize()
+  const pole=V(side*.3,0,-1)
+  pole.addScaledVector(line,-pole.dot(line)).normalize()
+  const cos=clamp((a*a+length*length-b*b)/(2*a*length),-1,1)
+  const elbow=shoulder.clone().addScaledVector(line,a*cos).addScaledVector(pole,a*sqrt(1-cos*cos))
+  const end=shoulder.clone().addScaledVector(line,length)
+  const P=name=>joints[name+key].p, back=V(0,0,-1)
+  upper.slerp(turnOnto(P('lowerarm').clone().sub(P('upperarm')),back,elbow.clone().sub(shoulder),pole),hold)
+  fore.slerp(turnOnto(P('hand').clone().sub(P('lowerarm')),back,end.clone().sub(elbow),pole),hold)
+  const along=P('middle_01').clone().sub(P('hand'))
+  const palm=along.clone().cross(P('pinky_01').clone().sub(P('index_01'))).normalize()
+  if(palm.y>0) palm.negate()
+  wrist.slerp(turnOnto(along,palm,V(side*.32,-.16,1),V(0,-1,0)),hold)
+}
+
 function arm({joints,pose},leg,body) {
   const {t,phase,move,run,dash,chest,breath,steer,settle,catchArm:brace,lead}=body
   const {side,knee}=leg
@@ -721,26 +771,16 @@ function arm({joints,pose},leg,body) {
     braceFore=front ? [drive+.26-.56*down,open ? .87 : .17,.37] : [-arc-.17+.27*down,.47*balance,.085]
     braceWrist=front ? [drive+.12-.49*down,open ? .51 : .11,.59] : [-arc+.09,.32*balance,.35]
   }
-  // Held on a perch, both hands take the surface beside the feet: the
-  // same plant the landing brace makes with one hand, held as the pose
-  // itself — the arms hang almost straight, elbows eased a little out of
-  // the ribs, wrists laid so the curled fingers rest on the perch. A slow
-  // breath sways the plant.
+  // Held on a perch, both hands take the deck (plantArm below).
   const hold=body.ready?.down && !body.beam ? body.ready.weight : 0
-  if(hold>0) {
-    const sway=.03*sin(t*1.31+side*1.1)
-    braceUpper=[-.52,.48+sway,.08]
-    braceFore=[-.46,.42,.1]
-    braceWrist=[-.4,.15,.42]
-  }
   // Blend the signed shoulder arcs so a backswing always recovers through
   // the side of the body, even when a long reach is over 180 degrees away.
   // The plant goals read in the neutral frame, the way the landing brace
   // does — the folded chest of the crouch must not tilt them with it.
-  const frame=(brace||hold) ? chest.clone().slerp(Q(),brace||hold) : chest
+  const frame=brace ? chest.clone().slerp(Q(),brace) : chest
   function pointArm(fwd,spread,cross,goal) {
     if(goal) {
-      const w=max(brace,hold)
+      const w=brace
       fwd=mix(fwd,goal[0],w)
       spread=mix(spread,goal[1],w)+.179*w
       cross=mix(cross,goal[2],w)
@@ -759,6 +799,7 @@ function arm({joints,pose},leg,body) {
     hold>0 ? 0 :
     body.ready ? sweep(body.ready,side,chest,clavicle,upper,fore,wrist) : 0
   pose('shoulder'+key,clavicle)
+  if(hold>0) plantArm(joints,side,key,body,hold,upper,fore,wrist)
   pose('upperarm'+key,upper)
   pose('lowerarm'+key,fore)
   pose('hand'+key,wrist)
@@ -768,9 +809,11 @@ function arm({joints,pose},leg,body) {
     const loose=[.153,.282,.342,.41,.089][i]
     const closing=[.82,.91,.93,.96,.256][i]
     const gather=(1-move)*flexion*(.128+.084*sin(.51*i))
-    const grip=run*(.91-.24*dash*smooth(.48,-.82,drive))+(body.ready?.down ? .8*body.ready.press : 0)
+    const grip=run*(.91-.24*dash*smooth(.48,-.82,drive))
     const curlAmount=mix(mix(loose,closing,grip)+curl+gather,.045+.04*i,brace)
-    const amount=mix(curlAmount,.037+.043*i+curl,open)
+    // Planted fingers lie still on the deck: the idle curl would push them
+    // through it.
+    const amount=mix(mix(curlAmount,.037+.043*i+curl,open),[.1,.12,.12,.1,.02][i],hold)
     for(let k=1;k<=3;k++) {
       const {b,local}=joints[digit+'_0'+k+key]
       b.quaternion.copy(local).multiply(turn(Z,amount*[0,.52,1.15,.639][k]))
@@ -1208,6 +1251,14 @@ export function movement({table,root,uniforms,feet,eyes}) {
       }
       base.x=leg.side*clamp(leg.side*base.x,.024-.124*cut,.256+.138*cut)
       base.z=clamp(base.z,-.917,.48)
+      // The gargoyle squares up: the walking stagger closes to feet side by
+      // side, toes turned out under knees that open past the elbows.
+      if(ready?.down && !beam) {
+        const k=sat(ready.press/.93)
+        base.x=mix(base.x,leg.side*.115,k)
+        base.z=mix(base.z,0,k)
+        leg.heading=mix(leg.heading,leg.side*.38,k)
+      }
       if(leg.resume && t-leg.resume.t>=resumeSpan)leg.resume=null
       const oldFoot=leg.resume || (landing && touchPose?.stance?.[i])
       const carry=leg.resume ? 1-smooth(0,resumeSpan,t-leg.resume.t) : oldFoot && 1-smooth(0,.089,age)
@@ -1262,8 +1313,10 @@ export function movement({table,root,uniforms,feet,eyes}) {
       (landing ? impact.tilt*lead*sink : 0)-.088*(slope?.bank||0)+(beam?.roll||0)
     if(ready) {
       pitch=mix(pitch-.079*ready.lift,.866,ready.fold)
-      yawBody=mix(yawBody,-ready.lead*.174,ready.fold)
-      rollBody=mix(rollBody,ready.lead*.163,ready.fold)
+      // A perch is square: no lead shoulder.
+      const lean=ready.down ? 0 : ready.lead
+      yawBody=mix(yawBody,-lean*.174,ready.fold)
+      rollBody=mix(rollBody,lean*.163,ready.fold)
     }
     if(curb)pitch+=curb.lean
     if(skid) {
@@ -1280,7 +1333,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
     const head=aim(.028+.031*(1-move)+.043*run+.016*accent-.019*breath-sight.pitch+.302*sink,
       sight.yaw+.016*sin(t*1.21)+.021*twist-.069*brace,rollBody*.34-.109*sight.yaw+.016*sin(t*1.32))
     pose('head',head)
-    const body={t,phase,move,run,dash,chest,breath,steer,settle,catchArm,lead,landing:impact,beam,ready}
+    const body={t,phase,move,run,dash,chest,breath,steer,settle,catchArm,lead,landing:impact,beam,ready,root,action}
     if(typeof __TEST__!=='undefined' && __TEST__)
       (globalThis.qa??={}).rookBody={brace:catchArm,readyDown:ready?.down,readyWeight:ready?.weight}
     for(const leg of legs) arm(rig,leg,body)
