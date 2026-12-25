@@ -170,6 +170,10 @@ export function acrobat({rig,root,uniforms}) {
     // envelope opens later and lets go later, so the tuck reads as checked
     // by the line from the hips down, not as one stiff shape (stage one).
     const trail=arrest*(1-smooth(.34,.98,catchTime))
+    // The pelvis takes the check first and hands it back first: the hips
+    // fold under the line ahead of the spine's own spring and are open
+    // again before the torso's window closes (stage three).
+    const checked=arrest*(1-smooth(.09,.46,catchTime))
     const up=smooth(-4-57*stretch,22+18*stretch,v.y)
     const speed=smooth(7,43,v.length())
     const snap=sin(PI*sat(age/.49))
@@ -550,7 +554,10 @@ export function acrobat({rig,root,uniforms}) {
     const tilt=clamp(-15*line.x-h*(bankIn+5*accent)-13*bank-27*wrap,-limit,limit)
     lean=clamp(lean+accent*5-5*jerk,-55,60+20*stretch)
     const base=roll(tilt).multiply(pitch(lean))
-    const hip=base.clone().multiply(yaw(h*turn)).multiply(roll(h*(4+4*stride-7*jerk)))
+    // The pelvis folds under the check ahead of the spine: a waist bend
+    // the torso does not share, gone again while the torso still carries
+    // the catch.
+    const hip=base.clone().multiply(pitch(11*checked)).multiply(yaw(h*turn)).multiply(roll(h*(4+4*stride-7*jerk)))
     const back=base.clone().multiply(pitch(fold)).multiply(yaw(-h*twist))
     // Bank from the hips. Keep room on the loaded shoulder even when
     // the line passes straight overhead in a hard turn.

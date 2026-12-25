@@ -54,6 +54,11 @@ const hipPitch=bones=>{
   const e=new Euler().setFromQuaternion(b.quaternion,'YXZ')
   return e.x*D
 }
+// The waist: how far the pelvis is bent off the chest, in degrees.
+const waist=bones=>{
+  const hip=bones.find(x=>x.name==='hip'),chest=bones.find(x=>x.name==='spine_03')
+  return hip.quaternion.angleTo(chest.quaternion)*D
+}
 const swing=catchSpeed=>({mode:'swing',age:0,hand:1,anchor:new Vector3(0,14,-6),tension:1.6,
   catchSpeed,catchAge:.02,velocity:new Vector3(0,-9,26),speed:27,touchdown:Infinity,clearance:150,
   impact:0,dive:false,wetTouch:false,move:null,moveAge:0,hoist:null,runWall:null,releaseQuality:0,
@@ -73,16 +78,16 @@ function pass(catchSpeed,see){
 const marks=[.05,.15,.25,.35,.45,.55,.63,.7,.8,.9,.95,1.1,1.3,1.5]
 const round=t=>Math.round(t*1000)
 const seen=new Map()
-pass(95,(t,bones)=>{seen.set(round(t),{on:kneeDev(bones,1),off:kneeDev(bones,-1),hip:hipPitch(bones)})})
+pass(95,(t,bones)=>{seen.set(round(t),{on:kneeDev(bones,1),off:kneeDev(bones,-1),hip:hipPitch(bones),waist:waist(bones)})})
 const base=new Map()
-pass(20,(t,bones)=>{base.set(round(t),{on:kneeDev(bones,1),off:kneeDev(bones,-1),hip:hipPitch(bones)})})
-console.log('  t   kneeL catch/base/diff   kneeR catch/base/diff   hipP catch/base/diff')
+pass(20,(t,bones)=>{base.set(round(t),{on:kneeDev(bones,1),off:kneeDev(bones,-1),hip:hipPitch(bones),waist:waist(bones)})})
+console.log('  t   kneeR catch/base/diff   hipP catch/base/diff   waist catch/base/diff')
 for(const m of marks){
   const a=seen.get(round(m)),b=base.get(round(m))
   if(!a||!b)continue
   const f=(x,y)=>x.toFixed(1).padStart(7)+'/'+y.toFixed(1).padStart(6)
   console.log(m.toFixed(2).padStart(5),
-    f(a.on,b.on),(a.on-b.on).toFixed(1).padStart(6),
     f(a.off,b.off),(a.off-b.off).toFixed(1).padStart(6),
-    f(a.hip,b.hip),(a.hip-b.hip).toFixed(1).padStart(6))
+    f(a.hip,b.hip),(a.hip-b.hip).toFixed(1).padStart(6),
+    f(a.waist,b.waist),(a.waist-b.waist).toFixed(1).padStart(6))
 }
