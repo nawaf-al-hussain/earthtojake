@@ -1282,3 +1282,53 @@ page errors: default (3,816 frame-pixel changes in 3 s, 98.5 % lit) and
 `?who=alexross` (zero errors — the rebuilt suit pack through the
 production handshake). The earlier same-day deploy (`cdfff552`,
 `index-B1DEBt71.js`, built from the stale tip) is superseded by this one.
+
+## 13 — 2026-12-25 — the gargoyle's hands come down to the deck
+
+The perch fix arrived as the handoff patch (`d41ca4f` + `51345ae`,
+authored against this tip, applied clean by `git am -3`). The gargoyle
+crouch's arms were two posed eulers that barely left the bind pose —
+she squatted with her arms held straight out to the sides, which is
+what read as goofy, and the plant read as very broken. The arms are
+now solved, not posed: `plantArm` in `movement.js` runs a two-bone
+analytic solve from the posed shoulder to a wrist target beside the
+feet (`hip.x ± .19`, `y = .05`, `foot.z + .43`), palms laid flat with
+fingers forward and a little out, a pole vector easing the elbows out
+of the ribs. The target reads from the planted feet, not the breathing
+shoulders, so the palms stay where they were put; a roof sample under
+each palm (gated at ±.25) carries a sloped or stepped roof and ignores
+a drop past the ledge. The fingers lie still on the deck instead of
+curling through it; the walking stagger squares up (feet side by side,
+toes out, knees past the elbows); the lead shoulder twist leaves the
+perch; the pelvis folds with the chest (hip fold 1.05 → .35) instead
+of kinking past it; the hips sit lower with a quieter breath (pulse
+weight .021 → .009, sink .3 → .355); the eyes come down to the street
+(sight pitch .55 → .1). The hold layer treats a perch as it does the
+cable (`cadence.js`: `action.perched → NONE`) so the drawn plant is
+not fought by the hold — the flag was already wired through
+`phases.js`; the solve re-reads the rig every frame, so nothing needs
+freezing. `test/perch.test.mjs` pins the palms beside the feet, the
+fingers above the deck, the knees outside the elbows, the head up
+against the fold, no kink in the back, the palms still through the
+breath, the raised roof followed, the ledge ignored, and walking off
+letting the hands go.
+
+**Assessed green.** All four perch tests pass; the full unit suite
+passed in halves (643 + 599, plus the second-half pass before it),
+with one caveat: `free.test.mjs`'s 32 MB heap-reclamation assertion
+failed twice inside the big batch and passed solo (3/3) on the same
+code, and passed inside the batch on the third run — a load-sensitive
+GC-timing flake, provably not this patch (the test runs in its own
+process and imports none of the patched files). The local browser e2e
+passed every segment it reached before its window closed (Manhattan
+first visit and touch visit, Summit start and pause menu, rings, timer,
+radio, fullscreen, map, MP pages, visual options — zero page errors).
+
+**Built and deployed** under the same caveats as the twelfth record
+(`out/scans/` still empty — the scene pack is the surviving
+`out/pack.bin`, `out/people/` untouched, `vite build --mode edge` fresh
+from the patched tip; the scene blocks are byte-identical to the
+deployed ones). Bundle `index-BTl1YWwI.js` (1,543,984 B). Live boot,
+zero page errors: HUD text, canvas 720×480, 4,107 frame-pixel changes
+in 3 s, 98.5 % lit pixels. Worker version
+`34fcfef9-ffca-4cc1-ad7a-dd56a2245ad3`.
