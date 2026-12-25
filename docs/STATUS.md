@@ -209,3 +209,19 @@ moving bones as static — fixed, plus constant tracks now pin the engine's
 offset rests (jaw, eyes, the solved hips). (3) Captured root frames (the game
 player stands at y≈519, yawed ~144°) now replay as per-clip deltas on a
 caproot node. Live and verified: https://nawaf-al-hussain.github.io/swingverse-anim-viewer/
+
+## 2026-12-25 — the perch handoff patch assessed, applied and deployed
+
+Claude's patch (two commits, applied clean by `git am -3`) solved the
+gargoyle rather than posing it: `plantArm` is a two-bone analytic IK to a
+wrist target beside the planted feet, palms flat on the deck, fingers
+still, roof-sampled with a ledge gate; the feet square up, the lead twist
+and the pelvis kink leave, the breath quiets, the eyes come down. The
+hold layer now treats a perch like the cable (`action.perched → NONE`,
+already wired through `phases.js`). All four new `test/perch.test.mjs`
+pins pass; the full suite passed in halves (643 + 599) — one
+`free.test.mjs` heap flake shown to be load-sensitive, not the patch
+(own process, imports none of the patched files, passes solo 3/3 and
+in-batch on the third run). Browser e2e green through the segments its
+window reached, zero page errors. Deployed as the thirteenth record:
+`index-BTl1YWwI.js`, worker version `34fcfef9-…`, live boot clean.
