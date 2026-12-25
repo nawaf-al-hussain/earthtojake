@@ -1580,3 +1580,48 @@ live on both lines, so the next union reconciles only the perch takes,
 the catch envelopes and the trick gate's manners — the fourteenth
 record's suggestion (the maintain manner as a third cycle value on the
 union's row) still stands.
+
+## 2026-12-25 (sixteenth record) — the owner's token arrived, the preflighted fix deployed unrebuilt, and the two faults closed on production: the TASM2 pick picked from the live menu, the four formulas in the served bundle
+
+**The deploy.** The owner token arrived in the session (kept nowhere,
+per the eighth record's lesson — it rode one `CLOUDFLARE_API_TOKEN`
+variable and the file it landed in was removed the same hour). Nothing
+was rebuilt: out/edge shipped exactly as the fifteenth record
+preflighted it — bundle `index-BQtJgUfb.js`, 1,559,949 B, sha256
+`232fbcc2a515cbba…`, 107 scene blocks, out/people 106 — re-verified
+against the record's own numbers before deploying. `npx wrangler@4.173.1
+deploy` read 1107 files, uploaded the 16 new or modified (the new
+bundle's files; 1087 already held from the rollback), worker version
+`b60e9127-179e-4e21-9c9e-b6c29c579a48`, startup 4 ms,
+<https://swing.ghostcity-mp.workers.dev>.
+
+**Live checks, all green.** The page names `index-BQtJgUfb.js` and the
+served bundle is byte-exact the local one (re-hashed after download,
+`232fbcc2…`); the served copy itself carries the four formulas
+(`2.1+1.4`, `31+11`) and the roster entry (`id:"spider"`). The
+handshake probe answers spider (TASM2) `3b45a4be59bab7d6-0` HTTP 200,
+746,342 B — byte-exact the production pack — and the roster control
+`0354bb0892e44164-0` HTTP 200, 347,618 B. The default boot draws
+MANHATTAN with zero page errors, 23,067 frame pixels changed in 3 s,
+98.8 % lit pixels.
+
+**New this time: the pick, on production.** The Character panel driven
+on the live site (`scripts/menu_drive.mjs`): 108 people rows,
+"Spider-Man" last, label `Spider-Man`, zero errors. Then the row itself
+picked (new tool `scripts/menu_pick.mjs`): the card answers SPIDER-MAN ✓
+with outfit TIDE ✓ and "Playing Spider-Man"; the menu closed and the
+TASM2 figure stands on the crown drawing and animating — 12,418 frame
+pixels changed in 3 s, zero page errors
+(`out/shots/prod-pick-spider3.png`). The tool carries its own lesson:
+the character panel keeps the world paused behind it, so a pick measured
+with the panel up reads zero changed pixels — the tool Escape-closes
+PAUSED/OUTFIT before it measures.
+
+**What the owner sees now.** The roster's 108 entries with the plain
+"Spider-Man" entry back at the end — the 2026-12-22 report closed
+again, this time on the union line where it will stay — and the TASM2
+suit pickable from the menu; the horizontal wall run drawing as upstream
+drew it (the stride `2.1+1.4*quick`, the lean `31+11*quick`, the full
+stride amplitude, the pelvis bob). mp-port keeps its line unchanged; the
+next union reconciles only the perch takes, the catch envelopes and the
+trick gate's manners.

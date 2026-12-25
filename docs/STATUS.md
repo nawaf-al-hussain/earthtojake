@@ -267,3 +267,20 @@ the Character panel's 108 rows verified, zero page errors. The deploy
 waits on a session-fresh owner token — the command is in the fifteenth
 record. mp-port keeps its line; the next union reconciles the perch
 takes, the catch envelopes and the trick gate's manners.
+
+## 2026-12-25 — the fix deployed: the two faults closed on production
+
+The owner's token arrived and the fifteenth record's preflighted bundle
+shipped unrebuilt: worker `swing`, version `b60e9127-179e-4e21-9c9e-b6c29c579a48`,
+<https://swing.ghostcity-mp.workers.dev>, bundle `index-BQtJgUfb.js`
+byte-exact on the served page (sha256 `232fbcc2…` re-hashed after
+download). Live checks green: spider (TASM2) and roster-control probes
+200 byte-exact; default boot zero errors, 23,067 frame pixels in 3 s;
+the four formulas (`2.1+1.4`, `31+11`) and `id:"spider"` read from the
+served copy itself. The record's new check ran too: the Character panel
+driven on production (108 rows, "Spider-Man" last) and the row picked —
+"Playing Spider-Man", outfit TIDE ✓, the TASM2 figure animating on the
+crown at 12,418 frame pixels, zero errors (`scripts/menu_pick.mjs`, the
+panel-pauses-the-world lesson in the sixteenth record). mp-port keeps
+its line; the next union reconciles the perch takes, the catch
+envelopes and the trick gate's manners.
