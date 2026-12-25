@@ -1210,3 +1210,71 @@ stride (`speed/2.4`) anywhere. The headless boot of the live URL could
 not complete in this sandbox's software GL (two attempts, 7 minutes —
 the local capture build of the same bundle boots and runs the probe
 clean, so the boot check rides on the byte-identity).
+
+## 2026-12-25 (twelfth record) — the catch learns three clocks, the trick gate ships, and the outage bisect closes
+
+**Reconciliation first, as the record requires.** This session ran on the
+stale tip: `origin/mp-port` took the stride-fix and wall-run-restore
+records (ninth to eleventh) while the work below was in flight, so the
+deploy this record first made (worker version `cdfff552`, bundle
+`index-B1DEBt71.js`) shipped without the wall run's restored stride. The
+push was refused, the tip fetched, the five commits rebased onto
+`71ea5ca`, the suite re-run, `out/edge` rebuilt from the merged tip and
+redeployed — the reconciliation deploy at the foot of this record is the
+one that counts. Both traps the record warns of, met and handled in one
+session.
+
+**The animation line, three commits on `mp-port`:**
+
+- `e76a833` — the catch's first envelope split: the legs hold their own
+  clock (taken at the check, opening .34 s, letting go by .98 s) while the
+  torso keeps its .19-.61 s spring — the tuck now releases from the hips
+  down instead of snapping back as one shape. Probe: `scripts/probe_catch.mjs`
+  drives the caught swing against a plain one and prints the two clocks.
+- `f0c78ea` — the third envelope: the pelvis. Eleven degrees of waist the
+  torso does not share, taken with the check and gone by .46 s — one check
+  releases three times: pelvis, torso, legs, in that order. The test's
+  bars are grounded in an A/B of the envelope itself (zeroed in a scratch
+  tree): the early waist separation only clears them with the fold drawn.
+- `51d8e7f` — the air-trick gate (`player/trickGate.js`): a pause-menu
+  switch (Tricks) cycling Auto / Hold / Toggle · Auto Clear / Toggle ·
+  Maintain on the trick key Z. Auto is the default and is byte-identical
+  to before for every figure in the city; the gate rides the local
+  figure's action view alone and the motor learns nothing of it. The
+  room, cadence and never-twice-running gates stay shut for everybody.
+
+Suite after all three: **1241/1241** (`npm run test:activity`).
+
+**The perch.** Still reads broken to the owner (the gargoyle plant very
+much so). The pose was measured and documented instead of blind-tuned
+again: `download/PERCH-FIX-PROMPT.md` is a complete handoff — the trigger
+chain, the four tuned layers with verbatim values, the `aim`/`pointArm`
+euler semantics, the harness recipe, the acceptance bands, and the
+guardrails (the instant-arrival contract, the landing brace, the wind-up
+path) — for whoever picks it up.
+
+**The outage bisect closes.** The `--only outage` failure seen before
+this session **reproduces on the clean pre-change build**: the capture
+bundle was built from untouched `b6c42ce` and the race still failed —
+outage subtest 3 ("Restart keeps an unsent run"), the 240 s wait for
+`article.race .results` at race.mjs:804 after clicking the board's
+`.offer`: the results section stays `hidden` for 481 locator resolves.
+The first two outage subtests pass. The animation commits are cleared;
+the defect lives in the race-card/board offer path — the multiplayer
+line's lane, flagged for its owner, not patched across lanes here.
+
+**Built and deployed from the tip** (`51d8e7f`), with this sandbox's
+documented caveats: `npm run pack` and the native chain cannot run here
+(the owner-local scans are absent from the recycled sandbox —
+`out/scans/` empty), so the scene pack is the surviving `out/pack.bin`
+(Dec 20; its inputs — `art/`, `pack.mjs` — are unchanged since `6a6237c`,
+verified) and `out/people/` holds the nine packs the ninth deploy
+verified byte-for-byte. The bundle was rebuilt fresh from the tip by
+`vite build --mode edge` (`index-B1DEBt71.js`, 1,544,651 B, carries
+`toggle-maintain` and the pelvis fold), scene slug
+`e3816ec4da9bec41-0` (one 4 MiB block, the tree's own shape).
+
+**Deployed:** worker version `cdfff552-fa29-405b-b82f-c80cba3e1a4d`.
+Live boots, zero page errors: default (10,462 frame-pixel changes in
+3 s, 98.5 % lit) and `?who=alexross` (3,726 changes — the rebuilt suit
+pack through the production handshake).
