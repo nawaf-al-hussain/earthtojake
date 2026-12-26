@@ -11,17 +11,17 @@ export function chainBuild(links) {
 
 // Pose families, in the same order as the launch and flight drawings below:
 // reach, split stride, folded knees, turning across the body, broad float,
-// and three takes only a cast can offer: the speed line, the lazy hang,
-// and the plumb. Prefer economical shapes at rest and longer lines at a
-// full sprint.
+// and four takes only a cast can offer: the speed line, the lazy hang, the
+// plumb, and the swan. Prefer economical shapes at rest and longer lines at
+// a full sprint.
 const emphasis = {
-  stand: [6,1,3,2,6,0,0,0],
-  stride:[4,7,3,3,4,0,0,0],
-  run:   [5,8,4,5,3,0,0,0],
-  bound: [4,8,6,5,2,0,0,0],
-  edge:  [1,2,2,4,8,0,0,0],
-  wall:  [3,5,3,4,2,0,0,0],
-  swing: [3,3,3,3,3,2,2,2]
+  stand: [6,1,3,2,6,0,0,0,0],
+  stride:[4,7,3,3,4,0,0,0,0],
+  run:   [5,8,4,5,3,0,0,0,0],
+  bound: [4,8,6,5,2,0,0,0,0],
+  edge:  [1,2,2,4,8,0,0,0,0],
+  wall:  [3,5,3,4,2,0,0,0,0],
+  swing: [3,3,3,3,3,2,2,2,2]
 }
 
 // In the offline capture and test builds, ?take=N pins a pose family so
@@ -32,8 +32,11 @@ const debug = (typeof __CAPTURE__!=='undefined' && __CAPTURE__) ||
   (typeof __TEST__!=='undefined' && __TEST__)
 const pinned = (() => {
   if (!debug) return null
-  const take = Number(new URLSearchParams(globalThis.location?.search ?? '').get('take'))
-  return take>=1 && take<=7 ? take : null
+  const params = new URLSearchParams(globalThis.location?.search ?? '')
+  const raw = params.get('take')
+  if (raw == null || raw === '') return null
+  const take = Number(raw)
+  return Number.isInteger(take) && take>=0 && take<=8 ? take : null
 })()
 const pinnedVary = (() => {
   if (!debug) return null
@@ -130,7 +133,7 @@ export function repertoire() {
     // passively earned steep falls keep the shape their jump chose.
     const diving=!!action?.dive && !action.anchor && !action.ascent
     if(diving && !beat.dive) {
-      style=choose([1,1,1.5,1,1,1,.8,.7])
+      style=choose([1,1,1.5,1,1,1,.8,.7,1])
       Object.assign(beat,{style,variation:draw(),dive:true})
     } else if(!diving && beat.dive) beat.dive=false
     beat.age=Math.max(0,t-since)
@@ -204,6 +207,17 @@ const lines = [
       [-38,10, 6,74,.08, 14, -8],[126,18,-6,88,.12,-10,  6]],
     [[-1, 5,-3,-4, 6],[ -6, 5, 2,12,26, 2],[ -9, 6,-1,10,24,-2],
       [-30,12, 5,62,.08, 12, -6],[118,16,-5,80,.12, -9,  5]]
+  ],
+  // The swan: laid out on the back, chest arched to the sky, the legs
+  // streaming long behind with the toes pointed, both arms swept out and a
+  // little back, the chin lifted — the line holds the whole fall. On the
+  // descent the chest starts down and the knees coil a touch for the
+  // gather, the arms still holding the wide line.
+  [
+    [[-18, 4,-6,-22,-6, 30],[-24, 8, 3, 12,26, 3],[-30,10,-4, 14,28,-3],
+      [-52,22, 6, 18,.08, 12,-10],[-58,30, 4, 22,.06, 12, -8]],
+    [[ -8, 6,-4,-12,-6, 12],[-16, 8, 2, 24,22, 2],[-20,12,-2, 28,22,-2],
+      [-44,20, 5, 24,.08, 11, -9],[-50,26, 3, 26,.06, 11, -7]]
   ]
 ]
 

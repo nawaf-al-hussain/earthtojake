@@ -37,7 +37,16 @@ const shapes=[
   [[[12,-9,14,10,-14,7],[-38,10,8,38,24,6],[62,16,12,52,12,-8],
      [-52,14,10,30,.07,12,-10],[148,30,12,20,.05,10,-12]],
    [[22,-6,10,14,-10,3],[-30,12,6,46,22,5],[54,14,10,66,10,-7],
-     [-44,16,8,40,.08,10,-9],[136,26,10,26,.06,9,-11]]]
+     [-44,16,8,40,.08,10,-9],[136,26,10,26,.06,9,-11]]],
+  // Coil. Both knees gathered up and folded, the chest folding over them,
+  // the near hand holding the lead knee and the far hand already reaching
+  // for the line — the compact one between two lines. On the fall the
+  // chest lifts and the knees start to uncoil, the reach opening out of
+  // the gather.
+  [[[10,-6,8,22,-8,34],[64,6,6,92,22,4],[46,18,-4,74,16,-3],
+     [22,20,18,72,.5,9,2],[96,12,10,34,.1,12,-8]],
+   [[16,2,4,10,-6,12],[40,10,4,58,18,3],[30,14,-6,48,14,-4],
+     [8,16,12,44,.3,10,0],[120,20,8,30,.08,12,-10]]]
 ]
 export const hangShapes=shapes.length
 

@@ -359,6 +359,31 @@ export function acrobat({rig,root,uniforms}) {
         bend-=6*sway
         break
       }
+      case 8: { // The swan. Laid out on the back under the hand: the chest
+        // arched to the sky, the legs streaming long together with the toes
+        // pointed, both arms swept wide and soft, the chin lifted — the
+        // line holds the whole arc, almost still.
+        const sway=sin(PI*sat(age/.82))
+        lean-=11+4*tail
+        fold-=16+5*tail
+        twist=6+3*tail
+        turn=5
+        bankIn=6
+        longLift=-14+6*sway
+        longKnee=12+5*sway
+        longOpen=12
+        longToe=32
+        shortLift=-10+7*sway
+        shortKnee=16+5*tail
+        shortOpen=11
+        shortToe=29
+        reach=-48-6*tail
+        spread=26+5*hang
+        elbow=24
+        cross=12
+        bend-=5*sway
+        break
+      }
     }
 
     // In a run of casts, take the momentum of the last release into a
@@ -729,24 +754,25 @@ export function acrobat({rig,root,uniforms}) {
     const flat=style===5 ? 1 : 0
     const soft=style===6 ? 1 : 0
     const hung=style===7 ? 1 : 0
+    const swan=style===8 ? 1 : 0
     const lean=(11+19*speed)*u-17*rise+low*(23+12*speed)+chain*(17*low-17*coil)+flat*(15+8*speed)-9*soft
-      -hung*(12+10*speed)*u
+      -hung*(12+10*speed)*u-swan*(10+9*speed)*u
     const tilt=h*(-13+u*30-29*banked+20*stride+7*flat-5*soft+(foot===h ? 0 : 28*u)+chain*(26*coil-22*banked-14*reach))-19*bank
     const base=roll(tilt).multiply(pitch(lean))
     const hip=base.clone().multiply(yaw(h*(16-29*stride+9*u-6*flat*u)))
     const back=base.clone().multiply(pitch(7+19*coil+6*toss-5*flat+3*soft)).multiply(yaw(h*(21-33*reach+10*stride)))
     pelvis.set(h*(u-.5)*.11,.896+.056*toss-.08*coil,-.09*u)
     spine(hip,back,roll(tilt*.52).multiply(pitch(lean*.37-9-9*rise)).multiply(yaw(-h*19+12*bank)))
-    leg(foot,base,6-19*u+62*stride+53*coil+flat*(-13-6*u)+soft*(26-8*u),14+8*banked+chain*(14*stride+16*reach),11,
-      24+23*u+49*stride+54*coil+flat*(-10+6*u)+soft*(22+6*u)-hung*(8+6*u),22-12*coil-6*flat+hung*6,7)
-    leg(-foot,base,71-73*stride+22*coil-45*low-19*u+flat*(-36+8*u)+soft*(18-6*u)-hung*(50+10*u),16+8*banked+chain*(13*banked+9*stride),21,
-      99-37*stride-46*low+28*coil-23*u+flat*(-52+10*u)+soft*(30+8*u)-hung*(34+8*u),10+13*low+hung*14,-6)
+    leg(foot,base,6-19*u+62*stride+53*coil+flat*(-13-6*u)+soft*(26-8*u)-swan*(16+9*u),14+8*banked+chain*(14*stride+16*reach),11,
+      24+23*u+49*stride+54*coil+flat*(-10+6*u)+soft*(22+6*u)-hung*(8+6*u)-swan*(14+10*u),22-12*coil-6*flat+hung*6+swan*7,7)
+    leg(-foot,base,71-73*stride+22*coil-45*low-19*u+flat*(-36+8*u)+soft*(18-6*u)-hung*(50+10*u)-swan*(22+12*u),16+8*banked+chain*(13*banked+9*stride),21,
+      99-37*stride-46*low+28*coil-23*u+flat*(-52+10*u)+soft*(30+8*u)-hung*(34+8*u)-swan*(26+12*u),10+13*low+hung*14+swan*9,-6)
     const wrist=1.35-1.32*open-.3*flat
     const elbow=mix(lastBend,21+33*low+18*stride+33*soft,u)
-    arm(h,141+18*flat-26*soft-(121+51*low+78*stride-72*reach+chain*(24*low+27*banked-32*reach))*u,31+(26+22*banked-15*stride+24*coil*chain-10*flat+6*soft)*u,
+    arm(h,141+18*flat-26*soft-(121+51*low+78*stride-72*reach+chain*(24*low+27*banked-32*reach))*u-swan*(36*u),31+(26+22*banked-15*stride+24*coil*chain-10*flat+6*soft)*u,
       29-23*u,elbow,wrist,12,-14+22*toss)
-    arm(-h,-20+u*(67+68*stride-74*low-85*coil)+chain*(79*reach-42*low+29*stride)+flat*(10-26*u)-soft*(12+10*u)+hung*(98-36*u),55+24*banked-22*stride+9*reach+26*coil+chain*(23*stride-29*low)-14*flat+10*soft-hung*18,10,
-      26+34*stride+17*coil+hung*46,.09,22,-17)
+    arm(-h,-20+u*(67+68*stride-74*low-85*coil)+chain*(79*reach-42*low+29*stride)+flat*(10-26*u)-soft*(12+10*u)+hung*(98-36*u)-swan*(34+22*u),55+24*banked-22*stride+9*reach+26*coil+chain*(23*stride-29*low)-14*flat+10*soft-hung*18-swan*8,10,
+      26+34*stride+17*coil+hung*46-swan*30,.09,22,-17)
     aimX=-.32*h+.26*bank
     aimY=.31*rise
     furrow=-.13*speed
@@ -775,7 +801,8 @@ export function acrobat({rig,root,uniforms}) {
     const arrow=beat.style===5 ? 1 : 0
     const cradle=beat.style===6 ? 1 : 0
     const plumb=beat.style===7 ? 1 : 0
-    const lean=clamp(88+angle-14*(1-high)+11*tuck+2*breathe-6*arrow+4*cradle+plumb*(9+3*breathe),87,166)
+    const swan=beat.style===8 ? 1 : 0
+    const lean=clamp(88+angle-14*(1-high)+11*tuck+2*breathe-6*arrow+4*cradle+plumb*(9+3*breathe)-9*swan,87,166)
     const tilt=h*(9+14*beat.variation+31*spiral-13*split+8*sweep+6*breathe-5*arrow+7*cradle+plumb*3)-29*bank
     const base=roll(tilt).multiply(pitch(lean))
     const hip=base.clone().multiply(yaw(h*(-8+24*glide+11*tuck-4*cradle)))
@@ -783,14 +810,14 @@ export function acrobat({rig,root,uniforms}) {
     const head=roll(tilt*.77).multiply(pitch(lean-41+8*tuck-8*cradle)).multiply(yaw(13*bank))
     pelvis.set(-h*.047,.954-.055*sweep,-.116+.086*high)
     spine(hip,back,head)
-    leg(h,base,-7+34*tuck+46*split-10*arrow+8*cradle-plumb*2,6+9*turn+8*glide,7,
-      17+14*sweep+46*tuck+61*split+7*trail-12*arrow+16*cradle-plumb*11,28-11*split+6*arrow+plumb*6,5)
-    leg(-h,base,9+18*spiral+13*glide+44*tuck-22*split-8*arrow+10*cradle-plumb*13,
-      9+13*spiral+7*glide+9*cradle,13,37+27*spiral+54*tuck-21*split+14*sweep-8*trail-14*arrow+18*cradle-plumb*20,24-17*tuck+plumb*8,-6)
-    arm(h,-28+166*spear+65*glide-18*split-46*arrow+26*cradle+plumb*72,
-      18+49*glide+18*turn+15*sweep+21*spiral+7*trail-6*arrow+14*cradle,13+16*spear+plumb*10,17+22*tuck+plumb*38,.056,16,-12)
-    arm(-h,-44+122*spiral+28*glide+11*tuck-38*arrow+22*cradle+plumb*66,
-      23+48*glide+13*turn+12*sweep+18*split-9*trail-8*arrow+16*cradle,14,18+26*split+22*tuck+plumb*30,.12+plumb*.08,11,-8)
+    leg(h,base,-7+34*tuck+46*split-10*arrow+8*cradle-plumb*2-swan*16,6+9*turn+8*glide,7,
+      17+14*sweep+46*tuck+61*split+7*trail-12*arrow+16*cradle-plumb*11-swan*8,28-11*split+6*arrow+plumb*6+swan*8,5)
+    leg(-h,base,9+18*spiral+13*glide+44*tuck-22*split-8*arrow+10*cradle-plumb*13-swan*18,
+      9+13*spiral+7*glide+9*cradle,13,37+27*spiral+54*tuck-21*split+14*sweep-8*trail-14*arrow+18*cradle-plumb*20-swan*12,24-17*tuck+plumb*8+swan*7,-6)
+    arm(h,-28+166*spear+65*glide-18*split-46*arrow+26*cradle+plumb*72-swan*24,
+      18+49*glide+18*turn+15*sweep+21*spiral+7*trail-6*arrow+14*cradle+swan*22,13+16*spear+plumb*10,17+22*tuck+plumb*38+swan*6,.056,16,-12)
+    arm(-h,-44+122*spiral+28*glide+11*tuck-38*arrow+22*cradle+plumb*66-swan*28,
+      23+48*glide+13*turn+12*sweep+18*split-9*trail-8*arrow+16*cradle+swan*20,14,18+26*split+22*tuck+plumb*30-swan*14,.12+plumb*.08,11,-8)
     aimX=.35*bank
     aimY=-.36-.14*high
     furrow=-.44

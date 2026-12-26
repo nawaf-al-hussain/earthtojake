@@ -1,17 +1,19 @@
-// Probe: measurements for the new takes — the plumb (eighth swing family)
-// and the two three-point landings — so the test bands come from the drawn
-// rig, not from the pose tables. One pin per process (the pins are read at
-// module init, and the modules cache), so:
+// Probe: measurements for the new takes — the plumb (eighth swing family),
+// the swan (ninth), and the two three-point landings — so the test bands
+// come from the drawn rig, not from the pose tables. One pin per process
+// (the pins are read at module init, and the modules cache), so:
 //   node scripts/probe_new_takes.mjs --3pt .1
 //   node scripts/probe_new_takes.mjs --3pt .9
 //   node scripts/probe_new_takes.mjs --plumb
+//   node scripts/probe_new_takes.mjs --swan
 const mode=process.argv[2]||''
 const pin=process.argv[3]||'.5'
 
 // The pins must exist before any src module loads: the test build's
 // ?take/?vary switches are read once, at import time.
 globalThis.__TEST__=true
-globalThis.location={search:mode==='--plumb' ? '?take=7&vary=.75' : `?vary=${pin}`}
+globalThis.location={search:mode==='--plumb' ? '?take=7&vary=.75'
+  : mode==='--swan' ? '?take=8&vary=.75' : `?vary=${pin}`}
 const {Bone,Group,Vector2,Vector3,Vector4}=await import('three')
 const {movement}=await import('../src/player/movement.js')
 const {tree}=await import('../src/crowd/rig-layout.js')
@@ -121,6 +123,37 @@ if(mode==='--3pt' || mode==='--3ptB'){
   for(const r of rows.filter(r=>r.f%4===0))console.log(
     r.f,r.phase,'knees',r.kneeL.toFixed(0),r.kneeR.toFixed(0),'spread',r.spread.toFixed(2),
     'chestFromUp',r.chest.toFixed(0),'finite',r.finite)
+  const hold=rows.filter(r=>r.phase==='swing'&&r.f>30)
+  console.log('HOLD: knees max',Math.max(...hold.map(r=>Math.max(r.kneeL,r.kneeR))).toFixed(1),
+    'spread max',Math.max(...hold.map(r=>r.spread)).toFixed(2),
+    'chest min',Math.min(...hold.map(r=>r.chest)).toFixed(0),'chest max',Math.max(...hold.map(r=>r.chest)).toFixed(0))
+  console.log('ALL FINITE',rows.every(r=>r.finite))
+}else if(mode==='--swan'){
+  // Hold a swing, release, then a dive — all with the take pinned to 8.
+  const anchor=new Vector3(0,16,-6)
+  const {animate,root,bones}=rig()
+  const rows=[]
+  const base={dive:false,touchdown:Infinity,clearance:150,impact:0,windup:false,
+    hand:1,anchor,tension:1.6,catchAge:Infinity,catchSpeed:70,hoist:null,holdDist:0,
+    releaseQuality:0,releaseRise:0,runWall:null,wall:null,sample:null,grade:null,
+    support:null,beam:null,water:null,gliding:false,trickGate:false,wetTouch:false,move:null,moveAge:0}
+  for(let f=0;f<150;f++){
+    const t=f/60
+    const phase=f<72?'swing':f<86?'air':'dive'
+    const action={...base,mode:phase==='swing'?'swing':'air',age:t,
+      velocity:phase==='swing'?new Vector3(0,-2,14):phase==='air'?new Vector3(0,-6,16):new Vector3(0,-16,3),
+      dive:phase==='dive',anchor:phase==='swing'?anchor:null,
+      clearance:phase==='swing'?40:80,touchdown:Infinity}
+    root.position.set(0,0,0);root.rotation.y=0
+    animate(t,1/60,14,f===0,action)
+    root.updateMatrixWorld(true)
+    rows.push({f,phase,kneeL:knee(bones,'_l'),kneeR:knee(bones,'_r'),spread:spreadOf(bones),
+      chest:chestFromUp(bones),elbowL:elbow(bones,'_l'),elbowR:elbow(bones,'_r'),
+      finite:bones.every(b=>b.quaternion.toArray().concat(b.position.toArray()).every(Number.isFinite))})
+  }
+  for(const r of rows.filter(r=>r.f%4===0))console.log(
+    r.f,r.phase,'knees',r.kneeL.toFixed(0),r.kneeR.toFixed(0),'spread',r.spread.toFixed(2),
+    'chestFromUp',r.chest.toFixed(0),'elbows',r.elbowL.toFixed(0),r.elbowR.toFixed(0),'finite',r.finite)
   const hold=rows.filter(r=>r.phase==='swing'&&r.f>30)
   console.log('HOLD: knees max',Math.max(...hold.map(r=>Math.max(r.kneeL,r.kneeR))).toFixed(1),
     'spread max',Math.max(...hold.map(r=>r.spread)).toFixed(2),
