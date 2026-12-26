@@ -67,45 +67,11 @@ production serves right now — bundle name, full sha256, worker version,
 date, record pointer.
 
 ```registry
+
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [
-    {
-      "agent": "upstream",
-      "branch": "upstream/phone-stability",
-      "worktree": "/home/z/my-project/work/repo-earthtojake-upstream",
-      "scope": ["src/alive.js", "src/budget.js", "src/graphics.js", "src/quality.js", "src/sound.js",
-        "src/vitals.js", "src/main.js", "src/island/", "src/render/", "src/world.js",
-        "src/world/rail/", "vite.config.js", "README.md", "docs/upstream/", "docs/STATUS.md",
-"test/budget.test.mjs",
-        "test/device-budget.test.mjs",
-        "test/free.test.mjs",
-        "test/graphics.test.mjs",
-        "test/island-approach.test.mjs",
-        "test/island-approach-bridge.test.mjs",
-        "test/island-approach-harbour.test.mjs",
-        "test/island-asks.test.mjs",
-        "test/island-early.test.mjs",
-        "test/island-flat.test.mjs",
-        "test/island-fold.test.mjs",
-        "test/island-landmarks-mid.test.mjs",
-        "test/island-outline.test.mjs",
-        "test/island-paced.test.mjs",
-        "test/island-pool.test.mjs",
-        "test/island-reach.test.mjs",
-        "test/island-runs.test.mjs",
-        "test/island-spare.test.mjs",
-        "test/keep.test.mjs",
-        "test/pad.test.mjs",
-        "test/quality.test.mjs",
-        "test/render-record.test.mjs",
-        "test/sound-ahead.test.mjs",
-        "test/vitals.test.mjs"],
-      "since": "2026-12-26T10:00:00Z",
-      "task": "one coordinated port of upstream's phone-stability wave (93bb98a6..4710588f, #131-#144) — phase 2: the claim widened after the anim session's check-out freed test/ and docs/STATUS.md; the wave's test files adopted, the full suite gates the landing (src-side phase 1 already pushed as 2d9d496)"
-    }
-  ],
+  "sessions": [],
   "lastDeploy": {
     "when": "2026-12-26",
     "bundle": "index-b_4NJ6kJ.js",
@@ -149,3 +115,4 @@ ledger rows back to 2026-12-18) is preserved at
 | 2026-12-26 ~09:45 | upstream | Checked in on `upstream/phone-stability` (cut from main's tip `e242a43`): the owner asked for upstream's **phone-stability wave** as one coordinated port — upstream `93bb98a6..4710588f`, twelve commits (#131, #132, #134–#141, #143, #144, 2026-12-20…22): one device budget for everything that grows with the device (`budget.js` lightTier/memoryOf, the city's room read from what the card actually holds), one vertex layout on every device (render/pad.js folded into the layout), batch-geometry arrays given back on replace and kept for the collector, half-size sheets for a device short of memory in every city, Times Square's screens and haze and the trains' windows and lights drawn also on phones whose compilers refused the old programs, the far wall told once (render/record.js), page builders started with the page, iPhone/iPad counted on 2.2 GB, a program the card will not link reported as an error (vitals `unlinked`). Adopt set, mechanically verified per file (blob-SHA walk over upstream 92305da→4710588f): **49 files forward-applied from the wave tip**, **4 new** (`src/render/record.js`, `src/world/rail/slots.js`, `test/island-flat.test.mjs`, `test/render-record.test.mjs`), **6 already wave-tip** (untouched), **3 hand-merged** (`src/main.js` keeping every multiplayer hook — `?who=`, the crowd stand-in, the capture rig; `vite.config.js` gains `__RELEASE__` beside our `__TEST__`; `README.md`'s Memory + vitals paragraphs), and our own date-anchor fixes in `test/race*.mjs`/`test/history.test.mjs` already cover the wave's equivalent hunks — left as ours. Rendering-lifecycle note (PARALLEL-WORK level 3): `src/render/index.js` is touched; the open→makeStage→build→render lifecycle keeps its shape — `makeStage` drops only the `pads` option and `graphics.pace` drops the still/frees options, both superseded by the wave's budget model; the owner's instruction is the approval, upstream's own green suite is the compat story; recorded in `docs/upstream/FEATURE-ADOPTION.md` + SYNC-LOG sync #2. **Phased scope while the anim session holds `test/` + `docs/STATUS.md`**: phase 1 now = the src-side adopt set + `docs/upstream/` records (machine block as claimed; file-level disjoint from the anim session's actual files); phase 2 = the wave's test files + `docs/STATUS.md`, claim widened by a registry line the moment that session checks out, then the full suite, `--pre-land`, and the landing. Tests: covering suites + full `test:activity` at landing time. Deploys planned: no — rides the next owner-token deploy. |
 | 2026-12-26 ~10:40 | anim | Checked out — LANDED AND DEPLOYED. `task/anim-swallow-pike` landed on `main` as `e242a43..cb4a941` (check-in with the machine block's broken JSON repaired, the swallow + the pike + the mechanism-test pins), rebased once over the upstream sync's check-in (`31db28e` — registry-only, no conflict), pre-land gate PASS, fast-forward, branch deleted. Deployed from `main`'s tip: worker `e64abe64`, bundle `index-b_4NJ6kJ.js`, verified live (the twenty-first record) — and the swan/coil round shipped with it. The deploy also forced two recoveries: the workspace's `out/people` was back at 9 packs (the untracked binaries lost to the session recycle again — the eighteenth record's failure mode; the guard FAILed the first build exactly as designed) and `restore-spider.mjs --force` re-recovered 106/106 from the live deployment's own bundle, no rollback needed this time; and `roster_check.mjs` itself was fixed to resolve the served client from the built `index.html` — the edge build's second `index-*.js` (the worker entry, empty map) had been picked first and FAILed a good build. Scope widened by one file mid-session for that fix: `scripts/roster_check.mjs` (unclaimed; the upstream session holds src/ and defers test/ — no overlap). Tests: full node suite 1279/1279 (twice on the landed tip); browser halves `--minimal` and `--touch` green; **`--keys` environmentally red in this sandbox as recorded by the swan session** — this time it passed the whole desktop portion twice (all gameplay checks, swings included) and then died silently after the UK/EU check with no error trace (and once timed out in a pace wait with the page back at the boot menu) — the sandbox's chromium-1200 again, still handed to the menu/UI domain with the swan session's measurements. The owner's tokens: the GitHub token rotated onto the remote at session start, the Cloudflare token deleted from the sandbox after the deploy verified. Scope released. |
 | 2026-12-26 ~10:30 | upstream | Claim widened (phase 2): the anim session checked out — its swallow/pike landing `cb4a941` deployed as the twenty-first record — and freed `test/` + `docs/STATUS.md`; the wave's 24 test files (22 forward-applied + `test/island-flat.test.mjs` + `test/render-record.test.mjs` new) and `docs/STATUS.md` join the claim, machine block updated with the same facts. The port line stacked on main's tip twice (`cb4a941`, `50cbd1a`) — both merges file-disjoint from the wave. Full suite next; `--pre-land` then the landing. |
+| 2026-12-26 ~10:45 | upstream | Checked out — LANDED. The phone-stability wave adopted as one coordinated port: upstream `93bb98a6..4710588f` (#131–#144) landed on `main` from `upstream/phone-stability` (phase 1 src-side `120b42c`, phase 2 tests `b8453c6`, the records `7c3bdf7`, stacked over the anim line's `cb4a941`+`50cbd1a` by two file-disjoint merges). Per-file mechanism: a blob-SHA walk of our tip against upstream `92305da→4710588f` chose **49 files forward-applied verbatim from the wave tip**, **4 added** (`src/render/record.js`, `src/world/rail/slots.js`, `test/island-flat.test.mjs`, `test/render-record.test.mjs`), **6 already wave-tip untouched**, **3 hand-merged** — `src/main.js` keeps every multiplayer hook (`?who=`, the crowd stand-in, the capture rig), `vite.config.js` gains `__RELEASE__` beside our `__TEST__`, `README.md` takes the wave's Memory and vitals paragraphs; our date-anchor fixes in `test/race*.mjs`/`test/history.test.mjs` already implemented the wave's equivalent hunks and stayed ours; `manhattan.js`'s `physics` '2.9' stays ours (wave-tip `island/index.js` consumes the module's other exports unchanged — import closure mechanically verified, one false alarm). Full suite **1282/1282, 0 fail** on the landed tree (baseline 1275/1275 at session start, 1279 after the anim line's landing; the wave's own render-record and island-flat suites ride in). Verification: changed-file set exactly the adopt set (61 files, zero unexpected), SKIP files byte-identical, no stale wave-API references in `src/`, `node --check` clean over 54 changed files. No deploy — production serves `index-b_4NJ6kJ.js` (the twenty-first record); the port rides the next owner-token deploy (`npm run deploy` chains `deploy:check` + the full preflight). Decisions recorded per commit in `docs/upstream/FEATURE-ADOPTION.md` (twelve **Adopted** rows; #145/#147 **Deferred**), sync #2 in `docs/upstream/SYNC-LOG.md`, `baseline.json` re-verified at 2026-12-26. Scope released; sessions emptied. |
