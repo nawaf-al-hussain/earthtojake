@@ -41,6 +41,7 @@ import sharp from 'sharp'
 import * as T from 'three'
 import {fitAlexross,remap} from './lib/alexross-fit.mjs'
 import {readBoneDrySkin} from './lib/bonedry-skin.mjs'
+import {surgeryCrotchWaist} from './lib/weight-surgery.mjs'
 
 const BASE='/home/z/my-project/earthtojake/extracted/alexross'
 const HEAD=BASE+'/head.png'
@@ -66,6 +67,23 @@ const atlas=await sharp({create:{width:1024,height:512,channels:3,background:'#0
 // proves it — vertex count, per-vertex positions, joint vocabulary —
 // instead of trusting a binary blob.
 const srcW=await readBoneDrySkin(BD_GLB,VT,order)
+
+// --- §5 attempt-8 consequence: the constrained weight surgery
+// (scripts/lib/weight-surgery.mjs), right after the BoneDry splice.
+// Rule 2 is the rule that fires here: alexross's worst swing edge is the
+// WAIST mix — spine_01-dominant vertices whose leg spill flips side
+// across the centreline (spine_01 40% + hip 23% + spine_02 23% +
+// upperleg_l 14% vs its twin carrying upperleg_r 22%), so the 1.7 mm
+// edge tears to ~10 cm in pose; 51 waist vertices re-own their dominant
+// torso chain. Rule 1 measures 0 on alexross (its crotch was bound
+// cleanly — the bilateral belt is miles's). SURGERY_BILAT /
+// SURGERY_LEGSPILL gate the rules, 0 disables. ---
+const surgeryStats=surgeryCrotchWaist(srcW,VT,order)
+for(const e of surgeryStats.bilatExamples)
+  console.log('surgery de-bilateral v'+e.v+' (own '+e.own+'): '+e.before+'  ->  '+e.after)
+for(const e of surgeryStats.waistExamples)
+  console.log('surgery waist re-own v'+e.v+': '+e.before+'  ->  '+e.after)
+console.log('weight surgery: crotch de-bilateral '+surgeryStats.bilat+' vertices, waist re-own '+surgeryStats.waist)
 
 // --- The bind's relax droop (§4b.4): the Biped-sourced packs bake their
 // source's relaxed A-pose into the bind (upperarm ~7.7° under the arm

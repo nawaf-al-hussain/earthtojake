@@ -40,6 +40,7 @@ import sharp from 'sharp'
 import * as T from 'three'
 import {fitMiles,remap} from './lib/miles-fit.mjs'
 import {readBoneDrySkin} from './lib/bonedry-skin.mjs'
+import {surgeryCrotchWaist} from './lib/weight-surgery.mjs'
 
 const BASE='/home/z/my-project/earthtojake/extracted/miles/M-FF_iOS_HERO_Miles_Morales_Spider-Man_Ultimate'
 const BODY=BASE+'/M-FF_iOS_HERO_Miles_Morales_Spider-Man_Ultimate_Body_D.png'
@@ -66,6 +67,26 @@ const atlas=await sharp({create:{width:1024,height:256,channels:3,background:'#0
 // kept faces' vertices — cape verts would sit in air). ---
 const {compact}=JSON.parse(await readFile(BASE+'/bonedry-skin.json','utf8'))
 const srcW=await readBoneDrySkin(BASE+'/bonedry-skin.glb',fit.VT,order,compact)
+
+// --- §5 attempt-8 consequence: the constrained weight surgery
+// (scripts/lib/weight-surgery.mjs), applied before the knee re-grade so
+// the re-grade splits an already-owned vertex. Rule 2 (waist re-own) is
+// live: miles measures 0 waist vertices. Rule 1 (crotch de-bilateral) is
+// DISABLED HERE by measurement, not by omission: miles's 679 bilateral
+// belt vertices re-owned by x-sign (pair agreement 293/293) AMPLIFIED the
+// tearing — swing worst x26.64 -> x100.51, all 94 other-cross edges
+// >1.15 at mean x13.0 where the bilateral field held x1.146, ground
+// control x7.26 -> x28.68. The bilateral field tears where it disagrees
+// (the even-split/inversion islands) but is also what keeps the two
+// thigh panels coherent across the 0.7 mm contact slivers; the residual
+// tear is contact-seam-MESH-owned. Full verdict in the module header;
+// SURGERY_BILAT=0.08 re-enables the rule for re-testing. ---
+const surgeryStats=surgeryCrotchWaist(srcW,fit.VT,order,{bilat:0})
+for(const e of surgeryStats.bilatExamples)
+  console.log('surgery de-bilateral v'+e.v+' (own '+e.own+'): '+e.before+'  ->  '+e.after)
+for(const e of surgeryStats.waistExamples)
+  console.log('surgery waist re-own v'+e.v+': '+e.before+'  ->  '+e.after)
+console.log('weight surgery: crotch de-bilateral '+surgeryStats.bilat+' vertices, waist re-own '+surgeryStats.waist)
 
 // --- Knee re-grade: make the thigh/shank handover span the pivot. ---
 // The weights interlace at the knee: adjacent sculpt rows alternate
