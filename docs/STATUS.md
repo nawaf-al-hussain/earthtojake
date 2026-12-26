@@ -594,3 +594,55 @@ date-anchor fixes in the race/history fixtures stayed as ours. Full suite
 green (1282/1282); no deploy — rides the next owner-token deploy. Decisions
 recorded per commit in `docs/upstream/FEATURE-ADOPTION.md`, entry in
 `docs/upstream/SYNC-LOG.md` (sync #2).
+
+## 2026-12-26 — the animation line stacks the helix and the needle
+
+The owner's word again — keep stacking animation work — and the token
+here, so the round lands and deploys the same day, carrying the
+phone-stability wave and the weight surgery to production with it
+(`task/anim-helix-needle`, off main's tip `23f17dd`). Two more takes
+drawn by the solvers, no wire change, crowd and figures inherit them
+with everything else.
+
+- **The helix, the eleventh swing family** (`performance.js` `lines[10]`
+  + `emphasis`, `?take=10`; the sixth cast-only take beside the speed
+  line, the lazy hang, the plumb, the swan and the swallow): a
+  quarter-turn wound about the line — the chest yawed round toward the
+  old hand with the hips countering, the head looking back over the lead
+  shoulder, the free arm crossing up the line ahead with the elbow
+  folded, the other resting low behind the hip, the legs staggered one
+  ahead of the other with a soft bend — the wound one between the still
+  arches. Carried through the held swing (`acrobat.js` hold case 10: a
+  slow sway through the wind, twist 40+5°tail, the fold holding), the
+  release (the stagger rides out of the wind-up) and the dive (the
+  unwind: the lead leg reaches long while the trail leg keeps its bend).
+- **The needle, the eighth crest shape** (`hang.js` `shapes[7]`, walked
+  by the existing cycle): one clean line pointed at the far anchor at
+  the crest — both arms thrown ahead together with the elbows nearly
+  straight, the legs long and together streaming behind with the toes
+  pointed, the body laid into the course; on the fall the chin lifts,
+  the near hand rises early to send and the far hand is already on its
+  way up for the line.
+- **The `?take` pin guard accepts every family `0..10`**; the dive
+  chooser walks the eleventh weight.
+
+**Measured, then banded** (`scripts/probe_new_takes.mjs --helix`, the
+plumb's discipline): on the drawn rig the helix's hold reads knees max
+38.5°, the fore-aft foot stagger never closing (0.21-0.29 m — the read
+the two arches never show, their legs streaming together), the shoulders
+wound out of alignment (≥0.13 m apart along the course), one elbow
+holding its fold (max 42.7°) while the other hangs near straight
+(min 6.4°), the chest near upright at 22-25° off vertical (the plumb
+hangs at 4°, the arches lie at 18-37°), feet spread ≤0.61 m. The dive
+keeps the lead leg long. `test/helix-flight.test.mjs` pins
+`?take=10&vary=.75` and bands exactly those reads; `takes.test.mjs`
+walks eleven families and eight crest shapes.
+
+**Tests.** Full node suite **1286/1286** (1282 + the helix's four) —
+the swallow round's mechanism-test pins held; the eleventh family's
+weight reshuffled nothing that was still riding the seeded stream.
+Browser halves `--minimal` and `--touch` green locally; `--keys` not
+re-run this session — environmentally red in this sandbox as recorded
+twice (the swan and swallow check-outs: chromium-1200 renders the
+account card ~7.5 px wider, the whole desktop portion passes first),
+still handed to the menu/UI domain.

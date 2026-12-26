@@ -16,7 +16,7 @@ const flying = (extra={}) => ({mode:'air', dive:false, touchdown:Infinity, clear
 const cast = (extra={}) => ({mode:'swing', age:.2, hand:1, anchor:{x:0,y:40,z:10},
   tension:.8, velocity:{x:0,y:-4,z:16}, ...extra})
 
-test('every cast offers one of the ten families, never the one just drawn',()=>{
+test('every cast offers one of the eleven families, never the one just drawn',()=>{
   const beat=repertoire()
   let t=0, previous=-1
   const seen=new Set()
@@ -24,12 +24,12 @@ test('every cast offers one of the ten families, never the one just drawn',()=>{
     t+=.3
     // A new cast each time: the hand alternates, so the take is redrawn.
     const b=beat(t,.016,8,false,cast({hand:i%2 ? 1 : -1}))
-    assert.ok(Number.isInteger(b.style)&&b.style>=0&&b.style<=9,'style in range')
+    assert.ok(Number.isInteger(b.style)&&b.style>=0&&b.style<=10,'style in range')
     assert.notEqual(b.style,previous,'no immediate repeat')
     previous=b.style
     seen.add(b.style)
   }
-  for(const family of [0,1,2,3,4,5,6,7,8,9])assert.ok(seen.has(family),`family ${family} offered`)
+  for(const family of [0,1,2,3,4,5,6,7,8,9,10])assert.ok(seen.has(family),`family ${family} offered`)
 })
 
 test('a run on the ground never offers the cast-only families',()=>{
@@ -84,12 +84,13 @@ test('a flip starts only with the air to finish it',()=>{
   assert(!room(flying({clearance:2, velocity:{x:0,y:12,z:10}}),flips.double.span))
 })
 
-// The crest of the arc between two lines: seven shapes now, the reach and
-// the coil added 2026-12-26, the pike after them. Bump the count when a
-// shape joins, and keep every shape pair a (crest, fall) pair of five
-// rows — torso of six values, each leg six, each arm seven.
-test('the crest cycles seven shapes, each a well-formed pair of drawings',async()=>{
-  assert.equal(hangShapes,7)
+// The crest of the arc between two lines: eight shapes now, the reach and
+// the coil added 2026-12-26, the pike after them, the needle after that.
+// Bump the count when a shape joins, and keep every shape pair a (crest,
+// fall) pair of five rows — torso of six values, each leg six, each arm
+// seven.
+test('the crest cycles eight shapes, each a well-formed pair of drawings',async()=>{
+  assert.equal(hangShapes,8)
   // Walk every shape through the real draw(): the limb rows land as
   // spread arguments, the torso terms as pitch/roll/yaw values, so a
   // malformed row surfaces as a thrown error or a NaN, not a silent pose.

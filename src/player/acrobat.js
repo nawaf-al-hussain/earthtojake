@@ -411,6 +411,33 @@ export function acrobat({rig,root,uniforms}) {
         bend-=4*sway
         break
       }
+      case 10: { // The helix. A quarter-turn wound about the line: the
+        // chest yawed round toward the old hand with the hips countering,
+        // the head looking back over the lead shoulder, the free arm
+        // crossing up the line ahead with the elbow folded, the legs
+        // staggered one ahead of the other with a soft bend — the wound
+        // one between the still arches. A slow sway through the wind.
+        const sway=sin(PI*sat(age/.82))
+        lean-=7+4*tail
+        fold+=6*tail
+        twist=40+5*tail
+        turn=9
+        bankIn=5
+        longLift=-4+8*sway
+        longKnee=34+6*sway
+        longOpen=15
+        longToe=26
+        shortLift=12+8*sway
+        shortKnee=30+5*tail
+        shortOpen=13
+        shortToe=27
+        reach=-18-6*tail
+        spread=32+5*hang
+        elbow=62
+        cross=18
+        bend-=4*sway
+        break
+      }
     }
 
     // In a run of casts, take the momentum of the last release into a

@@ -11,17 +11,17 @@ export function chainBuild(links) {
 
 // Pose families, in the same order as the launch and flight drawings below:
 // reach, split stride, folded knees, turning across the body, broad float,
-// and five takes only a cast can offer: the speed line, the lazy hang, the
-// plumb, the swan, and the swallow. Prefer economical shapes at rest and
-// longer lines at a full sprint.
+// and six takes only a cast can offer: the speed line, the lazy hang, the
+// plumb, the swan, the swallow, and the helix. Prefer economical shapes at
+// rest and longer lines at a full sprint.
 const emphasis = {
-  stand: [6,1,3,2,6,0,0,0,0,0],
-  stride:[4,7,3,3,4,0,0,0,0,0],
-  run:   [5,8,4,5,3,0,0,0,0,0],
-  bound: [4,8,6,5,2,0,0,0,0,0],
-  edge:  [1,2,2,4,8,0,0,0,0,0],
-  wall:  [3,5,3,4,2,0,0,0,0,0],
-  swing: [3,3,3,3,3,2,2,2,2,2]
+  stand: [6,1,3,2,6,0,0,0,0,0,0],
+  stride:[4,7,3,3,4,0,0,0,0,0,0],
+  run:   [5,8,4,5,3,0,0,0,0,0,0],
+  bound: [4,8,6,5,2,0,0,0,0,0,0],
+  edge:  [1,2,2,4,8,0,0,0,0,0,0],
+  wall:  [3,5,3,4,2,0,0,0,0,0,0],
+  swing: [3,3,3,3,3,2,2,2,2,2,2]
 }
 
 // In the offline capture and test builds, ?take=N pins a pose family so
@@ -36,7 +36,7 @@ const pinned = (() => {
   const raw = params.get('take')
   if (raw == null || raw === '') return null
   const take = Number(raw)
-  return Number.isInteger(take) && take>=0 && take<=9 ? take : null
+  return Number.isInteger(take) && take>=0 && take<=10 ? take : null
 })()
 const pinnedVary = (() => {
   if (!debug) return null
@@ -133,7 +133,7 @@ export function repertoire() {
     // passively earned steep falls keep the shape their jump chose.
     const diving=!!action?.dive && !action.anchor && !action.ascent
     if(diving && !beat.dive) {
-      style=choose([1,1,1.5,1,1,1,.8,.7,1,.9])
+      style=choose([1,1,1.5,1,1,1,.8,.7,1,.9,.85])
       Object.assign(beat,{style,variation:draw(),dive:true})
     } else if(!diving && beat.dive) beat.dive=false
     beat.age=Math.max(0,t-since)
@@ -230,6 +230,19 @@ const lines = [
       [ 72,30, 8, 18,.07, 10, -8],[ 58,34, 6, 20,.06, 11, -7]],
     [[36,-2, 4,-10, -8],[-32, 4, 2, 16,24, 2],[-40, 5,-2, 18,22,-2],
       [ 64,26, 6, 22,.07, 10, -7],[ 50,30, 4, 24,.06, 11, -6]]
+  ],
+  // The helix: a quarter-turn wound about the line. The chest yawed round
+  // toward the old hand with the hips countering, the head looking back
+  // over the lead shoulder, the free arm thrown up the line across the
+  // body with the elbow folded, the other resting low behind the hip, the
+  // legs staggered one ahead of the other with a soft bend — the wound
+  // one between the still arches. The dive unwinds: the twist relaxes,
+  // the lead leg reaches long while the trail leg keeps its bend.
+  [
+    [[ 6, 4, 27,-13,-19,  8],[ -6,12,-8, 30,26,-5],[ 20,10,10, 32,27, 4],
+      [ 58,26,-14, 44,.14, 12,  6],[-42,14,10, 26,.18, 10, -8]],
+    [[10, 6, 31,-16,-22,  6],[ -2,10,-6, 26,27,-4],[ 24, 8, 8, 28,28, 2],
+      [ 64,24,-16, 38,.12, 10,  4],[-46,12, 8, 22,.16,  9, -6]]
   ]
 ]
 

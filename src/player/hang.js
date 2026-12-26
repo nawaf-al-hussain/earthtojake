@@ -56,7 +56,16 @@ const shapes=[
   [[[8,-6,6,30,-8,22],[52,8,4,10,30,3],[58,6,-4,12,28,-3],
      [-46,12,6,16,.05,10,-9],[96,6,8,20,.06,12,-8]],
    [[12,-4,8,18,-6,10],[44,8,4,14,26,3],[50,6,-4,16,24,-3],
-     [-38,14,6,18,.06,10,-8],[112,10,8,18,.07,12,-8]]]
+     [-38,14,6,18,.06,10,-8],[112,10,8,18,.07,12,-8]]],
+  // Needle. One clean line pointed at the far anchor: both arms thrown
+  // ahead together with the elbows nearly straight, the legs long and
+  // together streaming behind with the toes pointed, the body laid into
+  // the course. On the fall the chin lifts, the near hand rises early to
+  // send and the far hand is already on its way up for the line.
+  [[[14,-4,-4,8,0,4],[-42,6,2,10,32,3],[-36,8,0,8,33,2],
+     [126,10,4,10,.05,12,-8],[118,8,6,8,.05,10,-10]],
+   [[18,-2,-2,6,0,12],[-40,6,2,8,33,3],[-34,8,0,8,33,2],
+     [132,12,2,8,.04,10,-6],[112,10,6,10,.05,10,-9]]]
 ]
 export const hangShapes=shapes.length
 
