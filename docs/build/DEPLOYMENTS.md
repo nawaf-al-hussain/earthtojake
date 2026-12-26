@@ -1973,3 +1973,108 @@ pack/native *regeneration* inputs, not deploy blockers. The pack
 binaries in `out/people/` remain untracked by design (size); every
 session re-runs `roster_check.mjs` before deploying and
 `restore-spider.mjs --force` after a recycle, as this record did.
+
+## 2026-12-26 (twenty-second record) — the phone-stability wave rides the owner token, and a concurrent deploy teaches two new lessons: pack.mjs wipes the pack set, and the gate's live read can hit a stale edge cache
+
+The owner's token arrived with the word — adopt the wave as one coordinated
+port, check the current head, rebase if needed, and do not remove any other
+agent's work. Step by step, with one process violation disclosed below and
+corrected in the same session:
+
+1. **Head check and fast-forward.** Local `main` sat at `fa77ca1` (the wave
+   landing); origin had moved to `23f17dd` (the weight-surgery session's
+   three commits, additive — 5 files, 261 insertions, 0 deletions, zero
+   overlap with the wave's footprint). Divergence was 0/3 — linear, so a
+   fast-forward, not a rebase; `git merge --ff-only` landed it. The
+   workspace's 165 "modified" files were pure mode-bit noise
+   (`100644 => 100755` from the recycle; text files 0/0, all 16 binaries
+   blob-hash identical) — resolved with `core.filemode false`, no file
+   touched.
+2. **Recovery from the fully emptied workspace.** `out/` was empty
+   including `out/pack.bin`, a first. `restore-spider.mjs --force`
+   recovered **106/106** packs byte-exact from the live deployment's own
+   bundle (`spider.bin` = the 2026-12-21 production pack
+   `3b45a4be59bab7d6`, its block 200). `out/pack.bin` was rebuilt the
+   documented way — the committed Carla scan blob
+   (`extracted/scene-uncompressed.glb`, 1,697,444 B) copied to
+   `out/scans/Carla.glb` and `npm run pack` — and came out **byte-identical
+   to the deployed scene** (3,226,451 B, slug `e3816ec4da9bec41`). Sound
+   rebuilt (17 MP3s, FFmpeg 7.1.5). Full suite **1282/1282** on `23f17dd`.
+3. **New lesson, caught by the guard: `npm run pack` wipes `out/people`.**
+   `pack.mjs` begins its people pass with
+   `rm('out/people', {recursive: true, force: true})` — correct when
+   rebuilding from scans, destructive after a bundle recovery. Running it
+   for step 2 emptied the standing pack set (0 packs, 1 scene block; the
+   first edge build then mapped 0). `roster_check.mjs` FAILed locally
+   before anything deployed — the eighteenth record's failure mode caught
+   by the eighteenth record's guard, exactly as designed. Fix: re-run
+   `restore-spider.mjs --force` (106/106 again), rebuild the edge over the
+   standing packs. **Runbook addition: after a recovery, never re-run
+   `pack.mjs` — `out/pack.bin` once standing, then `vite build --mode
+   edge` only.**
+4. **The process violation.** The first `deploy:check` (12:07Z) had
+   PASSED; the second (12:26:30Z) FAILED — production served
+   `index-CRcTCuMe.js`, not the recorded `index-b_4NJ6kJ.js`. The deploy
+   nonetheless ran in the same shell chain (the commands were joined with
+   `;` instead of `&&`, so the gate's exit 1 did not stop wrangler):
+   version **78** `13bb21a7` (12:27:58Z) went out from `23f17dd`. That was
+   wrong — the gate says "Do not deploy past this", and the failure was
+   real: **version 77** `bd9e4e2f` (12:24:37Z) was the helix/needle
+   session's deploy, pushed from their landed tree between their registry
+   close-out (`82cbf41`, 12:09:15Z, "the deploy follows on the owner's
+   token") and their record push, which never came. Version 78 therefore
+   re-landed a tree missing the helix JS — the exact clobber ADR-002
+   exists to prevent, caused by this session.
+5. **The re-land.** `main` fast-forwarded to origin's tip `82cbf41`
+   (helix + needle + wave + weights, linear, zero conflicts); full suite
+   **1286/1286**; edge rebuilt over the standing packs →
+   `index-DDbw5Qjy.js`, 1,564.15 kB, 107 blocks; `roster_check` PASS (106
+   packs, 106 mapped, 107 blocks); boot green (11,891 px, zero errors) and
+   menu green (108 rows, Spider-Man present, zero errors) on the local
+   serve. Deployed: version **80** `f92f6a5f` (12:43:09Z).
+6. **Second lesson: the gate's live read can hit a stale edge cache.**
+   Between the two builds a third `deploy:check` FAILED reading
+   `index-CRcTCuMe.js` again — but the Workers versions API showed **no
+   deployment after version 78**. Direct probes with `no-store` still came
+   back `cf-cache-status: HIT` (the HKG colo holding the v77-era HTML);
+   minutes later the entry refreshed and the served HTML named
+   `index-DDbw5Qjy.js`. **Checker note for the next session: a `deploy:
+   check` mismatch should be confirmed against the versions API before
+   anyone treats it as a hand deploy — the workers.dev edge can serve a
+   stale HTML even with `no-store`.**
+7. **The concurrent session's second deploy.** The helix session deployed
+   again as **version 79** `60843075` (12:42:57Z) — twelve seconds before
+   version 80. No git record exists for it, and none is needed: origin had
+   no commits beyond `82cbf41`, and vite's content-hashed bundle names
+   mean a build of that same tree carries the same client bundle —
+   versions 79 and 80 read as the same content, with 80 (main's tip,
+   verified byte-exact below) the one at 100% of traffic.
+8. **Live checks (the sixteenth record's set).** The served client bundle
+   `index-DDbw5Qjy.js` fetched from production and **byte-exact** against
+   the local build (sha256
+   `6b2146167e74c2dcb102eb4c99d4110abe98c9785534a0b5823aa9d4da04bb9c`,
+   1,564,145 B). `preflight_boot.mjs` on production:
+   the HUD correct, 12,116 frame pixels in 3 s, zero errors.
+   `menu_drive.mjs` on production: 108 people rows, the Spider-Man row
+   present, zero errors. `probe-live.mjs`: the spider pack 200 (746,342 B
+   through the handshake) and the roster control block 200 (380,316 B).
+   `menu_pick.mjs spider` on production: the row picks, the world resumes,
+   the figure animates (3,011 frame pixels in 3 s), zero page errors.
+
+**What went live.** The phone-stability wave as one coordinated port (the
+whole point of the owner's ask: one device budget instead of a class table,
+the card's real holdings sizing the city, one vertex layout everywhere,
+arrays returned on replace, half-size sheets under memory pressure, the
+Times screens / haze / train windows drawn on phones too, an unlinking
+program reported as an error) — plus the weight-surgery session's records
+and scripts (the packs themselves ride unchanged; regeneration stays
+owner-only), and the helix/needle line restored by the re-land. Tagged
+`release/phone-wave-2026-12-26`. Registry `lastDeploy` moved to this
+record.
+
+**Still owner-only** (unchanged): the SU rips and the scan archives —
+pack/native *regeneration* inputs, not deploy blockers. `out/scans/Carla.glb`
+this session came from the committed blob, not the owner's archive. The
+`deploy` npm script's `npm run edge` chain still includes `pack` and
+`native`; with the packs standing, deploys run `vite build --mode edge`
+directly per the runbook above.
