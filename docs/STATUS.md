@@ -425,3 +425,32 @@ figure animating on the crown). One constraint recorded: `out/scans/`
 emptied with the sandbox rewind, so the rebuild ran the JS bundling
 over the standing packs and blocks — the pack/native regeneration is
 owed the scans. Tagged `release/anim-takes-2026-12-26`.
+
+**2026-12-26, the restore session.** Two threads. First, the owner's
+report that the 106/107-character cast is gone: forensics in the
+eighteenth record — the 2026-12-25 sandbox rewind wiped the untracked
+pack binaries and scans, and the seventeenth deploy then synced the
+trimmed `out/edge` to the Worker, deleting ~97 licensed scene blocks
+from production (the old roster-control slug now 404s; the served
+bundle maps 9 packs where `index-BQtJgUfb.js` mapped 106). No work on
+`main` was reverted; the recovery runbook (rollback →
+`restore-spider.mjs` → rebuild → deploy) is staged in the record and
+waits on a fresh owner token, and `scripts/roster_check.mjs` now
+guards the count so a pack-blind deploy fails before wrangler runs.
+
+Second, the owner's attached animation patches, assessed: the glide
+patch is already landed (`f53876e`, Dec 20 — an ancestor of `main`,
+evolved since into glide-pose/glide-rehearse; nothing to apply), and
+the perch handoff pair — the mp-port line's `d41ca4f`+`a28ac70`,
+parked by the consolidation — landed on `main` this session
+(the nineteenth record): the gargoyle's arms are now **solved** onto
+the deck (two-bone IK to palm targets beside the feet), the perch is
+drawn on ones, the crouch folds with the chest instead of kinking, the
+stagger squares up, and the lead lean leaves the perch — while the
+rest take keeps its own drawn goals and the feet keep their footing.
+Tests: new `test/perch.test.mjs` (palms, breath-still, roof-follow,
+ledge-drop, walk-off), `perch-takes.test.mjs` re-banded to the solved
+plant (rest + footing bands unchanged, all green), full suite
+**1271/1271**, browser halves `--minimal` / `--keys` / `--touch` green
+(one known WebGL flake retried on `--keys`). Not deployed — the deploy
+rides the roster restore (both need the owner token).

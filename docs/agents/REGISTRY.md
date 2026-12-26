@@ -70,7 +70,16 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [],
+  "sessions": [
+    {
+      "agent": "restore",
+      "branch": "main",
+      "worktree": "/home/z/my-project/work/repo-earthtojake",
+      "scope": ["src/player/movement.js", "src/player/windup.js", "src/player/cadence.js", "test/perch.test.mjs", "test/figure.test.mjs", "docs/build/DEPLOYMENTS.md", "docs/agents/REGISTRY.md", "STATUS.md"],
+      "when": "2026-12-26",
+      "task": "roster-loss forensics + recovery runbook (blocked on owner token); land the archived mp-port perch handoff pair (d41ca4f+a28ac70) onto main, take-aware"
+    }
+  ],
   "lastDeploy": {
     "when": "2026-12-26",
     "bundle": "index-BuGzUze9.js",
@@ -102,3 +111,6 @@ ledger rows back to 2026-12-18) is preserved at
 | 2026-12-25 ~10:30 | primary | Landed the coordination upgrade (fresh-session kit ported from `archive/foundation-fresh-session-preflight-2026-12-25`, adapted to the one mainline; `deploy:check` added; `agent:context` updated). Sandbox rewind this day observed and rebuilt from origin in one command — the mainline-first discipline proved out. |
 | 2026-12-25 ~19:00 | anim | Checked in on `task/anim-new-takes`: the owner asked the animation line to resume — procedural improvements and new animations. Plan: the `anim/quick-wins` (`65ffb02`) audit the parity doc's Unknowns section has been owed, then three new takes drawn by the solvers (an eighth swing family, a fifth crest shape, a second three-point landing), extended takes tests, bone probes. Scope as in the machine block. Deploys planned: yes, from `main`'s tip after the full preflight, pending the owner token. |
 | 2026-12-26 ~02:00 | anim | Checked out — MERGED. `task/anim-new-takes` landed on `main` as `12e788a` (fast-forward, branch deleted after the push), the audit written into the parity doc, three new takes in the solvers, 1267/1267 and all three browser halves green. Deployed from `main`'s tip: worker `0a59ecd4`, bundle `index-BuGzUze9.js`, verified live (the seventeenth record); tagged `release/anim-takes-2026-12-26`. The scope held: performance/acrobat/hang, the two takes tests plus two new ones, the probe script, the parity doc, STATUS, this registry. |
+| 2026-12-26 ~04:00 | restore | Checked in on `main` (docs + the perch reconcile). Two tasks: (1) the roster-loss incident — the owner reported the 106/107 character cast gone; forensics done (the 2026-12-25 sandbox rewind wiped the untracked pack files; the seventeenth deploy then synced the trimmed out/edge to the Worker, deleting ~97 licensed scene blocks from production — canary `0354bb0892e44164-0` now 404); writing the eighteenth record with the recovery runbook (rollback to `b60e9127` → `restore-spider.mjs` → rebuild → deploy), blocked on a fresh owner token. (2) The owner's attached animation patches assessed: the glide patch is already landed (`f53876e`, ancestor of main, evolved since); the perch handoff pair = the mp-port line's `d41ca4f`+`a28ac70`, parked by the consolidation, now landing on main take-aware (the rest take keeps its 9a73bb4 goals; the gargoyle takes the solved plant). |
+| 2026-12-26 ~05:00 | restore | Scope widened by one file: `test/perch-takes.test.mjs` joins the claim — the gargoyle take's bands there were measured against the old euler hold and must re-band to the solved plant (the rest take's bands and the footing test hold unchanged). |
+| 2026-12-26 ~06:30 | restore | Checked out — both tasks landed on `main` as two commits (docs + the perch pair). The eighteenth record (roster-loss forensics, full loss inventory, the recovery runbook — rollback `b60e9127` → `restore-spider.mjs` → rebuild → deploy, waiting on the owner token) with `scripts/roster_check.mjs` guarding the count; the nineteenth record carries the perch handoff pair landed take-aware (`d41ca4f`+`a28ac70` content, rest take kept, gargoyle solved), 1271/1271 + three browser halves green. The glide patch assessed as already landed (`f53876e`) — nothing applied. Scope claim released; final head recorded in the second commit. |

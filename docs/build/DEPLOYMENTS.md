@@ -1679,3 +1679,171 @@ solved tests and the acceptance runs' jumps, dives and landings; a
 deliberate swing-to-plumb pass on the live site is not scriptable
 without a driver that plays, and the suites already exercise the same
 solver bytes.
+
+## 2026-12-26 (eighteenth record) — the roster loss: what took the 106 packs off production, what it took with them, and the recovery runbook
+
+**What the owner saw.** The 106/107-character cast is gone: the menu
+still lists all 108 rows (the roster rides the bundle's own registry),
+but every pack the build no longer ships stands down to the city's own
+character (the documented `a91bdcf` behaviour), so picking a licensed
+suit plays the default. Production serves **10 scene blocks** where the
+sixteenth record deployed **107**; `out/people/` holds 9 native packs
+where it held 106.
+
+**The chain, plainly.** Three steps, no single actor:
+
+1. **The 2026-12-25 sandbox rewind** (hours after the consolidation,
+   recorded in AGENTS.md and the registry ledger) restored this
+   workspace to a stale state and wiped every *untracked* artifact
+   newer than its snapshot: the 97 Spider-Man Unlimited pack binaries
+   under `out/people/` (rebuilt from the owner's rips the same morning,
+   fifteenth record), `out/scans/` (Carla + the rip scans — the pack
+   and native build steps' inputs), the SU rips drop itself, the
+   sixteenth deploy's `out/edge` build (`index-BQtJgUfb.js` + its 107
+   blocks), and the fifteenth/sixteenth sessions' screenshots. What
+   predates the rewind survived: `out/pack.bin` (Dec 20), the nine
+   native packs (Dec 22-23), `out/build`, the verify shots.
+2. **The animation session rebuilt and deployed over the loss without
+   seeing it** (`12e788a` → `d3e343b`, worker `0a59ecd4`). It recorded
+   the scans loss honestly but read `out/people` as "the standing
+   packs", verified byte-identity against production on exactly the
+   four slugs that survived (spider, miles-fn, tam, nia — the natives),
+   and its live checks could not catch the rest: the menu rows come
+   from the bundle (all 108 intact), spider 200, the pick green, and a
+   missing pack stands down silently instead of erroring. Nothing was
+   removed on purpose; the preflight simply had no whole-roster check.
+3. **The deploy propagated the loss to production.** Wrangler syncs the
+   asset manifest: blocks absent from `out/edge/scene/` are deleted
+   from the Worker. Verified this day: the sixteenth record's roster
+   control `0354bb0892e44164-0` — 200/347,618 B at the sixteenth deploy
+   — answers **404**; the served bundle is `index-BuGzUze9.js`
+   (1,545,792 B) and its inlined `__PEOPLE__` map carries 9 packs (the
+   natives) where `index-BQtJgUfb.js` carried 106.
+
+**Attribution.** Not the sixteenth session (the token deploy): it
+verified 107 blocks byte-exact on production and handed over a whole
+roster. Not a deliberate act by the animation session: it inherited a
+wiped workspace and its checks stayed green by design of the silent
+stand-down. The root cause is the rewind plus a preflight blind spot —
+no check counted the packs.
+
+**The full loss inventory** (all untracked; everything committed is
+intact, and nothing on `main` was reverted to make this record):
+
+| Lost | Recoverable? |
+| --- | --- |
+| 97 licensed packs (`out/people/*.bin`, the SU rips' builds) | **Yes — from the Worker's own versions** (runbook below) |
+| `out/scans/` (Carla scan, rip scans) + the SU rips drop | Only the owner re-supplies them; not needed for the block recovery |
+| The sixteenth `out/edge` build (`index-BQtJgUfb.js`, 107 blocks) | Rebuilt mechanically once the packs return |
+| The fifteenth/sixteenth sessions' screenshots (`out/shots/prod-pick-spider3.png` and kin) | Reproducible on the next live check; evidence lost |
+| The mp-port line's perch handoff pair (`d41ca4f`+`a28ac70`) | **Not lost** — archived under `archive/mp-port-2026-12-25`, landed on `main` this day (the owner's own patch; see the nineteenth record) |
+
+**The recovery runbook** — the packs' last surviving bytes ride the
+Worker's retained versions (`b60e9127-179e-4e21-9c9e-b6c29c579a48`, the
+sixteenth deploy, is the newest whole-roster version). Everything below
+is staged except the one thing no record can store — a fresh owner
+token (`CLOUDFLARE_API_TOKEN`, used inline, kept nowhere, per the
+eighth record's lesson):
+
+```bash
+# 1. Roll the Worker back to the sixteenth deploy — the whole 107-block
+#    asset set comes back with the old bundle, briefly serving the old JS.
+CLOUDFLARE_API_TOKEN=<owner token> npx wrangler@4.173.1 rollback b60e9127-179e-4e21-9c9e-b6c29c579a48
+
+# 2. Recover every pack byte-exact from the rolled-back deployment's own
+#    bundle and blocks (the committed tool; 105/105 the eighth time it ran).
+node scripts/restore-spider.mjs --force   # OUT=out/people (repo default)
+
+# 3. Confirm the count before building: 106 files, spider.bin included.
+ls out/people/*.bin | wc -l
+
+# 4. Rebuild the edge bundle over the standing packs (the seventeenth's
+#    constraint still holds: no scans, so `vite build --mode edge` directly).
+npx vite build --mode edge
+
+# 5. Verify locally BEFORE deploying: the whole-roster count (the
+#    eighteenth record's guard — a pack-blind tree must fail here, not
+#    on wrangler), a clean boot, the menu's 108 rows.
+node scripts/roster_check.mjs
+node scripts/preflight_boot.mjs && node scripts/menu_drive.mjs
+
+# 6. Deploy from main's tip and run the sixteenth record's live checks.
+CLOUDFLARE_API_TOKEN=<owner token> npx wrangler@4.173.1 deploy
+node scripts/probe-live.mjs && node scripts/menu_pick.mjs
+```
+
+Steps 4-6 re-deploy the **current** main tip (the three new takes ride
+along — the rollback is a means to the bytes, and ADR-002's "a rollback
+re-lands what it loses" covers the old-JS window between steps 1 and 6).
+After the deploy: update the registry's `lastDeploy`, tag, and append
+the nineteenth record's deploy lines. **The preflight gap closes with
+the restore**: a whole-roster count check joins the build preflight so
+a deploy from a pack-blind tree fails before wrangler ever runs.
+
+## 2026-12-26 (nineteenth record) — the perch handoff pair comes home: the gargoyle's arms solved onto the deck, landed on main from the owner's own patch
+
+**Where the patch came from.** The owner attached two patch files with
+the instruction to assess them against a possibly older repo. They
+resolved to exact commits: the glide patch is `f53876e` (2026-12-20,
+"Add gliding: hold X in free flight…"), already an ancestor of `main`
+and evolved well past it since (glide-pose, glide-rehearse, the trick
+gate riding KeyB alongside KeyX, PHYSICS still 2.9) — **nothing to
+apply**. The perch patch is the mp-port line's `d41ca4f`+`a28ac70`
+(2026-12-25 06:09, assessed green and deployed on that line at worker
+`34fcfef9`, its thirteenth record) — parked by the consolidation under
+`archive/mp-port-2026-12-25`, exactly the "perch handoff pair" the
+registry's branch map lists as waiting work. The registry had two
+perch lines at that point: main's `9a73bb4` re-aimed euler goals
+(2026-12-24), mp-port's solved plant (2026-12-25, newer and more
+principled — two-bone IK to palm targets, so the palms stay down
+whatever the breath, the crouch and the roof do). The patch lands the
+latter.
+
+**What landed, and what main kept.** The pair did not cherry-pick
+cleanly: mp-port never had main's two-take perch (`6bd1685`'s rest
+take, `9a73bb4`'s re-aimed goals), so the integration is take-aware by
+hand —
+
+- `movement.js`: `plantArm` + `turnOnto` land as written (shoulder to a
+  wrist target `WRIST=.05, APART=.19, AHEAD=.43` beside the planted
+  feet, pole-vector elbow, palm laid flat from the index/pinky span,
+  `action.sample` carrying a palm up a sloped roof and ignoring a drop
+  past the ledge); the call is gated `hold>0 && !body.ready.take` —
+  **the gargoyle solves, the rest keeps its drawn goals**. The euler
+  goals stay as the settle's seed. Planted fingers lie still on the
+  deck (the flat-lie mix; the rest's hands keep their idle curl and
+  `.1*press` grip); the walking stagger squares up under the perch
+  (feet to `±.115`, toes out `.38`); the ready lean squares (a perch
+  has no lead shoulder); `body` carries `root,action` for the solver.
+- `windup.js`: the gargoyle's crouch folds `.35` with the chest (the
+  `1.05` kink is gone — the solver reaches, the spine need not), eyes
+  to the street (`.1`), hips a touch lower (`.355`), the breath quieter
+  (`.009` pulse); the rest take keeps `.42/.34/.3` and its street
+  glance. No lead weight-shift while held down, either take.
+- `cadence.js` (the pair's 2/2): a perched ground hold draws on ones —
+  `action.beam || action.perched ? NONE : UPPER` — a held drawing over
+  live hips would slide the planted palms.
+
+**Tests.** The patch's `test/perch.test.mjs` landed with one harness
+fix of our own: `perched()` now pins `table.rig.beat.variation=.15`
+before the hold (main's two-take draw had handed the harness the rest
+take, which mp-port never knew; the pin is the same lever `?vary` uses
+in the debug builds — a still swing-to-ground landing never redraws the
+beat). Four tests: palms on the deck beside the feet, palms hold still
+through the breath, palms follow a raised roof and ignore a ledge drop,
+walking off lets the hands go — **all green**. `perch-takes.test.mjs`
+re-banded to the solved plant (the gargoyle's height band now reads the
+deck, `[-.09,+.02]` against the foot bone, measured `-.046`; the
+"beside its knee" band reads the squared foot, `>.04`, measured
+`.072`; the crab guard `>.25` keeps its line, measured `.430` — the
+solver plants exactly `AHEAD=.43` forward; the fold band `<.45` holds,
+measured `.413`). The rest take's bands and both-takes footing stand
+**unchanged and green**. Full node suite **1271/1271** (1267 + the four
+new perch pins); browser halves `--minimal`, `--keys`, `--touch` green
+locally (`--keys` needed the known WebGL-flake retry, the 7ada5b0
+lesson). `scripts/roster_check.mjs` joined the preflight kit the same
+session (the eighteenth record's guard).
+
+**Not deployed.** Production still serves `index-BuGzUze9.js` with the
+nine-pack roster; the next deploy — the roster restore's step 6, on the
+owner's token — carries this pair to the Worker from `main`'s tip.
