@@ -70,12 +70,7 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [
-    {
-      "agent": "anim",
-      "branch": "task/anim-swan-coil",
-      "worktree": "/home/z/my-project/work/repo-earthtojake",
-      "scope": ["src/player/performance.js", "src/player/hang.js", "test/takes.test.mjs", "test/swan-flight.test.mjs", "scripts/probe_new_takes.mjs", "docs/STATUS.md", "docs/agents/REGISTRY.md"],
+  "sessions": [],
       "when": "2026-12-26",
       "task": "procedural animation line resumes: a ninth swing family (the swan — the laid-out back arch, cast-visible) and a sixth crest shape (the coil — gathered crest unfolding on the fall), probe-measured bands, takes tests extended"
     }
