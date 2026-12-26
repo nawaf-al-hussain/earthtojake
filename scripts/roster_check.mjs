@@ -7,7 +7,7 @@
 // deploy, and after a recovery, before trusting the build.
 //
 // Usage: node scripts/roster_check.mjs [--min 106] [--bundle <path>]
-import {readdirSync,existsSync} from 'node:fs'
+import {readdirSync,existsSync,readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 
 const OUT = process.env.OUT || new URL('../out/people/', import.meta.url).pathname
@@ -21,7 +21,13 @@ console.log(`out/people: ${packs.length} packs`)
 let mapped = null, scene = null
 if (bundleArg || existsSync(`${EDGE}/index.html`)) {
   const htmlPath = `${EDGE}/index.html`
-  const name = bundleArg || readdirSync(`${EDGE}/assets`).find(f=>/^index-[\w-]+\.js$/.test(f))
+  // The served client is the bundle the built index.html references — the
+  // edge build also emits a second index-*.js (the worker entry) whose map
+  // is empty, and a plain first-match over the assets directory once picked
+  // that one and failed a good build (2026-12-26, the swallow/pike deploy).
+  const name = bundleArg ||
+    (readFileSync(htmlPath,'utf8').match(/assets\/(index-[\w-]+\.js)/)?.[1]) ||
+    readdirSync(`${EDGE}/assets`).find(f=>/^index-[\w-]+\.js$/.test(f))
   const js = (await import('node:fs')).readFileSync(bundleArg || `${EDGE}/assets/${name}`,'utf8')
   // The build inlines one "id":[{url:"./scene/<slug>-<n>",...}] per pack —
   // bare or quoted keys, deduped by slug.
