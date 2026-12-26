@@ -68,19 +68,11 @@ date, record pointer.
 
 ```registry
 
+
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [
-    {"agent": "print", "branch": "task/print-toggles",
-     "scope": ["src/render/look.js", "src/render/finish.frag", "src/player/edge.js",
-               "src/game/input/menu.js", "src/game/input/ink.js", "src/game/input/print.js",
-               "src/main.js", "test/menu.test.mjs", "test/print.test.mjs",
-               "docs/STATUS.md", "docs/agents/TESTING.md", "docs/agents/REGISTRY.md"],
-     "since": "2026-12-26T19:44:00Z",
-     "task": "the owner's word — every printed visual effect toggleable from the menu/settings: one Print page of the pause menu (a new tile and panel, the controlsPanel pattern) with a switch per print gain (the twelve look.js gains plus grain, vignette and the figure's airborne ink), each kept in this browser (localStorage, the sense.js/prefs.js pattern), re-applied over every quality level and shed-scale change through a stock mechanism in look.js, the three new gains gated in finish.frag and player/edge.js via extra.y/z/w; suite green before landing; no deploy (rides the next owner-token deploy)",
-     "note": "zero removals: every other agent's line (bind-normalize, retirement, wave, surgery, takes) passes through untouched — the effect gains default to the presets' own values, so with everything On the game draws exactly as before"}
-  ],
+  "sessions": [],
   "lastDeploy": {
     "when": "2026-12-26",
     "bundle": "index-Dmp0ubT2.js",
@@ -143,3 +135,4 @@ ledger rows back to 2026-12-18) is preserved at
 | 2026-12-26 ~20:40 | anim | Checked out — LANDED AND DEPLOYED. The foot fix on `main` as `1c5c8d9`, deployed from the tip: worker `63809bf5`, bundle `index-Dmp0ubT2.js` — verified live byte-first (sha256 63cb4955… served, the ankle-stop marker present, the twenty-fifth’s bundle retired). The first attempt (worker `b1b1e553`) re-uploaded a stale `out/edge` and was caught ~4 minutes later by the fingerprint check — the full chain re-deployed; no bytes of it shipped. The twenty-sixth record written; lastDeploy moved. Sessions emptied. The ?proof/rook-GET finding stands reported for the mp lane. The owner’s tokens remain due for rotation. ||
 | 2026-12-26 ~19:44 | print | Checked in on `task/print-toggles` (cut from `main`'s tip `9b3e7ae`): the owner's word — all the printed visual effects toggleable from the menu/settings. Scope: the print gains (`src/render/look.js` + the twelve-effect gain table), the three baked-in effects brought under gains (grain, vignette, the figure's airborne ink-mass — `finish.frag` + `player/edge.js`, carried on `extra.y/z/w`), the pause menu's new Print page (`game/input/print.js`, one switch per effect, kept per browser in localStorage), the `print` tile + glyph in `menu.js`/`ink.js`, the offer wired in `main.js`, tests (`test/print.test.mjs` new, `test/menu.test.mjs` co-evolved for the seventh tile). Deploys planned: no — the owner's freeze holds; the landing rides the next owner-token deploy. |
 | 2026-12-26 ~20:35 | print | Scope widened by one file: `docs/agents/TESTING.md` joins the claim — its results table takes this session's runs (the gate 1301/1301, the two browser halves green, the live page probe). The work itself is committed in three reviewable commits on `task/print-toggles` (the page + tile + wiring, the render-side stock and gains, the tests); the panel was restyled after the first drive (the rows now sit in the Controls page's own section style, no CSS of its own) and re-driven. |
+| 2026-12-26 ~21:05 | print | Checked out — LANDED. `task/print-toggles` rebased onto the foot-fix tip `a4a1e28` (the anim session's twenty-sixth record landed mid-session; the rebase kept both ledgers whole — their four rows verbatim, the machine block taking their `lastDeploy` beside my live session entry, nothing removed) and landed on `main` as a fast-forward `a4a1e28..7c6e65e` (five commits: the check-in, the Print page + tile + wiring, the render-side stock and gains, the tests, the records). Verified on the rebased tree: `test:activity` **1302/1302** (the gate; the first run's one failure was the recorded `test/free.test.mjs` environmental flake, green on repeat), `deploy:check` **PASS** (production byte-exact with the twenty-sixth record's `index-Dmp0ubT2.js` — the red the session saw earlier was its own stale clone, resolved by the fetch, not a production change), pre-land preflight PASS, both browser halves green earlier on the work tree, the page driven live (flip → storage → reload survival → all-on round trip). The panel restyled after the first drive into the Controls page's own section style; no CSS of its own. No deploy — the owner's freeze holds; the Print page rides the next owner-token deploy. Branch deleted after the push; scope released; sessions emptied. |
