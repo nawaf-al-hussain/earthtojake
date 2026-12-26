@@ -11,17 +11,17 @@ export function chainBuild(links) {
 
 // Pose families, in the same order as the launch and flight drawings below:
 // reach, split stride, folded knees, turning across the body, broad float,
-// and six takes only a cast can offer: the speed line, the lazy hang, the
-// plumb, the swan, the swallow, and the helix. Prefer economical shapes at
-// rest and longer lines at a full sprint.
+// and seven takes only a cast can offer: the speed line, the lazy hang, the
+// plumb, the swan, the swallow, the helix, and the sail. Prefer economical
+// shapes at rest and longer lines at a full sprint.
 const emphasis = {
-  stand: [6,1,3,2,6,0,0,0,0,0,0],
-  stride:[4,7,3,3,4,0,0,0,0,0,0],
-  run:   [5,8,4,5,3,0,0,0,0,0,0],
-  bound: [4,8,6,5,2,0,0,0,0,0,0],
-  edge:  [1,2,2,4,8,0,0,0,0,0,0],
-  wall:  [3,5,3,4,2,0,0,0,0,0,0],
-  swing: [3,3,3,3,3,2,2,2,2,2,2]
+  stand: [6,1,3,2,6,0,0,0,0,0,0,0],
+  stride:[4,7,3,3,4,0,0,0,0,0,0,0],
+  run:   [5,8,4,5,3,0,0,0,0,0,0,0],
+  bound: [4,8,6,5,2,0,0,0,0,0,0,0],
+  edge:  [1,2,2,4,8,0,0,0,0,0,0,0],
+  wall:  [3,5,3,4,2,0,0,0,0,0,0,0],
+  swing: [3,3,3,3,3,2,2,2,2,2,2,2]
 }
 
 // In the offline capture and test builds, ?take=N pins a pose family so
@@ -36,7 +36,7 @@ const pinned = (() => {
   const raw = params.get('take')
   if (raw == null || raw === '') return null
   const take = Number(raw)
-  return Number.isInteger(take) && take>=0 && take<=10 ? take : null
+  return Number.isInteger(take) && take>=0 && take<=11 ? take : null
 })()
 const pinnedVary = (() => {
   if (!debug) return null
@@ -133,7 +133,7 @@ export function repertoire() {
     // passively earned steep falls keep the shape their jump chose.
     const diving=!!action?.dive && !action.anchor && !action.ascent
     if(diving && !beat.dive) {
-      style=choose([1,1,1.5,1,1,1,.8,.7,1,.9,.85])
+      style=choose([1,1,1.5,1,1,1,.8,.7,1,.9,.85,.8])
       Object.assign(beat,{style,variation:draw(),dive:true})
     } else if(!diving && beat.dive) beat.dive=false
     beat.age=Math.max(0,t-since)
@@ -243,6 +243,18 @@ const lines = [
       [ 58,26,-14, 44,.14, 12,  6],[-42,14,10, 26,.18, 10, -8]],
     [[10, 6, 31,-16,-22,  6],[ -2,10,-6, 26,27,-4],[ 24, 8, 8, 28,28, 2],
       [ 64,24,-16, 38,.12, 10,  4],[-46,12, 8, 22,.16,  9, -6]]
+  ],
+  // The sail: rolled square to the course — the side arch the two face-up
+  // arches have lacked. The chest wound flat with the hips following
+  // round, the shoulders stacked one over the other, the free arm pressed
+  // low along the body, the legs streaming long together behind with the
+  // toes pointed. The dive holds the roll a touch longer, the legs
+  // keeping their line.
+  [
+    [[10, 2, 34, -8, -6],[-20, 6, 3, 14,28, 3],[-26, 8,-2, 16,26,-3],
+      [-44,20, 6, 20,.09, 12, -8],[-50,26, 4, 24,.07, 11, -7]],
+    [[16, 4, 28, -6, -4],[-24, 8, 2, 16,26, 3],[-30,10,-2, 18,24,-3],
+      [-40,22, 5, 22,.08, 11, -7],[-46,28, 3, 26,.06, 10, -6]]
   ]
 ]
 

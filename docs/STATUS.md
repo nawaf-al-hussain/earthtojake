@@ -737,3 +737,64 @@ present, a flip lands in storage at once and survives a reload, All off /
 All on round-trips, zero page errors (`scripts/print_drive.mjs` outside
 the repo, screenshots held by the owner's report). No deploy — the
 owner's freeze holds; the landing rides the next owner-token deploy.
+
+
+## 2026-12-26 — the animation line stacks the sail and the hammock (the twelfth swing family round)
+
+The owner's word — the twelfth swing family round — with the other
+agents' lines reviewed first, against main's tip `9b3e7ae` (`task/
+anim-sail-hammock`): the bind-normalize system clean (the invariant
+documented, the IBM rebuilt, the per-pack pelvis guarded in
+`movement.js`, 6 unit tests incl. idempotency), the retirement clean
+(roster, look, wire, build chain and guard floor all moved together,
+builders and forensics kept, zero retired ids in the served bundle —
+and the workspace's stale pre-retirement pack copies re-cleaned, the
+cast re-recovered **103/103** byte-exact from live), the three landed
+rounds structurally sound (the mechanism tests pinned to `?take=1` so
+no future family's weight reshuffles them), the wave's `movement.js`
+line coherent with the bind work — full node suite **1292/1292** on the
+tip before the round touched anything. One harmless finding recorded:
+the swan and helix rows carry a dead 6th torso value `freeFlight` never
+consumes; the sail keeps the honest 5-value row.
+
+- **The sail, the twelfth swing family** (`performance.js` `lines[11]`
+  + `emphasis`, `?take=11`; the seventh cast-only take beside the speed
+  line, the lazy hang, the plumb, the swan, the swallow and the helix):
+  rolled square to the course — the side arch the two face-up arches
+  have lacked. The chest wound flat with the hips following round after
+  it, the shoulders stacked one over the other, the free arm pressed low
+  along the body, the legs streaming long together behind with the toes
+  pointed; the dive holds the roll a touch longer while one leg stays
+  long.
+- **The hammock, the ninth crest shape** (`hang.js` `shapes[8]`): laid
+  back into the air at the crest — the chest open to the sky behind the
+  course, both hands up along the old line's direction like holding its
+  edge, the knees softly drawn one above the other, the chin lifted
+  back; on the fall the body opens out of the hammock, the legs
+  lengthen into the send and the far hand is already reaching.
+
+**Measured, then banded** (`scripts/probe_new_takes.mjs --sail`, the
+plumb's discipline): on the drawn rig the sail's hold reads the
+shoulders stacked **0.17-0.18 m** vertically in the world frame — the
+read the face-up arches never show (they lie square, their shoulders
+splitting along the course) and the wound helix never shows either (its
+split rides fore-aft at ≥0.13 m); the legs keep together fore-aft
+(stagger never opens past 0.16 m — the anti-helix read, the helix never
+closing below 0.21 m); the knees stay soft (max 23.8°); the chest lays
+like the arches (24-31° off vertical, between the swallow's 18-31 and
+the swan's 24-37); both elbows hang near straight (max 21.1°); feet
+spread ≤0.40 m. The dive keeps one leg reaching long.
+`test/sail-flight.test.mjs` pins `?take=11&vary=.75` and bands exactly
+those reads; `takes.test.mjs` walks twelve families and nine crest
+shapes; the `?take` pin guard accepts every family `0..11` and the dive
+chooser walks the twelfth weight (.8).
+
+**Tests.** Full node suite **1296/1296** (1292 + the sail's four) —
+the twelfth family's weight reshuffled nothing that was still riding
+the seeded stream. Browser halves `--minimal` and `--touch` green
+locally; `--keys` red at "The Account page: not at the right edge" —
+the same pre-existing environmental failure recorded twice, with
+byte-identical card geometry on this build too (x 276.07, width 437.07,
+height 2163.27 — the whole desktop portion passes first).
+
+The deploy record follows in `docs/build/DEPLOYMENTS.md`.

@@ -438,6 +438,33 @@ export function acrobat({rig,root,uniforms}) {
         bend-=4*sway
         break
       }
+      case 11: { // The sail. Rolled square to the course under the hand —
+        // the side arch the two face-up arches have lacked: the chest
+        // wound flat with the hips following round after it, the
+        // shoulders stacked one over the other, the free arm pressed low
+        // along the body, the legs streaming long together with the toes
+        // pointed. A slow sway through the wind.
+        const sway=sin(PI*sat(age/.82))
+        lean-=9+4*tail
+        fold-=10+4*tail
+        twist=50+5*tail
+        turn=24+4*tail
+        bankIn=6
+        longLift=-12+6*sway
+        longKnee=15+5*sway
+        longOpen=10
+        longToe=32
+        shortLift=-6+7*sway
+        shortKnee=19+5*tail
+        shortOpen=10
+        shortToe=29
+        reach=-38-6*tail
+        spread=30+5*hang
+        elbow=30
+        cross=10
+        bend-=5*sway
+        break
+      }
     }
 
     // In a run of casts, take the momentum of the last release into a

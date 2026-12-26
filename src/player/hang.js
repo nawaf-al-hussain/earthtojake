@@ -65,7 +65,17 @@ const shapes=[
   [[[14,-4,-4,8,0,4],[-42,6,2,10,32,3],[-36,8,0,8,33,2],
      [126,10,4,10,.05,12,-8],[118,8,6,8,.05,10,-10]],
    [[18,-2,-2,6,0,12],[-40,6,2,8,33,3],[-34,8,0,8,33,2],
-     [132,12,2,8,.04,10,-6],[112,10,6,10,.05,10,-9]]]
+     [132,12,2,8,.04,10,-6],[112,10,6,10,.05,10,-9]]],
+  // Hammock. Laid back into the air at the crest — the chest open to the
+  // sky behind the course, both hands up along the old line's direction
+  // like holding its edge, the knees softly drawn one above the other,
+  // the chin lifted back. On the fall the body opens out of the hammock,
+  // the legs lengthen into the send and the far hand is already reaching
+  // for the line.
+  [[[-30,8,-6,-10,-8,16],[-38,14,4,34,30,4],[-24,10,2,26,26,-2],
+     [118,20,10,18,.12,10,-6],[64,26,8,26,.08,12,-8]],
+   [[-14,6,-4,-6,-6,10],[-24,10,4,26,26,2],[-16,8,2,20,24,-2],
+     [104,18,8,16,.10,10,-6],[92,22,6,20,.08,12,-8]]]
 ]
 export const hangShapes=shapes.length
 
