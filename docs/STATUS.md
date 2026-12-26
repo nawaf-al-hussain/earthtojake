@@ -647,17 +647,22 @@ twice (the swan and swallow check-outs: chromium-1200 renders the
 account card ~7.5 px wider, the whole desktop portion passes first),
 still handed to the menu/UI domain.
 
-**Deployed** (2026-12-26, the twenty-second record): the helix, the
-needle, **and the two lines that had been waiting on the token** — the
-phone-stability wave and the weight surgery — worker `60843075`,
-bundle `index-BMSJ2mYM.js` byte-exact on the CDN (the eleventh dive
-weight verified present in the served bytes), the whole 106-pack cast
-live, boot/menu/pick all zero errors. The deploy's own story, in the
-record: packs re-recovered 106/106 after the recycle, the surgery
-regenerated into the deploy via `alexross-native.mjs` (forensics
-reproduces every stamped number), and an **unlogged deploy
-(`13bb21a7`, 12:27:58 UTC, no record, pre-helix bundle) clobbered the
-first upload three minutes in and was re-landed over** per registry
-rule 6, with the evidence in the twenty-second record. Tagged
+**Deployed** (2026-12-26, the twenty-second through twenty-fourth
+records): a three-way deploy race on the owner's token, every step
+byte-verified. The helix session deployed `main`'s tip `82cbf41` as v77
+`bd9e4e2f` (the helix, the needle, the wave and the surgically
+regenerated alexross); the upstream wave session's v78 `13bb21a7` ran
+past a FAILED gate and re-landed a pre-helix tree, was caught by the
+byte-exact rule and re-landed over as v79 `60843075`; the upstream
+corrective v80 `f92f6a5f` then superseded both from the same tree —
+helix and wave live, but rebuilt over the pre-surgery recovered packs.
+The twenty-fourth record closed the gap: the **union deploy** worker
+`9d13396f`, bundle `index-Ca_khX8J.js` byte-exact on the CDN (sha256
+`2be69413…`, the eleventh dive weight verified present in the served
+bytes) with the **surgered alexross pack live** — re-recovering from
+the deployment's own bundle returns alexross at `55fb2757…`
+(128,086 B), the waist re-own's worst swing edge x4.00 — the whole
+106-pack cast, boot/menu/pick all zero errors. Tagged
 `release/anim-helix-needle-2026-12-26`. Still owner-only: `out/scans/`
-and the SU rips.
+and the SU rips (the native builders themselves run — the `extracted/`
+sources survived the rewinds).

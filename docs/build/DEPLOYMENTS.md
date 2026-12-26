@@ -2186,3 +2186,54 @@ concurrent session behind `13bb21a7` disclosed its own process
 violation in the twenty-second record; both sessions' byte-exact
 habits caught the race, and the next `deploy:check` holds any future
 deploy against the registry's `lastDeploy`.
+
+## 2026-12-26 (twenty-fourth record) — the union deploy: the weight surgery goes live at last, over everything the other sessions shipped
+
+The twenty-third record ended with the gap: the upstream session's v80
+carried the helix and the wave but rebuilt over the PRE-surgery
+recovered packs — the served alexross hashed `9534c316…` (128,130 B)
+where the surgered pack hashes `55fb2757…` (128,086 B). This record
+closes it. Step by step:
+
+1. **The surgered pack stood ready** — this session's
+   `alexross-native.mjs` run (the twenty-third record's step 2) had
+   been re-imposed over the pack set after the byte-probe against v80:
+   `roster_check.mjs` PASS (106 packs, 106 mapped, 107 blocks) with the
+   surgery in `out/people/alexross.bin`.
+2. **Build over the standing packs** (`vite build --mode edge`):
+   `index-Ca_khX8J.js`, 1,564.15 kB, worker entry `index-C20EScHt.js`,
+   107 blocks — a build of the SAME tree `82cbf41` the upstream v80
+   built, differing only in the pack set.
+3. **Both gates PASS**: `roster_check` again on the fresh build, then
+   `deploy:check` — production served exactly the registry's
+   `lastDeploy` (`index-DDbw5Qjy.js`, sha256 `6b214616…`, worker
+   `f92f6a5f`), so the rebase had landed the upstream session's
+   machine block before this deploy moved it.
+4. **Deploy** — worker **`9d13396f-586a-40aa-a49e-92bbcd34e325`**
+   (version 81).
+5. **Byte-exact, then pack-exact.** The served `/` references
+   `index-Ca_khX8J.js`; the served bundle hashes **`2be69413…`
+   byte-exact** against the local build; the eleventh dive weight (the
+   helix) verified present in the served bytes. Then the decisive check
+   the twenty-third record promised: `restore-spider.mjs --force` ran
+   against THIS deployment — **the served alexross pack recovered
+   128,086 B at `55fb2757daeb32f8`, byte-exact with the surgered pack**
+   (the pre-surgery `9534c316` is gone from production). The workspace
+   pack set was restored to the surgered file after the probe.
+6. **Live checks (the sixteenth record's set).** `probe-live.mjs`: the
+   spider pack 200 (746,342 B) and the roster control block 200
+   (380,316 B). `preflight_boot.mjs`: the HUD correct, 11,339 frame
+   pixels in 3 s, zero errors. `menu_drive.mjs`: the roster rows, the
+   Spider-Man row present, zero errors. `menu_pick.mjs spider`: the
+   pick resumes and the figure animates (4,022 pixels in 3 s), zero
+   errors.
+
+**What went live.** The weight surgery — alexross's 51-vertex waist
+re-own (worst swing edge x4.00, knee x0.98, other-cross x2.14,
+forensics-stamped), miles's de-bilateral riding disabled by its own
+measurement — over the helix, the needle, the phone-stability wave and
+the whole landed cast: production now serves every line of every
+agent's landed work at once. Registry `lastDeploy` moved to this
+record. The deploy race's lessons stand in the twenty-second record
+(never run past a FAILED gate; confirm a gate mismatch against the
+versions API before treating it as a hand deploy).
