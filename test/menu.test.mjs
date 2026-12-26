@@ -1,7 +1,7 @@
-// The pause menu's main page: six tiles (Account, Multiplayer, the
-// Leaderboard, Map, Controls and Restart), the settings from one list as
-// round switches, the radio's among them, and no list of controls, which
-// have a page of their own.
+// The pause menu's main page: seven tiles (Account, Multiplayer, the
+// Leaderboard, Map, Controls, Print and Restart), the settings from one
+// list as round switches, the radio's among them, and no list of controls,
+// which have a page of their own.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -15,8 +15,8 @@ const order = text => [...text.matchAll(/<button\b([^>]*)>/g)].map(([,attrs])=>
   attrs.match(/data-do="([^"]+)"/)?.[1] || attrs.match(/data-panel="([^"]+)"/)?.[1] || attrs.match(/class="([^"]+)"/)?.[1])
 const between = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)))
 
-test('the card reads: Resume, the six tiles, the settings, then the stub with Get Updates and the links',()=>{
-  assert.deepEqual(order(html),['resume','entry','crowd','board','map','controls','reset','maker','leaveCourse','ownCourse',...SETTINGS.map(s=>s.do)])
+test('the card reads: Resume, the seven tiles, the settings, then the stub with Get Updates and the links',()=>{
+  assert.deepEqual(order(html),['resume','entry','crowd','board','map','controls','print','reset','maker','leaveCourse','ownCourse',...SETTINGS.map(s=>s.do)])
   const at = needle => html.indexOf(needle)
   assert(at('<header>') < at('class="actions"'))
   assert(at('class="actions"') < at('class="settings"'))
@@ -28,14 +28,14 @@ test('the card reads: Resume, the six tiles, the settings, then the stub with Ge
   assert(at('<footer class="stub">') < at('class="news"'))
   assert(html.trimEnd().endsWith('</small></footer>'))
   // The tiles' names, in order: Account (once Character), Multiplayer, the
-  // Leaderboard, Map (once the course list), Controls and Restart.
+  // Leaderboard, Map (once the course list), Controls, Print and Restart.
   const tiles = between(html,'class="actions"','class="actions make"')
-  assert.deepEqual([...tiles.matchAll(/<span>([^<]+)<\/span>/g)].map(m=>m[1]),['Account','Multiplayer','Leaderboard','Map','Controls','Restart'])
+  assert.deepEqual([...tiles.matchAll(/<span>([^<]+)<\/span>/g)].map(m=>m[1]),['Account','Multiplayer','Leaderboard','Map','Controls','Print','Restart'])
   // Restart and the Leaderboard have their keys.
   assert.match(tiles,/data-do="reset"[^>]*aria-keyshortcuts="R"[\s\S]*<span>Restart<\/span><kbd>R<\/kbd>/)
   assert.match(tiles,/data-do="board"[^>]*aria-keyshortcuts="Tab"[\s\S]*<span>Leaderboard<\/span><kbd>Tab<\/kbd>/)
-  // The four pages open as the game offers them.
-  for (const page of ['entry','crowd','map','controls'])
+  // The five pages open as the game offers them.
+  for (const page of ['entry','crowd','map','controls','print'])
     assert.match(tiles,new RegExp('<button data-panel="'+page+'" type="button" aria-haspopup="dialog" hidden>'),page)
   // Under them, a row hidden until a course gives it something: Back to
   // builder in a test run, the way out of a linked course, its page.
