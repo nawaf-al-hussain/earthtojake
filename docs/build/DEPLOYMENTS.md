@@ -1900,3 +1900,76 @@ the owner; they feed pack/native *regeneration*, not deploys from the
 standing packs. The fifteenth/sixteenth sessions' screenshots are
 replaced by this record's own checks.
 
+
+## 2026-12-26 (twenty-first record) — the swallow and the pike go live, and the swan/coil round ships with them: the pack re-recovery the guard forced, and the roster check's own selection bug
+
+The owner's token arrived with the word — keep stacking animation
+work. The anim session landed the swallow (`cb4a941`, the tenth swing
+family) and the pike (the seventh crest shape) on `main`, then
+deployed `main`'s tip — which also carried the swan/coil round
+(`4ba8ea3`, landed earlier this day, "not deployed — rides the next
+owner-token deploy"). Both notes close with this record. Step by step:
+
+1. **The guard caught the rewind again, before any deploy.** The
+   workspace's `out/people/` held **9 packs**, not 106 — the restored
+   pack binaries are untracked (the eighteenth record's failure mode,
+   again, on the session recycle) and the twentieth record's recovery
+   did not survive it either. `roster_check.mjs` FAILed the first edge
+   build (0 packs mapped) exactly as designed — a pack-blind deploy
+   failed locally, not on the Worker.
+2. **Recovery, no rollback this time.** The live deployment itself is
+   the whole-roster one (`index-BSRFTgmd.js`, the twentieth record's),
+   so `restore-spider.mjs --force` ran against it directly:
+   **106/106 packs recovered byte-exact** from the served bundle's own
+   `__PEOPLE__` map and blocks; `spider.bin` matched the 2026-12-21
+   production pack (`3b45a4be59bab7d6`, 746,249 B) and its block
+   answered 200.
+3. **Rebuild over the standing packs** (`npx vite build --mode edge`,
+   the scans constraint unchanged): `index-b_4NJ6kJ.js`, 1,564,148 B,
+   107 blocks.
+4. **The roster check's own bug, found and fixed.** The edge build
+   emits two `index-*.js` — the client and the worker entry — and the
+   checker's plain first-match over `assets/` picked the worker's,
+   whose `__PEOPLE__` map is empty: a good build FAILed (0 mapped).
+   The checker now resolves the served client from the built
+   `index.html` (the same rule `restore-spider.mjs` follows) and only
+   falls back to a directory scan without an HTML. Re-run: **PASS —
+   106 packs, 106 mapped, 107 blocks.**
+5. **`deploy:check` PASS** — production still served exactly
+   `lastDeploy` (`index-BSRFTgmd.js`, sha256 `ff83b0da…`), so nothing
+   deployed outside the recorded process would be clobbered.
+6. **Deploy** from `main`'s tip `cb4a941` — worker
+   **`e64abe64-414d-4e4c-8b49-c3489e833f96`**, production serving
+   `index-b_4NJ6kJ.js` (sha256
+   `c34cab9af84b8d701d4445af1d3cf4a546aa955d92c277e61006e62e606b73e8`).
+7. **Live checks (the sixteenth record's set).** `probe-live.mjs`: the
+   spider pack 200 (746,342 B through the handshake) and the roster
+   control block 200 (380,316 B). `preflight_boot.mjs`: the HUD
+   correct, 12,313 frame pixels changed in 3 s, zero errors.
+   `menu_drive.mjs`: the roster rows load (first six `rook, tam, nia,
+   kai, gwen, miles`, last four `spiderham, spidermanhomecoming,
+   spidervenom, spider`), the Spider-Man row present, zero errors.
+   `menu_pick.mjs spider` on production: the row picks, the world
+   resumes, the figure animates on the crown (4,378 frame pixels in
+   3 s), zero page errors — the screenshot confirms the TASM2 suit on
+   the crown at 239 m over a live Manhattan. One note: the first
+   plain `curl` of `/` read a stale edge-cached copy of the HTML
+   (`cf-cache-status: HIT`); with `no-store` (and for every browser,
+   whose HTML carries `cache-control: no-cache`) the new bundle name
+   reads.
+
+**What went live.** The swallow (cast-only take, `?take=9`), the pike
+crest shape, the `?take` pin at `0..9`, and the mechanism tests' pins
+(`?take=1` on catch-trail / line-idle / swing-polish — a test-side
+change only) — plus everything of the swan/coil round that had been
+waiting on this token: the swan (`?take=8`), the coil, and the pin
+guard's growth to every family. Tagged
+`release/anim-swan-pike-2026-12-26`. Registry `lastDeploy` moved to
+this record; the anim session checked out (its `scripts/roster_check.mjs`
+widening recorded there).
+
+**Still owner-only** (unchanged): `out/scans/` and the SU rips drop —
+pack/native *regeneration* inputs, not deploy blockers. The pack
+binaries in `out/people/` remain untracked by design (size); every
+session re-runs `roster_check.mjs` before deploying and
+`restore-spider.mjs --force` after a recycle, as this record did.

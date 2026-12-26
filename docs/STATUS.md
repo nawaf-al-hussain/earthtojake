@@ -514,3 +514,62 @@ domain with the numbers; not fixed here (outside the anim claim).
 
 **Not deployed** — the landing rides the next owner-token deploy.
 
+
+**2026-12-26, the animation line stacks another round** (`task/anim-swallow-pike`,
+off the swan/coil tip): two more takes drawn by the solvers, no wire
+change, crowd and figures inherit them with everything else — and this
+round shipped the same day, on the owner's token.
+
+- **The swallow, the tenth swing family** (`performance.js` `lines[9]` +
+  `emphasis`, `?take=9`; the fifth cast-only take beside the speed
+  line, the lazy hang, the plumb and the swan): laid out **face-down**
+  under the line — the front-arch counterpart the swan's back arch has
+  lacked. The chest presses forward into a hollow, both arms throw out
+  ahead like wings with the elbows soft, the legs stream long together
+  behind with the toes pointed. Carried through the held swing
+  (`acrobat.js` hold case 9: a slow sway, the body lying 18–31° off
+  vertical, the wing hand +0.14–0.19 m ahead of its shoulder — the read
+  that separates the two arches, since the swan's hands trail behind),
+  the release and the plunge (the lead leg kept long while the fall
+  pitches).
+- **The pike, the seventh crest shape** (`hang.js` `shapes[6]`, walked
+  by the existing cycle): folded at the hips at the crest — the legs
+  long and together ahead with the toes pointed, the chest folding down
+  over them, the near hand swept back long behind, the far hand already
+  down the shins; on the fall the chest lifts out of the fold and the
+  reach is already forward when the send takes it up for the line.
+- **The mechanism tests stop riding the seeded chooser.** The tenth
+  family's weight reshuffled the shared draw stream and six tests broke
+  that had been passing on whatever style the stream happened to hand
+  them: `catch-trail`, `line-idle` and `swing-polish` are pinned to
+  `?take=1` (the fast low pendulum — the style the pristine stream drew
+  them, verified by instrumenting the chooser), so every future family
+  joins without touching them. The `?take` pin guard accepts every
+  family `0..9`.
+
+**Measured, then banded** (`scripts/probe_new_takes.mjs --swallow`): on
+the drawn rig the swallow's hold reads knees max 20°, feet spread max
+.39 m, elbows max 16°, the wing hand ahead of its shoulder through the
+whole hold, the hip→head axis 18–31° off vertical; the dive keeps the
+lead leg long. `test/swallow-flight.test.mjs` pins `?take=9&vary=.75`
+and bands exactly those reads; `takes.test.mjs` walks ten families and
+seven crest shapes.
+
+**Tests.** Full node suite **1279/1279** (1275 + the swallow's four),
+run twice on the landed tip. Browser halves `--minimal` and `--touch`
+green; `--keys` environmentally red in this sandbox as the swan session
+recorded (see the registry checkout row for this day's three runs —
+the whole desktop portion passed twice before the sandbox died
+silently at the Account page).
+
+**Deployed** (2026-12-26, the twenty-first record): the swallow, the
+pike, **and the swan/coil round that had been waiting on this token**
+— worker `e64abe64`, bundle `index-b_4NJ6kJ.js`, the whole 106-pack
+cast live, boot/menu/pick verified on production, zero errors. The
+deploy's own story: the workspace's packs were lost to the session
+recycle again (9 left standing) and the roster guard FAILed the first
+build exactly as designed; 106/106 re-recovered from the live
+deployment's own bundle (no rollback needed this time), and
+`roster_check.mjs` was fixed to read the served client instead of the
+worker entry. Tagged `release/anim-swan-pike-2026-12-26`. Still
+owner-only: `out/scans/` and the SU rips drop.
