@@ -1,12 +1,13 @@
-// The pause menu's main page: the heading and Resume; six tiles, each the
+// The pause menu's main page: the heading and Resume; seven tiles, each the
 // way to a page of the menu or a thing to do, in this order: Account (the
 // panel the game offers, overlay.js), Multiplayer, the Leaderboard, Map
-// (the courses and the big map), Controls and Restart; a row under them,
-// shown only with a course from a link on or a test run of the builder;
-// and the settings as a row of round switches. Then the stub, Get Updates
-// and the four links (ink.js, stub.js), under the page on an upright
-// screen and beside it on a wide one (controls.css). Plain markup, kept
-// apart from the page so it can be read and tested.
+// (the courses and the big map), Controls, Print (the printed effects'
+// switches, game/input/print.js) and Restart; a row under them, shown only
+// with a course from a link on or a test run of the builder; and the
+// settings as a row of round switches. Then the stub, Get Updates and the
+// four links (ink.js, stub.js), under the page on an upright screen and
+// beside it on a wide one (controls.css). Plain markup, kept apart from the
+// page so it can be read and tested.
 import { icon, stubMarkup } from './ink.js'
 
 export const key = text => '<kbd>'+text+'</kbd>'
@@ -94,6 +95,7 @@ export function markup({signup=false, state={}, device={}, mode='keys'}={}) {
           ${button('board','Leaderboard','trophy','Tab')}
           ${tile('map','Map','map')}
           ${tile('controls','Controls','keys')}
+          ${tile('print','Print','print')}
           ${button('reset','Restart','reset','R')}
         </div>
         <div class="actions make">

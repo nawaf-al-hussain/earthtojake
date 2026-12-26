@@ -11,6 +11,7 @@ import {createSound} from './sound.js'
 import {cameraAssist} from './game/input/assist.js'
 import {trickGate} from './game/input/tricks.js'
 import {lookSettings} from './game/input/sense.js'
+import {printSettings,printPanel} from './game/input/print.js'
 import {multiplayer} from './game/multiplayer.js'
 import {haptics} from './game/input/haptics.js'
 import {study} from './study.js'
@@ -236,7 +237,7 @@ function castOf(game,wardrobe,spider=null){
 }
 
 function realtime(ctx,game,wardrobe,spider=null){
-  const assist=cameraAssist(),pulse=haptics(),sense=lookSettings(),tricks=trickGate()
+  const assist=cameraAssist(),pulse=haptics(),sense=lookSettings(),tricks=trickGate(),print=printSettings()
   // Sound and the radio are on by default. Browsers let them start on the first key or tap.
   for(const type of ['keydown','pointerdown','pointerup','touchend'])addEventListener(type,()=>{sound.start()},{capture:true})
   // Both records carry the look played in: three short ids, nothing more.
@@ -539,6 +540,10 @@ function realtime(ctx,game,wardrobe,spider=null){
     make:()=>actions.maker()}},look:()=>actions.look(),resume}),'map')
   // Controls: every control, for the device in use first.
   ui.menu.offer(controlsPanel({device:()=>ui.device,sense}),'controls')
+  // Print: every printed effect, each its own switch, kept in this browser.
+  // The gains take the state at once (look.stock), so the open card's
+  // picture behind answers a switch in the same frame.
+  ui.menu.offer(printPanel({print,look:ctx.look}),'print')
   if(!proof)remember()
   // Courses players make: the maker, and a course a link brings, loaded the
   // first time either is wanted and never before.

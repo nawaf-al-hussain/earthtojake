@@ -31,6 +31,8 @@ const marks = {
   people: '<circle cx="8.5" cy="7" r="3.6"/><circle cx="17" cy="8" r="3"/><path d="M1.5 20.5c.4-4.6 3.2-7.2 7-7.2s6.6 2.6 7 7.2zm14.8 0c-.1-2.4-.9-4.3-2.3-5.7.9-.5 1.9-.8 2.9-.8 3.3 0 5.4 2.2 5.8 6.5z"/>',
   // A gamepad: Controls.
   keys: '<path fill-rule="evenodd" d="M6.5 7.5h11c2.6 0 4.2 2 4.8 5.4l.7 4c.4 2.4-2.2 3.8-3.9 2.1l-2.6-2.5H7.5l-2.6 2.5C3.2 20.7.6 19.3 1 16.9l.7-4C2.3 9.5 3.9 7.5 6.5 7.5ZM5.6 11.4h1.7V9.7h1.6v1.7h1.7V13H8.9v1.7H7.3V13H5.6Zm11.1-1.3a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm2 2.4a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"/>',
+  // Three halftone dots and one pen stroke: the Print page.
+  print: '<circle cx="6.6" cy="6.6" r="3.3"/><circle cx="15.4" cy="9.6" r="2.4"/><circle cx="9.8" cy="16.2" r="1.7"/><path class="line" d="M2.8 21.2 21.2 2.8"/>',
   // A small radio, and the same struck through: the music on and off.
   radio: '<path fill-rule="evenodd" d="M2.4 9.6 21.4 8.8l-.3 11.4-18.5.5ZM11 14.8a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm3-2.6h4.6v1.4H14Zm0 3.2h4.6v1.4H14Z"/><path class="line" d="M5.6 8.8 17.8 2.6"/>',
   quiet: '<path fill-rule="evenodd" d="M2.4 9.6 21.4 8.8l-.3 11.4-18.5.5ZM11 14.8a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm3-2.6h4.6v1.4H14Zm0 3.2h4.6v1.4H14Z"/><path class="line" d="M2.6 2.8l18.6 18.4"/>',
