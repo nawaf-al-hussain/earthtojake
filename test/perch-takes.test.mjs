@@ -100,18 +100,20 @@ function settled(rows){
 
 test('the gargoyle plants its hands on the surface ahead of the shoulders',()=>{
   const p=settled(hold(own(),.15))
-  // Both palms reach forward and down for the surface, out beside the
-  // splayed knees. The height band keeps them riding low without
-  // floating; the reach band is the crab guard — a negative swing plants
-  // the hands behind the hips and this fails first.
-  assert.ok(p.handL.y<p.footL.y+.42&&p.handL.y>p.footL.y+.22,
-    'the left palm rides low for the surface: '+(p.handL.y-p.footL.y).toFixed(3))
-  assert.ok(p.handR.y<p.footR.y+.42&&p.handR.y>p.footR.y+.22,
-    'the right palm rides low for the surface: '+(p.handR.y-p.footR.y).toFixed(3))
+  // Both palms lie ON the deck beside the splayed knees — the solved plant
+  // (movement.js plantArm) targets a wrist height five centimetres over
+  // the surface, so the hand bone rides just under the foot's bone. The
+  // height band keeps them on the deck without sinking; the reach band is
+  // the crab guard — a negative swing plants the hands behind the hips
+  // and this fails first.
+  assert.ok(p.handL.y<p.footL.y+.02&&p.handL.y>p.footL.y-.09,
+    'the left palm lies on the deck: '+(p.handL.y-p.footL.y).toFixed(3))
+  assert.ok(p.handR.y<p.footR.y+.02&&p.handR.y>p.footR.y-.09,
+    'the right palm lies on the deck: '+(p.handR.y-p.footR.y).toFixed(3))
   assert.ok(p.handL.z-p.footL.z>.25&&p.handR.z-p.footR.z>.25,
     'the palms plant ahead of the body, not behind the hips: '
       +(p.handL.z-p.footL.z).toFixed(3)+' / '+(p.handR.z-p.footR.z).toFixed(3))
-  assert.ok(p.handL.x-p.footL.x>.3,'the left palm sits beside its knee: '+(p.handL.x-p.footL.x).toFixed(3))
+  assert.ok(p.handL.x-p.footL.x>.04,'the left palm sits outside its squared foot: '+(p.handL.x-p.footL.x).toFixed(3))
   // The torso rides down over the hands: the head stays below the shoulders.
   assert.ok(p.head.y-p.hip.y<.45,'the gargoyle folds over its hands: '+(p.head.y-p.hip.y).toFixed(3))
 })

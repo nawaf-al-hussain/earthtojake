@@ -44,7 +44,7 @@ function reach(action, stunt) {
     // itself — a move named without a wall is no wall run.
     case 'air': return action.runWall ? UPPER : WHOLE
     case 'swing': return action.hoist != null ? NONE : WHOLE
-    case 'ground': case 'land': return action.beam ? NONE : UPPER
+    case 'ground': case 'land': return action.beam || action.perched ? NONE : UPPER
     default: return NONE
   }
 }
