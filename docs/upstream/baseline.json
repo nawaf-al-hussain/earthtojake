@@ -1,9 +1,9 @@
 {
   "baseline": "61a97dc94df26518e96beee15325036714d46f98",
   "baselineSubject": "Count a room that cannot answer as empty, so the room count still answers (#112)",
-  "lastKnownUpstreamHead": "92305da",
-  "lastKnownUpstreamHeadSubject": "Make the island's car records as they are needed, not all at the start (#114)",
-  "verifiedAt": "2026-12-18",
+  "lastKnownUpstreamHead": "3760bcda",
+  "lastKnownUpstreamHeadSubject": "Tell players once of Jelly Games, in a build made with JELLY=on (#147)",
+  "verifiedAt": "2026-12-26",
   "adoptedThrough": "92305da",
-  "note": "baseline is the upstream commit the source foundation sits on (parent of deea976) — it moves only by merge/rebase, which we do not do. adoptedThrough records that every upstream commit up to that hash is fully evaluated and adopted via clean patches (sync #1: 46c8521 + 105fe33), so future reviews diff from 92305da, not 61a97dc. lastKnownUpstreamHead is the newest upstream commit seen at the last fetch; treat as stale unless re-fetched."
+  "note": "baseline is the upstream commit the source foundation sits on (parent of deea976) — it moves only by merge/rebase, which we do not do. adoptedThrough records that every upstream commit up to that hash is fully evaluated and adopted via clean patches (sync #1: 46c8521 + 105fe33), so future reviews diff from 92305da, not 61a97dc. lastKnownUpstreamHead is the newest upstream commit seen at the last fetch; treat as stale unless re-fetched. 2026-12-26 sync #2: the phone-stability wave 93bb98a6..4710588f (#131-#144) adopted as one coordinated port — files advanced selectively past adoptedThrough; 07bde512 (#145) and 3760bcda (#147) reviewed and deferred (see FEATURE-ADOPTION.md)."
 }

@@ -573,3 +573,24 @@ deployment's own bundle (no rollback needed this time), and
 `roster_check.mjs` was fixed to read the served client instead of the
 worker entry. Tagged `release/anim-swan-pike-2026-12-26`. Still
 owner-only: `out/scans/` and the SU rips drop.
+
+## 2026-12-26 — the phone-stability wave adopted from upstream (sync #2)
+
+The owner asked for upstream's phone-stability wave as one coordinated
+port, and it landed as `upstream/phone-stability` on `main` (`120b42c` (phase 1) + `b8453c6` (phase 2) on `upstream/phone-stability`, stacked on `cb4a941`+`50cbd1a` by merge):
+twelve upstream commits (`93bb98a6..4710588f`, #131–#144) that give every
+device one budget instead of a class table, read the graphics card's
+actual holdings to size the city's room, put every device on one vertex
+layout, hand batch-geometry arrays back the moment they are replaced,
+send a device short of memory its painted sheets at half size in every
+city, draw Times Square's screens and haze and the trains' windows and
+lights also on phones whose compilers refused the old programs, and
+report a program the card will not link as an error instead of a blank.
+Method: a mechanical per-file blob-SHA walk chose 49 files forward-applied
+verbatim from the wave tip, 4 files added, 6 already current, 3
+hand-merged (`src/main.js` keeps every multiplayer hook — `?who=`, the
+crowd stand-in, the capture rig; `vite.config.js`; `README.md`); our own
+date-anchor fixes in the race/history fixtures stayed as ours. Full suite
+green (1282/1282); no deploy — rides the next owner-token deploy. Decisions
+recorded per commit in `docs/upstream/FEATURE-ADOPTION.md`, entry in
+`docs/upstream/SYNC-LOG.md` (sync #2).
