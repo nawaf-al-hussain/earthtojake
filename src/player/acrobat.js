@@ -1617,12 +1617,12 @@ export function acrobat({rig,root,uniforms}) {
     }
     plant(-h,V(-h*.161,-.13+.6*rise,.26-.1*rise),true,rise,true)
     if(bow) arm(h,-4-38*low,22+26*low,14+10*low,62,.32,9,-6)
-    else arm(h,-12-57*low,36+25*low,7,25,.32,14,-12)
+    else arm(h,-12-70*low,36+46*low,7,25-10*low,.32,14,-12)
     // The far palm taps through the compression and lifts with the eyes:
     // a second contact at the impact, gone before the picture settles on
     // its one hand. Not a plant — the palm only rides the blow.
     const tap=low*(1-smooth(.04,.22,age))
-    if(tap>.01)plant(h,V(h*.2,-.08+.3*rise,.27-.06*low),true,tap,true)
+    if(tap>.01)plant(h,V(h*.2,.01+.36*rise,.27-.06*low),true,tap,true)
     aimX=-.15*h
     aimY=mix(bow?-.55:-.6,bow?.05:.2,up)
     furrow=-.7*low

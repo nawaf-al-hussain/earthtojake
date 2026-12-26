@@ -98,24 +98,15 @@ function settled(rows){
     footL:mean('footL'),footR:mean('footR'),hip:mean('hip'),head:mean('head')}
 }
 
-test('the gargoyle plants its hands on the surface ahead of the shoulders',()=>{
+test('the watch plants one palm on the edge and drapes the other over its knee',()=>{
   const p=settled(hold(own(),.15))
-  // Both palms lie ON the deck beside the splayed knees — the solved plant
-  // (movement.js plantArm) targets a wrist height five centimetres over
-  // the surface, so the hand bone rides just under the foot's bone. The
-  // height band keeps them on the deck without sinking; the reach band is
-  // the crab guard — a negative swing plants the hands behind the hips
-  // and this fails first.
-  assert.ok(p.handL.y<p.footL.y+.02&&p.handL.y>p.footL.y-.09,
-    'the left palm lies on the deck: '+(p.handL.y-p.footL.y).toFixed(3))
-  assert.ok(p.handR.y<p.footR.y+.02&&p.handR.y>p.footR.y-.09,
-    'the right palm lies on the deck: '+(p.handR.y-p.footR.y).toFixed(3))
-  assert.ok(p.handL.z-p.footL.z>.25&&p.handR.z-p.footR.z>.25,
-    'the palms plant ahead of the body, not behind the hips: '
-      +(p.handL.z-p.footL.z).toFixed(3)+' / '+(p.handR.z-p.footR.z).toFixed(3))
-  assert.ok(p.handL.x-p.footL.x>.04,'the left palm sits outside its squared foot: '+(p.handL.x-p.footL.x).toFixed(3))
-  // The torso rides down over the hands: the head stays below the shoulders.
-  assert.ok(p.head.y-p.hip.y<.45,'the gargoyle folds over its hands: '+(p.head.y-p.hip.y).toFixed(3))
+  // The right palm takes the surface, ahead of the feet and between them.
+  assert.ok(p.handR.y-p.footR.y<.08,'the planted palm is down: '+(p.handR.y-p.footR.y).toFixed(3))
+  assert.ok(p.handR.z-p.footR.z>.12,'and ahead of the foot, not behind the hips')
+  assert.ok(Math.abs(p.handR.x-p.hip.x)<Math.abs(p.footR.x-p.hip.x),'between the feet')
+  // The left forearm rests over the left knee.
+  assert.ok(p.handL.distanceTo(p.kneeL)<.24,'the hand hangs off its knee: '+p.handL.distanceTo(p.kneeL).toFixed(3))
+  assert.ok(p.kneeL.y-p.footL.y>.12,'the knees stand up off the surface')
 })
 
 test('the rest sits back: the hands hang ahead of it, clear of the surface',()=>{
@@ -150,12 +141,12 @@ test('the variation mixes the takes, and the same draw keeps its take',()=>{
   const a=settled(hold(own(),.15)),b=settled(hold(own(),.85)),c=settled(hold(own(),.15))
   // Two draws, two shapes: the gargoyle plants further forward than the
   // rest's hanging reach — the hands read apart by a palm's width.
-  const gap=a.handL.distanceTo(b.handL)
+  const gap=a.handR.distanceTo(b.handR)
   assert.ok(gap>.08,'the two takes read apart: '+gap.toFixed(3))
   // The same draw, the same shape — the take is the seed's, not the clock's.
-  assert.ok(a.handL.distanceTo(c.handL)<.01,'the same draw repeats its take')
+  assert.ok(a.handR.distanceTo(c.handR)<.01,'the same draw repeats its take')
   // A hold re-picks only when it begins: two arrivals, two chances to mix.
   const mine=own()
   const first=settled(hold(mine,.15)),second=settled(hold(mine,.85))
-  assert.ok(first.handL.distanceTo(second.handL)>.08,'a fresh arrival re-rolls the take')
+  assert.ok(first.handR.distanceTo(second.handR)>.08,'a fresh arrival re-rolls the take')
 })

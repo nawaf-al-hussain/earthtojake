@@ -35,3 +35,8 @@ test('a flip starts only with the air to finish it',()=>{
   assert(room(flying({clearance:1, velocity:{x:0,y:12,z:10}}),span))
   assert(Math.abs(airLeft({clearance:0, velocity:{y:11.75}})-1) < 1e-9)
 })
+
+test('the double turns twice and every other flip once', () => {
+  assert.equal(flips.double.turns, 2)
+  for (const name of ['front','back','cork']) assert.equal(flips[name].turns ?? 1, 1)
+})
