@@ -600,3 +600,32 @@ Findings, measured:
    normalization for the root→hip stretch. Numbers: report saved alongside
    this session's delivery; run `node scripts/knee-forensics.mjs miles gwen
    alexross` to reproduce (deterministic, offline, ~40 s).
+5. Re-verified on the 2026-12-26 mainline: the branch rebased onto
+   `f74668d` (anim's take-aware perch landing, `d20caa8`, which legitimately
+   evolved the shared movement()/acrobat() swing drive) and the forensics
+   re-run on the new tip (`node scripts/knee-forensics.mjs miles alexross
+   gwen`, deterministic, offline, ~40 s). Every conclusion above holds;
+   the absolute magnitudes moved with the recipe:
+   - Segment spacings stay INVARIANT — 1.0000 across all 240 frames, every
+     pack, both variants; the only driven skeleton change remains root→hip
+     (over the run: miles 1.0548 at #30, gwen 0.8025 at #8, alexross 1.2615
+     at #30 — alexross reproduces the recorded value exactly, gwen rounds to
+     the recorded 0.803; miles reads stretched 1.0548 where the old recipe
+     read compressed 0.953, i.e. the pelvis-height write landed on the other
+     side of 1.0 under the new drive). Bind rests: miles 86.84 cm (the
+     record stamped 88.3), gwen 104.56 (exact), alexross 72.61 (exact).
+   - The knee-region tearing stays miles-specific: miles x4.71 vs gwen
+     x1.32 (reproduces the recorded value exactly) and alexross x1.22. The
+     worst edges are still the ~0.7 bind-length degenerate crotch edges
+     whose endpoints carry BOTH legs' weights (e.g. lowerleg_l 27% +
+     upperleg_l 27% + lowerleg_r 24% + upperleg_r 23% on one edge).
+   - The rigid counterfactual still does NOT eliminate the tearing: worst
+     edge overall miles x5.96 → x5.24, alexross x4.59 → x8.81 (worsens),
+     gwen x5.14 → x3.85 (persists) — the geodesic-bleed ownership stands;
+     only the per-region ratios moved.
+   - The ground control that reproduced the committed audit's x7.26 on
+     miles now reads x4.09 at frame #98 — the swing drive changed under
+     d20caa8, so every absolute ratio in this section is stamped to the
+     swing recipe that produced it (2026-12-25 original, 2026-12-26 this
+     re-run) and must be re-baselined against whichever swing the next
+     audit pins. The harness itself is unchanged and deterministic.
