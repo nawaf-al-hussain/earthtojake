@@ -9,7 +9,10 @@ import { webs } from './fiber/webs.js'
 export const looks = {
   // Appended in order — the list's places ride the room's records, so the
   // native characters only ever join at the end (never shifts a place).
-  person:['rook','tam','nia','kai','gwen','miles','miles-fn','ghost','iron','alexross',
+  // Retired 2026-12-26 on the owner's call (docs/NATIVE-MODELS.md §10):
+  // alexross, miles and miles-fn left the list; any old room record naming
+  // them falls back to the default Spider-Man, as any unknown id does.
+  person:['rook','tam','nia','kai','gwen','ghost','iron',
     '1602-spider-man',
     'agent-anti-venom',
     'agent-nine',

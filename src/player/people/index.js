@@ -12,12 +12,13 @@ export const people = [
   // The native spider characters (docs/NATIVE-MODELS.md): their whole body
   // is their pack, so like Rook they carry no look module of their own, and
   // no painted portrait yet — the panel shows their name alone.
+  // Alex Ross and both Miles Morales packs (miles, miles-fn) retired
+  // 2026-12-26 on the owner's call — the .obj lane gave up on them; the
+  // record of every attempt and the measured findings live in
+  // docs/NATIVE-MODELS.md (§5 forensics, the surgery record, §10).
   {id:'gwen', name:'Spider-Gwen', outfit:'tide', native:true},
-  {id:'miles', name:'Miles Morales', outfit:'tide', native:true},
-  {id:'miles-fn', name:'Miles (Fortnite)', outfit:'tide', native:true},
   {id:'ghost', name:'Ghost Spider', outfit:'tide', native:true},
   {id:'iron', name:'Iron Spider', outfit:'tide', native:true},
-  {id:'alexross', name:'Alex Ross', outfit:'tide', native:true},
   // The Spider-Man Unlimited roster (scripts/su-native.mjs): one pack
   // per rip, registered in rip order — 97 of them, the whole drop minus
   // the three sources already on the roster above.

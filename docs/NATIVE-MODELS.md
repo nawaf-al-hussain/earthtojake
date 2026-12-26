@@ -692,3 +692,104 @@ is stamped to the same recipe that produced x7.26):
   Courtesy report, untouched on their branch: the branch copy of
   `scripts/skin-check.mjs` returns `bbox: inX` — `inX` is undefined; its
   final line throws ReferenceError as shipped.
+
+## §10 Retired from the roster — the .obj lane gives up (2026-12-26, the owner's call)
+
+The verdict came off the deterministic pose suite's screenshots, delivered
+the same day: **the Alex Ross model and both Miles Morales models look
+broken, and no further attempt is wanted.** The owner's words set the
+lane's fate: "We have tried so many times to make .obj work, but it never
+will. So give up." Three characters retired — **`alexross`, `miles`,
+`miles-fn`** — everything else stays: the 97 Spider-Man Unlimited packs,
+the swingverse originals (rook, tam, nia, kai), **Spider-Gwen, Ghost
+Spider, Iron Spider** and the TASM2 **Spider-Man** pack.
+
+### The realization, in one sentence
+
+Every measured attempt came back pointing at the same place: **the tearing
+lives in the source meshes' near-touching regions, not in anything the
+pipeline can reach** — so the two characters that carry degenerate
+contact geometry cannot be healed at the weight, bind or pose level, and
+the only remaining cures cost more than the characters are worth.
+
+### The findings, each one measured (not assumed)
+
+The full chain, with every number, is stamped in the two records above
+(§5 and the surgery record). The short form:
+
+- **The skeleton is innocent.** Knee/arm chain spacings hold invariant at
+  1.0000 in every frame; the only driven skeleton change is root>hip.
+  The tearing is mesh-side from the start (§5, `scripts/knee-forensics.mjs`).
+- **Rigid repose is innocent.** The DROPE counterfactual (analytic
+  per-segment rotations, ±0.00 deg) does not eliminate the tearing
+  (miles x5.96→x5.24 on the 2026-12-26 mainline recipe) — the
+  translation-only repose is not the owner.
+- **Geodesic bleed is the mechanism.** The worst edges are ~0.7 mm
+  degenerate crotch slivers whose endpoints carry BOTH legs' weights
+  (0.7 mm → ~15 cm in pose). Knee tearing is miles-specific
+  (x4.71 vs gwen x1.32 exact, alexross x1.22).
+- **Weight surgery: one half confirmed, one refuted, neither decisive.**
+  The waist re-own improved alexross's worst swing edge x5.78 → x4.00
+  and left a residual — the tear class left the ranking top but the
+  model still tore. The crotch de-bilateral AMPLIFIED miles's tearing
+  x26.64 → x100.51 (0.7 mm → 66.9 cm) and was landed disabled: the
+  bilateral field is the only coherence the two thigh panels have across
+  the contact slivers, so any ownership change tears somewhere worse.
+- **The bind is innocent.** The `task/bind-normalize` session's runtime
+  re-aim composes clean with the build-time surgery (bad=0 non-finite
+  vertices on both IBM sides, both packs).
+- **The mesh is guilty, and the cure is out of reach.** The surgery
+  record's own conclusion: miles's residual tear is
+  contact-seam-MESH-owned; the two remaining lanes are mesh-level sliver
+  separation or a full coherent-field rebind — and a smooth re-derivation
+  of the falloff "is the lost BoneDry generator's job" (the Rust
+  generator is gone; readers and artifacts survive in the `afae583`
+  lineage). Between a mesh surgery with unbounded surface risk and
+  rebuilding a lost generator, the owner took the third option: stop.
+
+The contrast that makes the call safe: **gwen, ghost and iron run the
+same pipeline and pose clean** (gwen's knee ratio x1.32 in the very
+suite that sank miles). The lane was never broken — the two retired
+sources are. alexross carries scan-built geometry (its own
+T-posed/A-posed rest story), miles's crotch/waist region ships 0.7 mm
+slivers, and miles-fn arrived with its own stretch profile (the
+`fn-diagnose.mjs` questions — vanishing hands, stretching legs). No
+weight-level tool can heal a mesh-owned defect; that is the realization.
+
+### What was removed, exactly
+
+- The three roster entries (`src/player/people/index.js`), their look
+  slots (`src/player/people/all.js`) and their wire ids
+  (`src/game/look.js`): the menu goes 108 → 105 rows, and any old room
+  record or `?who=miles`/`?who=alexross` address falls back to the
+  default Spider-Man through the loader's `__PEOPLE__` check — nothing
+  crashes.
+- The three packs `out/people/alexross.bin`, `out/people/miles.bin`,
+  `out/people/miles-fn.bin` — the bundle carries 106 → 103 packs, and
+  the roster guard's floor moved with the cast (`scripts/roster_check.mjs`,
+  default `--min 103`; the number stays hard so an UNintended pack loss
+  still fails the gate).
+- The build chain's steps for them (`package.json` `npm run native`):
+  `miles-native.mjs`, the `native-from-gltf` miles-fn step and
+  `alexross-native.mjs` no longer run; gwen, spider, ghost, iron and the
+  SU 97 rebuild as before. `su-native.mjs` keeps the retired ids in its
+  `EXISTING` collision set, so a re-rip under those names cannot quietly
+  rejoin the roster.
+
+### What survives, on purpose
+
+The builders, the surgery module, the audits and the forensics stay in
+the tree — `miles-native.mjs`, `alexross-native.mjs`, `*-bonedry.mjs`,
+`lib/miles-fit.mjs`, `lib/alexross-fit.mjs`, `lib/weight-surgery.mjs`,
+`lib/bonedry-skin.mjs`, `native-stretch-audit.mjs`, `knee-forensics.mjs`,
+`fn-diagnose.mjs`, `alexross-blender-weights.py` — with the `extracted/`
+sources beside them, so every number stamped above stays reproducible
+and the next person who wonders "why is there no Miles Morales?" finds
+the whole story: four attempts, four measurements, one verdict. The
+§5 records above were left untouched — they are the history this
+section closes.
+
+The lane that stays open is the one that works: **rip-borne sources with
+production meshes** (the SU drop, gwen/ghost/iron, TASM2) onto the game's
+own rig, one pack per character, verified by the pose suite before it
+joins the roster.

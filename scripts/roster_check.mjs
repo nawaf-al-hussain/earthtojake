@@ -6,13 +6,20 @@
 // map and fails below the roster the records hold — run it before any
 // deploy, and after a recovery, before trusting the build.
 //
-// Usage: node scripts/roster_check.mjs [--min 106] [--bundle <path>]
+// The floor moved 2026-12-26: the owner retired alexross and both Miles
+// Morales packs (miles, miles-fn) from the roster — the .obj lane gave up
+// on them (docs/NATIVE-MODELS.md §10) — taking the cast 106 → 103 packs.
+// The floor stays a hard number on purpose: it must fail a tree that lost
+// packs it did not mean to lose, not one that made a deliberate,
+// documented retirement.
+//
+// Usage: node scripts/roster_check.mjs [--min 103] [--bundle <path>]
 import {readdirSync,existsSync,readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 
 const OUT = process.env.OUT || new URL('../out/people/', import.meta.url).pathname
 const EDGE = process.env.EDGE || new URL('../out/edge/', import.meta.url).pathname
-const min = Number(process.argv.includes('--min') ? process.argv[process.argv.indexOf('--min')+1] : 106)
+const min = Number(process.argv.includes('--min') ? process.argv[process.argv.indexOf('--min')+1] : 103)
 const bundleArg = process.argv.includes('--bundle') ? process.argv[process.argv.indexOf('--bundle')+1] : null
 
 const packs = existsSync(OUT) ? readdirSync(OUT).filter(f=>f.endsWith('.bin')) : []

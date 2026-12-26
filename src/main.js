@@ -833,7 +833,7 @@ async function start(){
   // pack — or in a capture build, whose replay measures the procedural rig —
   // the slot stays as before. Nobody waits on this twice.
   // Any native pack (docs/NATIVE-MODELS.md) can take the rook slot: the
-  // address picks one with ?who=<id> (gwen, miles...); without it, Spider-Man
+  // address picks one with ?who=<id> (gwen, ghost...); without it, Spider-Man
   // plays, as before. The crowd's figures stay drawn as Spider-Man: their
   // tone maps are his.
   // The capture build honors ?who= too: the animation capture needs each

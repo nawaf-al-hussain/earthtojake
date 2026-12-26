@@ -666,3 +666,36 @@ the deployment's own bundle returns alexross at `55fb2757…`
 `release/anim-helix-needle-2026-12-26`. Still owner-only: `out/scans/`
 and the SU rips (the native builders themselves run — the `extracted/`
 sources survived the rewinds).
+
+## 2026-12-26 — the .obj lane gives up: Alex Ross and both Miles Morales models retired from the roster
+
+The owner's verdict on the pose-suite screenshots: the models look broken,
+and no further attempt is wanted — "we have tried so many times to make
+.obj work, but it never will. So give up." Three characters left the game:
+**`alexross`** (Alex Ross), **`miles`** (Miles Morales) and **`miles-fn`**
+(Miles (Fortnite)). What stays: the 97 Spider-Man Unlimited packs, the
+swingverse originals (rook, tam, nia, kai), Spider-Gwen, Ghost Spider,
+Iron Spider and the TASM2 Spider-Man.
+
+The record of the realization and every measured finding is
+`docs/NATIVE-MODELS.md` §10: skeleton innocent (§5), rigid repose
+innocent, geodesic bleed across 0.7 mm contact slivers the mechanism,
+weight surgery one half confirmed one refuted and neither decisive, the
+bind clean, the mesh guilty — and the cure (sliver separation or the
+lost BoneDry generator's coherent-field rebind) worth more than the two
+characters. The builders, audits and forensics stay in the tree so every
+stamped number remains reproducible; only the models leave.
+
+Mechanics: the three roster entries, look slots and wire ids removed
+(the menu 108 → 105 rows; `?who=miles`/`alexross` fall back to
+Spider-Man through the loader's `__PEOPLE__` check), the three packs
+deleted from `out/people` (the bundle 106 → 103 packs, 104 blocks), the
+build chain's steps for them removed, and the roster guard's floor moved
+with the cast (`roster_check.mjs` `--min 103`, deliberately still hard).
+Verified this session: node tests green (58/58 on the roster-affected
+files), edge build `index-DkgmET3d.js` over the standing packs, roster
+check **PASS 103/103/104**, the served bundle carries zero references to
+the retired ids, local boot + Character panel driven live — **105 rows,
+Spider-Man present, zero errors** — and a kept native (Spider-Gwen)
+picked and animating (11,587 px / 3 s, zero errors). No deploy — the
+owner's freeze holds; the retirement rides the next owner-token deploy.

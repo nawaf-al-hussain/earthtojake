@@ -1,9 +1,10 @@
 // The native player: any pack re-rigged onto the game's own skeleton
-// (scripts/gwen-native.mjs, scripts/miles-native.mjs — see
-// docs/NATIVE-MODELS.md) plays through the spider player's machinery, which
-// is the game's own procedural character with the suit shaded from the
-// pack's diffuse map. The marker node 'native-person' discriminates these
-// packs from tailored scan packs, as 'spider-native' does for his.
+// (scripts/gwen-native.mjs — see docs/NATIVE-MODELS.md) plays through the
+// spider player's machinery, which is the game's own procedural character
+// with the suit shaded from the pack's diffuse map. The marker node
+// 'native-person' discriminates these packs from tailored scan packs, as
+// 'spider-native' does for his. Alex Ross and both Miles Morales packs
+// retired 2026-12-26 on the owner's call (docs/NATIVE-MODELS.md §10).
 import * as T from 'three'
 import {makeSpiderPlayer} from '../spider/index.js'
 

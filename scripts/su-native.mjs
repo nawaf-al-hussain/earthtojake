@@ -52,6 +52,10 @@ const SKIP=new Map([
   ['741e5296','iron — already on the roster (extracted/iron-spider)'],
   ['b51f619a','gwen — already on the roster (extracted/gwen)'],
 ])
+// Live ids a drop slug must never collide with. alexross/miles/miles-fn
+// stay listed after their 2026-12-26 retirement (docs/NATIVE-MODELS.md
+// §10): a re-rip under those names still must not join the roster — the
+// owner retired the characters, not just the packs.
 const EXISTING=new Set(['spider','gwen','miles','miles-fn','ghost','iron','alexross',
   'rook','tam','nia','kai'])
 const md5=f=>createHash('md5').update(f).digest('hex').slice(0,8)
