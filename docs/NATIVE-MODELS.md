@@ -629,3 +629,66 @@ Findings, measured:
      swing recipe that produced it (2026-12-25 original, 2026-12-26 this
      re-run) and must be re-baselined against whichever swing the next
      audit pins. The harness itself is unchanged and deterministic.
+
+## §5 consequence executed — the constrained weight surgery (2026-12-26, task/weight-surgery @ scripts/lib/weight-surgery.mjs)
+
+The §5 record's attempt-8 consequence ran as two measured halves on the
+2026-12-26 mainline tip (`fa77ca1`, recipe: `node scripts/knee-forensics.mjs
+miles alexross`, deterministic, offline — the fresh miles pack reproduces
+the committed audit's ground control x7.26 EXACTLY, so every number below
+is stamped to the same recipe that produced x7.26):
+
+- **Waist re-own: CONFIRMED, landed live (alexross).** Rule 2 of the
+  surgery — a torso-dominant vertex (dominant bone spine/chest/neck/head)
+  carrying leg-chain mass ≤ SURGERY_LEGSPILL (default 0.35) drops the leg
+  mass and re-owns its dominant torso chain. alexross measured 51 such
+  vertices, and the §5 waist pair is exactly among them: `spine_01 40% +
+  hip 23% + spine_02 23% + upperleg_l 14%` → `spine_01 45% + hip 29% +
+  spine_02 26%` (its twin's `upperleg_r 22%` likewise). Result: worst
+  swing edge **x5.78 → x4.00** and the waist tear class leaves the top of
+  the ranking entirely (the residual x4.00 is a pre-existing 0.1 mm
+  same-bone ARM edge — 0.1→0.5 cm absolute, visually nil); knee x0.99 →
+  x0.98, other-cross x1.80 → x2.14 (different, milder edges — the old
+  waist pair no longer ranks), ground control x5.61 unchanged.
+- **Crotch de-bilateral: REFUTED, landed DISABLED (miles).** Rule 1 — a
+  vertex carrying ≥ SURGERY_BILAT (default 0.08) on BOTH leg chains
+  re-owns its x-sign side (miles: 679 of 2010 source vertices, the inner-
+  thigh belt; near-coincident pairs agree under x-sign 293/293, so the
+  rule shipped as calibrated). Measured: swing worst edge **x26.64 →
+  x100.51** (0.7 mm → 66.9 cm on `lowerleg_l 77%` vs `lowerleg_r 61%`),
+  ALL 94 other-cross edges tear >1.15 at mean x13.0 where the bilateral
+  field held 248 of them at mean x1.146, ground control x7.26 → x28.68.
+  The mechanism, now measured rather than assumed: the bilateral field
+  tears where it DISAGREES (the even-split/inversion islands — the §5
+  verdict was half right), but it is also the ONLY coherence the two
+  thigh panels have across the 0.7 mm contact slivers; pure own-side
+  ownership maximizes the cross-panel disagreement exactly where the
+  bind-length is smallest, so the ratio explodes. No partial ownership
+  change can win — wherever the field steps, the step tears by the pose's
+  leg divergence (~67 cm at the crotch in the swing) — and a smooth full
+  re-derivation of the falloff is the lost BoneDry generator's job.
+  **Miles's residual tear is therefore contact-seam-MESH-owned** (the
+  cross-panel slivers themselves) plus the bind's incoherent falloff.
+  Follow-up lanes, in order of promise: (a) mesh-level — separate the
+  cross-panel sliver triangles in the builders' kept-faces step (the
+  panels then open cleanly in pose instead of tearing); (b) a full
+  coherent-field rebind (rebuild the geodesic falloff with a proper
+  contact-zone gradient). Both out of this session's lane; the rule
+  stays in the module, disabled at miles's call site
+  (`{bilat: 0}`), re-testable with `SURGERY_BILAT=0.08`.
+- **Rule 3 (arm↔leg spill re-own): surveyed, no targets.** At a 5%
+  threshold, zero BoneDry vertices on either pack carry arm mass on a
+  leg-dominant vertex or leg mass on an arm-dominant vertex — the §5
+  counterfactual's 8.6 cm arms-only carry displacement is a property of
+  the counterfactual's own construction, not of the packs. Not
+  implemented; recorded here so the survey survives.
+- **bind-normalize interaction (the owner's flag): CLEAN.** The
+  `task/bind-normalize` session's runtime re-aim (`c03ef5a`, on its
+  branch, not yet on main) rebuilds bind matrices + IBMs at load time;
+  the surgery edits JOINTS_0/WEIGHTS_0 at build time — orthogonal data.
+  Verified with that session's own skin-check recipe against the
+  surgered packs: `bad=0` non-finite vertices on BOTH the original and
+  rebuilt IBM sides for alexross and miles, bboxes in the same regime.
+  Courtesy report, untouched on their branch: the branch copy of
+  `scripts/skin-check.mjs` returns `bbox: inX` — `inX` is undefined; its
+  final line throws ReferenceError as shipped.
