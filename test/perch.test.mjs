@@ -1,6 +1,5 @@
-// The gargoyle perch, measured on the headless rig: the palms take the deck
-// beside the feet, the arms hang into them, the knees open past the elbows
-// and the head comes up against the fold.
+// Leaving the perch, on the stand-in rig. The perch's contacts are measured on
+// the real rig in contact.test.mjs.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Bone,BufferGeometry,Float32BufferAttribute,Group,Matrix4,Quaternion,ShaderMaterial,
@@ -74,48 +73,10 @@ function perched(sample=null){
 }
 const fingers=(m,k)=>m.bones.filter(b=>new RegExp('^(index|middle|ring|pinky|thumb).*'+k+'$').test(b.name))
   .map(b=>new Vector3().setFromMatrixPosition(b.matrixWorld).y)
-const palm=(at,k)=>at('hand'+k).add(at('middle_01'+k)).multiplyScalar(.5)
 const tilt=(m,name)=>{
   const up=new Vector3(0,1,0).applyQuaternion(m.bones.find(b=>b.name===name).getWorldQuaternion(new Quaternion()))
   return Math.atan2(up.z,up.y)*180/Math.PI
 }
-
-test('the gargoyle plants both palms on the deck beside its feet',()=>{
-  const {m,at}=perched()
-  const hip=at('hip').x
-  for(const [k,side] of [['_l',1],['_r',-1]]){
-    const hand=palm(at,k)
-    assert(hand.y>0 && hand.y<.07,'palm height '+hand.y)
-    assert(Math.min(...fingers(m,k))>=0,'no finger under the deck')
-    const off=side*(at('hand'+k).x-hip),foot=side*(at('foot'+k).x-hip)
-    assert(off>foot+.05,'hand outside the foot')
-    assert(side*(at('lowerleg'+k).x-hip)>side*(at('lowerarm'+k).x-hip)+.1,'knee outside the elbow')
-    const arm=at('hand'+k).sub(at('upperarm'+k))
-    assert(arm.angleTo(new Vector3(0,-1,0))<15*Math.PI/180,'arm hangs into the plant')
-    assert(at('lowerleg'+k).y>.08,'knee off the deck')
-  }
-  assert(Math.abs(at('foot_l').z-at('foot_r').z)<.02,'feet side by side')
-  assert(tilt(m,'spine_03')-tilt(m,'head')>25,'the head comes up')
-  assert(tilt(m,'hip')-tilt(m,'spine_03')<10,'no kink in the back')
-  assert(finite(m.bones))
-})
-
-test('the planted palms hold still while she breathes',()=>{
-  const {go,rest,at}=perched()
-  const start=[palm(at,'_l'),palm(at,'_r')]
-  for(let i=120;i<480;i++){
-    go(rest(i))
-    for(const [n,k] of ['_l','_r'].entries())assert(palm(at,k).distanceTo(start[n])<.02,'palm slid at '+i)
-  }
-})
-
-test('the palms follow a raised roof and ignore a drop past the ledge',()=>{
-  const flat=palm(perched().at,'_l').y
-  const raised=perched((x,z)=>({y:z>.25 ? .1 : 0}))
-  assert(Math.abs(palm(raised.at,'_l').y-flat-.1)<.03)
-  const ledge=perched((x,z)=>({y:z>.25 ? -20 : 0}))
-  assert(Math.abs(palm(ledge.at,'_l').y-flat)<.02)
-})
 
 test('walking off the perch lets the hands go',()=>{
   const {m,go,at}=perched()
