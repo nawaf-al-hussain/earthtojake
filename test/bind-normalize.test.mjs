@@ -99,6 +99,25 @@ test('non-canon descendants (ball, hand) ride rigidly', () => {
   assert.ok(toe1.to.distanceTo(toe0.to) < 1.2, 'ball moved only as far as the foot re-aim carried it')
 })
 
+test('the ankle stops the turn: the foot subtree keeps its authored frames', () => {
+  const r = rig(SPLAY)
+  const at = n => r.bones.findIndex(b => b.name === n)
+  const quatOf = m => { const p = new Vector3(), q = new Quaternion(), s = new Vector3()
+    m.decompose(p, q, s); return q }
+  const foot0 = quatOf(r.bind[at('foot_l')]), ball0 = quatOf(r.bind[at('ball_l')])
+  const toe0 = spot(r.bind, at('ball_l')).sub(spot(r.bind, at('foot_l')))
+  const ankle0 = spot(r.bind, at('foot_l')).clone()
+  normalizeBind(r.bones, r.bind)
+  assert.ok(quatOf(r.bind[at('foot_l')]).angleTo(foot0) < 1e-9,
+    'the foot quat is the authored one (the rendered sole stays level)')
+  assert.ok(quatOf(r.bind[at('ball_l')]).angleTo(ball0) < 1e-9,
+    'the ball rides the foot untouched')
+  const toe1 = spot(r.bind, at('ball_l')).sub(spot(r.bind, at('foot_l')))
+  assert.ok(toe1.distanceTo(toe0) < 1e-9, 'the toe keeps its authored offset inside the foot')
+  assert.ok(spot(r.bind, at('foot_l')).distanceTo(ankle0) > 1e-3,
+    'the ankle still follows the re-aimed shin')
+})
+
 test('already-canonical bind passes through untouched', () => {
   const r = rig(SPLAY)
   normalizeBind(r.bones, r.bind)

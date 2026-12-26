@@ -842,3 +842,21 @@ poser measures the tall rips standing at their own height with visibly
 straighter strides (spider's walk thigh swing 19.7–60.2° → 2–45.4°).
 Known consumers still on the constant: `dance.js`'s stage poses (.923) —
 a follow-up if the dances should ride the pack height too.
+
+**The re-aim stops at the ankle** (2026-12-26, the owner's live verdict:
+"the feet are even more wide"). movement()'s foot pose is an absolute aim
+composed with the bind's world quat (`skeleton()`: goal = aim ∘ q), so the
+leg chain's whole re-aim rotation rode rigidly into the foot subtree and
+rolled the authored, level sole by that turn — measured on TASM2: the
+rendered foot frame swung 43° at idle (the shipped bind's feet read
+duck-footed at +16°/−26°; the re-aimed bind rolled the sole ~40° about the
+toe axis, which reads as splayed, wider feet), while gwen/spidervenom took
+only ~15°. The walk now stops the quat accumulation at `foot_l`/`foot_r`:
+the foot subtree keeps its authored bind quats (and its authored toe offsets
+inside the foot), while the foot's POSITION still follows the re-aimed shin
+via the shin's own seg, so the ankle stays on the canon leg line and the
+ankle absorbs the leg's tip as its own flexion. Rendered foot-frame delta:
+0° on every pack measured; the sole renders level as authored, and the
+feet aim composes with the authored bind exactly as it did before the
+re-aim existed. Contract: `test/bind-normalize.test.mjs` "the ankle stops
+the turn".

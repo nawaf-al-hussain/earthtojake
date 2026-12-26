@@ -30,6 +30,18 @@
 // The bind's inverse (the skin's IBM) is rebuilt so the skinning stays
 // exact at the new bind. Carla-class binds measure near-identity deltas and
 // pass through untouched.
+//
+// The re-aim STOPS at the ankle: the foot subtree (foot, ball, toes) keeps
+// its authored bind quats. movement()'s foot pose is an absolute aim composed
+// with the bind's world quat (skeleton(): goal = aim ∘ q), tuned against the
+// rook's authored foot — so an untouched foot quat renders the authored,
+// level sole on every pack. Letting the leg's accumulated turn ride into the
+// foot rolls the sole by that whole turn (measured: TASM2's rendered foot
+// frame swings 43° at idle — the "feet wider" regression; gwen/venom ~15°),
+// while the ankle absorbing the leg's tip as its own flexion keeps the sole
+// level and the skin continuous. The foot's POSITION still follows the
+// re-aimed shin (the offset rides the shin's own seg), so the ankle stays on
+// the canon leg line.
 import * as T from 'three'
 
 const CANON = {
@@ -81,11 +93,14 @@ export function normalizeBind(bones, bind, inverses = null) {
     for (const c of kids.get(b) ?? []) {
       const ci = idx.get(c)
       const {p: pc, q: qc, s: sc} = parts(ci)
+      // The ankle stops the turn: the foot subtree keeps its authored quats
+      // (its position still follows the re-aimed shin via this bone's seg).
+      const stop = c.name.replace(/_[lr]$/, '') === 'foot'
       const local = canon ? (seg ?? I) : delta      // LOCAL seg for positions…
       const childNewP = newP.clone()
         .add(pc.clone().sub(oldP).applyQuaternion(local))    // …placed from the NEW position
-      bind[ci].compose(childNewP, total.clone().multiply(qc), sc) // total only rides the quat (frames)
-      walk(c, childNewP, pc.clone(), total)
+      bind[ci].compose(childNewP, stop ? qc : total.clone().multiply(qc), sc)
+      walk(c, childNewP, pc.clone(), stop ? I : total)
     }
   }
   for (const r of roots) {
