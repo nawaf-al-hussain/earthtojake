@@ -468,3 +468,49 @@ production, zero errors). Tagged `release/roster-restore-2026-12-26`.
 Still owner-only: `out/scans/` and the SU rips drop (pack/native
 regeneration inputs, not deploy blockers).
 
+**2026-12-26, the animation line resumes** (`task/anim-swan-coil`, off
+the restore's tip): two new takes drawn by the solvers, no wire change,
+crowd and figures inherit them with everything else.
+
+- **The swan, the ninth swing family** (`performance.js` `lines[8]` +
+  `emphasis`, `?take=8`; the fourth cast-only take beside the speed
+  line, the lazy hang and the plumb): laid out on the back under the
+  line — the chest arched to the sky, the legs streaming long together
+  with the toes pointed, both arms swept wide and soft, the chin
+  lifted; the line holds the whole fall. Carried through the held
+  swing (`acrobat.js` hold case 8: a slow sway, legs trailing long,
+  chest open), the release (the lay hands the body over with the legs
+  still long) and the plunge (the open-chested drop, the lead leg
+  kept long while the fall pitches). The `?take` pin grew up with it:
+  the guard now accepts every family `0..8` (it silently rejected
+  `?take=0` and everything past the plumb before — the reach and the
+  new take were unpinnable), so captures can pin any family.
+- **The coil, the sixth crest shape** (`hang.js` `shapes[5]`, walked by
+  the existing cycle): both knees gathered up and folded, the chest
+  folding over them, the near hand holding the lead knee and the far
+  hand already reaching — the compact one between two lines; on the
+  fall the chest lifts and the knees start to uncoil into the send.
+
+**Measured, then banded** (`scripts/probe_new_takes.mjs --swan`, the
+plumb's discipline): on the drawn rig the swan's hold reads knees max
+20.9°, feet spread max .43 m, the hip→head axis 24–37° off vertical
+(the arch — the plumb hangs vertical, the swan does not), elbows soft
+(≤ 30°); the dive keeps the lead leg long while the fall pitches.
+`test/swan-flight.test.mjs` pins `?take=8&vary=.75` and bands exactly
+those reads (pin, finiteness, the hold bands, the dive's long leg);
+`takes.test.mjs` walks nine families and six crest shapes.
+
+**Tests.** Full node suite **1275/1275** (1271 + the swan's four).
+Browser halves `--minimal` and `--touch` green locally; **`--keys` is
+red at "The Account page: not at the right edge" — pre-existing on
+`main` in this sandbox, not this branch's**: a geometry probe on a
+pristine `origin/main` worktree build measured the account card
+byte-identical to this branch's (x 276.07, width 437.07, height
+2163.27, viewport 720, no scrollbar — the card sits 6.85 px from the
+edge where the test wants 14.4±4). This sandbox's Chromium build
+(chromium-1200) renders the card ~7.5 px wider than the previous
+sandbox's, where the keys half last ran green. Handed to the menu/UI
+domain with the numbers; not fixed here (outside the anim claim).
+
+**Not deployed** — the landing rides the next owner-token deploy.
+
