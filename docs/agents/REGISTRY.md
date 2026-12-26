@@ -78,14 +78,6 @@ date, record pointer.
       "scope": ["src/player/movement.js", "src/player/windup.js", "src/player/cadence.js", "test/perch.test.mjs", "test/figure.test.mjs", "docs/build/DEPLOYMENTS.md", "docs/agents/REGISTRY.md", "STATUS.md"],
       "when": "2026-12-26",
       "task": "roster-loss forensics + recovery runbook (blocked on owner token); land the archived mp-port perch handoff pair (d41ca4f+a28ac70) onto main, take-aware"
-    },
-    {
-      "agent": "native",
-      "branch": "task/native-variants",
-      "worktree": "/home/z/my-project/earthtojake",
-      "scope": ["scripts/knee-forensics.mjs", "scripts/alexross-native.mjs", "scripts/miles-native.mjs", "scripts/lib/", "docs/NATIVE-MODELS.md"],
-      "since": "2026-12-25T19:25:00Z",
-      "task": "§5 knee forensics on the native people line: failing-frame segment lengths vs bind rest, rigid repose counterfactual (miles/alexross); then the attempt-8 rigid repose. No deploy."
     }
   ],
   "lastDeploy": {
@@ -123,4 +115,5 @@ ledger rows back to 2026-12-18) is preserved at
 | 2026-12-26 ~04:00 | restore | Checked in on `main` (docs + the perch reconcile). Two tasks: (1) the roster-loss incident — the owner reported the 106/107 character cast gone; forensics done (the 2026-12-25 sandbox rewind wiped the untracked pack files; the seventeenth deploy then synced the trimmed out/edge to the Worker, deleting ~97 licensed scene blocks from production — canary `0354bb0892e44164-0` now 404); writing the eighteenth record with the recovery runbook (rollback to `b60e9127` → `restore-spider.mjs` → rebuild → deploy), blocked on a fresh owner token. (2) The owner's attached animation patches assessed: the glide patch is already landed (`f53876e`, ancestor of main, evolved since); the perch handoff pair = the mp-port line's `d41ca4f`+`a28ac70`, parked by the consolidation, now landing on main take-aware (the rest take keeps its 9a73bb4 goals; the gargoyle takes the solved plant). |
 | 2026-12-26 ~05:00 | restore | Scope widened by one file: `test/perch-takes.test.mjs` joins the claim — the gargoyle take's bands there were measured against the old euler hold and must re-band to the solved plant (the rest take's bands and the footing test hold unchanged). |
 | 2026-12-26 ~06:30 | restore | Checked out — both tasks landed on `main` as two commits (docs + the perch pair). The eighteenth record (roster-loss forensics, full loss inventory, the recovery runbook — rollback `b60e9127` → `restore-spider.mjs` → rebuild → deploy, waiting on the owner token) with `scripts/roster_check.mjs` guarding the count; the nineteenth record carries the perch handoff pair landed take-aware (`d41ca4f`+`a28ac70` content, rest take kept, gargoyle solved), 1271/1271 + three browser halves green. The glide patch assessed as already landed (`f53876e`) — nothing applied. Scope claim released; final head recorded in the second commit. |
+| 2026-12-26 ~06:25 | native | Checked out — LANDED. The §5 knee forensics line rebased onto the 2026-12-26 mainline tip `f74668d` (over anim's `d20caa8` take-aware swing) and landed on `main` as `763ec8c..4e0d4c5` (registry check-in, the forensics harness `scripts/knee-forensics.mjs`, the §5 record in `docs/NATIVE-MODELS.md`, plus a re-verification item: the forensics re-run deterministic on the rebased tip — the conclusions hold (spacings 1.0000, root→hip-only skeleton drift, knee tearing miles-specific, the rigid counterfactual does not eliminate it), while the ground control reads x4.09 where the audit stamped x7.26, so absolute ratios are recipe-stamped). No deploy — the owner's freeze holds and `lastDeploy` (`index-BuGzUze9.js`, worker `0a59ecd4`) is untouched. Scope released. |
 
