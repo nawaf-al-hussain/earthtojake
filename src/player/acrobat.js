@@ -384,6 +384,33 @@ export function acrobat({rig,root,uniforms}) {
         bend-=5*sway
         break
       }
+      case 9: { // The swallow. Laid out face-down under the hand — the
+        // front-arch counterpart the swan's back arch has lacked. The chest
+        // presses forward into a hollow, the free arm thrown out ahead like
+        // a wing with the elbow soft, the legs streaming long together
+        // behind with the toes pointed — the line holds the whole arc,
+        // almost still, like the swan.
+        const sway=sin(PI*sat(age/.82))
+        lean+=54+5*tail
+        fold-=6+3*tail
+        twist=5+3*tail
+        turn=5
+        bankIn=5
+        longLift=-15+6*sway
+        longKnee=13+5*sway
+        longOpen=11
+        longToe=31
+        shortLift=-11+7*sway
+        shortKnee=15+5*tail
+        shortOpen=10
+        shortToe=28
+        reach=42+5*tail
+        spread=30+5*hang
+        elbow=19
+        cross=10
+        bend-=4*sway
+        break
+      }
     }
 
     // In a run of casts, take the momentum of the last release into a

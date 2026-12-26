@@ -46,7 +46,17 @@ const shapes=[
   [[[10,-6,8,22,-8,34],[64,6,6,92,22,4],[46,18,-4,74,16,-3],
      [22,20,18,72,.5,9,2],[96,12,10,34,.1,12,-8]],
    [[16,2,4,10,-6,12],[40,10,4,58,18,3],[30,14,-6,48,14,-4],
-     [8,16,12,44,.3,10,0],[120,20,8,30,.08,12,-10]]]
+     [8,16,12,44,.3,10,0],[120,20,8,30,.08,12,-10]]],
+  // Pike. Folded at the hips at the crest — the legs long and together
+  // ahead with the toes pointed, the chest folding down over them, the
+  // near hand swept back long behind and the far hand reaching down the
+  // shins. On the fall the chest lifts out of the fold a touch, the legs
+  // hold their long line, and the reach is already forward when the send
+  // takes it up for the line.
+  [[[8,-6,6,30,-8,22],[52,8,4,10,30,3],[58,6,-4,12,28,-3],
+     [-46,12,6,16,.05,10,-9],[96,6,8,20,.06,12,-8]],
+   [[12,-4,8,18,-6,10],[44,8,4,14,26,3],[50,6,-4,16,24,-3],
+     [-38,14,6,18,.06,10,-8],[112,10,8,18,.07,12,-8]]]
 ]
 export const hangShapes=shapes.length
 

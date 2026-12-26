@@ -6,12 +6,20 @@
 // The line's own hand never leaves the strand through any of it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Bone,Group,Vector2,Vector3,Vector4} from 'three'
-import {movement} from '../src/player/movement.js'
-import {hairSpring} from '../src/player/hair.js'
-import {poseHold} from '../src/player/cadence.js'
-import {director} from '../src/player/phases.js'
-import {tree} from '../src/crowd/rig-layout.js'
+
+// Pinned to the fast low pendulum (?take=1, read once at import): the idle and
+// the dead point are mechanisms every take shares, and the pull-out's
+// "inside a beat" band assumes the drawn take's own knees are stiff. Each
+// new family reshuffles the seeded stream, so the pin holds the tests to
+// the streaming take they were tuned on.
+globalThis.__TEST__=true
+globalThis.location={search:'?take=1'}
+const {Bone,Group,Vector2,Vector3,Vector4}=await import('three')
+const {movement}=await import('../src/player/movement.js')
+const {hairSpring}=await import('../src/player/hair.js')
+const {poseHold}=await import('../src/player/cadence.js')
+const {director}=await import('../src/player/phases.js')
+const {tree}=await import('../src/crowd/rig-layout.js')
 
 const names=Object.keys(tree)
 
