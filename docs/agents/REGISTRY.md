@@ -70,7 +70,14 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [],
+  "sessions": [
+    {"agent": "anim", "branch": "task/bind-normalize", "worktree": "scripts/animwork/push-repo",
+     "scope": ["src/player/bind-normalize.mjs", "src/player/spider/index.js",
+               "scripts/analyze-pose.mjs", "scripts/bind-sheets.py",
+               "scripts/anim-capture.mjs", "scripts/anim-serve.mjs", "scripts/anim-sheets.py"],
+     "since": "2026-12-26T04:20:00Z",
+     "task": "bind normalization: re-aim imported packs' binds onto the tuned convention (pins-in-armpits / splayed-swing-legs fix), offline-posed validation + capture-rig proof"}
+  ],
   "lastDeploy": {
     "when": "2026-12-26",
     "bundle": "index-BuGzUze9.js",
@@ -102,3 +109,4 @@ ledger rows back to 2026-12-18) is preserved at
 | 2026-12-25 ~10:30 | primary | Landed the coordination upgrade (fresh-session kit ported from `archive/foundation-fresh-session-preflight-2026-12-25`, adapted to the one mainline; `deploy:check` added; `agent:context` updated). Sandbox rewind this day observed and rebuilt from origin in one command — the mainline-first discipline proved out. |
 | 2026-12-25 ~19:00 | anim | Checked in on `task/anim-new-takes`: the owner asked the animation line to resume — procedural improvements and new animations. Plan: the `anim/quick-wins` (`65ffb02`) audit the parity doc's Unknowns section has been owed, then three new takes drawn by the solvers (an eighth swing family, a fifth crest shape, a second three-point landing), extended takes tests, bone probes. Scope as in the machine block. Deploys planned: yes, from `main`'s tip after the full preflight, pending the owner token. |
 | 2026-12-26 ~02:00 | anim | Checked out — MERGED. `task/anim-new-takes` landed on `main` as `12e788a` (fast-forward, branch deleted after the push), the audit written into the parity doc, three new takes in the solvers, 1267/1267 and all three browser halves green. Deployed from `main`'s tip: worker `0a59ecd4`, bundle `index-BuGzUze9.js`, verified live (the seventeenth record); tagged `release/anim-takes-2026-12-26`. The scope held: performance/acrobat/hang, the two takes tests plus two new ones, the probe script, the parity doc, STATUS, this registry. |
+| 2026-12-26 ~04:20 | anim | Checked in on `task/bind-normalize`: the owner's imported-model complaint (arms pinned out "as if with pins in the armpits", swing legs splayed, stiff hips on TASM2 + the 106 SU rips) root-caused offline — `movement()`'s absolute aims inherit each pack's own bind limb directions, and the rips ship 54-71° arm binds (Carla: 45°). Fix: `src/player/bind-normalize.mjs` re-aims the bind onto the tuned convention and rebuilds the skin's inverses; wired in `spider/index.js`; suite 1259/1259. No deploy. |
