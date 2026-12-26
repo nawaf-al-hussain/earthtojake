@@ -1220,8 +1220,13 @@ export function movement({table,root,uniforms,feet,eyes}) {
     const hipTilt=.15*weight+.047*sway-.023*steer+.19*(slope?.bank||0)
     const hipYaw=-(.091+.047*dash)*twist-.109*steer-.066*brace
     const hip=aim(.036+.082*run+.076*dash+.28*sink,hipYaw-.13*lead*sink,hipTilt-.065*lead*sink)
+    // The pelvis rides the pack's own standing height — the hip's height
+    // above its feet in the bind, recorded at load (spider/index.js) — with
+    // the default rig's for every table that carries none. The gait deltas
+    // stay absolute: they were tuned in metres against the default rig.
+    const pelvis=table.pelvisY ?? .923
     const center=V(.12*weight+.006*sin(.98*t)+.011*sin(.37*t+1.1)*(1-move)*(1-run)+sway*(.034-.019*run)+steer*(.014+.036*run),
-      .923-.024*move-.058*run-.011*dash-bob*(.021+.025*run-.005*dash)+.0042*breath-.017*settle-.02*abs(weight),
+      pelvis-.024*move-.058*run-.011*dash-bob*(.021+.025*run-.005*dash)+.0042*breath-.017*settle-.02*abs(weight),
       -.025+.025*move-.049*run-.033*dash+.004*sin(phase*2)*move)
     if(beam) {
       center.x+=.36*beam.roll-.026*weight*beam.weight
@@ -1339,7 +1344,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
       kneeAxis(leg,move,sink,steer)+(ready ? -.099*leg.side*ready.press+(ready.down ? .3*leg.side*ready.press : 0) : 0),leg.tilt)
     const accent=sin(phase*2-.57)*move
     let pitch=.031+.024*move+.19*run+.186*dash+.103*lean+.018*accent-.031*breath+
-      (landing ? (.923-.408*run+.174*impact.folded)*sink : 0)+(.106+.138*move)*(slope?.pitch||0)
+      (landing ? (pelvis-.408*run+.174*impact.folded)*sink : 0)+(.106+.138*move)*(slope?.pitch||0)
     let yawBody=(.103+.099*run+.035*dash)*twist+.074*brace+.197*sight.yaw+.073*steer+
       (landing ? impact.twist*lead*sink : 0)
     let rollBody=.11*weight-.039*sway-(.147+.125*run+.137*dash)*steer*move+.01*sin(1.764*t)+

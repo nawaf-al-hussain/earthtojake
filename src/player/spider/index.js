@@ -21,6 +21,7 @@ import {bounded} from '../bounded.js'
 import {dance} from '../dance.js'
 import {depth} from '../layers.js'
 import {aerial} from '../../render/aerial.js'
+import {normalizeBind} from '../bind-normalize.mjs'
 
 const u=value=>({value})
 const V=()=>new T.Vector3()
@@ -141,7 +142,29 @@ export function makeSpiderPlayer(asset,shared={},look={}){
   }
   const bones=mesh.skeleton.bones
   const bind=mesh.skeleton.boneInverses.map(m=>m.clone().invert())
-  const table={bones,bind}
+  // The rip's bind re-aimed onto the tuned convention (bind-normalize.mjs):
+  // every solver aim inherits the bind's limb directions, and the imported
+  // rips ship their own — arms 54-71° out (Carla: 45°), TASM2 a wide-stride
+  // thigh bind. The skin's inverses are rebuilt with it, so the skinning
+  // stays exact at the new bind.
+  normalizeBind(bones, bind, mesh.skeleton.boneInverses)
+  // The pack's own standing pelvis height: ground→hip in the bind (the rips
+  // hang their skeletons off a pelvis-anchored origin — hip reads ~0 — so
+  // the feet mark the ground). movement() reads it with the default rig's
+  // .923 as the fallback, so every pack strides at its own height instead
+  // of the rook's.
+  const bindY=name=>{
+    const i=bones.findIndex(b=>b.name===name)
+    if(i<0)return null
+    const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3()
+    bind[i].decompose(p,q,s)
+    return Number.isFinite(p.y)?p.y:null
+  }
+  const hipY=bindY('hip')
+  const ground=Math.min(...['foot_l','foot_r','ball_l','ball_r'].map(bindY)
+    .filter(v=>v!==null))
+  const pelvisY=hipY!==null&&Number.isFinite(ground)?hipY-ground:undefined
+  const table={bones,bind,pelvisY}
   // The web lines' sockets: each hand's own origin, as the spool reads it.
   const hand=name=>bones.find(b=>b.name===name)
   const exits=['hand_l','hand_r'].map(name=>{

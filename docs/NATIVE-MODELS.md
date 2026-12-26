@@ -793,3 +793,52 @@ The lane that stays open is the one that works: **rip-borne sources with
 production meshes** (the SU drop, gwen/ghost/iron, TASM2) onto the game's
 own rig, one pack per character, verified by the pose suite before it
 joins the roster.
+
+## 11. The canonical-at-load bind convention and the per-pack pelvis
+
+Since `task/bind-normalize` (PR #6), a native pack's bind is normalized at
+LOAD time, before any solver sees it — `src/player/bind-normalize.mjs`,
+wired in `makeSpiderPlayer` for every pack through the spider/native
+player path (TASM2, the 106 SU rips, every future import; the tailored
+people packs carry Carla-class binds already and pass through untouched).
+The convention the solvers were tuned on: arms 45° out-down, forearms
+45°+forward, thighs plumb, shins near-plumb — measured off the tam/rook
+bind. Limb directions only; torso posture, segment LENGTHS and every
+non-limb joint untouched, and the skin's IBM is rebuilt with the new bind
+so the skinning stays exact at rest.
+
+The pass's invariants (unit-tested in `test/bind-normalize.test.mjs`,
+with the multi-error-chain regression case): each limb segment is measured
+from the parent's ORIGINAL bind position and re-aimed by its LOCAL seg
+only; the accumulated turn rides the bind quaternions (frames) and never
+the position offsets. Measuring from an already-moved parent, or rotating
+offsets by the accumulated turn, applies each ancestor's re-aim twice —
+the measured failure was TASM2's toe ×3.2, shins +12%, ankles crossed.
+The pass is idempotent (normalize(normalize(x)) == normalize(x)).
+
+The pelvis rides the pack's own standing height. movement()'s stride was
+written against the default rig's .923 m; the rips hang their skeletons
+off a pelvis-anchored origin (hip reads ~0 on Y), so the loader measures
+ground→hip in the bind — hip Y minus the lowest foot/ball Y — and records
+it as `table.pelvisY`, which movement() reads guarded
+(`table.pelvisY ?? .923`), in both consumers (the stride's center and the
+landing pitch). Measured roster (the audit is
+`node /home/z/my-project/scripts/bind-ground-probe.mjs all`, 106 packs):
+
+| pack | ground→hip (m) | note |
+| --- | --- | --- |
+| spider (TASM2) | 0.998 | stood 7.5 cm low |
+| gwen | 1.009 | |
+| spidervenom | 0.996 | |
+| miles | 0.883 | |
+| iron / ghost | 0.990 / 0.996 | |
+| spiderham | 0.612 | chibi |
+| alexross | 0.726 | |
+
+Roster-wide: median 0.995, range 0.612–1.12, only 3 of 106 packs within
+±0.03 of the old constant — 103 packs stood at the wrong pelvis height
+(27 of them ≥8% too low, the chibi class too high). After the change the
+poser measures the tall rips standing at their own height with visibly
+straighter strides (spider's walk thigh swing 19.7–60.2° → 2–45.4°).
+Known consumers still on the constant: `dance.js`'s stage poses (.923) —
+a follow-up if the dances should ride the pack height too.
