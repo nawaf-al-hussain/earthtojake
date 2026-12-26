@@ -76,8 +76,9 @@ date, record pointer.
                "scripts/analyze-pose.mjs", "scripts/bind-sheets.py",
                "scripts/anim-capture.mjs", "scripts/anim-serve.mjs", "scripts/anim-sheets.py"],
      "since": "2026-12-26T04:20:00Z",
-     "task": "bind normalization: re-aim imported packs' binds onto the tuned convention (pins-in-armpits / splayed-swing-legs fix), offline-posed validation + capture-rig proof"}
-  ],
+     "task": "bind normalization: re-aim imported packs' binds onto the tuned convention (pins-in-armpits / splayed-swing-legs fix), offline-posed validation + capture-rig proof",
+     "note": "2026-12-26 ~05:10 close-out: fix landed as PR #6 (rebased c03ef5a, suite 1267/1267). In-game visual on the local capture build blocked by a separate local render defect (SU packs shred with or without the fix; production renders them fine) — ticketed in ANIMATION-REVIEW.md 3.5. Production deploy pending owner token."
+  },
   "lastDeploy": {
     "when": "2026-12-26",
     "bundle": "index-BuGzUze9.js",
