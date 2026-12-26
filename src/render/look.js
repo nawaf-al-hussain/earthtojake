@@ -11,13 +11,20 @@ const {smoothstep,clamp}=MathUtils
 //   rim     hot edge of a cast shadow, lit corners    glass  sky mirrored in dark panes
 //   rooms   varied lamp colours behind windows        layers stepped haze between skylines
 //   glow    screened halo of lamps and signs          flourish  bursts, speed lines, impact panels
+//   grain   film grain over the picture               vignette the dark corners
+//   air     the figure's own ink, at speed and after dark
 // The tone groups and the layered air are off at every level: they lift
 // the shade into a pale violet and veil the far city, and the evening
 // loses its dark canyons and its contrast. look.set() can still raise them.
+// Every gain is the player's to drop as well: the menu's Print page
+// (game/input/print.js) keeps one switch per effect in this browser and
+// hands the state to look.stock(), re-applied here over every level and
+// shed scale. A switch left on is the preset's own strength; off, the
+// gain is zero whatever the level.
 export const levels=[
-  {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0,flourish:0},
-  {screen:.8,hatch:.8,ink:1,plates:1,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1},
-  {screen:1,hatch:1,ink:1,plates:1,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1}
+  {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0,flourish:0,grain:0,vignette:0,air:0},
+  {screen:.8,hatch:.8,ink:1,plates:1,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1,grain:1,vignette:1,air:1},
+  {screen:1,hatch:1,ink:1,plates:1,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1,grain:1,vignette:1,air:1}
 ]
 // Distance between dots as a fraction of the picture height.
 const pitch=1/96
@@ -43,10 +50,17 @@ export function look(ctx){
   let level=2,hold=0,armed=false,holding=false,was='ground',fall=0,sweep=0,auto=true
 
   let chosen=2,ceiling=2
+  // The player's per-effect switches (game/input/print.js), or none. On a
+  // level change the preset lands first, then the switches: on, the
+  // preset's own value; off, zero. So a switch survives every Graphics
+  // cycle and every shed scale, and nothing the presets do can turn one
+  // back on.
+  let stock=null
   function quality(n){
     chosen=clamp(Math.round(n),0,levels.length-1)
     level=Math.min(chosen,ceiling)
     Object.assign(gain,levels[level])
+    if(stock)for(const name in stock)gain[name]=stock[name]?levels[level][name]:0
     return level
   }
   // The frame clock shrinks the picture when a machine falls behind.
@@ -137,7 +151,10 @@ export function look(ctx){
     tone.value.set(gain.screen*paint,gain.hatch*paint,fov*pitch,gain.rooms*paint)
     grade.value.set(gain.group*paint,gain.rim*paint,gain.glass*paint,gain.layers*paint)
     press.value.set(gain.ink,gain.plates,gain.ghost,gain.glow)
-    extra.value.set(gain.flourish*paint,0,0,0)
+    // The picture's own extras: the flourishes' gain, then the three
+    // switches this file carries for the printed pass (finish.frag) and
+    // the figure's ink (player/edge.js) — grain, vignette, airborne ink.
+    extra.value.set(gain.flourish*paint,gain.grain,gain.vignette,gain.air)
     mist.value.set(gain.layers*paint,u.dusk?.value??0)
     for(const mark of marks){
       const age=(t-mark.start)/mark.life
@@ -173,6 +190,11 @@ export function look(ctx){
     gain,levels,quality,fit,flourish,
     get level(){return level},
     set(name,value){if(name in gain)gain[name]=+value},
+    // The menu's Print page hands its whole state here: kept for every
+    // level change after it, and applied at once (quality() below), so a
+    // switch lands in the picture in the same frame. state() null clears
+    // the switches and restores the presets alone.
+    stock(state){stock=state?{...state}:null;return quality(chosen)},
     auto(on){auto=!!on},
     // A landing holds its drawing for two or three frames.
     held:()=>holding,

@@ -1,11 +1,14 @@
 // A short streak of warm ink facing the sun, with an offset blue return.
 // Look up subpixel coverage only where the figure touches a depth step.
+// The whole treatment is the player's switch (extra.w, the menu's Print
+// page): zero, the figure prints with none of it.
 export const edgeActor = /* glsl */`
 vec3 edgeActor(vec3 work,vec2 p,float z){
   if(actorMask<.15 || z<1.95 || z>23.) return work;
+  if(extra.w<.01) return work;
   // Gather a fast-moving pose into an ink mass. Preserve the vivid red
   // hood and the brightest pulls of the screen print across the back.
-  float air=inkLoad*smoothstep(1.95,3.2,z)*actorMask;
+  float air=inkLoad*extra.w*smoothstep(1.95,3.2,z)*actorMask;
   float mark=max(work.r-work.g,gray(work)-.13);
   work*=1.-air*(1.-smoothstep(.11,.48,mark))*vec3(.53,.54,.48);
   work+=air*.12*vec3(1.17,.28,.24)*smoothstep(.14,.44,work.r-work.g);

@@ -221,10 +221,12 @@ void main(){
   float mid=.15+.85*smoothstep(.025,.27,y);
   vec3 ink = mix(vec3(.022,.021,.078),col*.36,.43);
   vec3 work=scatterLight(mix(col,ink,inking*.74)+glint*col*vec3(.62,.34,.2),p,z);
-  work+=vec3(.95,.81,1.)*(grain-.5)*(.016+.010*mid);
+  // The grain and the vignette are the player's switches too (extra.y/z,
+  // the menu's Print page): zero, the picture is clean of them.
+  work+=vec3(.95,.81,1.)*(grain-.5)*((.016+.010*mid)*extra.y);
   vec2 vignette=p*(1.-p)*4.;
   float corner=1.-pow(max(.0,vignette.x*vignette.y),.36);
-  work*=1.-.19*corner;
+  work*=1.-.19*corner*extra.z;
   work+=vec3(.014,.003,.021)*corner;
   // The halo of a lamp is printed through a screen: solid at the lamp,
   // breaking into dots as it fades.
@@ -248,7 +250,9 @@ void main(){
   work=mix(vec3(tint),work,1.+.097*band);
   work+=band*(work-vec3(.412,.407,.325))*vec3(.13,.12,.127)*(.63+.37*clip);
 
-  float hold=inkLoad*smoothstep(.055,.81,night);
+  // The figure's own ink at speed and after dark is the player's switch
+  // too (extra.w, the menu's Print page).
+  float hold=inkLoad*extra.w*smoothstep(.055,.81,night);
   if(hold>.01){
     float light=gray(work);
     // Cyan reflections and pools of ultramarine between them.
