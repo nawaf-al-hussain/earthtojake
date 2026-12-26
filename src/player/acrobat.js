@@ -1605,7 +1605,7 @@ export function acrobat({rig,root,uniforms}) {
     const bow=take===1
     pelvis.set(-h*.04*low,mix(.86,.414-.04*depth,low),-.07*low)
     const hip=roll(-h*7*low).multiply(pitch(8+(bow?34:27)*low)).multiply(yaw(h*(bow?10:18)*low))
-    const back=roll(-h*4*low).multiply(pitch(13+(bow?74:62)*low)).multiply(yaw(-h*(bow?8:15)*low))
+    const back=roll(-h*4*low).multiply(pitch(13+(bow?74:53)*low)).multiply(yaw(-h*(bow?8:15)*low))
     const head=roll(-h*3*low).multiply(pitch(6+low*mix(bow?30:47,bow?-2:-9,up))).multiply(yaw(-h*9*low*up))
     spine(hip,back,head)
     for(const {side,solve,socket,reach} of legs) {
