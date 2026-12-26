@@ -2354,3 +2354,38 @@ one Cloudflare token) were pasted in chat a third time this session and
 remain compromised: rotate them (GitHub → Developer settings → Tokens;
 Cloudflare → Manage API Tokens) after this landing. No token material
 lives in this repo or this record.
+
+## 27 · 2026-12-26 — the sail and the hammock go live, the print toggles ride along
+
+The twelfth swing family round (`task/anim-sail-hammock`, landed as a
+fast-forward onto the print-toggles tip `3eabbb1` — the branch rebased
+twice over the concurrent foot-fix and print-toggles landings, both
+ledgers kept whole). With it ride the Print page session's landed
+toggles: production now serves every line at once again.
+
+Pre-deploy: `deploy:check` **PASS** (production byte-exact with the
+twenty-sixth record's `index-Dmp0ubT2.js`), a fresh `vite build --mode
+edge` over the standing packs (`out/scans/` still owner-only), roster
+**PASS 103/103/104**, the union fingerprint in the built bundle (the
+sail's pin `<=11`, the sail row `10,2,34,-8,-6`, the hammock row
+`118,20,10,18`, the Print page, `pelvisY`).
+
+Deployed from the tip `3dc8081` on the owner's token: worker
+`c1a9241d-1635-402b-ba50-71e097e14ae6`, bundle `index-KUjmN0Qg.js`,
+1,570,164 B, verified live byte-first — sha256
+`4595ad1b60b936bb851e9b58a399d696227ba587f9448ae9f5df99d0edbeb074`
+served, byte-exact with the local build, every union marker in the
+served bytes, zero retired ids. Live checks: boot green (HUD correct,
+81,492 px / 3 s, zero errors), the menu's **105 rows** with the
+Spider-Man row and the new Print tile in the card, Spider-Gwen picked
+and animating (80,897 px / 3 s, zero errors), the pack layer verified
+through the real handshake — the kept spider pack 200 (746,342 B, the
+recorded bytes), all four retired blocks 404. Suite gate on the landed
+tree **1306/1306** (the print gate's 1302 + the sail's four; one
+first-run red was the recorded `test/free.test.mjs` environmental
+flake, green on repeat). Registry `lastDeploy` moved to this record.
+
+Standing obligations unchanged: the owner's tokens are due for rotation
+(the deploy token deleted from the sandbox after use);
+`out/scans/` + the SU rips still owner-only — the build re-bundled over
+the standing packs.

@@ -789,12 +789,26 @@ those reads; `takes.test.mjs` walks twelve families and nine crest
 shapes; the `?take` pin guard accepts every family `0..11` and the dive
 chooser walks the twelfth weight (.8).
 
-**Tests.** Full node suite **1296/1296** (1292 + the sail's four) —
-the twelfth family's weight reshuffled nothing that was still riding
-the seeded stream. Browser halves `--minimal` and `--touch` green
-locally; `--keys` red at "The Account page: not at the right edge" —
-the same pre-existing environmental failure recorded twice, with
-byte-identical card geometry on this build too (x 276.07, width 437.07,
-height 2163.27 — the whole desktop portion passes first).
+**Tests.** Full node suite **1306/1306** on the landed tree (the print
+gate's 1302 + the sail's four; one first-run red was the recorded
+`test/free.test.mjs` environmental flake, green on repeat) — the
+twelfth family's weight reshuffled nothing that was still riding the
+seeded stream. Browser halves `--minimal` and `--touch` green locally;
+`--keys` red at "The Account page: not at the right edge" — the same
+pre-existing environmental failure recorded twice, with byte-identical
+card geometry on this build too (x 276.07, width 437.07, height
+2163.27 — the whole desktop portion passes first).
 
-The deploy record follows in `docs/build/DEPLOYMENTS.md`.
+**Deployed** (2026-12-26, the twenty-seventh record): the branch
+rebased twice over the concurrent foot-fix and print-toggles landings
+(both ledgers kept whole), landed on main as a fast-forward `3dc8081`,
+and deployed from the tip on the owner's token — worker
+`c1a9241d-1635-402b-ba50-71e097e14ae6`, bundle `index-KUjmN0Qg.js`
+(1,570,164 B, sha256 `4595ad1b…`) byte-exact on production, every
+union marker in the served bytes. The build re-bundled over the
+standing 103-pack cast (`out/scans/` still owner-only), the roster gate
+PASS 103/103/104 before wrangler ran; live: boot 81,492 px / 3 s zero
+errors, the menu's 105 rows with the new Print tile, Spider-Gwen picked
+and animating (80,897 px / 3 s), the kept spider pack 200 and all four
+retired blocks 404 through the real handshake. The print toggles ride
+along; the sail and the hammock are live.

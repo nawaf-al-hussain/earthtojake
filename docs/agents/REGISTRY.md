@@ -72,21 +72,13 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [
-    {"agent":"anim","branch":"task/anim-sail-hammock",
-     "worktree":"/home/z/my-project/work/repo-earthtojake",
-     "scope":["src/player/performance.js","src/player/acrobat.js","src/player/hang.js",
-              "scripts/probe_new_takes.mjs","test/","docs/STATUS.md",
-              "docs/agents/REGISTRY.md","docs/build/DEPLOYMENTS.md"],
-     "since":"2026-12-26T20:01:00Z",
-     "task":"the twelfth swing family (the sail) and the ninth crest shape (the hammock); the landing deploys on the owner's token — the entry stands back up for the pre-land gate per the restore line's pattern and empties on main after the landing"}
-  ],
+  "sessions": [],
   "lastDeploy": {
     "when": "2026-12-26",
-    "bundle": "index-Dmp0ubT2.js",
-    "sha256": "63cb4955fd291926c2de3edeb1ee07dfe658782bbfa3cd8bffbaf7ad7fa90f03",
-    "worker": "63809bf5-a2e8-4699-a164-6f77b96fd5fd",
-    "record": "docs/build/DEPLOYMENTS.md — twenty-sixth record (the foot fix: the re-aim stops at the ankle; the stale out/edge was caught and re-deployed)"
+    "bundle": "index-KUjmN0Qg.js",
+    "sha256": "4595ad1b60b936bb851e9b58a399d696227ba587f9448ae9f5df99d0edbeb074",
+    "worker": "c1a9241d-1635-402b-ba50-71e097e14ae6",
+    "record": "docs/build/DEPLOYMENTS.md — twenty-seventh record (the sail and the hammock go live, the print toggles ride along)"
   }
 }
 ```
@@ -147,3 +139,4 @@ ledger rows back to 2026-12-18) is preserved at
 | 2026-12-26 ~20:05 | anim | Checked in on `task/anim-sail-hammock` (cut from the bind-normalize landing's tip `9b3e7ae`): the owner's word — the twelfth swing family round, with the other agents' lines reviewed first. Review done against main's tip: the bind-normalize system (`88c0b4d`+`2197064`, PR #6) clean — the invariant documented, the IBM rebuilt, the per-pack pelvis guarded in `movement.js`, 6 unit tests incl. idempotency; the retirement (`a68c6b0` + the live verification `9b3e7ae`) clean — roster/look/wire/build-chain/guard floor 103, builders and forensics kept, zero retired ids in the served bundle (the workspace's stale pre-retirement pack copies re-cleaned and the cast re-recovered **103/103** byte-exact from live); the three landed rounds (swan/coil, swallow/pike, helix/needle) structurally sound — emphasis widened, chooser weights, pin guard, probe modes, measured bands, the mechanism tests pinned to `?take=1` so no future weight reshuffles them; the wave's `movement.js` line coherent with the bind work; full node suite **1292/1292** on the tip. One finding recorded, harmless: families 8/10 carry a dead 6th torso value in `performance.js`'s `lines` rows (`freeFlight` consumes only indices 0..4); the twelfth family keeps the 5-value row. Plan: a twelfth swing family — **the sail**, the side arch (chest rolled square to the course, shoulders stacked one over the other, the free arm pressed low, the legs streaming long together — the roll the two face-up arches and the wound helix have lacked), and a ninth crest shape — **the hammock** (laid back at the crest, both hands up along the old line's direction, knees softly drawn, opening out of the cradle into the send); the `?take` pin extended to 0..11; bands to be measured off the drawn rig (`probe_new_takes.mjs --sail`). Deploys planned: yes, from main's tip on the owner's token (the build goes over the standing packs — `out/scans/` still owner-only). |
 | 2026-12-26 ~21:20 | anim | Checked out — LANDED, deploy follows. `task/anim-sail-hammock` complete at the work commit `2d188ec` (the sail `lines[11]` + hold `case 11`, the hammock `shapes[8]`, the pin `0..11`, the twelfth chooser weight, the probe's `--sail` mode, `test/sail-flight.test.mjs`, takes.test to twelve families and nine shapes, the STATUS section): full node suite **1296/1296** on the branch; browser halves `--minimal` and `--touch` green, `--keys` red at the Account page with byte-identical card geometry (x 276.07, width 437.07, height 2163.27 — the recorded pre-existing environmental failure, the whole desktop portion passing first). Scope held: `performance.js`/`acrobat.js`/`hang.js`, the probe, two test files, STATUS, this registry — nothing outside the claim touched. The landing rides the owner's token as the twenty-seventh deploy (the build over the standing 103-pack cast, the roster gate before wrangler); lastDeploy moves in that record. Scope released. |
 | 2026-12-26 ~21:55 | anim | The session entry stands back up for the pre-land gate (the checkout row above records the release; the entry empties on main after the landing, per the restore line's pattern). The branch rebased twice over concurrent landings (the foot fix `d007820..a4a1e28`, the print toggles `0254425..3eabbb1` — both ledgers kept whole, append-only), suite re-run on the final tree **1306/1306** (the print gate's 1302 + the sail's four; one first-run red was the recorded `test/free.test.mjs` environmental flake, green on repeat), `--minimal` and `--touch` re-green on the rebased tree (`SHA-256 c4ee8adca8fb…`), pushed, the gate next. |
+| 2026-12-26 ~22:20 | anim | The twenty-seventh deploy from main's tip `3dc8081` on the owner's token: worker **`c1a9241d-1635-402b-ba50-71e097e14ae6`**, bundle **`index-KUjmN0Qg.js`**, 1,570,164 B, sha256 **`4595ad1b60b936bb851e9b58a399d696227ba587f9448ae9f5df99d0edbeb074`** — byte-exact with the local build, every union marker in the served bytes (the sail's pin `<=11`, the sail row, the hammock row, the Print page, `pelvisY`), zero retired ids. Gates before wrangler: `deploy:check` PASS (production byte-exact with the twenty-sixth record), fresh `vite build --mode edge` over the standing packs, roster **PASS 103/103/104**. Live: boot green (81,492 px / 3 s, zero errors), the menu's **105 rows** with Spider-Man and the new Print tile, Spider-Gwen picked and animating (80,897 px / 3 s, zero errors), the pack layer through the real handshake — spider 200 (746,342 B), all four retired blocks 404. The print toggles ride along; the sail and the hammock are live. Sessions emptied (the landing's stand-back-up entry released, per the restore line's pattern); lastDeploy moved. The deploy token deleted from the sandbox after use; rotation still due with the owner. |
