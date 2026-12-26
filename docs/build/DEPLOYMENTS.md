@@ -2237,3 +2237,75 @@ agent's landed work at once. Registry `lastDeploy` moved to this
 record. The deploy race's lessons stand in the twenty-second record
 (never run past a FAILED gate; confirm a gate mismatch against the
 versions API before treating it as a hand deploy).
+
+## 2026-12-26 (twenty-fifth record) — the bind-normalize line goes live: the imported packs stop inheriting their rip's bind (PR #6), and the retirement reaches production
+
+The landing session (anim): the owner's word was "merge and apply your
+work, don't remove any of the other agents' work, make sure you have the
+latest version and did all of the rebase needed" — and the owner's tokens
+arrived with it. `task/bind-normalize` was rebased onto the one mainline
+tip `67754d6` (4 commits replayed over the swan/coil, swallow/pike,
+helix/needle, phone-stability wave, weight-surgery and retirement
+landings; the registry ledger + machine block and NATIVE-MODELS.md §11
+renumbered so both sides' records stand — nothing removed), pushed, the
+pre-land preflight PASSED, and PR #6 merged as `c34ae3d` (a merge commit
+on `main`, the branch's history intact).
+
+**The build and the gates.** `deploy:check` PASSED before anything moved
+(production byte-exact with the twenty-fourth record's
+`index-Ca_khX8J.js`, sha256 `2be69413…`). The standing pack set was
+verified against the live map through the game's own handshake:
+`restore-spider.mjs` recovered and slug-verified 106/106 (production
+still carried the union deploy's cast), the three retired packs
+(alexross, miles, miles-fn — the owner's call, main's roster since
+`a68c6b0`) then left `out/people`, and `roster_check.mjs` PASSED
+103 packs. `vite build --mode edge` over the standing packs — the pack
+layer's bytes unchanged by design (§11's canonical-at-load convention:
+the fix is runtime, the packs stay what they are). Gates on the build:
+`roster_check.mjs` PASS 103/103/104 (packs / mapped / blocks); the
+bind-fix fingerprint (the re-aim's distinctive numerics `.1982`, `.2131`,
+`.4216`) present in the built bundle and absent from the union bundle
+(the control — the same finding the ~17:40 deploy:check investigation
+stamped); suite 1292/1292 node; `preflight_boot.mjs` local 13,809 px /
+3 s, zero errors; `menu_drive.mjs` local 105 rows, Spider-Man present,
+zero errors.
+
+**The deploy.** `npx wrangler@4.173.1 deploy` on the owner's
+account-owned Cloudflare token (the `cfat_` scannable format — verified
+through wrangler's own auth path first). Worker **`4d310a3a-1a21-42c5-a455-44a31f4eddec`**, bundle **`index-3dHm8te_.js`**, 1,565,209 B,
+sha256 **`e6e2ad0078706ec07925689a3c2da93d33743fc9f42b51b1e914bc3573035d47`** (+1,064 B over the union deploy — the bind-normalize module
+itself), 16 assets uploaded, 1,084 already present.
+
+**Verified live, byte-first.** The served root is byte-exact with the
+local build's `index.html` (19,676 B); the served bundle is byte-exact
+with the local build (same sha256, `cmp` clean) and carries the bind-fix
+fingerprint; `preflight_boot.mjs` on the PRODUCTION URL: the city boots,
+2,890 px in 3 s, zero errors; `menu_drive.mjs` on PRODUCTION: 105 people
+rows, Spider-Man present, zero errors; `restore-spider.mjs` against the
+LIVE deployment: **103/103 packs recovered through the real handshake and
+slug-verified**, the spider pack still matching the 2026-12-21 production
+pack (`3b45a4be59bab7d6`, 729 KiB — pack bytes unchanged, as §11
+says), and the retired ids gone from the live map.
+
+**What went live.** PR #6's bind-normalize line: the imported packs' bind
+re-aimed onto the tuned convention at load (the rips ship 54-71° arm
+binds — the pins-in-armpits complaint), the re-aim walk's compounding
+fix (segments measured from the parent's ORIGINAL bind position, offsets
+rotated by the local seg only, the accumulated turn riding the quats —
+TASM2 toe x3.2, shin +12%, ankles crossed all healed; arms byte-identical
+to the shipped behavior), the per-pack standing pelvis (ground-to-hip
+measured at load, `movement()` reads it guarded — 106-pack audit median
+.995 vs the .923 constant), the unit contract
+`test/bind-normalize.test.mjs` (6 tests incl. idempotency). And with it,
+the retirement finally reaches production: the cast ships 103 packs
+(105 roster rows) — alexross and both Miles Morales packs leave the
+worker's asset set. Every other agent's landed line rides the same
+bundle: the swan/coil, swallow/pike and helix/needle takes, the
+phone-stability wave, the weight surgery's code paths, the perch handoff
+pair. Registry `lastDeploy` moved to this record.
+
+**Standing obligation, recorded.** The owner's GitHub tokens have now
+been pasted into chat three times and the Cloudflare account token once:
+they must be rotated on GitHub (Settings → Developer settings →
+Tokens) and Cloudflare (Manage API Tokens) after this landing. No token
+material lives in this repo or this record.
