@@ -58,6 +58,7 @@ export async function figure(vary=null){
       root.updateMatrixWorld(true)
     },
     at:name=>bones.find(b=>b.name===name).getWorldPosition(V(0,0,0)),
+    rig:()=>rigged.rig,
     bone:name=>bones.find(b=>b.name===name),bones,dt
   }
 }

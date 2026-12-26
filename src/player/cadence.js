@@ -78,11 +78,13 @@ export function poseHold(bones) {
   }
 
   // After the solvers. Returns true when the joints were replaced.
-  function apply(t, dt, reset, action, stunt) {
+  function apply(t, dt, reset, action, stunt, turning) {
     if (reset) pace.reset()
     const free = reach(action, stunt)
     const {rate} = pace.step(dt, action, free === WHOLE)
-    const next = cadence.twos ? free : NONE
+    // A body turning over is drawn on ones: a held drawing would jump it
+    // seventy degrees at a time.
+    const next = cadence.twos && !turning ? free : NONE
     // A move the motor renames inside one mode (skid into perch, a corner
     // handed back to its swing) is a new action to the eye: it keys its own
     // drawing like a catch does. The flow clock already tracks the move's

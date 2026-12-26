@@ -33,7 +33,7 @@ const leg = (side,o={}) => ({x:side*.12, z:0, lift:0, yaw:side*.16, pitch:0, ben
 // as a wrist turns palm down to palm up, without moving the hand: twist
 // turns about the bind pose's upright, which also swings the forearm.
 // straight locks the hand in line with the forearm, as a fist that hits.
-const arm = (o={}) => ({up:-.15, out:.33, cross:.17, elbow:.36, wrist:0, fist:.25, point:0, twist:0, thumb:null, shrug:0, roll:0, straight:0, ...o})
+const arm = (o={}) => ({up:-.15, out:.33, cross:.17, elbow:.36, wrist:0, fist:.25, point:0, vee:0, twist:0, thumb:null, shrug:0, roll:0, straight:0, ...o})
 
 function stand() {
   return {
@@ -258,6 +258,63 @@ function heart(u) {
   return s
 }
 
+// An arm eased from rest into a fitted pose.
+const into=(A,w,o={})=>arm({up:mix(-.15,A.up,w),out:mix(.33,A.out,w),cross:mix(.17,A.cross,w),
+  elbow:mix(.36,A.elbow,w),wrist:A.wrist*w,twist:A.twist*w,...o})
+
+// A big stretch: both arms up over the head, up onto the toes, arched back,
+// then leaning long to one side and the other before it all drops loose.
+const REACH=[{up:.01,out:3.22,cross:1.8,elbow:.45,wrist:-1.53,twist:.22},
+  {up:3.21,out:-.03,cross:.61,elbow:-.51,wrist:.68,twist:-.69}]
+function stretch(u) {
+  const s=stand(), up=smooth(.05,.7,u)-smooth(3,3.55,u)
+  const side=(smooth(1.1,1.6,u)-smooth(1.8,2.3,u))-(smooth(2,2.5,u)-smooth(2.7,3.1,u))
+  const toes=smooth(.4,.8,u)-smooth(1,1.4,u)
+  s.cx=-.05*side
+  s.cy=.012*toes-.02*abs(side)
+  s.legs=[1,-1].map(k=>leg(k,{x:k*.13,pitch:.5*toes,bend:.4*toes}))
+  s.hip=[.03-.08*up,0,-.1*side]
+  s.chest=[.03-.24*up+.14*abs(side),0,.3*side]
+  s.neck=[.06-.1*up,0,.08*side]
+  s.head=[.02-.2*up,0,.12*side]
+  s.arms=REACH.map(A=>into(A,up,{fist:mix(.25,.08,up)}))
+  return s
+}
+
+// A peace sign to whoever is looking: hip popped, head tipped, one heel up.
+const PEACE={up:.31,out:.88,cross:.4,elbow:1.98,wrist:.59,twist:-1.71}
+function peace(u) {
+  const s=stand(), up=smooth(.08,.4,u)-smooth(2.1,2.5,u)
+  const pop=up*(1+.25*Math.exp(-max(0,u-.4)*6)*sin((u-.4)*22))
+  s.cx=.06*pop
+  s.cy=-.022*up
+  s.legs=[leg(1,{x:.11}),leg(-1,{x:-.12,z:-.04*up,pitch:.6*up,bend:.45*up,knee:.45*up})]
+  s.hip=[.03,-.12*up,-.15*pop]
+  s.chest=[0,.1*up,.13*up]
+  s.head=[.02-.05*up,.08*up,-.22*pop]
+  s.arms=[arm({up:mix(-.15,-.35,up),out:mix(.33,.7,up),elbow:mix(.36,1.1,up),cross:.2,fist:.5}),
+    into(PEACE,up,{fist:mix(.25,1,up),point:up,vee:up,thumb:mix(.075,.8,up)})]
+  return s
+}
+
+// Taking a bow: a foot slides back, one hand folds to the chest, the other
+// arm sweeps out wide, and she dips from the hips with her eyes still up.
+const HEARTSIDE={up:3.67,out:3.63,cross:-1.47,elbow:-1.55,wrist:.31,twist:.09}
+const SWEEP={up:1.81,out:3.26,cross:1.36,elbow:1.23,wrist:-.13,twist:-.09}
+function bow(u) {
+  const s=stand(), arms=smooth(.05,.55,u)-smooth(2.35,2.9,u)
+  const dip=smooth(.45,1.15,u)-smooth(1.9,2.6,u)
+  s.cy=-.085*dip
+  s.cz=-.07*dip
+  s.legs=[leg(1,{x:.1,knee:.3*dip}),leg(-1,{x:-.1,z:-.2*arms,pitch:.55*arms,bend:.35*arms,yaw:-.35})]
+  s.hip=[.03+.42*dip,.1*arms,0]
+  s.chest=[.03+.78*dip,.16*arms,-.05*dip]
+  s.neck=[.06+.3*dip,0,0]
+  s.head=[.02+.12*dip,.1*arms,.08*arms]
+  s.arms=[into(SWEEP,arms,{fist:mix(.25,.06,arms)}),into(HEARTSIDE,arms,{fist:mix(.25,.12,arms)})]
+  return s
+}
+
 // Boxing: a bouncing guard, left foot forward, fists at the chin. A jab
 // with the left, again, then a straight right that turns the hips through;
 // a breath of guard, then jab and right again.
@@ -290,7 +347,10 @@ export const DANCES=[
   {id:'gun', label:'Finger gun', steps:[[fingerGun,2.8]]},
   {id:'wave', label:'Wave', steps:[[wave,2.7]]},
   {id:'heart', label:'Heart', steps:[[heart,3.4]]},
-  {id:'box', label:'Boxing', steps:[[box,3.2]]}
+  {id:'box', label:'Boxing', steps:[[box,3.2]]},
+  {id:'stretch', label:'Big stretch', steps:[[stretch,3.6]]},
+  {id:'peace', label:'Peace sign', steps:[[peace,2.6]]},
+  {id:'bow', label:'Take a bow', steps:[[bow,3]]}
 ].map(d=>({...d, length:d.steps.reduce((a,[,t])=>a+t,0)}))
 const FADE=.22
 
@@ -379,7 +439,7 @@ export function dance(rig) {
       pose('lowerarm'+key,fore)
       pose('hand'+key,hand)
       for(const digit of ['index','middle','ring','pinky','thumb']) {
-        const amount=digit==='index' ? mix(A.fist,.04,A.point) : digit==='thumb' ? A.thumb ?? A.fist*.3 : A.fist
+        const amount=digit==='index' ? mix(A.fist,.04,A.point) : digit==='middle' ? mix(A.fist,.04,A.vee) : digit==='thumb' ? A.thumb ?? A.fist*.3 : A.fist
         for(let k=1;k<=3;k++) {
           const {b,local}=joints[digit+'_0'+k+key]
           b.quaternion.copy(local).multiply(Q().setFromAxisAngle(Z,amount*[0,.52,1.15,.639][k]))

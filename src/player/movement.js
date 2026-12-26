@@ -1409,6 +1409,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
     // The web wings' deploy weight, eased and folded by the air solver —
     // the meshes (wings.js) read it here, on the same clock as the pose.
     feet.wing=inAir ? fly.wing : 0
+    feet.turn=inAir ? fly.turn : null
     if(blend && !blend(t)) blend=null
     if(hop && (!inAir || !hop(root,joints.hip.b.position,dt,next)))hop=null
     airborne=inAir

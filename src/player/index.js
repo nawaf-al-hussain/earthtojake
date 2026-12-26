@@ -160,7 +160,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     // the dance hands the motor its half turn is a new drawing: a held pose
     // would face the old way for a frame.
     const still=dancing && !groove.travel
-    if(hold.apply(t,dt,reset,action,feet.stunt || (groove.turned ? 'turn' : still ? 'dance' : null))) root.updateMatrixWorld(true)
+    if(hold.apply(t,dt,reset,action,feet.stunt || (groove.turned ? 'turn' : still ? 'dance' : null),!!feet.turn)) root.updateMatrixWorld(true)
     // Last, so whatever pose was drawn or held, it stays out of the walls.
     if(player.limits) bounds.apply(dt,reset,action,player.limits)
     // The web wings: deploy on the weight the air solver eased, after the

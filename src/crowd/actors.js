@@ -602,7 +602,7 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
     a.hold.restore()
     a.animate(t,dt,s.pace,reset,action)
     a.follow(dt,reset,uniforms.curlLag.value)
-    if(a.hold.apply(t,dt,reset,action,feet.stunt))group.updateMatrixWorld(true)
+    if(a.hold.apply(t,dt,reset,action,feet.stunt,!!feet.turn))group.updateMatrixWorld(true)
     feet.stroke=0
   }
   // The mesh is bound where its bones now are, until the next pose.
