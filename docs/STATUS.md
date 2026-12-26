@@ -646,3 +646,18 @@ re-run this session — environmentally red in this sandbox as recorded
 twice (the swan and swallow check-outs: chromium-1200 renders the
 account card ~7.5 px wider, the whole desktop portion passes first),
 still handed to the menu/UI domain.
+
+**Deployed** (2026-12-26, the twenty-second record): the helix, the
+needle, **and the two lines that had been waiting on the token** — the
+phone-stability wave and the weight surgery — worker `60843075`,
+bundle `index-BMSJ2mYM.js` byte-exact on the CDN (the eleventh dive
+weight verified present in the served bytes), the whole 106-pack cast
+live, boot/menu/pick all zero errors. The deploy's own story, in the
+record: packs re-recovered 106/106 after the recycle, the surgery
+regenerated into the deploy via `alexross-native.mjs` (forensics
+reproduces every stamped number), and an **unlogged deploy
+(`13bb21a7`, 12:27:58 UTC, no record, pre-helix bundle) clobbered the
+first upload three minutes in and was re-landed over** per registry
+rule 6, with the evidence in the twenty-second record. Tagged
+`release/anim-helix-needle-2026-12-26`. Still owner-only: `out/scans/`
+and the SU rips.

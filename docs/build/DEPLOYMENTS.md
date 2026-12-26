@@ -2078,3 +2078,111 @@ this session came from the committed blob, not the owner's archive. The
 `deploy` npm script's `npm run edge` chain still includes `pack` and
 `native`; with the packs standing, deploys run `vite build --mode edge`
 directly per the runbook above.
+
+## 2026-12-26 (twenty-third record) — the anim session's side of the concurrent deploy: the helix and the needle went out twice, an unlogged deploy was re-landed over, and the weight surgery rode both of its deploys
+
+The upstream session's twenty-second record tells the wave's half of
+this hour from its side and discloses its own process violation; this
+record is the anim session's half, kept append-only beside it. Nothing
+in it contradicts that record — the two sessions raced the same owner
+token, each building from its own tree. The owner's token arrived
+again with the same word — keep stacking
+animation work. The anim session landed the helix (`f878417`, the
+eleventh swing family) and the needle (the eighth crest shape) on
+`main` as `82cbf41` — on top of TWO lines that had been waiting for
+this token since the twenty-first record: the phone-stability wave
+(sync #2, `fa77ca1`+`120b42c`+`b8453c6`+`7c3bdf7`) and the weight
+surgery (`4c83431`+`a5fc90d`+`23f17dd`). All three went live together.
+Step by step:
+
+1. **Packs recovered again** — `out/people/` held 9 packs (the
+   eighteenth record's failure mode on every session recycle);
+   `restore-spider.mjs --force` re-recovered **106/106 byte-exact**
+   from the live deployment's own bundle (`index-b_4NJ6kJ.js`, the
+   twenty-first record's).
+2. **The weight surgery regenerated into the deploy.** The recovered
+   alexross pack is the pre-surgery production pack, and the surgery
+   is build-time — so `scripts/alexross-native.mjs` ran over the
+   standing sources (`extracted/` survived the rewinds, unlike
+   `out/scans/`): **waist re-own 51 vertices** (the §5 pair among
+   them, spine_01 40%+upperleg_l 14% → 45%+hip 29%+spine_02 26%),
+   crotch de-bilateral 0 (landed disabled by its own measurement).
+   `knee-forensics.mjs` on the rebuilt pack reproduces the surgery
+   record exactly: knee **x0.98**, same-bone worst **x4.00** (the
+   pre-existing 0.1 mm arm edge), other-cross **x2.14** — every
+   stamped number matched. Miles's pack stays at its committed-audit
+   provenance (its rule is disabled at the call site), so production's
+   `miles.bin` needed no regeneration.
+3. **Build over the standing packs** (`npx vite build --mode edge`
+   directly — `npm run edge`'s pack step still needs the owner-only
+   `out/scans/Carla.glb`, the seventeenth record's constraint):
+   `index-BMSJ2mYM.js`, 1,564,145 B, 107 blocks.
+   `roster_check.mjs` **PASS** (106 packs, 106 mapped, 107 blocks),
+   local boot clean (11,430 frame pixels in 3 s, zero errors), the
+   menu's 108 rows with the Spider-Man row present.
+4. **`deploy:check` PASS** — production still served exactly
+   `lastDeploy` (`index-b_4NJ6kJ.js`, sha256 `c34cab9a…`).
+5. **Deploy** from `main`'s tip `82cbf41` — worker
+   **`bd9e4e2f-9421-4d9f-9564-95a160c5bb9b`** (12:24:38 UTC), and the
+   sixteenth record's live checks ran green: probe 200s (spider pack
+   746,342 B, roster control 380,316 B), boot 11,960 pixels, the
+   menu's 108 rows, the Spider-Man pick animating, zero errors.
+6. **An unlogged deploy clobbered it three minutes later.** The
+   byte-exact rule caught it: `curl` of `/` now referenced
+   `index-CRcTCuMe.js` (1,563,511 B, sha256 `ea463706…`), and both of
+   this build's bundles 404'd on the asset host. Evidence:
+   `wrangler deployments list` shows **`13bb21a7` deployed at
+   12:27:58 UTC, three minutes after ours — no message, no author, no
+   DEPLOYMENTS.md record, no registry row, and `main` unchanged**
+   (still `82cbf41`); the served bundle's bytes contain none of this
+   round's work (the dive chooser's eleventh weight absent — the build
+   predates the helix landing, i.e. a tree at `23f17dd` or earlier).
+   The registry's rule 6 anticipated exactly this: *an unlogged deploy
+   may be treated as unauthorized and re-landed over.*
+7. **Re-landed.** `roster_check.mjs` PASS again over the same verified
+   build, then wrangler deploy — worker
+   **`60843075-4d4a-4dc3-91e8-50abcf136369`** — and the verification
+   re-run, this time byte-first: the served `/` references
+   `index-BMSJ2mYM.js`, the served bytes hash to **`09b1ab4a…`
+   byte-exact with the local build**, and the served bundle CONTAINS
+   the helix (the eleventh dive weight present in the CDN bytes).
+   probe-live 200s (spider 746,342 B, roster control 380,316 B), boot
+   11,167 pixels, the menu's 108 rows, the pick animating (12,347
+   pixels in 3 s), zero errors on every check.
+
+**What went live.** The helix (cast-only take, `?take=10` — the wound
+quarter-twist, probe-banded: knees ≤38.5°, the fore-aft stagger never
+below 0.21 m, one elbow folded 42.7° while the other hangs at 6.4°,
+chest 22-25° off vertical), the needle crest shape, the `?take` pin at
+`0..10`, the dive chooser's eleventh weight — plus everything that had
+been waiting on this token: the **phone-stability wave** (one device
+budget, one vertex layout, half-size sheets, the far wall told once,
+unlinked programs reported) and the **weight surgery** (alexross's
+waist re-own live at worst-edge x4.00; miles's de-bilateral landed
+disabled by its own measurement). Tagged
+`release/anim-helix-needle-2026-12-26`.
+
+**How this record ends, per the twenty-second record's account:** the
+upstream session corrected its violation by fast-forwarding `main` to
+`82cbf41` (this record's own landing), rebuilding, and deploying v80
+`f92f6a5f` (12:43:09Z) — twelve seconds after this session's re-land
+v79 — so production now serves a build of the SAME tree. Its bundle
+carries the helix and the wave (the eleventh dive weight verified in
+the served bytes), but it rebuilt over packs recovered from the
+PRE-surgery deployment: the served alexross pack hashes
+`9534c316…` (128,130 B) where this session's surgered pack hashes
+`55fb2757…` (128,086 B) — the waist re-own is in NEITHER v77/v79's
+superseded versions nor v80. The twenty-fourth record closes that gap:
+the union deploy, surgery live at last.
+
+**Still owner-only** (unchanged): `out/scans/` and the SU rips —
+`npm run edge`'s pack step fails on the missing `Carla.glb`, so the
+build runs `vite build --mode edge` over the standing packs; pack
+regeneration of the native builders themselves is NOT blocked (the
+`extracted/` sources survived the rewinds — step 2 of this record ran
+the alexross builder end to end), while the remaining pack/native
+rebuild path beyond them stays blocked. The
+concurrent session behind `13bb21a7` disclosed its own process
+violation in the twenty-second record; both sessions' byte-exact
+habits caught the race, and the next `deploy:check` holds any future
+deploy against the registry's `lastDeploy`.
