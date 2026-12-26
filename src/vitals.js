@@ -4,7 +4,7 @@
 // or iPad, which of Apple's screens it has and which Safari (below).
 import {mapName} from './map.js'
 import {life,beat,helds,bandOf} from './alive.js'
-import {CLASSES} from './budget.js'
+import {MB} from './budget.js'
 export const stages=['page','scene','world','frame','input','failed']
 export const families=['apple','adreno','mali','powervr','xclipse','intel','nvidia','amd','software','other','none']
 export const devices=['phone','tablet','desktop']
@@ -22,11 +22,28 @@ export const rated=30
 // page the browser ended is counted with what it held.
 export {helds}
 // What the device gave the page to hold (budget.js), sent once at the first
-// frame with the city (kind `budget`): its class, the same on every visit,
-// or `asked` where ?budget chose.
-export const classes=Object.keys(CLASSES)
+// frame with the city (kind `budget`): the megabytes of its budget, in
+// bands named by their lower edge, and how far into the streamed city that
+// reached by then (island/reach.js, account): all of what the distances ask
+// for, or the coarsest kind of part it held back. `asked` where ?budget
+// chose.
+export const budgets=['0','200','400','800','1600']
+export const fills=['all','fine','mid','base']
+// At which corner of a face the card reads a flat field: the first, where
+// the browser let the page say so (render/open.js, first), else the last.
+// Counted at the first frame with the city, and from an iPhone or iPad
+// with its Safari (below): there the browser writes an index again for
+// every draw of such a field read at the last.
+export const corners=['first','last']
+const FIRST=0x8E4D,PROVOKING=0x8E4F
+export function corner(gl){
+  if(!gl)return null
+  let said=null
+  try{said=gl.getExtension('WEBGL_provoking_vertex')&&gl.getParameter(PROVOKING)}catch{/* Not told. */}
+  return said===FIRST?'first':'last'
+}
 // The browser ends about half the pages an iPhone opens in Manhattan. To
-// tell which iPhones and which browsers, a page of the iphone or ipad class
+// tell which iPhones and which browsers, a page of an iPhone or iPad
 // counts twice more, each time with a city, its screen and its browser:
 //   drew  at its first frame, with its own city
 //   gone  for the page before it in the tab, if the browser ended it, with
@@ -45,21 +62,9 @@ export function safari(agent){
   const version=/Version\/(\d+)/.exec(String(agent??''))
   return !version?'vapp':'v'+(safaris.includes(Number(version[1]))?Number(version[1]):0)
 }
-const apples=['iphone','ipad']
 // Where Auto chose its own start (graphics.js): from the step kept in this
 // browser, from a measure that started lower, or one that left the top.
 export const starts=['kept','lower','top']
-// How Manhattan drew its squares (island/perf/runs.js), where chosen at
-// random.
-export const splits=['view','reach']
-// Whether Manhattan started its workers with the page (island/perf/early.js),
-// where chosen at random: counted as drawn the moment it is chosen, before
-// any module or graphics context (its GPU family 'none'), so that a page
-// lost before its context opens is counted too; as chosen (sent once the
-// GPU family is known, with the page stage, so that the next counts share
-// it), again at world (the city built) and again at the first frame, with
-// its load-time bucket.
-export const earlies=['on','off']
 // The main thread's own milliseconds per drawn frame of that half minute,
 // from the start of the game's frame callback to its end, in bands named
 // by their lower edge: set against the frame's length, how much of it the
@@ -157,6 +162,14 @@ export function describe(error){
   return (hash>>>0).toString(16).padStart(8,'0')+' '+text.slice(0,80)
 }
 
+// What to say of a program the card would not link, which then draws
+// nothing: its material's name, then what the card said of the first of
+// its shaders it faulted, or of the program. The renderer asks each program
+// once, as it is first used, and tells whoever listens.
+export const unlinked=(gl,program,vertex,fragment)=>'Not linked: '+
+  (/#define SHADER_NAME (.+)/.exec(gl.getShaderSource(vertex)??'')?.[1]??'unnamed')+': '+
+  ([gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment),gl.getProgramInfoLog(program)].find(Boolean)??'')
+
 // Why the browser gave no WebGL 2 context at all, from the reason it states
 // with webglcontextcreationerror, in a few fixed words: the reason itself can
 // name the graphics card and its driver.
@@ -192,12 +205,13 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
   const urgent=new Set(['frame','input','failed'])
   let gpu='none',queue=[],pending=false
   // Drawn frames of play and the seconds they took, until the rate is sent.
-  let frames=0,seconds=0,busy=0,rate=cities.includes(city),start=null,split=null,view=null,viewKind='view'
+  let frames=0,seconds=0,busy=0,rate=cities.includes(city),start=null,view=null,viewKind='view'
   // What to ask for the bytes the page holds on the graphics card, once
   // there is a renderer.
   let held=null
-  // The device's budget as it is counted, once the page has told it.
-  let means=null
+  // The device's budget as it is counted, once the page has told it, and
+  // the corner its card reads a flat field at, once there is a card.
+  let means=null,reads=null
   // On an iPhone or iPad (apple), the screen and browser the page counts
   // with, and whether the page before it has been counted with them: once
   // the GPU family and the class are both known, in a request of its own
@@ -209,10 +223,8 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
     told=true
     send({version:1,device,gpu,events:[['gone',life.died.split(' ')[0]+' '+which]]})
   }
-  // The early arm this page drew, if it drew one, and whether the GPU
-  // family is known.
-  let arm=null,known=false
-  const early=(detail,family=gpu)=>{if(arm&&allowed())send({version:1,device,gpu:family,events:[['early',arm+' '+detail]]})}
+  // Whether the GPU family is known.
+  let known=false
   // Whether this page's first graphics context was lost as it was made, and
   // a later try gave it one.
   let saved=false
@@ -249,7 +261,7 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
     // The GPU family is known once the renderer exists.
     gpu(gl){
       gpu=family(gl)
-      if(!known&&arm)early('chosen')
+      reads=corner(gl)
       // The page before this one in the tab, ended by the browser: in a
       // request of its own, as above.
       if(!known&&life?.died&&allowed())send({version:1,device,gpu,events:[['died',life.died]]})
@@ -262,7 +274,6 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
       if(name==='failed')life?.end()
       else life?.stage(name)
       add('stage',name,urgent.has(name))
-      if(name==='world')early('world')
       if(name==='frame'){
         drawn=now()
         const seconds=drawn/1000
@@ -271,11 +282,11 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
         spent[phase]+=drawn-since
         if(cities.includes(city)&&allowed())send({version:1,device,gpu,events:hidden?[['took',city+' '+band+' hidden']]:
           phases.map(p=>['took',city+' '+band+' '+p+' '+spans.findLast(edge=>spent[p]/1000>=Number(edge))])})
-        early('frame '+band)
         // In a request of its own, for the same reason.
-        if(means&&cities.includes(city)&&allowed())send({version:1,device,gpu,events:[['budget',city+' '+means]]})
+        if(means&&cities.includes(city)&&allowed())send({version:1,device,gpu,events:[['budget',city+' '+means()]]})
         // An iPhone or iPad, with its screen and browser: the same way.
         if(apple&&cities.includes(city)&&allowed())send({version:1,device,gpu,events:[['drew',city+' '+which]]})
+        if(reads&&cities.includes(city)&&allowed())send({version:1,device,gpu,events:[['corner',city+' '+reads+(apple?' '+safari(agent):'')]]})
         if(saved)save('drawn')
         if(after&&cities.includes(city)&&allowed())send({version:1,device,gpu,events:[['loss',city+' returned']]})
       }
@@ -386,31 +397,24 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
       life?.holds?.(read)
     },
     // The device's budget (budget.js), once its card is known. Counted
-    // once, at the first frame.
-    budget(given){
-      if(!classes.includes(given?.kind))return
-      // An arm of the comparison (budget.js, TRIAL) goes with the class,
-      // and into the page's note that it is alive.
-      means=given.asked?'asked':given.kind+(given.arm==null?'':'-'+given.arm)
-      life?.arm?.(given.arm)
-      apple=apples.includes(given.kind)
+    // once, at the first frame, with what reached() then says of the city:
+    // one of fills, or nothing where no city is streamed. apple: an
+    // iPhone or iPad.
+    budget(given,{apple:touch=false,reached=null}={}){
+      if(!(given?.bytes>=0))return
+      const band=given.asked?null:budgets.findLast(edge=>given.bytes>=Number(edge)*MB)
+      means=()=>{
+        if(!band)return 'asked'
+        let far=null
+        try{far=reached?.()}catch{/* Not told. */}
+        return band+' '+(fills.includes(far)?far:'all')
+      }
+      apple=!!touch
       gone()
     },
     // How Auto started, if it chose: sent with the rate, in a request of
     // its own after it, as the rate and that start together.
     started(how){if(starts.includes(how))start=how},
-    // How Manhattan drew its squares, if chosen at random: sent with the
-    // rate the same way.
-    split(how){if(splits.includes(how)&&city==='manhattan')split=how},
-    // Which early arm this page drew (on or off), in Manhattan: counted as
-    // drawn at once, with no GPU family, and as chosen once the family is
-    // known, each count in a request of its own for the same reason.
-    early(how){
-      if(arm||!earlies.includes(how)||city!=='manhattan')return
-      arm=how
-      early('drawn','none')
-      if(known)early('chosen')
-    },
     // {ms, fixed} from probe.js, or null; at: 'bottom' where it was taken
     // at Auto's last level and lowest scale, sent as the kind `floor`.
     probe(how,at='start'){
@@ -438,7 +442,6 @@ export function tally({send,allowed=()=>true,device='desktop',city=null,now=()=>
       if(!allowed())return
       send({version:1,device,gpu,events:[['rate',city+' '+band]]})
       if(start)send({version:1,device,gpu,events:[['start',city+' '+start+' '+band]]})
-      if(split)send({version:1,device,gpu,events:[['split',split+' '+band]]})
       if(view)send({version:1,device,gpu,events:[[viewKind,view+' '+band]]})
       // With the rate again, the main thread's average time per frame.
       const own=busies.findLast(edge=>busy/frames>=Number(edge))
@@ -464,7 +467,7 @@ export function vitals(){
   let shown=-Infinity
   let store=null
   try{store=sessionStorage}catch{/* Storage can be refused. */}
-  const note=store?life({store,city:mapName,cities}):null
+  const note=store?life({store,city:mapName,cities,release:__RELEASE__}):null
   if(note)setInterval(note.beat,beat)
   const report=tally({
     life:note,

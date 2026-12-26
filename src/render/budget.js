@@ -182,12 +182,30 @@ export function capped(plan, texture, most, shrink = smaller) {
 // anything read texel by texel (a nearest filter). A sheet whose shader
 // counts in texels of its painted size will not survive a share: that is
 // for the eye to find with ?textures=.
+// A source that one sheet alone held is read by nothing once it is cut,
+// and is four times its cut: a canvas the page painted is emptied and a
+// bitmap closed there and then, as each would have been once on the card
+// (render/release.js), not held beside the cuts until the collector comes.
 // Returns what it cut: [label, [width, height], [width, height]].
 export function trim(ctx, root, shrink = smaller) {
   const plan = ctx?.sheets, cut = []
   if (!plan || plan.idle) return cut
   const known = ctx.renderer?.properties
   const sent = texture => !!known?.has(texture) && !!known.get(texture).__webglTexture
+  // Every sheet under root, by its label.
+  const each = visit => root.traverse(o => {
+    if (!o.material) return
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      visit(m.map,m.map?.name || m.name+' u.map')
+      for (const [key,u] of Object.entries(m.uniforms ?? {})) visit(u?.value,u?.value?.name || m.name+' u.'+key)
+    }
+  })
+  // The sheets that hold each picture.
+  const holders = new Map()
+  each(texture => {
+    const image = texture?.isTexture && texture.image
+    if (image) holders.set(image,(holders.get(image) ?? new Set()).add(texture))
+  })
   function fit(texture, label) {
     if (!texture?.isTexture || texture.isRenderTargetTexture || texture.isDepthTexture ||
         texture.userData.dynamic || texture.magFilter === NearestFilter) return
@@ -204,17 +222,15 @@ export function trim(ctx, root, shrink = smaller) {
       plan.small.add(small)
       plan.own.add(small)
       cut.push([label,[image.width,image.height],size])
+      if (holders.get(image).size === 1 && !texture.onUpdate) {
+        if (image.close) image.close()
+        else if (texture.isCanvasTexture || plan.own.has(image)) image.width = image.height = 1
+      }
     }
     texture.image = small
     texture.needsUpdate = true
   }
-  root.traverse(o => {
-    if (!o.material) return
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-      fit(m.map,m.map?.name || m.name+' u.map')
-      for (const [key,u] of Object.entries(m.uniforms ?? {})) fit(u?.value,u?.value?.name || m.name+' u.'+key)
-    }
-  })
+  each(fit)
   plan.done.push(...cut)
   return cut
 }

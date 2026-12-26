@@ -17,9 +17,26 @@ attribute vec3 surface;
 #endif
 varying vec3 vPoint, vForm, vTint, vSurface, vBoard;
 varying vec2 vCard;
+#ifdef RECORDS
+uniform highp usampler2D records;
+#endif
 /* bend declarations */
 void main(){
   mat4 m = modelMatrix;
+#ifdef RECORDS
+  // A face told once (render/record.js): this corner's texel, the one the
+  // four share, and the material's own (more), in place of the vertex's
+  // fields of the same names.
+  int face=gl_VertexID>>2;
+  ivec2 told=ivec2(6*(face&127),face>>7);
+  uvec4 own=texelFetch(records,told+ivec2(gl_VertexID&3,0),0),look=texelFetch(records,told+ivec2(4,0),0),more=texelFetch(records,told+ivec2(5,0),0);
+  vec3 position=uintBitsToFloat(own.xyz);
+  vec2 uv=unpackHalf2x16(own.w);
+  vec3 normal=max(vec3(ivec3(look.xxx<<uvec3(24u,16u,8u))>>24)/127.,-1.);
+  vec3 color=vec3(look.yyy>>uvec3(0u,8u,16u)&255u)/255.;
+  vec3 surface=vec3(float(look.y>>24),unpackHalf2x16(look.z));
+  float cell=float(look.w);
+#endif
 #if defined(USE_COLOR_ALPHA) && !defined(PIGMENT_TABLE)
 #ifdef FOLDED_CELL
   int folded=int(color.a*255.+.5)+256*int(bearing.w*127.+.5);

@@ -1,24 +1,26 @@
 import { FrontSide, ShaderMaterial } from 'three'
 import { Batch, rng } from '../batch.js'
+import { eachTrain } from './slots.js'
 import { pitch } from './cars.js'
 
 // All the light on the track shares one moving mesh. The thin flares
 // and the shadow are parallel to their receivers and fade at the edges.
 export function movingLight(ctx,states) {
   return new ShaderMaterial({
-    uniforms:{night:ctx.u.night,paint:ctx.u.paint,states:{value:states}},
+    name:'Train track light',
+    uniforms:{night:ctx.u.night,paint:ctx.u.paint,...eachTrain(states).uniforms},
     side:FrontSide,
     depthWrite:false,
     transparent:true,
     vertexShader:/*glsl*/`
-      uniform vec4 states[${states.length}];
+      ${eachTrain(states).declare}
       attribute vec3 color, surface;
       varying float pace;
       varying vec3 mark;
       varying vec3 p;
       varying vec2 st;
       void main() {
-        vec4 train=states[int(surface.x)];
+        ${eachTrain(states).pick}
         if(train.w<0.) {
           gl_Position=vec4(2.,2.,2.,1.);
           return;

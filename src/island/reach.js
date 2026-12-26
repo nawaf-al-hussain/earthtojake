@@ -1,10 +1,11 @@
-// Reach from bytes. A device with room for its class's city asks for every
-// part within fixed distances of the player (index.js: REACH, MID, FINE).
-// One whose budget is smaller (budget.js: by ?budget, or a class's row
-// made smaller) spends it by what each part is worth, the nearest and
-// most seen first, and stops where the city's bytes would pass it. The
-// fixed distances are then the most it asks for, and what does not fit is
-// held back, in this order:
+// Reach from bytes. The streamed city has a room on the card: the card's
+// part of the device's budget (budget.js) less what the card holds beside
+// the city, counted as it stands (index.js, room). It asks for every part
+// within fixed distances of the player (index.js: REACH, MID, FINE) while
+// that fits. Where it does not, the room is spent by what each part is
+// worth, the nearest and most seen first, and stops where the city's bytes
+// would pass it. The fixed distances are the most it ever asks for, and
+// what does not fit is held back, in this order:
 //   the richer layers no eye can reach yet (a mid layer is asked for some
 //   60 m before its first pixel shows), the farthest first;
 //   the richer layers in sight, the farthest through its sight first, so a
@@ -13,33 +14,40 @@
 //   is still drawn, by the far tier.
 // A tile within the near ring of the player, or of where the player is
 // heading, is never held back: its colliders come with it, whatever the
-// budget. The far tier is not spent either: a region's boxes are nearly as
+// room. The far tier is not spent either: a region's boxes are nearly as
 // many bytes as its full outline, and take its place.
+// So a city with more to hold, or a device with less to give, shows the
+// same city from a little nearer, and neither is named here.
+
+// The city's room, in bytes: what it holds and what is free of the card's
+// part of the budget. card: that part; total: what the card holds in all,
+// by its own count (render/held.js); city: the city's bytes; pledged: the
+// least the rest is counted at, while the scene is still on its way to
+// the card (index.js).
+export const roomOf = (card,total,city,pledged = 0) => Math.max(0,card-Math.max(pledged,total-city))
+// The share of the card's part that is pledged to the scene beside the
+// city while the island loads: what Manhattan's comes to on a phone whose
+// sheets are sent at half size, 197 MB of 300. A scene that holds less
+// leaves the city more once the card has counted it.
+export const SCENE = 2/3
 
 // A part is asked for while the bytes up to it stay this share under the
-// budget, and let go only once they pass it: between the two it stays as
+// room, and let go only once they pass it: between the two it stays as
 // it is, so a part at the edge is not built and let go in turns.
 export const BAND = .1
-
-// The most the tiles' ring may stretch past its fixed distance on a device
-// with more room than its class's own: 1, so no device reaches farther than
-// its tier does. Above 1 the ring grows with the budget up to this many
-// times its distance, and the tiles it adds are spent like any other.
-export const FARTHER = 1
-export const farther = scale => Math.min(FARTHER,Math.max(1,scale || 1))
 
 // What a part will hold on the card, before it has been built: its tile's
 // packed bytes (the index tells them) times what parts of its kind have
 // come to for each of theirs on this device. PRIOR is that figure before
-// any have come, by tier: bytes on the card for a packed byte, and how much
-// more an Apple card's padded attributes make it (render/pad.js). It counts
-// for as much as two tiles of the usual size (weight, in packed bytes). A
-// part built once is remembered at its true size, so one let go and asked
-// for again is not judged by a guess that could differ.
-export const PRIOR = {low:{base:400,mid:1050,fine:5300},high:{base:400,mid:1050,fine:7400},padded:1.11}
-export function sizes({low = false,pads = false} = {},weight = 4000) {
-  const seen = new Map(), sums = {}, prior = low ? PRIOR.low : PRIOR.high, more = pads ? PRIOR.padded : 1
-  const sum = kind => sums[kind] ??= {packed:weight,bytes:weight*(prior[kind] ?? 0)*more}
+// any have come, by tier: bytes on the card for a packed byte, as measured
+// with every part of the start in reach. It counts for as much as two tiles
+// of the usual size (weight, in packed bytes). A part built once is
+// remembered at its true size, so one let go and asked for again is not
+// judged by a guess that could differ.
+export const PRIOR = {low:{base:640,mid:1350,fine:4100},high:{base:590,mid:1350,fine:4800}}
+export function sizes({low = false} = {},weight = 4000) {
+  const seen = new Map(), sums = {}, prior = low ? PRIOR.low : PRIOR.high
+  const sum = kind => sums[kind] ??= {packed:weight,bytes:weight*(prior[kind] ?? 0)}
   return {
     learn(kind,key,packed,bytes) {
       const id = kind+' '+key, was = seen.get(id), s = sum(kind)
@@ -108,28 +116,30 @@ export function spend(parts,limit,{fixed = 0,band = BAND} = {}) {
 // What a device's budget comes to at one moment, for whoever asks the page
 // (ctx.island.budget). All in bytes.
 //   budget   the device's (budget.js), or none
-//   room     what the city may hold, and firm whether it is spent by worth
+//   room     what the city may hold now, or none where it keeps all
 //   held     what stands on the card by kind: {base, mid, fine, far}
 //   coming   {parts, bytes}: what is asked for and on its way, at the bytes
 //            it is thought to come to
-//   back     what the budget does not reach (spend above)
-//   card     what the card was asked to hold in all: {buffers, textures}
+//   back     what the room does not reach (spend above)
+//   card     what the card was asked to hold in all (render/held.js)
 // Returns the same and what follows from it:
 //   city     the sum of what is held
 //   free     the room left once what is coming has come
-//   short    the bytes of what the budget does not reach: held back when
-//            firm, asked for all the same when not
-//   rest     the card's buffers that are no part of the count: what is held
-//            for the whole island from the start (the water and shores, the
-//            bridges, the railways, the parks, traffic, the player) and what
-//            the city's own count leaves out
-export function account({budget = null,room = Infinity,firm = false,held = {},coming = {parts:0,bytes:0},back = {},card = null} = {}) {
+//   short    the bytes of what the room does not reach
+//   beside   what the card holds that is no part of the city: the painted
+//            sheets, the frame's own targets, and what is held for the
+//            whole island from the start (the water and shores, the
+//            bridges, the railways, the parks, traffic, the player)
+//   reached  how far down the order the room came: 'all' with nothing held
+//            back, else the coarsest kind that is: 'fine', 'mid' or 'base'
+export function account({budget = null,room = Infinity,held = {},coming = {parts:0,bytes:0},back = {},card = null} = {}) {
   const spent = {base:held.base || 0,mid:held.mid || 0,fine:held.fine || 0,far:held.far || 0}
   const city = spent.base+spent.mid+spent.fine+spent.far
   const short = Object.values(back).reduce((sum,b) => sum+b.bytes,0)
   return {
-    budget:budget && {kind:budget.kind,bytes:budget.bytes,own:budget.own.bytes,scale:budget.scale,asked:budget.asked,workers:budget.workers},
-    room,firm,spent,city,coming,free:room-city-coming.bytes,back,short,
-    rest:card ? Math.max(0,card.buffers-city) : null,textures:card ? card.textures : null,
+    budget:budget && {bytes:budget.bytes,card:budget.card,builders:budget.builders,asked:budget.asked},
+    room,spent,city,coming,free:room-city-coming.bytes,back,short,
+    beside:card ? Math.max(0,card.total-city) : null,
+    reached:['base','mid','fine'].find(kind => back[kind]?.parts > 0) ?? 'all'
   }
 }

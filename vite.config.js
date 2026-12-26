@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import sharp from 'sharp'
 import { framed, fullGame, newTab, plainClick, tabKey, guardLink } from './src/card.js'
 import { count as phrases } from './src/sound/phrases.js'
@@ -26,6 +27,12 @@ const site={
 }
 
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
+// The mark of the release a build is (src/alive.js): the first two digits of
+// the commit it is built from, or none where there is no git to ask.
+function release(){
+  try{return execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).slice(0,2)}
+  catch{return ''}
+}
 const escape=text=>String(text).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')
 
 // The page's tags, for search results and link previews.
@@ -252,6 +259,8 @@ export default defineConfig(({command,mode})=>{
       __SITE__:JSON.stringify({origin:site.origin,title:site.title}),
       // Origin allowed to report play counts, e.g. https://example.com. Empty disables it.
       __PLAY_ORIGIN__:JSON.stringify(mode==='edge'?process.env.PLAY_ORIGIN||'':''),
+      // Which release a page was, in its note that it is alive.
+      __RELEASE__:JSON.stringify(release()),
       // Get Updates, the email form in the pause menu and on the results card,
       // is built in only with SIGNUP=on, posting to SIGNUP_URL. Without it the
       // form and its words are left out of the build.

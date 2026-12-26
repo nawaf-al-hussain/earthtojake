@@ -14,7 +14,7 @@
 // a frame. The screens blaze by day (above the sunlit walls, so the
 // square's light carries at golden hour) and glow into the air at night.
 import {AdditiveBlending,BufferAttribute,BufferGeometry,CanvasTexture,FrontSide,InstancedMesh,LinearMipmapLinearFilter,Matrix4,
-  Mesh,MeshBasicMaterial,Quaternion,ShaderMaterial,Sphere,Vector2,Vector3,Vector4} from 'three'
+  Mesh,MeshBasicMaterial,Quaternion,ShaderMaterial,Sphere,Vector2,Vector3,Vector4,DataTexture,FloatType,RGBAFormat} from 'three'
 import {STREET} from './kit.js'
 import {inPlaza} from '../dress/plaza.js'
 import {aerial} from '../../render/aerial.js'
@@ -268,7 +268,6 @@ export function paintAtlas(scale = 1) {
 // only place at file scope).
 const decls = /* glsl */`
 uniform sampler2D atlas;
-uniform float keep[KEEP];
 varying vec4 vScreen;
 float th(float n){return fract(sin(n*91.3458)*47453.5453);}
 vec3 brandInk(float n){
@@ -310,9 +309,11 @@ const reel = /* glsl */`
   float t=time/len+th(id*3.1)*9.;
   float spot=floor(t), f=fract(t);
   float on=step(th(id*5.3),VIDEO_SHARE)*step(th(id*.71+spot*2.9),.55);
-  // The boards that hold the square's best view stay pictures.
-  for(int i=0;i<KEEP;i++)if(abs(id-keep[i])<.5)on=0.;
   vec2 gx=dFdx(vScreen.xy), gy=dFdy(vScreen.xy);
+  // How fine the rows of lamps are on the screen: asked of every pixel,
+  // since a card need not answer inside a branch its neighbour skips.
+  vec2 lamps=fwidth(vec2(vScreen.x*aspect,vScreen.y)*90.);
+  // A screen with no id plays none (street(), below).
   if(id>-.5&&(k==0||k==1)&&on>.5){
     vec2 uv=vScreen.xy;
     vec3 col=vec3(0.);
@@ -438,7 +439,7 @@ const reel = /* glsl */`
     float shown=step(diag,smoothstep(0.,.05,f)*1.5)*step(smoothstep(.95,1.,f)*1.5,diag);
     // Close by, the rows of lamps of a screen.
     vec2 cells=vec2(uv.x*aspect,uv.y)*90.;
-    float fine=1.-smoothstep(.15,.45,max(fwidth(cells.x),fwidth(cells.y)));
+    float fine=1.-smoothstep(.15,.45,max(lamps.x,lamps.y));
     vec2 led=fract(cells);
     col*=1.-fine*.35*(1.-step(.18,led.x)*step(.18,led.y));
     col+=vec3(.5)*(1.-smoothstep(0.,.025,f));
@@ -453,9 +454,8 @@ export const SCREEN = {day:1.3,night:1.25,video:.4}
 // The square's best view (the crossing, looking south to the tower): the
 // boards nearest it, by how much of the view each fills, stay pictures.
 export const VIEW = {eye:[930,-15.5,-500],keep:6}
-const KEEP = 8
 
-let sheet = null, painted = null, kept = new Array(KEEP).fill(-9)
+let sheet = null, painted = null
 const theSheet = ctx => sheet ??= sheetLook(ctx)
 
 // The material every screen of the square wears: the painted sheet and
@@ -466,11 +466,11 @@ export function screenLook(ctx) {
   atlas.minFilter = LinearMipmapLinearFilter
   atlas.anisotropy = ctx.low ? 2 : 8
   const finish = play+reel.replace(/SCREEN_DAY/g,SCREEN.day.toFixed(2)).replace(/SCREEN_NIGHT/g,SCREEN.night.toFixed(2))
-    .replace(/VIDEO_SHARE/g,SCREEN.video.toFixed(2)).replace(/KEEP/g,KEEP)
+    .replace(/VIDEO_SHARE/g,SCREEN.video.toFixed(2))
   return ctx.material({name:'Times Square screens',side:FrontSide,map:theSheet(ctx).uniforms.card.value,finish,
-    aerial:decls.replace(/KEEP/g,KEEP)+aerial,
+    aerial:decls+aerial,
     bendDecl:'attribute vec4 screen;\nvarying vec4 vScreen;',bend:'vScreen=screen;',
-    opacity:1,transparent:false,depthWrite:true,alphaTest:0,uniforms:{atlas:{value:atlas},keep:{value:kept}}})
+    opacity:1,transparent:false,depthWrite:true,alphaTest:0,uniforms:{atlas:{value:atlas}}})
 }
 
 // Each screen as a rectangle in the world, from the geometry: its centre,
@@ -606,16 +606,18 @@ function hazeGeometry() {
   g.boundingSphere = new Sphere(new Vector3(890,20,-497),260)
   return g
 }
-const hazeVertex = n => /* glsl */`
-uniform vec4 spots[${n}];
-uniform vec3 inks[${n}];
+// Where each glow stands and its size, and its colour, are read from a
+// picture by its number: a uniform list read at a number the card works out
+// is one some phones' compilers give up on, and the haze was not drawn.
+const hazeVertex = /* glsl */`
+uniform highp sampler2D glows;
 attribute vec2 corner;
 varying vec2 vCorner;
 varying vec3 vInk;
 varying float vNear;
 void main(){
   int i=int(position.y+.5);
-  vec4 s=spots[i];
+  vec4 s=texelFetch(glows,ivec2(i,0),0);
   vec3 toEye=cameraPosition-s.xyz;
   float d=length(toEye);
   vec3 f=toEye/max(d,.001);
@@ -623,7 +625,7 @@ void main(){
   vec3 u=cross(f,r);
   vec3 p=s.xyz+(r*corner.x+u*corner.y*1.3)*s.w;
   vCorner=corner;
-  vInk=inks[i];
+  vInk=texelFetch(glows,ivec2(i,1),0).rgb;
   vNear=smoothstep(s.w*.6,s.w*2.,d)*(1.-smoothstep(260.,420.,d));
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }
@@ -706,8 +708,10 @@ export function knots(list,{count,least,most} = KNOTS) {
 // The street's part: the wet ground's mirror and spill, and the seats.
 export function street(screens) {
   const list = rectangles(screens)
-  kept.splice(0,KEEP,...keepers(list),...new Array(KEEP).fill(-9))
-  kept.length = KEEP
+  // The boards that hold the square's best view stay pictures: each gives
+  // up its id, as the parts that are no screen have none.
+  const stay = new Set(keepers(list)), marks = screens.getAttribute('screen')
+  for (let v = 0; v < marks.count; v++) if (stay.has(Math.round(marks.getZ(v)))) marks.setZ(v,-1)
   // High enough over the paving to win the depth test at a glance down the
   // street; feet and kerbs below it only take its light.
   const y = STREET+WET.lift
@@ -743,16 +747,20 @@ export function street(screens) {
   const haze = {geometry:hazeGeometry(),shadow:false,material:ctx => {
     const pick = mirrored(list,HAZE.count)
     const inks = inksOf(pick,theSheet(ctx).uniforms.card.value.image)
-    const spots = [], colours = []
-    pick.forEach((r,i) => {
+    // A row of places and sizes, then a row of colours.
+    const n = HAZE.count, told = new Float32Array(8*n)
+    for (let i = 0; i < n; i++) {
+      const r = pick[i]
+      if (!r) { told[4*i+1] = -999; continue }
       const size = Math.min(HAZE.most,Math.max(HAZE.least,Math.max(r.w,r.h)*.9))
-      spots.push(new Vector4(r.c[0]+r.n[0]*HAZE.out,r.c[1],r.c[2]+r.n[2]*HAZE.out,size))
-      colours.push(new Vector3(...inks[i]))
-    })
-    while (spots.length < HAZE.count) { spots.push(new Vector4(0,-999,0,0)); colours.push(new Vector3()) }
-    return new ShaderMaterial({name:'Times Square haze',vertexShader:hazeVertex(HAZE.count),fragmentShader:hazeFragment,
+      told.set([r.c[0]+r.n[0]*HAZE.out,r.c[1],r.c[2]+r.n[2]*HAZE.out,size],4*i)
+      told.set(inks[i],4*(n+i))
+    }
+    const glows = new DataTexture(told,n,2,RGBAFormat,FloatType)
+    glows.needsUpdate = true
+    return new ShaderMaterial({name:'Times Square haze',vertexShader:hazeVertex,fragmentShader:hazeFragment,
       transparent:true,depthWrite:false,blending:AdditiveBlending,
-      uniforms:{spots:{value:spots},inks:{value:colours},night:ctx.u.night,strength:{value:new Vector2(...HAZE.strength)}}})
+      uniforms:{glows:{value:glows},night:ctx.u.night,strength:{value:new Vector2(...HAZE.strength)}}})
   }}
   // The seats: never drawn, read by the crowd.
   const s = seats()

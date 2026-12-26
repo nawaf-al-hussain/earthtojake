@@ -12,8 +12,7 @@
 // reach: as before the squares were drawn by view. A layer judged in reach
 // by larger ground (groups) draws each such ground that is on and in view,
 // its runs joined with their neighbours; any other mesh draws whole. This
-// is the way without the extension, and the other half of a comparison of
-// the two in the field (splitMode).
+// is the way without the extension, and on an iPhone or iPad (splitMode).
 //
 // The range is set for that draw alone and put back after it, so a pass
 // that draws the geometry another way (a shadow's proxy of the mesh) draws
@@ -21,19 +20,25 @@
 import {Frustum,Matrix4,Sphere} from 'three'
 import {SQUARE} from './chunks.js'
 
-// How this page draws its squares. ?split=view|reach asks for one; else,
-// where the browser can draw several runs at once, a desktop (no coarse
-// pointer) draws only what is in view, which the field found faster there,
-// and half of phones and tablets at random each way, so the field can
-// compare them (drawn: chosen at random, to be counted). Without multi-draw,
-// reach. To end the comparison, return the mode that won here and drop the
-// tally (vitals.js, worker/vitals.js).
+// How this page draws its squares: by view where the browser can draw
+// several runs at once, which the field found as fast or faster on every
+// card, and by reach where it cannot. ?split=view|reach asks for one.
+// An iPhone or iPad (apple: its card; coarse: a touch screen) draws by
+// reach whatever it can do. Half of them drew each way for a week, and of
+// some 62,000 of their pages still in play after half a minute three in
+// four drew by reach: the browser had ended most of the others, where
+// every other phone kept as many of each. Their browser, as its source
+// reads, rewrites an index for the card wherever a program has a flat
+// field (the walls': bay, house, coat), and keeps a copy for each range of
+// the index a draw starts at: by view each square is such a range, and
+// each turn of the camera brings new ones. Where it lets the page say
+// which corner a flat field is read at, none is rewritten (render/open.js,
+// first); it draws by reach all the same until the field has shown that.
 export const splits = ['view','reach']
-export function splitMode(asked,multi,chance = Math.random(),coarse = true) {
-  if (!multi) return {mode:'reach',drawn:false}
-  if (splits.includes(asked)) return {mode:asked,drawn:false}
-  if (!coarse) return {mode:'view',drawn:false}
-  return {mode:chance < .5 ? 'view' : 'reach',drawn:true}
+export function splitMode(asked,multi,apple = false,coarse = true) {
+  if (!multi) return 'reach'
+  if (splits.includes(asked)) return asked
+  return apple && coarse ? 'reach' : 'view'
 }
 
 // How this page draws the scenery seen from everywhere (chunks.js, chunk)

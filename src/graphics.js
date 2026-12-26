@@ -1,6 +1,7 @@
 import {createQuality,createGovernor,resolution,modes,levels} from './quality.js'
 import {keep,kept,store,startFrom} from './start.js'
 import {createHud} from './hud.js'
+import {lightTier} from './budget.js'
 
 // The page's side of live quality: the saved Graphics choice, the reload
 // after a lost context, and the governor and HUD for the frame loop.
@@ -45,9 +46,11 @@ function stored(store,key,value){
 }
 const local=()=>localStorage,session=()=>sessionStorage
 
-// capPhoneHigh: on a touch device, High draws no more pixels and no more
-// samples than the light tier. Off by default.
-export function graphics(params,proof,{capPhoneHigh=false,city=''}={}){
+// On a touch device High draws no more pixels and no more samples than the
+// light tier, in every city: at a phone's own pixels with four samples the
+// frame alone is some 200 MB of the card. A capture build draws what it is
+// asked to.
+export function graphics(params,proof,{city=''}={}){
   const now=Date.now()
   const coarse=matchMedia('(pointer:coarse)').matches
   // ?quality=auto|high|low overrides the saved pause-menu choice for one visit.
@@ -56,14 +59,13 @@ export function graphics(params,proof,{capPhoneHigh=false,city=''}={}){
   // nothing this page draws.
   const noted=proof?null:stored(session,lostKey),before=losses(noted,now)
   if(before.ended)stored(session,lostKey,JSON.stringify({at:before.at,own:before.own}))
-  const low=proof?params.has('low'):
-    coarse||navigator.deviceMemory<=4||mode==='low'
+  const low=proof?params.has('low'):lightTier({coarse,memory:navigator.deviceMemory,mode})
   // In the capture build ?level=0..3 pins one quality level and ?effort=0..2
   // one main-thread effort, for measurements.
   const pin=proof&&params.has('level')?Number(params.get('level')):undefined
   const hold=proof&&params.has('effort')?Number(params.get('effort')):undefined
   const light=createQuality({tier:'low'})
-  const limit=!proof&&capPhoneHigh&&coarse?{most:light.budget.most,samples:light.samples}:undefined
+  const limit=!proof&&coarse?{most:light.budget.most,samples:light.samples}:undefined
   const quality=createQuality({tier:low?'low':'high',mode,pin,hold,limit})
   // Where Auto starts (start.js): on a phone or tablet from the step kept
   // for this city, else from a measure of the first view; on a desktop as
@@ -89,7 +91,7 @@ export function graphics(params,proof,{capPhoneHigh=false,city=''}={}){
   }
 
   return {
-    quality,low,
+    quality,low,coarse,
     // Whether the card gets the city a piece at a time while the page loads
     // (render/portions.js):
     // on the light tier of a phone or tablet, and in the light capture build.
@@ -175,27 +177,17 @@ export function graphics(params,proof,{capPhoneHigh=false,city=''}={}){
       quality.scale=from.scale
       return {ms,cpuMs,...from}
     },
-    // An arm of the comparison (budget.js): start where Auto ends, at its
-    // last level and that level's lowest scale for a canvas of w by h CSS
-    // pixels, whatever a measure or an earlier visit would start from.
-    barest(w,h){
-      quality.setLevel(quality.range[1])
-      quality.scale=floor(w,h)
-    },
     // The frame loop's part. resized() is called whenever the buffers must
     // change size: a new scale, level or mode. arriving() says whether a
     // streamed world is still arriving: no step is judged while it does, and
     // on the light tier the render scale and the level wait for it too
-    // (quality.js, arrival). still: the governor moves neither (budget.js,
-    // ARMS), and a step it could not move is not kept for other visits.
-    // frees: it is let go that many seconds after its first frame, and is
-    // the tier's own governor from then on.
-    pace(renderer,resized,arriving=null,{still=false,frees=null}={}){
+    // (quality.js, arrival).
+    pace(renderer,resized,arriving=null){
       // A desktop that started low on climb=on climbs while the world arrives.
       // The world's arrival as the governor last asked about it.
       let late=false
       const ask=arriving&&(()=>late=!!arriving())
-      const governor=createGovernor(quality,{arriving:ask,waits:low,climbs:climb==='on'&&!low,still})
+      const governor=createGovernor(quality,{arriving:ask,waits:low,climbs:climb==='on'&&!low})
       const hud=params.has('hud')?createHud(quality,renderer,governor):null
       quality.on(resized)
       // With climb, a level and scale held for keep.settle seconds of play
@@ -205,9 +197,9 @@ export function graphics(params,proof,{capPhoneHigh=false,city=''}={}){
       // no step is taken up, do not count, so a step started low is kept
       // only once it had the chance to climb; a later settled step
       // replaces it.
-      let held='',since=0,kept='',born=null
+      let held='',since=0,kept=''
       const watch=seconds=>{
-        if(!climb||still)return
+        if(!climb)return
         const now=`${quality.level}/${quality.scale.toFixed(3)}`
         if(now!==held){held=now;since=0;return}
         if(now===kept||late)return
@@ -227,10 +219,6 @@ export function graphics(params,proof,{capPhoneHigh=false,city=''}={}){
         // Once per drawn frame: seconds since the last one, main-thread
         // milliseconds spent on it, and the frame's timestamp.
         frame(seconds,cpu,now){
-          if(still&&frees!==null){
-            born??=now
-            if(now-born>=frees*1000){still=false;governor.free()}
-          }
           if(governor.frame(seconds,cpu))resized()
           watch(seconds)
           hud?.frame(seconds,now)

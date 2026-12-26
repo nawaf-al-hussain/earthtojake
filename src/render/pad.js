@@ -5,7 +5,9 @@ import {DataUtils,Float16BufferAttribute,InterleavedBuffer,InterleavedBufferAttr
 // 16-bit key), the browser makes a second, padded copy of its whole buffer
 // at the first draw, and keeps the first one beside it. Padded here instead,
 // the buffer is used as it is, and a shader reads the same numbers from it.
-// Other cards take the packed form, which is the smaller one.
+// Other cards would take the packed form, a little smaller where a field is
+// not folded (below); every device is given the padded one, so that there
+// is one layout to draw, to weigh and to prove.
 // spent: told the array a padded copy has taken the place of.
 export function padded(a,spent=null){
   const {array,itemSize,count}=a,bytes=array?.BYTES_PER_ELEMENT

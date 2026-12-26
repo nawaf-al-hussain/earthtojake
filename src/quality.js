@@ -112,11 +112,8 @@ export const arrival={quiet:1.5,most:10}
 // judged while it does, and with waits the steps themselves wait for it. A
 // desktop that needs fewer pixels takes them at once; a phone, whose frames
 // the arrival itself slows, waits. climbs: a step up need not wait for the
-// world either, on clear headroom (for a device that started low). still:
-// the render scale and the level are left where they are, so nothing is
-// resized; only the main thread's effort moves. free() lets such a
-// governor go: from then on it takes its steps as any other.
-export function createGovernor(quality,{goal=50,now=()=>performance.now(),arriving=null,waits=true,climbs=false,still=false}={}){
+// world either, on clear headroom (for a device that started low).
+export function createGovernor(quality,{goal=50,now=()=>performance.now(),arriving=null,waits=true,climbs=false}={}){
   // peak is the best rate this device has shown lately. A display capped at
   // 30 Hz, or a frame bound by something quality cannot change, lowers it, so
   // the governor settles for what is achievable instead of shedding forever.
@@ -147,7 +144,6 @@ export function createGovernor(quality,{goal=50,now=()=>performance.now(),arrivi
   function down(fps,bound){
     const {level,scale,effort}=quality,low=floorOf(level),[,last]=quality.range
     if(bound)return quality.setEffort(effort+1)?(settle=3,false):null
-    if(still)return null
     if(scale>low+.004)
       return place(level,Math.max(low,scale*clamp(Math.sqrt(fps/(goal+4)),.8,.94)))
     if(level<last)return place(level+1,scale)
@@ -157,7 +153,6 @@ export function createGovernor(quality,{goal=50,now=()=>performance.now(),arrivi
     const {level,scale,effort}=quality,[first]=quality.range
     // Main-thread work comes back first: it was the last thing shed.
     if(effort>0)return place(level,scale,effort-1)
-    if(still)return null
     if(level>first&&scale>=floorOf(level-1)-.004)return place(level-1,scale)
     if(scale<.996)return place(level,Math.min(1,scale+.075))
     return null
@@ -290,12 +285,6 @@ export function createGovernor(quality,{goal=50,now=()=>performance.now(),arrivi
 
   return {
     frame,reset,
-    free(){
-      still=false
-      good=0
-      descent=trial=null
-      reset()
-    },
     // Call when the canvas or the mode changes: the lowest scale is new.
     fit(least){lowest=least;return place(quality.level,quality.scale)},
     get peak(){return peak}

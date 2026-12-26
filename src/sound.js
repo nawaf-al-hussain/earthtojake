@@ -83,8 +83,6 @@ export function createSound({act = null} = {}) {
   const on = { music:heard && tune, effects:heard }
   let ctx, master, mix, bank, loading, last, generation=0
   let enabled = false, audible = false
-  // A page that makes no sound (silence): no audio clock, nothing fetched.
-  let silent = false
   // Whether the score is the music; until when it plays on, fading out,
   // once it is not; and its phrases, fetched the first time it is chosen.
   let chosen = false, until = 0, scoring = null, notes = null
@@ -145,18 +143,7 @@ export function createSound({act = null} = {}) {
   function ahead() {
     if ((on.music || on.effects) && globalThis.AudioContext) sheet(true)
   }
-  // No sound on this page, whatever its switches say: said before ahead()
-  // or the first key or tap, so that no audio clock is ever started and
-  // nothing is fetched or decoded. The switches read off and stay off, and
-  // what the browser keeps of them is not written: the page after has the
-  // player's own.
-  function silence() {
-    if (ctx || loading) return
-    silent = true
-    on.music = on.effects = false
-  }
   function start() {
-    if (silent) return false
     if (!on.music && !on.effects) {
       if (enabled) {
         enabled = false
@@ -177,7 +164,6 @@ export function createSound({act = null} = {}) {
   }
   // The Sound switch: everything on or off, the score only if it is wanted.
   function set(value) {
-    if (silent) return false
     on.effects = value
     on.music = value && tune
     stored(value)
@@ -197,7 +183,6 @@ export function createSound({act = null} = {}) {
   }
   // The music's switch. With the sound off, it turns both on.
   function toggleMusic() {
-    if (silent) return false
     tune = !on.music
     tuned(tune)
     return set(on.effects || tune)
@@ -346,7 +331,7 @@ export function createSound({act = null} = {}) {
     }
   }
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) stop() })
-  return { ahead, silence, start, toggle, toggleMusic, soundtrack, set, effect, update, get enabled(){return enabled},
+  return { ahead, start, toggle, toggleMusic, soundtrack, set, effect, update, get enabled(){return enabled},
     get on(){return on.effects},
     get music(){return on.music},
     // Whether the score's phrases are here, fetched once it was chosen.

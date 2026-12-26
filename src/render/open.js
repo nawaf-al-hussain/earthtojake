@@ -44,6 +44,21 @@ export async function works(canvas,sleep=pause){
   return true
 }
 
+// A flat field (the walls' bay, house and coat) gives a face the value at
+// one of its corners: the last, unless the page says the first. A card
+// that takes the first has its browser move that corner for it, by writing
+// the index of every such draw again and keeping the copy; on an Apple
+// card, a copy for each range of an index a draw has started at
+// (island/perf/runs.js, splitMode). Every face here has the same value at
+// all its corners, so either corner draws the same picture, and where the
+// browser lets the page choose it says the first: no index is written
+// again. Returns whether it could.
+export function first(gl){
+  const corner=gl.getExtension('WEBGL_provoking_vertex')
+  corner?.provokingVertexWEBGL(corner.FIRST_VERTEX_CONVENTION_WEBGL)
+  return !!corner
+}
+
 // make(canvas,power) builds the renderer and throws when it cannot.
 // replace(canvas) puts a fresh canvas in its place and returns it. Resolves
 // to the renderer and the number of the try that gave it. A failure that is

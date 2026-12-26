@@ -1,22 +1,24 @@
 import { FrontSide, ShaderMaterial } from 'three'
 import { aerial } from '../../render/aerial.js'
 import { sheet } from './paint.js'
+import { eachTrain } from './slots.js'
 
 // The passengers, far wall and reflection move at different rates in the pane.
 export function glazing(ctx,map,states) {
   const { w,h,mid,scale,skin,people,wall } = sheet
   return new ShaderMaterial({
+    name:'Train windows',
     side: FrontSide,
-    uniforms: { ...ctx.u, glassAtlas:{value:map},states:{value:states} },
+    uniforms: { ...ctx.u, glassAtlas:{value:map},...eachTrain(states).uniforms },
     vertexShader: /*glsl*/`
-      uniform vec4 states[${states.length}];
+      ${eachTrain(states).declare}
       attribute vec3 color, surface;
       varying float doorTravel;
       varying vec3 world;
       varying vec2 compartment;
       varying vec3 service;
       void main() {
-        vec4 train=states[int(surface.x)];
+        ${eachTrain(states).pick}
         if(train.z<0.) {
           gl_Position=vec4(2.,2.,2.,1.);
           return;

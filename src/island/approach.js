@@ -107,7 +107,7 @@ export function approaching(ctx,{low = false,build,bytes = 3e6,start = [0,0]}) {
       const stand = new Mesh(geometry,part.mesh.material)
       stand.userData.dynamic = part.mesh.userData.dynamic
       pack(ctx,{loose:true,meshes:[stand]})
-      shed(stand,{pads:ctx.pads})
+      shed(stand)
     }
     part.made = geometry
     part.state = 'rising'

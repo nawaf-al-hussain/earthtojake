@@ -295,14 +295,13 @@ const spent = array => { free(array) }
 // material may move a vertex by, added to each square's bounds.
 // only(mesh): which meshes may be cut (default: all).
 // free: let the squares' arrays go once uploaded (default: keep them).
-// pads: the fields of those are padded too (render/pad.js), once cut.
 // each: triangles a square holds on average, at least (0: any).
 // runs: perf/runs.js's runner. Where it draws several runs at once, a mesh
 // that stands where its vertices are and has no hook of its own before it
 // is drawn is not cut but sorted by FAR squares (or comes sorted, as
 // userData.sorted, in the form cells() returns), drawn in one draw of those
 // in view, each square its own ground.
-export function chunk(root,{size = CHUNK.size,triangles = CHUNK.triangles,each = 0,margin = 0,only = null,free = false,pads = false,runs = null} = {}) {
+export function chunk(root,{size = CHUNK.size,triangles = CHUNK.triangles,each = 0,margin = 0,only = null,free = false,runs = null} = {}) {
   const wide = [], padded = new Map()
   // Never read again: their arrays go once they are on the card. A padded
   // copy is made here and nothing else holds it (a field that came padded
@@ -313,7 +312,7 @@ export function chunk(root,{size = CHUNK.size,triangles = CHUNK.triangles,each =
   // it, and is the collector's.
   const letGo = (g,own = isAlone(g)) => {
     const came = new Set(Object.values(g.attributes))
-    if (pads) pad(g,padded,null,own ? spent : null)
+    pad(g,padded,null,own ? spent : null)
     for (const a of [g.index,...Object.values(g.attributes)]) bufferOf(a).onUpload(own || a.isInterleavedBufferAttribute && !came.has(a) ? sent : discard)
   }
   root.traverse(o => {

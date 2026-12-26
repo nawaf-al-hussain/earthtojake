@@ -8,8 +8,10 @@
 // been, not on the device: after a swing through Midtown the spare parts are
 // more than all that is asked for, some hundreds of megabytes.
 //
-// So the spare parts are a cache with a size. While the city holds no more
-// than its room, every part lingers as far as it always has. Over it, spare
+// So the spare parts are a cache with a size: what is left of the city's
+// room on the card (index.js, room), which is the device's budget less all
+// else the card holds. While the city holds no more than its room, every
+// part lingers as far as it always has. Over it, spare
 // parts go until the city fits or none is left: first those that cannot be
 // seen where they are (a tile's mid and fine layers, whose materials end
 // short of the distance they are asked for at), then those that can (a
@@ -18,8 +20,6 @@
 // goes first. Nothing that is asked for is ever let go for room. (A far
 // region lingers in full outline too, but holds no more for it: its boxes
 // are let go while it does.)
-
-import {budget} from '../budget.js'
 
 // A part this few metres past the distance it is asked for at is never let
 // go for room: a player stepping back and forth across a ring's edge would
@@ -45,12 +45,3 @@ export function surplus(spares,over) {
   }
   return out
 }
-
-// The room a device gives the streamed city, in bytes: what index.js counts
-// of tiles, their layers and the far tier, its boxes included. It is the
-// device's budget (budget.js), whose table says what each class holds.
-//   low     the light tier
-//   coarse  a phone or tablet
-//   memory  navigator.deviceMemory in GB, where the browser tells
-// A page that follows one the browser ended holds the same.
-export const room = ({low = false,coarse = false,memory} = {}) => budget({low,coarse,memory}).bytes

@@ -8,8 +8,8 @@
 //   manhattan input 5         its city, its last stage, the seconds since
 //   manhattan input 5 h500    what it held on the graphics card at its last
 //                             word, once it could tell (render/held.js)
-//   manhattan input 5 b1      it was in that arm of the comparison of
-//                             budgets (budget.js, ARMS), b0 the first
+//   manhattan input 5 v3f     the release it was of (marked, below): the
+//                             page that counts it may be of a later one
 //   manhattan input 5 crowd   it was with everyone else in the city
 //   manhattan input 5 again   the page before it in the tab was ended too
 //   manhattan input 5 tile    in play, the last heavy thing it was about to
@@ -31,6 +31,10 @@ export const lasted=['0','5','10','15','20','30','60','120','300','600']
 export const helds=['0','200','300','400','500','600','700','800','1000','1500']
 // The band of a number of bytes, or null of what is not one.
 export const bandOf=bytes=>Number.isFinite(bytes)&&bytes>=0?helds.findLast(edge=>bytes>=Number(edge)*1048576):null
+// A release's mark: the first two digits of the commit it was built from
+// (vite.config.js), or '' of a build that could not tell. One release in
+// 256 has the mark of the release before it.
+export const marked=mark=>typeof mark==='string'&&/^[0-9a-f]{2}$/.test(mark)
 // A page in sight writes this often (ms), and a note older than recent is
 // of another sitting: a tab brought back long after, not a page just ended.
 export const beat=2000,recent=10*60e3
@@ -59,9 +63,9 @@ export const near=2000
 // written as the page waits.
 export const often=250
 
-// store: the tab's storage; wall: the time of day in ms, which a page that
-// follows another can compare with it.
-export function life({store,city,cities,wall=Date.now}){
+// store: the tab's storage; release: this build's mark; wall: the time of
+// day in ms, which a page that follows another can compare with it.
+export function life({store,city,cities,release='',wall=Date.now}){
   const set=value=>{try{value===null?store.removeItem(key):store.setItem(key,value)}catch{/* Storage can be refused. */}}
   let died=null,before=0,ended=0,stale=false
   try{stale=store.getItem(room)==='in'}catch{/* Storage can be refused. */}
@@ -70,9 +74,10 @@ export function life({store,city,cities,wall=Date.now}){
     const note=JSON.parse(store.getItem(key)??'null'),t=wall()
     if(note&&cities.includes(note.city)&&reaches.includes(note.stage)&&Number.isFinite(note.at)&&Number.isFinite(note.t)&&
       note.t>=note.at&&t>=note.t&&t-note.t<=recent){
-      // A note from before pages told what they held has no band.
+      // A note from before pages told what they held has no band, and one
+      // from before they told their release has no mark.
       died=note.city+' '+note.stage+' '+lasted.findLast(edge=>note.t-note.at>=Number(edge)*1000)+
-        (helds.includes(note.h)?' h'+note.h:'')+([0,1,2,3,4].includes(note.b)?' b'+note.b:'')+(note.c===1?' crowd':'')+(note.n>0?' again':'')+
+        (helds.includes(note.h)?' h'+note.h:'')+(marked(note.v)?' v'+note.v:'')+(note.c===1?' crowd':'')+(note.n>0?' again':'')+
         // A note from before pages told their acts has no `a`, and no word of one.
         (typeof note.a!=='string'||!['frame','input'].includes(note.stage)?'':
           acts.includes(note.a)&&Number.isFinite(note.w)&&note.w<=note.t&&note.t-note.w<=near?' '+note.a:' idle')
@@ -80,7 +85,7 @@ export function life({store,city,cities,wall=Date.now}){
       ended=note.n>0?2:1
     }
   }catch{/* No note, or not one of ours. */}
-  let stage='start',at=wall(),shown=true,over=!cities.includes(city),held=null,arm=null
+  let stage='start',at=wall(),shown=true,over=!cities.includes(city),held=null
   // The last act the page was about to make and when ('' and 0: none yet),
   // the one last written and when the note was.
   let doing='',since=0,wrote='',last=-Infinity
@@ -91,7 +96,7 @@ export function life({store,city,cities,wall=Date.now}){
     if(!shown||over)return
     wrote=doing
     last=wall()
-    set(JSON.stringify({city,stage,at,t:last,n:before,h:band(),...(arm===null?{}:{b:arm}),...(crowd()?{c:1}:{}),a:doing,w:since}))
+    set(JSON.stringify({city,stage,at,t:last,n:before,h:band(),...(marked(release)?{v:release}:{}),...(crowd()?{c:1}:{}),a:doing,w:since}))
   }
   if(over)set(null)
   else write()
@@ -112,11 +117,6 @@ export function life({store,city,cities,wall=Date.now}){
     beat:write,
     // What to ask for the bytes the page holds on the graphics card.
     holds(read){held=read},
-    // The arm of the comparison of budgets the page is in, if any.
-    arm(n){
-      arm=[0,1,2,3,4].includes(n)?n:null
-      write()
-    },
     // One of acts is about to begin: in the note before it does, unless
     // the same one was written less than `often` ms ago.
     act(name){

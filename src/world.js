@@ -96,9 +96,8 @@ export async function city(ctx,progress){
     if(performance.now()-start>83||i===order.length-1){
       const packing=perf.now()
       pack(ctx)
-      // An iPhone or iPad is short of graphics memory: there the meshes with
-      // a fragment shader of their own are packed too.
-      if(ctx.pads)pack(ctx,{loose:true})
+      // And the meshes with a fragment shader of their own.
+      pack(ctx,{loose:true})
       pigments?.add()
       ctx.prime?.()
       send(ctx,sent)

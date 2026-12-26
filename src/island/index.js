@@ -26,13 +26,14 @@ import {facadeMaterials} from './facade/materials.js'
 import {pools} from './perf/pool.js'
 import {BATCH,shed,trickle} from '../render/trickle.js'
 import {bufferOf} from '../render/pad.js'
+import {records,weight} from '../render/record.js'
 import {free,sent as discard} from '../render/free.js'
 import {gate} from '../gate.js'
 import {byQuarter} from '../render/fault.js'
 import {release as letGo} from '../render/release.js'
 import {trim} from '../render/budget.js'
 import {lodsOf,reachOf} from './perf/lods.js'
-import {chunk,CHUNK,SQUARE,CELL as SIDE,bounds,written} from './perf/chunks.js'
+import {chunk,CHUNK,SQUARE,CELL as SIDE,written} from './perf/chunks.js'
 import {runner} from './perf/runs.js'
 import {sure,settled} from './perf/sure.js'
 import {grid as colliders} from './perf/grid.js'
@@ -63,7 +64,7 @@ import {pool,hiring,regrowth} from './pool.js'
 import {crew} from '../budget.js'
 import {asks} from './asks.js'
 import {surplus,through,KEEP} from './spare.js'
-import {spend,sizes,worth,farther,account} from './reach.js'
+import {spend,sizes,worth,account,roomOf,SCENE,BAND} from './reach.js'
 
 const path = name => new URL(name,location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'')+'island/')
 
@@ -103,8 +104,8 @@ export function refine(d,job,low,at = FINE,linger = LINGER) {
 // motion (at most AHEAD_MAX metres), so tiles arrive before they are
 // needed, and puts the tiles behind the camera last.
 export const LOOKAHEAD = 2.5, AHEAD_MAX = 640, BEHIND = 250
-// A device short of room spends its budget again (reach.js) no sooner than
-// this many milliseconds after the last time.
+// The city's room is spent again (reach.js) no sooner than this many
+// milliseconds after the last time.
 export const RESPEND = 500
 // A far region within this of the player is drawn building by building in
 // full outline; farther regions as plain boxes, a building each.
@@ -130,16 +131,15 @@ export function outline(d,region,low) {
 // A tile within URGENT metres of the player takes four times that.
 export const ARRIVE_MS = 3, SEND_BYTES = {high:3e6,low:1.2e6}, URGENT = 120
 // What the workers have built waits on the page for those frames. No more
-// than this many bytes of it wait or are being built: with that much
-// there, the workers leave the tiles' jobs in the queue until the frames
-// have caught up, and take what else is asked of them. Several answers'
-// worth, where a page that keeps its frames holds one or two. Base tiles,
-// which the load waits for and the frames take first, have half as much
-// to themselves whatever their richer layers hold: those never stand in
-// a base tile's way. An answer not yet built is counted as the last of
-// its kind were, so the most there is at once is half as much again,
-// give or take what those being built turn out to be.
-export const WAITING = {high:64*2**20,low:32*2**20}
+// than the device's budget lets wait (budget.js, waiting) is there or being
+// built: with that much there, the workers leave the tiles' jobs in the
+// queue until the frames have caught up, and take what else is asked of
+// them. Several answers' worth, where a page that keeps its frames holds
+// one or two. Base tiles, which the load waits for and the frames take
+// first, have half as much to themselves whatever their richer layers
+// hold: those never stand in a base tile's way. An answer not yet built is
+// counted as the last of its kind were, so the most there is at once is
+// half as much again, give or take what those being built turn out to be.
 // The close shadow map is a box round the place it was baked at: 90 m
 // below it to 60 m above. Once the player is this far below that place, or
 // this far above it, the close map alone is baked again at their height
@@ -196,7 +196,7 @@ const air = keepAir([
 // own plan, far data and building heap, some 160 MB of the page's memory.
 // It loads with one, and lets it go before the traffic is made; they
 // start once play has begun (regrow below), as many as the device's budget
-// keeps in play (ctx.builders, budget.js): one on an iPhone or iPad.
+// keeps in play (budget.js, builders).
 function staff(low) {
   const {most,first} = crew({low,cores:typeof navigator === 'undefined' ? 2 : navigator.hardwareConcurrency})
   return pool(most,first)
@@ -210,10 +210,10 @@ const hired = hiring(staff)
 export const hire = hired.hire, dismiss = hired.dismiss
 
 // Bytes a geometry holds on the graphics card: a buffer that two fields
-// read (render/pad.js, folded) once.
+// read (render/pad.js, folded) once, and its faces told once (render/record.js).
 const bytesOf = g => {
   if (!g) return 0
-  let n = g.index?.array?.byteLength ?? 0
+  let n = (g.index?.array?.byteLength ?? 0)+weight(g)
   for (const b of new Set(Object.values(g.attributes).map(bufferOf))) n += b.array?.byteLength ?? 0
   return n
 }
@@ -272,16 +272,35 @@ export async function island(ctx,progress) {
   const planning = loadPlan(path('plan.json'))
   const {grid,bands} = index
   const low = !!ctx.low
-  const stretch = farther(ctx.budget?.scale)
-  const reach = (low ? REACH.low : REACH.high)*stretch
-  // The bytes the streamed city may hold on the card before it lets spare
-  // parts go (spare.js). Without one it keeps all that lingers.
-  const room = ctx.room > 0 ? ctx.room : Infinity
-  // A device with less room than its class's own asks for the city's parts
-  // by their bytes too, and so does one whose ring has grown (reach.js).
-  // Every other asks by distance alone.
-  const firm = room < Infinity && (ctx.budget?.scale < 1 || stretch > 1)
+  const reach = low ? REACH.low : REACH.high
+  // What the streamed city may hold on the card: what it holds now and
+  // what is free of the card's part of the device's budget (budget.js), by
+  // the card's own count (render/held.js). So the card holds no more than
+  // its part while the city has something to let go, and what the scene
+  // holds from the start, a sheet that came or went and a part made
+  // smaller each change the city's room by their bytes. A part on its way
+  // to the card is on the card's count before it is on the city's: for
+  // those frames the room reads smaller by its bytes, never larger.
+  // ctx.room asks for the city's bytes outright. With a room the city asks
+  // for its parts by what they are worth (reach.js) and lets spare ones go
+  // over it (spare.js); with none it asks by distance alone and keeps all
+  // that lingers.
+  // While the island loads, the scene is still being made and has yet to
+  // reach the card, whose count says little: until the first frame is
+  // drawn the card is counted as holding no less than SCENE of its part
+  // beside the city (reach.js). Then the count is true, and what the load
+  // held back or took too much of is asked for or let go. Nothing moves
+  // while it loads, so no part at the edge is built and let go in turns,
+  // and the room is spent to its edge (reach.js, BAND).
+  let loading = true
+  const room = ctx.room > 0 ? () => ctx.room :
+    ctx.card != null ? () => roomOf(ctx.card,ctx.held?.().total ?? 0,nearBytes+extraBytes+farBytes,loading ? SCENE*ctx.card : 0) : null
   let spent = null, spentOn = 0, spentAt = 0
+  // The room is spent again once what the city holds has changed: a part
+  // that came is then known at its true size. While the island loads too:
+  // the far tier comes after the first tiles are asked for, and its bytes
+  // are the city's.
+  const respend = now => { if (room && nearBytes+extraBytes+farBytes !== spentOn && now-spentAt > RESPEND) plan(player) }
   // Whether this page started its workers with it and asks them for its
   // first jobs before its own stages (perf/early.js): then the workers it
   // hired (above); else they are made after the materials, as they were.
@@ -296,7 +315,7 @@ export async function island(ctx,progress) {
   for (let i = grid.i0; i < grid.i0+grid.cols; i += 8) for (let j = grid.j0; j < grid.j0+grid.rows; j += 8)
     regions.push({cells:[i,i+8,j,j+8],box:[i*TILE,j*TILE,(i+8)*TILE,(j+8)*TILE],simple:null,full:null,state:null,back:null})
   // The messages to the workers, the same ahead and when needed.
-  const ask = asks({index,path,low,pads:!!ctx.pads,paced:low ? FAR_WAY : 0})
+  const ask = asks({index,path,low,paced:low ? FAR_WAY : 0})
   const span = (r,p) => Math.hypot(Math.max(r.box[0]-p.x,0,p.x-r.box[2]),Math.max(r.box[1]-p.z,0,p.z-r.box[3]))
   // How far a tile is from p, across the ground.
   const distance = (i,j,p) => {
@@ -351,23 +370,31 @@ export async function island(ctx,progress) {
   const covered = new Uint8Array(grid.cols*grid.rows)
   // The tile cell a far vertex hides with: its own field, or folded into
   // the padding where the fields are padded (render/pad.js, folded; read
-  // in render/wash.vert with FOLDED_CELL).
+  // in render/wash.vert with FOLDED_CELL). A far wall's is in its record.
   const cellDecl = '#ifndef USE_COLOR_ALPHA\nattribute float cell;\n#endif\nuniform sampler2D nearMask;'
   const hide = `{int c=int(cell+.5);if(texelFetch(nearMask,ivec2(c%${grid.cols},c/${grid.cols}),0).r>.5)wp=vec3(0.,-1e5,0.);}`
+  // A far wall is told once (render/record.js): its bay and house are the
+  // record's own eight halves, and each mesh brings its records as it is drawn.
+  const told = 'vec4 bay=vec4(unpackHalf2x16(more.x),unpackHalf2x16(more.y)),house=vec4(unpackHalf2x16(more.z),unpackHalf2x16(more.w));'
   function facade(name,far) {
-    const masked = far
     const m = ctx.material({name,side:T.FrontSide,aerial:air,
       bendDecl:'attribute vec4 bay, house, coat; attribute vec2 family; flat out vec4 vBay, vHouse, vCoat; flat out vec2 vFamily;'+
-        (masked ? '\n'+cellDecl+'\n' : ''),
-      bend:'vBay=bay; vHouse=house; vCoat=coat; vFamily=family;'+(masked ? hide : ''),
-      uniforms:{rooms:{value:rooms},figures:{value:people},...masked ? {nearMask:{value:mask}} : {}},
+        (far ? '\n'+cellDecl+'\n' : ''),
+      bend:(far ? told : '')+'vBay=bay; vHouse=house; vCoat=coat; vFamily=family;'+(far ? hide : ''),
+      uniforms:{rooms:{value:rooms},figures:{value:people},...far ? {nearMask:{value:mask},records:{value:null}} : {}},
       finish:wallFinish()+glazing})
     m.fragmentShader = declarations+m.fragmentShader
     // Lit rooms from all sixteen of the sheet's pictures (uptown/glazing.js),
     // not the city's three: Midtown's walls are seen close and whole.
     m.defines.ROOM_PICTURES = '16.'
     if (far) {
-      m.defines.FOLDED_CELL = 1
+      m.defines.RECORDS = 1
+      const before = m.onBeforeRender
+      m.onBeforeRender = function (renderer,scene,camera,geometry) {
+        before.apply(this,arguments)
+        m.uniforms.records.value = records(geometry)
+        m.uniformsNeedUpdate = true
+      }
       Object.assign(m.defaultAttributeValues,{coat:[1,1,1,0],family:[0,0]})
     }
     return m
@@ -429,7 +456,7 @@ export async function island(ctx,progress) {
   const held = []
   let collide = shapes => held.push(shapes)
   // How the scenery drawn from everywhere is cut (perf/chunks.js), below.
-  const cutting = {margin:60,free:true,pads:ctx.pads,each:low ? 0 : CHUNK.each,runs:broad,only:o => !/^Island (far|near|props|-?\d)/.test(o.name)}
+  const cutting = {margin:60,free:true,each:low ? 0 : CHUNK.each,runs:broad,only:o => !/^Island (far|near|props|-?\d)/.test(o.name)}
   const api = {T,ctx,STREET,WATER,heightAt,materials:shared,paint,
     far:{walls:material.farWalls,decks:material.farDecks,cell:spare,
       // Scenery that arrives from a worker is cut as it arrives, as the
@@ -625,7 +652,7 @@ export async function island(ctx,progress) {
   const farMesh = (r,name,spans = null) => {
     const m = mesh(r.walls ?? r.decks,r.walls ? material.farWalls : material.farDecks,name,false)
     if (!m) return null
-    const parts = [{mesh:m,geometry:m.geometry,at:r.walls ? 1 : 3}]
+    const parts = [{mesh:m,geometry:m.geometry,at:r.walls ? 1 : 3,boxes:r.walls ? r.wallBoxes : r.deckBoxes}]
     // The boxes come sorted by square, and draw only those in view: each
     // square its own ground, so the page that draws by reach does too.
     const squares = r.walls ? r.wallCells : r.deckCells
@@ -637,7 +664,7 @@ export async function island(ctx,progress) {
       d.userData.dynamic = false
       if (r.deckCells) runs.attach(d,r.deckCells,null,alone(r.deckCells))
       m.add(d)
-      parts.push({mesh:d,geometry:r.decks,at:3})
+      parts.push({mesh:d,geometry:r.decks,at:3,boxes:r.deckBoxes})
     }
     m.userData.parts = parts
     m.userData.bytes = bytesOf(r.walls)+bytesOf(r.decks)
@@ -646,9 +673,6 @@ export async function island(ctx,progress) {
       const g = part.geometry
       if (!spans) { release(g); continue }
       part.all = g.index.array.slice()
-      // Each tile's box, while the vertices are still at hand: the tiles
-      // are drawn by those in view (uncover).
-      if (broad) part.boxes = bounds(part.all,g.attributes.position.array,spans,part.at)
       g.index.setUsage(T.DynamicDrawUsage)
       for (const a of Object.values(g.attributes)) bufferOf(a).onUpload(discard)
     }
@@ -773,8 +797,7 @@ export async function island(ctx,progress) {
   // the job until the answer's owner, a tile or a job of its richer
   // layers, has sent it on or let it go: repaid(owner) then gives them
   // back. Base tiles are counted in both, and wait for room in bases only.
-  // ctx.tight: fewer of them, in an arm of the comparison (budget.js, ARMS).
-  const waits = ctx.tight > 0 ? ctx.tight : low ? WAITING.low : WAITING.high
+  const waits = ctx.budget.waiting
   const inbox = gate(waits)
   const bases = gate(waits/2,inbox)
   const repaid = owner => {
@@ -892,7 +915,7 @@ export async function island(ctx,progress) {
     // start (render/pack.js, render/trickle.js).
     if (low) {
       pack(ctx,{loose:true,meshes:l.near})
-      for (const o of l.near) shed(o,{pads:ctx.pads})
+      for (const o of l.near) shed(o)
     }
     // Its place in the drawing order, worked out with its vertices at hand.
     l.first = foremost([l.near])
@@ -1390,7 +1413,7 @@ export async function island(ctx,progress) {
     planned.copy(p)
     plannedAhead.copy(ahead)
     farPlan(p)
-    if (firm) spent = afford(p)
+    if (room) spent = afford(p)
     const say = key => spent?.verdict.get('base '+key)
     for (const c of ahead.distanceToSquared(p) > 1 ? [p,ahead] : [p]) {
       const ci = Math.floor(c.x/TILE), cj = Math.floor(c.z/TILE), n = Math.ceil(reach/TILE)+1
@@ -1411,17 +1434,17 @@ export async function island(ctx,progress) {
       if (tile.state !== 'shown') evict(tile)
       else if (!tile.leaving) { tile.leaving = true; tile.shed = !past; leaving.push(tile) }
     }
-    if (room < Infinity) trimTo(p)
+    if (room) trimTo(p)
     spentOn = nearBytes+extraBytes+farBytes
     spentAt = performance.now()
   }
-  // Short of room (firm), what the budget reaches of the parts this plan
-  // would ask for or keep (reach.js): each tile within the ring and each of
+  // What the room reaches of the parts this plan would ask for or keep
+  // (reach.js): each tile within the ring and each of
   // its richer layers within theirs, at the bytes it holds or is thought to
   // come to. A part that stands is weighed a little past its ring as well
   // (KEEP), where no room is made by letting spare parts go (trimTo). The
   // far tier is held whatever is decided here.
-  const known = sizes({low,pads:!!ctx.pads})
+  const known = sizes({low})
   const rings = {near:NEAR_RING,reach,sight:{mid:tier.mid+FADE+RESHOW,fine:tier.near+FADE+RESHOW}}
   function afford(p) {
     const parts = [], met = new Set()
@@ -1449,11 +1472,10 @@ export async function island(ctx,progress) {
         if (e) weigh(e,tiles.get(i+','+j))
       }
     }
-    return spend(parts,room,{fixed:farBytes})
+    return spend(parts,room(),{fixed:farBytes,band:loading ? 0 : BAND})
   }
   // The budget and what it is spent on now (reach.js), for whoever asks the
-  // page. Without a budget spent by worth, what one would not reach is
-  // worked out for the asking.
+  // page.
   function tally() {
     const held = {base:nearBytes,mid:0,fine:0,far:farBytes}, coming = {parts:0,bytes:0}
     const wait = (kind,tile) => { coming.parts++; coming.bytes += known.of(kind,tile.key,entries.get(tile.key)[3]) }
@@ -1465,18 +1487,18 @@ export async function island(ctx,progress) {
         else if (job && job.state !== 'failed') wait(name,tile)
       }
     }
-    return account({budget:ctx.budget,room,firm,held,coming,back:(spent ?? afford(player)).back,card:ctx.held?.()})
+    return account({budget:ctx.budget,room:room?.(),held,coming,back:spent?.back,card:ctx.held?.()})
   }
   // Over its room, the city lets spare parts go (spare.js): what it holds
   // past the distance each is asked for at, a tile's richer layers before
   // tiles. A tile on its way out is counted as gone. A far region in full
   // outline is not spare: its boxes, nearly as many bytes, would have to be
   // built and sent again to take its place (`plain`).
-  let weighed = 0
   function trimTo(p) {
-    let held = weighed = nearBytes+extraBytes+farBytes
+    let held = nearBytes+extraBytes+farBytes
     for (const tile of leaving) if (tiles.get(tile.key) === tile) held -= bytesIn(tile)
-    if (held <= room) return
+    const most = room()
+    if (held <= most) return
     const spares = []
     for (const tile of tiles.values()) {
       if (tile.state !== 'shown' || tile.leaving) continue
@@ -1487,7 +1509,7 @@ export async function island(ctx,progress) {
         if (t !== null) spares.push({through:t,bytes:job.bytes,tile,name})
       }
     }
-    for (const {tile,name} of surplus(spares,held-room)) {
+    for (const {tile,name} of surplus(spares,held-most)) {
       ctx.act?.('drop')
       if (name) dropExtra(tile,name)
       else { tile.leaving = tile.spared = true; leaving.push(tile) }
@@ -1606,13 +1628,17 @@ export async function island(ctx,progress) {
   // evening's light down into night between the towers (canyon.js).
   ctx.canyon = {lead:1.6,reach:160,clear:16,rise:.35,slow:30,fast:80,drop:.34,air:.3,fade:.12}
 
-  // Start on the tallest roof at the origin.
-  player.set(0,0,0)
+  // The first tiles are asked for round where play starts: where a
+  // landmark says, or at the origin, whose tallest roof is found once its
+  // tiles are in. A room that reaches few of the richer layers then spends
+  // itself on those the first frame shows.
+  player.fromArray(start?.position ?? [0,0,0])
   plan(player)
   shop.forget()
   const total = tiles.size
   while (tiles.size && [...tiles.values()].some(t => !settled(t))) {
     await new Promise(resolve => setTimeout(resolve,16))
+    respend(performance.now())
     while (arrived.length) show(arrived.shift())
     if (low) showFiner()
     const shown = [...tiles.values()].filter(t => t.state === 'shown').length
@@ -1649,11 +1675,11 @@ export async function island(ctx,progress) {
     const before = Math.max(1,left())
     for (let k = 0; k < 400 && (regions.some(r => r.state === 'loading') || !shop.idle || finer.length); k++) {
       await new Promise(resolve => setTimeout(resolve,16))
+      respend(performance.now())
       showFiner()
       await step(.66+.1*Math.max(0,1-left()/before))
     }
-    // ctx.keep: the load's worker stays in play (budget.js, ARMS).
-    if (!ctx.keep) stayed = !shop.retire()
+    stayed = !shop.retire()
   }
   islandTraffic(ctx,streets)
   await progress?.(.78)
@@ -1685,16 +1711,18 @@ export async function island(ctx,progress) {
   let frameWork = 0
   // A phone's workers start again (see retire above) one at a time, a few
   // seconds apart, once play has begun.
-  let regrow = low && !ctx.keep ? regrowth(shop,GROW_AFTER,ctx.builders ?? Infinity,stayed) : null
+  let regrow = low ? regrowth(shop,GROW_AFTER,ctx.builders ?? Infinity,stayed) : null
   ctx.island = {index,tiles,shop,get pending() { return shop.pending()+arrived.length+finer.length+(arriving ? 1 : 0) },
     get work() { return frameWork }, get bakes() { return bakes }, get shown() { return shown },
-    get bytes() { return {near:nearBytes,far:farBytes,extra:extraBytes,room} }, get held() { return tiles.size }, ahead, velocity,
+    get bytes() { return {near:nearBytes,far:farBytes,extra:extraBytes,room:room?.() ?? Infinity} }, get held() { return tiles.size }, ahead, velocity,
     // The bytes of answers that wait or are being built, and base tiles' part of them.
     get inbox() { return {bytes:inbox.held,bases:bases.held} },
     get props() { return props.stats() }, get budget() { return tally() },
     plan:() => plan(player)}
   ctx.tick((t,dt,cam,p) => {
     if (!p) return
+    // The scene has been drawn by now, and the card's own count has it.
+    loading = false
     if (regrow?.(performance.now(),ctx.act)) regrow = null
     const began = performance.now()
     player.copy(p)
@@ -1709,11 +1737,7 @@ export async function island(ctx,progress) {
     ahead.copy(velocity).setY(0).multiplyScalar(LOOKAHEAD).clampLength(0,AHEAD_MAX).add(p)
     if (cam) { cam.getWorldDirection(facing); facing.y = 0; facing.normalize() }
     if (player.distanceToSquared(planned) > REPLAN*REPLAN || ahead.distanceToSquared(plannedAhead) > 48*48) plan(player)
-    // Short of room, the budget is spent again once what the city holds has
-    // changed: a part that came is then known at its true size.
-    else if (firm && nearBytes+extraBytes+farBytes !== spentOn && began-spentAt > RESPEND) plan(player)
-    // What has arrived since the plan may have filled the city's room.
-    else if (nearBytes+extraBytes+farBytes > Math.max(room,weighed)) trimTo(player)
+    else respend(began)
     if (player.distanceToSquared(shownFrom) > RESHOW*RESHOW) reshow(player)
     if (player.distanceToSquared(lettingGo) > LET_GO*LET_GO/16) { lettingGo.copy(player); solids.evict(player.x,player.z,LET_GO) }
     // Tiles join the scene a little a frame.
@@ -1776,7 +1800,7 @@ export async function island(ctx,progress) {
   trim(ctx,scene)
   if (low) letGo(ctx,scene,{meshes:false})
   // And the vertex arrays of what is only drawn (render/trickle.js).
-  if (low) shed(scene,{pads:ctx.pads})
+  if (low) shed(scene)
   if (low) {
     await ctx.step('sent 25')
     const was = ctx.phase?.('uploads')
