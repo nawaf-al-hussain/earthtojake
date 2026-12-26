@@ -2309,3 +2309,48 @@ been pasted into chat three times and the Cloudflare account token once:
 they must be rotated on GitHub (Settings → Developer settings →
 Tokens) and Cloudflare (Manage API Tokens) after this landing. No token
 material lives in this repo or this record.
+
+## Twenty-sixth record — 2026-12-26 ~20:40 — the foot fix goes live
+
+From `main`'s tip `1c5c8d9`: the ankle stop — bind-normalize's quat
+accumulation no longer rides into the foot subtree. The owner's verdict
+on the twenty-fifth record: TASM2's feet read "even more wide" (the idle
+hands fine). Measured with the offline probe: movement()'s foot pose is
+an absolute aim composed with the bind's world quat, so the rigid quat
+inherit carried the leg chain's whole re-aim turn into the foot subtree
+and rolled the authored level sole ~40° about the toe axis — the
+rendered foot frame swung 43° at idle on TASM2 (vs ~15° on gwen/venom);
+the idle stance never moved (it is procedural), the roll read as
+splayed, wider feet. The stop keeps the foot's authored bind quats and
+toe offsets while its position still follows the re-aimed shin: rendered
+foot-frame delta 0° on every pack measured, the feet render exactly as
+authored, the leg-line/walk-arc/pelvis fixes all stand. Suite 1293/1293
+(the ankle-stop contract joins `test/bind-normalize.test.mjs`); pack
+inputs byte-verified against the live deployment (103/103).
+
+Deployed from the tip: worker `63809bf5-a2e8-4699-a164-6f77b96fd5fd`,
+bundle `index-Dmp0ubT2.js`, verified live byte-first: sha256
+`63cb4955fd291926c2de3edeb1ee07dfe658782bbfa3cd8bffbaf7ad7fa90f03`
+served, the ankle-stop marker in the served bundle (absent from the
+twenty-fifth's). A first deploy attempt (worker `b1b1e553`) re-uploaded
+the stale `out/edge` from the twenty-fifth build — the full chain
+(`npm run edge` needs `out/scans` for its `pack` step, wiped with the
+rewind; the edge bundle was built straight from the shipped packs after
+`restore-spider --force` verified them) caught it; the stale version was
+live for ~4 minutes and shipped no new bytes. Registry `lastDeploy`
+moved to this record.
+
+Also recorded this session: the `?proof` harness boots the rook pack
+with plain GETs that the worker's handshake-only `/scene/` route 404s —
+the proof rig is dead locally and on production since `af79fa0`
+(reported to the mp lane, not touched — worker/ is out of the anim
+session's scope). The capture frames for this record were replaced by
+the probe's rendered-frame measurements (the local swiftshader boot
+stalls for tens of minutes; the rendered delta is 0° by construction —
+the fix restores the exact pre-fix foot composition).
+
+**Standing obligation, unchanged.** The owner's tokens (two GitHub PATs,
+one Cloudflare token) were pasted in chat a third time this session and
+remain compromised: rotate them (GitHub → Developer settings → Tokens;
+Cloudflare → Manage API Tokens) after this landing. No token material
+lives in this repo or this record.
