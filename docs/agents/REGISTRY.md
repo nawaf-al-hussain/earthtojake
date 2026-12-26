@@ -70,7 +70,16 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [],
+  "sessions": [
+    {
+      "agent": "anim",
+      "branch": "task/anim-swan-coil",
+      "worktree": "/home/z/my-project/work/repo-earthtojake",
+      "scope": ["src/player/performance.js", "src/player/hang.js", "test/takes.test.mjs", "test/swan-flight.test.mjs", "scripts/probe_new_takes.mjs", "docs/STATUS.md", "docs/agents/REGISTRY.md"],
+      "when": "2026-12-26",
+      "task": "procedural animation line resumes: a ninth swing family (the swan — the laid-out back arch, cast-visible) and a sixth crest shape (the coil — gathered crest unfolding on the fall), probe-measured bands, takes tests extended"
+    }
+  ],
   "lastDeploy": {
     "when": "2026-12-26",
     "bundle": "index-BSRFTgmd.js",
@@ -108,3 +117,4 @@ ledger rows back to 2026-12-18) is preserved at
 | 2026-12-26 ~06:30 | restore | Checked out — both tasks landed on `main` as two commits (docs + the perch pair). The eighteenth record (roster-loss forensics, full loss inventory, the recovery runbook — rollback `b60e9127` → `restore-spider.mjs` → rebuild → deploy, waiting on the owner token) with `scripts/roster_check.mjs` guarding the count; the nineteenth record carries the perch handoff pair landed take-aware (`d41ca4f`+`a28ac70` content, rest take kept, gargoyle solved), 1271/1271 + three browser halves green. The glide patch assessed as already landed (`f53876e`) — nothing applied. Scope claim released; final head recorded in the second commit. |
 | 2026-12-26 ~06:25 | native | Checked out — LANDED. The §5 knee forensics line rebased onto the 2026-12-26 mainline tip `f74668d` (over anim's `d20caa8` take-aware swing) and landed on `main` as `763ec8c..4e0d4c5` (registry check-in, the forensics harness `scripts/knee-forensics.mjs`, the §5 record in `docs/NATIVE-MODELS.md`, plus a re-verification item: the forensics re-run deterministic on the rebased tip — the conclusions hold (spacings 1.0000, root→hip-only skeleton drift, knee tearing miles-specific, the rigid counterfactual does not eliminate it), while the ground control reads x4.09 where the audit stamped x7.26, so absolute ratios are recipe-stamped). No deploy — the owner's freeze holds and `lastDeploy` (`index-BuGzUze9.js`, worker `0a59ecd4`) is untouched. Scope released. |
 | 2026-12-26 ~06:45 | restore | Checked in briefly (token window) and out the same session: the eighteenth record's runbook executed end to end on the owner's fresh token. Rollback to `b60e9127` at 100% of traffic; `restore-spider.mjs --force` recovered **106/106** packs byte-exact (every hash matched its slug; `spider.bin` matched the 2026-12-21 production pack, its block 200 again); rebuild over the standing packs → `index-BSRFTgmd.js`; `roster_check` PASS (106 packs, 106 mapped, 107 blocks); boot + menu green (108 rows, Spider-Man present, zero errors); deployed `main`'s tip `f74668d` — worker `99b2a9d1`, verified live (probe 200s, the pick animating, zero errors; the twentieth record); tagged `release/roster-restore-2026-12-26`. The three takes and the perch handoff pair went live with the whole roster. Scope released; sessions emptied. |
+| 2026-12-26 ~07:20 | anim | Checked in on `task/anim-swan-coil` (cut from the restore's tip `4a37f2f`): the owner asked the animation line back to work — procedural animation improvement and new animations. Plan: a ninth swing family — **the swan**, the laid-out back arch (cast-visible, joining the speed line / lazy hang / plumb as the fourth cast take), and a sixth crest shape — **the coil** (both knees gathered and folded, chest over them, uncoiling on the fall as the far hand sends); the `?take` pin extended to cover every family including the new one; bands measured off the drawn rig (`probe_new_takes.mjs --swan`), takes tests extended to the new counts. Tests: full node suite + the browser halves. Deploys planned: no (no token; the landing rides the next owner-token deploy). |
