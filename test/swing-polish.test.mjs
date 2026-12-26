@@ -6,13 +6,21 @@
 // a beat before the shoulders bank into it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Bone,Group,Vector2,Vector3,Vector4} from 'three'
-import {chainBuild} from '../src/player/performance.js'
-import {movement} from '../src/player/movement.js'
-import {hairSpring} from '../src/player/hair.js'
-import {poseHold} from '../src/player/cadence.js'
-import {director} from '../src/player/phases.js'
-import {tree} from '../src/crowd/rig-layout.js'
+
+// Pinned to the fast low pendulum (?take=1, read once at import): the crest lag
+// and the gaze are mechanisms every take shares, and their bands assume
+// the streaming take's own arm and twist. Each new family reshuffles the
+// seeded stream, so the pin holds the tests to the take they were tuned
+// on. chainBuild stays unpinned — it is pure arithmetic.
+globalThis.__TEST__=true
+globalThis.location={search:'?take=1'}
+const {Bone,Group,Vector2,Vector3,Vector4}=await import('three')
+const {chainBuild}=await import('../src/player/performance.js')
+const {movement}=await import('../src/player/movement.js')
+const {hairSpring}=await import('../src/player/hair.js')
+const {poseHold}=await import('../src/player/cadence.js')
+const {director}=await import('../src/player/phases.js')
+const {tree}=await import('../src/crowd/rig-layout.js')
 
 const names=Object.keys(tree)
 

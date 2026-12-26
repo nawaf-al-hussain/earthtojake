@@ -4,12 +4,20 @@
 // have sprung back, one whip, not one freeze.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Bone,Group,Vector2,Vector3,Vector4} from 'three'
-import {movement} from '../src/player/movement.js'
-import {hairSpring} from '../src/player/hair.js'
-import {poseHold} from '../src/player/cadence.js'
-import {director} from '../src/player/phases.js'
-import {tree} from '../src/crowd/rig-layout.js'
+
+// Pinned to the fast low pendulum (?take=1, read once at import): these tests own
+// the catch envelopes — mechanisms every take shares. Riding the seeded
+// chooser made them sensitive to every family that joins (each new weight
+// reshuffles the stream), so the pin holds them to the take their bands
+// were tuned on.
+globalThis.__TEST__=true
+globalThis.location={search:'?take=1'}
+const {Bone,Group,Vector2,Vector3,Vector4}=await import('three')
+const {movement}=await import('../src/player/movement.js')
+const {hairSpring}=await import('../src/player/hair.js')
+const {poseHold}=await import('../src/player/cadence.js')
+const {director}=await import('../src/player/phases.js')
+const {tree}=await import('../src/crowd/rig-layout.js')
 
 const names=Object.keys(tree)
 
