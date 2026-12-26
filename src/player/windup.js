@@ -45,21 +45,18 @@ export function windup() {
 }
 
 export function setWeight({lead,lift,press,fold,focus,pulse,down,take=0},center,hip,sight) {
-  // A perch is square: no lead weight-shift while held down.
-  const lean=down ? 0 : lead
-  center.x=mix(center.x,lean*(.012+.012*pulse),press)
-  // On a perch the gargoyle folds: the hips sink low over the heels and
-  // the torso rolls forward over the solved plant — the pelvis folds with
-  // the chest instead of kinking past it, and the eyes come down to the
-  // street. The rest take holds the same depth in the hips under a
-  // prouder torso, the weight back over the heels and the eyes partway up
-  // along the street it watches.
-  center.y+=.002*lift-.31*press-(down ? (take ? .3 : .355)*press : 0)
+  center.x=mix(center.x,lead*(.012+.012*pulse),press)
+  // On a perch the gargoyle folds: the hips sink low over the heels, the
+  // torso rolls forward until the shoulders ride above the hands, and the
+  // eyes keep the horizon against the deep fold. The rest take holds the
+  // same depth in the hips under a prouder torso, the weight back over
+  // the heels and the eyes partway up along the street it watches.
+  center.y+=.002*lift-.31*press-(down ? 0.285*press : 0)
   center.z+=.016*lift-.177*press*(down ? .3 : 1)+.032*fold
-    +(down ? (take ? .012 : .115)*press : 0)
-  hip.slerp(turn(X,.449+(down ? (take ? .42 : .35) : 0)).multiply(turn(Y,-lean*.154)).multiply(turn(Z,-lean*.069)),press)
-  sight.pitch=mix(sight.pitch,(down ? (take ? .34 : .1) : .156)+.014*pulse+.086*lift,focus)
-  sight.yaw=mix(sight.yaw,lean*(.047-.021*pulse)+(down&&take ? .19 : 0),focus)
+    +(down ? -0.08*press : 0)
+  hip.slerp(turn(X,.449+(down ? 0.38 : 0)).multiply(turn(Y,down ? 0 : -lead*.154)).multiply(turn(Z,down ? 0 : -lead*.069)),press)
+  sight.pitch=mix(sight.pitch,(down ? (take ? .2 : .1) : .156)+.014*pulse+.086*lift,focus)
+  sight.yaw=mix(sight.yaw,lead*(.047-.021*pulse)+(down&&take ? .19 : 0),focus)
   sight.eyes[0]=mix(sight.eyes[0],-.043*lead,focus)
   sight.eyes[1]=mix(sight.eyes[1],.257+.163*lift,focus)
   sight.eyes[3]=mix(sight.eyes[3],-.71+.38*lift,focus)
