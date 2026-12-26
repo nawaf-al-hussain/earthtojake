@@ -148,7 +148,23 @@ export function makeSpiderPlayer(asset,shared={},look={}){
   // thigh bind. The skin's inverses are rebuilt with it, so the skinning
   // stays exact at the new bind.
   normalizeBind(bones, bind, mesh.skeleton.boneInverses)
-  const table={bones,bind}
+  // The pack's own standing pelvis height: ground→hip in the bind (the rips
+  // hang their skeletons off a pelvis-anchored origin — hip reads ~0 — so
+  // the feet mark the ground). movement() reads it with the default rig's
+  // .923 as the fallback, so every pack strides at its own height instead
+  // of the rook's.
+  const bindY=name=>{
+    const i=bones.findIndex(b=>b.name===name)
+    if(i<0)return null
+    const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3()
+    bind[i].decompose(p,q,s)
+    return Number.isFinite(p.y)?p.y:null
+  }
+  const hipY=bindY('hip')
+  const ground=Math.min(...['foot_l','foot_r','ball_l','ball_r'].map(bindY)
+    .filter(v=>v!==null))
+  const pelvisY=hipY!==null&&Number.isFinite(ground)?hipY-ground:undefined
+  const table={bones,bind,pelvisY}
   // The web lines' sockets: each hand's own origin, as the spool reads it.
   const hand=name=>bones.find(b=>b.name===name)
   const exits=['hand_l','hand_r'].map(name=>{

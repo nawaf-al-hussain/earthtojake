@@ -7,6 +7,9 @@ import {readFileSync} from 'node:fs'
 import {Bone, Group, Matrix4, Quaternion, Vector2, Vector3, Vector4} from 'three'
 import {MeshoptDecoder} from 'meshoptimizer/decoder'
 import {movement} from '../src/player/movement.js'
+// The re-aim pass itself is imported from the shipped module — the poser
+// measures what actually ships, never a private copy of it.
+import {normalizeBind} from '../src/player/bind-normalize.mjs'
 
 await MeshoptDecoder.ready
 
@@ -14,72 +17,9 @@ const V = () => new Vector3()
 const DOWN = new Vector3(0, -1, 0)
 const deg = r => Math.acos(Math.min(1, Math.max(-1, r))) * 180 / Math.PI
 
-// The Carla-class canonical bind: world segment directions measured from
-// tam's shipped bind — the convention movement()'s aims were tuned on
-// (upperarm 45° out-down with zero forward, legs plumb). The r side mirrors x.
-const CANON = {
-  upperarm_l: [0.1982, -0.1982, 0], lowerarm_l: [0.2131, -0.2131, 0.1405],
-  hand_l: [0.049, -0.0507, 0.066], upperleg_l: [-0.015, -0.548, 0],
-  lowerleg_l: [-0.0113, -0.4216, -0.0307],
-  upperarm_r: [-0.1977, -0.1977, 0], lowerarm_r: [-0.2065, -0.2065, 0.1362],
-  hand_r: [-0.0473, -0.0499, 0.0676], upperleg_r: [0.0064, -0.5493, 0],
-  lowerleg_r: [0.0049, -0.421, -0.0307]
-}
-
-// Re-aim a rig's bind onto the canonical limb directions: walk parents-first,
-// measure each limb bone's own segment (toward its named child) from the
-// bind, rotate it onto the canonical with a shortest-arc turn, and carry the
-// composed turn down the whole subtree (twists, hands and fingers ride
-// rigidly). Tam-class binds are near-identity deltas; imported rips get
-// their 54-71° arm binds and wide-stride thigh binds re-aimed onto the
-// convention the aims were tuned on.
-const CANON_CHILD = {upperarm: 'lowerarm', lowerarm: 'hand', hand: 'index_01',
-  upperleg: 'lowerleg', lowerleg: 'foot'}
-
-function normalizeBind(bones, bind) {
-  const idx = new Map(bones.map((b, i) => [b, i]))
-  const kids = new Map(bones.map(b => [b, []]))
-  const roots = []
-  for (const b of bones) {
-    const p = b.parent && idx.has(b.parent) ? b.parent : null
-    if (p) kids.get(p).push(b)
-    else roots.push(b)
-  }
-  const parts = i => {
-    const p = new Vector3(), q = new Quaternion(), s = new Vector3()
-    bind[i].decompose(p, q, s)
-    return {p, q, s}
-  }
-  const walk = (b, here, delta) => {
-    let total = delta
-    const base = b.name.replace(/_[lr]$/, '')
-    const side = b.name.slice(-1)
-    const childName = CANON_CHILD[base] + '_' + side
-    const child = (kids.get(b) ?? []).find(c => c.name === childName)
-    const canon = CANON[b.name]
-    if (canon && child && here) {
-      const ci = idx.get(child)
-      const {p: pc} = parts(ci)
-      const cur = pc.clone().sub(here)
-      if (cur.lengthSq() > 1e-10) {
-        const seg = new Quaternion().setFromUnitVectors(cur.normalize(),
-          new Vector3(...canon).normalize())
-        total = seg.multiply(delta.clone())
-      }
-    }
-    for (const c of kids.get(b) ?? []) {
-      const ci = idx.get(c)
-      const {p: pc, q: qc, s: sc} = parts(ci)
-      const off = pc.clone().sub(here).applyQuaternion(total)
-      bind[ci].compose(here.clone().add(off), total.clone().multiply(qc), sc)
-      walk(c, here.clone().add(off), total)
-    }
-  }
-  for (const r of roots) {
-    const {p} = parts(idx.get(r))
-    walk(r, p.clone(), new Quaternion())
-  }
-}
+// The re-aim pass (the Carla-class canonical limb directions, the
+// parents-first walk) lives in src/player/bind-normalize.mjs — see there.
+// NO_NORM=1 runs the pack's shipped binds for the original-bind baseline.
 
 function readPack(path) {
   const buf = readFileSync(path)
@@ -127,6 +67,19 @@ function buildRig(id) {
   // The fix under test: re-aim the bind onto the Carla-class canonical limb
   // directions before the solver sees it. NO_NORM=1 runs the shipped binds.
   if (!process.env.NO_NORM) normalizeBind(bones, bind)
+  // The pack's own standing pelvis height, ground→hip in the bind — what
+  // the loader records for movement()'s guarded pelvis read (the .923
+  // default stays for tables that carry none).
+  const bindY = name => {
+    const i = bones.findIndex(b => b.name === name)
+    if (i < 0) return null
+    const p = new Vector3(), q = new Quaternion(), s = new Vector3()
+    bind[i].decompose(p, q, s)
+    return Number.isFinite(p.y) ? p.y : null
+  }
+  const hipY = bindY('hip')
+  const ground = Math.min(...['foot_l', 'foot_r', 'ball_l', 'ball_r'].map(bindY).filter(v => v !== null))
+  const pelvisY = hipY !== null && Number.isFinite(ground) ? +(hipY - ground).toFixed(4) : undefined
 
   const uniforms = {
     look: {value: new Vector4()}, motion: {value: new Vector4()},
@@ -136,7 +89,7 @@ function buildRig(id) {
     paint: {value: 1}, wind: {value: .65}, night: {value: 0}, lit: {value: 1}
   }
   const feet = [V(), V()], eyes = V()
-  const animate = movement({table: {bones, bind}, root: rig, uniforms, feet, eyes})
+  const animate = movement({table: {bones, bind, pelvisY}, root: rig, uniforms, feet, eyes})
   const action = (mode, speed, extra = {}) => ({mode, move: null,
     velocity: new Vector3(0, 0, speed), impact: 0, hand: 0, age: 0,
     paused: false, dive: false, windup: false, ...extra})
@@ -170,6 +123,7 @@ function measure(bones) {
   return {
     armL: dirAngle(g.upperarm_l, g.lowerarm_l), armR: dirAngle(g.upperarm_r, g.lowerarm_r),
     thighL: dirAngle(g.upperleg_l, g.lowerleg_l), thighR: dirAngle(g.upperleg_r, g.lowerleg_r),
+    shinL: dirAngle(g.lowerleg_l, g.foot_l), shinR: dirAngle(g.lowerleg_r, g.foot_r),
     handGap, stance, hipY: g.hip ? +g.hip.y.toFixed(2) : null,
     shoulderX: g.upperarm_l ? +g.upperarm_l.x.toFixed(3) : null
   }
@@ -186,11 +140,21 @@ function bindMetrics(bind, bones) {
     const pa = spot(idx(a)), pb = spot(idx(b))
     return pa && pb ? +pa.distanceTo(pb).toFixed(3) : null
   }
+  // Bind-space leg chain audit: the leg IK reads its proportions
+  // (upper/lower = thigh/shin) and movement()'s toe write reads the ball's
+  // bind offset straight off these — the re-aim must preserve every length
+  // exactly while landing the canon directions (shin was the blind spot
+  // that hid the compounding walk).
+  const hip = spot(idx('hip'))
   return {
     bindArmL: pair('upperarm_l', 'lowerarm_l'), bindArmR: pair('upperarm_r', 'lowerarm_r'),
-    bindThighL: pair('upperleg_l', 'lowerleg_l'),
+    bindThighL: pair('upperleg_l', 'lowerleg_l'), bindThighR: pair('upperleg_r', 'lowerleg_r'),
+    bindShinL: pair('lowerleg_l', 'foot_l'), bindShinR: pair('lowerleg_r', 'foot_r'),
+    bindToeL: pair('foot_l', 'ball_l'),
     upperarmLen: len('upperarm_l', 'lowerarm_l'), forearmLen: len('lowerarm_l', 'hand_l'),
-    thighLen: len('upperleg_l', 'lowerleg_l'), calfLen: len('lowerleg_l', 'foot_l')
+    thighLen: len('upperleg_l', 'lowerleg_l'), calfLen: len('lowerleg_l', 'foot_l'),
+    toeLen: len('foot_l', 'ball_l'),
+    hipBindY: hip ? +hip.y.toFixed(3) : null
   }
 }
 
@@ -274,10 +238,14 @@ for (const id of ids) {
   console.log(
     r.id.padEnd(22),
     'bindArm', String(r.bindArmL).padStart(5),
+    'bindThigh', String(r.bindThighL).padStart(5), 'bindShin', String(r.bindShinL).padStart(5),
+    'bindToe', String(r.bindToeL).padStart(5) + '@' + r.toeLen,
+    'thighLen', r.thighLen, 'calfLen', r.calfLen,
     'idleArm', String(i.armL).padStart(5), '/', String(i.armR).padStart(5),
     'handGap', String(i.handGap).padStart(5),
     'walkArm', w.armMin + '-' + w.armMax,
-    'thigh', String(i.thighL).padStart(5), 'wThigh', w.thighMin + '-' + w.thighMax,
+    'thigh', String(i.thighL).padStart(5), 'shin', String(i.shinL).padStart(5),
+    'wThigh', w.thighMin + '-' + w.thighMax,
     'stance', String(i.stance).padStart(5),
     'hipY', String(i.hipY).padStart(5),
     'swThigh', String(s.thighL).padStart(5), 'swStance', String(s.stance).padStart(5),

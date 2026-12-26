@@ -17,11 +17,19 @@
 // bind angle − ~28° on every pack, before this pass.
 //
 // The pass walks the bind parents-first, measures each limb bone's own
-// segment (toward its named child), turns it onto the canonical direction
-// with a shortest-arc rotation, and carries the composed turn rigidly down
-// the subtree (twists, hands, fingers). The bind's inverse (the skin's IBM)
-// is rebuilt so the skinning stays exact at the new bind. Carla-class binds
-// measure near-identity deltas and pass through untouched.
+// segment (toward its named child) from the parent's ORIGINAL bind position,
+// turns it onto the canonical direction with a shortest-arc rotation, and
+// carries the composed turn rigidly down the subtree (twists, hands,
+// fingers). The invariant that keeps multi-error chains (leg chains, where
+// thigh AND shin both splay) honest: a child's offset is measured from the
+// parent's old position and rotated by the joint's LOCAL seg only — the
+// accumulated total rides the bind quaternions (the frames) and never the
+// position re-aims. Measuring from an already-moved parent, or rotating
+// offsets by the accumulated turn, applies each ancestor's re-aim twice and
+// inflates segments (measured: TASM2's toe ×3.2, shin +12%, ankles crossed).
+// The bind's inverse (the skin's IBM) is rebuilt so the skinning stays
+// exact at the new bind. Carla-class binds measure near-identity deltas and
+// pass through untouched.
 import * as T from 'three'
 
 const CANON = {
@@ -52,34 +60,37 @@ export function normalizeBind(bones, bind, inverses = null) {
     bind[i].decompose(p, q, s)
     return {p, q, s}
   }
-  const walk = (b, here, delta) => {
+  const I = new T.Quaternion()
+  const walk = (b, newP, oldP, delta) => {          // oldP = b's ORIGINAL bind position
     let total = delta
     const base = b.name.replace(/_[lr]$/, '')
     const side = b.name.slice(-1)
     const childName = CANON_CHILD[base] + '_' + side
     const child = (kids.get(b) ?? []).find(c => c.name === childName)
     const canon = CANON[b.name]
-    if (canon && child && here) {
+    let seg = null
+    if (canon && child && oldP) {
       const ci = idx.get(child)
-      const {p: pc} = parts(ci)
-      const cur = pc.clone().sub(here)
+      const cur = parts(ci).p.clone().sub(oldP)     // measure from the OLD position
       if (cur.lengthSq() > 1e-10) {
-        const seg = new T.Quaternion().setFromUnitVectors(cur.normalize(),
+        seg = new T.Quaternion().setFromUnitVectors(cur.normalize(),
           new T.Vector3(...canon).normalize())
-        total = seg.multiply(delta.clone())
+        total = seg.clone().multiply(delta.clone())
       }
     }
     for (const c of kids.get(b) ?? []) {
       const ci = idx.get(c)
       const {p: pc, q: qc, s: sc} = parts(ci)
-      const off = pc.clone().sub(here).applyQuaternion(total)
-      bind[ci].compose(here.clone().add(off), total.clone().multiply(qc), sc)
-      walk(c, here.clone().add(off), total)
+      const local = canon ? (seg ?? I) : delta      // LOCAL seg for positions…
+      const childNewP = newP.clone()
+        .add(pc.clone().sub(oldP).applyQuaternion(local))    // …placed from the NEW position
+      bind[ci].compose(childNewP, total.clone().multiply(qc), sc) // total only rides the quat (frames)
+      walk(c, childNewP, pc.clone(), total)
     }
   }
   for (const r of roots) {
     const {p} = parts(idx.get(r))
-    walk(r, p.clone(), new T.Quaternion())
+    walk(r, p.clone(), p.clone(), new T.Quaternion())
   }
   if (inverses) for (let i = 0; i < bind.length; i++)
     inverses[i].copy(bind[i]).invert()
