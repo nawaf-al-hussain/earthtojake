@@ -263,10 +263,9 @@ test('on the light setting a late part is packed and shed as the scene was at th
   const whole = new T.Mesh(make(spot(5000,0).make),first.ctx.material())
   scene.add(whole)
   pack({scene,material:first.ctx.material},{loose:true})
-  shed(scene,{pads:true})
+  shed(scene)
   // Late: the same from the driver.
   const p = page({low:true}), {part,mesh} = held(p,5000,0)
-  p.ctx.pads = true
   p.frame([5000,0,0])
   p.jobs[0].answer()
   await settle()
@@ -326,7 +325,6 @@ test('the ironwork\'s ring lies beyond every place its own rule shows it from',(
 
 test('what the tram\'s ironwork held from the first frame, and holds now',async () => {
   const island = islandTram({low:true}), parts = island.driver.parts
-  island.ctx.pads = true
   const raw = parts.map(p => weigh(make(p.make)))
   // On the card of a phone: packed and padded.
   const phone = []

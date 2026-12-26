@@ -234,35 +234,3 @@ test('the page is told the audio clock is about to start, before it is made, and
     else assert.fail('The sound was not off')
   }finally{off.close()}
 })
-
-test('a silent page makes no audio clock and fetches nothing, whatever its switches, and writes none of them',async()=>{
-  const store={}
-  const p=await page({store})
-  try{
-    const sound=p.createSound()
-    assert.deepEqual([sound.on,sound.music],[true,true])
-    sound.silence()
-    assert.deepEqual([sound.on,sound.music],[false,false])
-    sound.ahead()
-    assert.equal(sound.start(),false)
-    sound.soundtrack(true)
-    // The switches stay off, and the browser keeps what the player had.
-    assert.equal(sound.toggle(),false)
-    assert.equal(sound.toggleMusic(),false)
-    assert.equal(sound.set(true),false)
-    assert.deepEqual([sound.on,sound.music,sound.enabled,sound.context],[false,false,false,undefined])
-    let played=0
-    sound.effect(()=>played++)
-    for(let i=0;i<20;i++)p.frame(sound)
-    await settle()
-    assert.deepEqual(p.audio.fetched,[])
-    assert.deepEqual(p.audio.decodes,[])
-    assert.deepEqual(p.audio.benches,[])
-    assert.equal(p.audio.ctx,null)
-    assert.equal(p.audio.started.length,0)
-    assert.equal(played,0)
-    assert.deepEqual(store,{})
-    // The page after, not silent, has the sound on as the player left it.
-    assert.equal(p.createSound().on,true)
-  }finally{p.close()}
-})

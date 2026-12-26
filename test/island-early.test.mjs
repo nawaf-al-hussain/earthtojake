@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {pool,keyOf,hiring,regrowth} from '../src/island/pool.js'
-import {earlyMode,androidPhone,arms} from '../src/island/perf/early.js'
+import {earlyMode,arms} from '../src/island/perf/early.js'
 
 // Workers the test answers by hand: each keeps the messages it was sent.
 function crew() {
@@ -122,25 +123,20 @@ test('a message is the same whatever the order of its keys; an array keeps its o
   assert.notEqual(keyOf({kind:'tile',grid:{id:7}},'id'),keyOf({kind:'tile',grid:{}}),'only the message\'s own key is left out')
 })
 
-test('Android phones start the island\'s workers early; elsewhere half of pages do, counted',() => {
-  for (const chance of [.2,.9]) assert.deepEqual(earlyMode(null,true,false,chance),{on:true,drawn:false},'settled: uncounted')
-  assert.deepEqual(earlyMode(null,false,false,.2),{on:true,drawn:true})
-  assert.deepEqual(earlyMode(null,false,false,.7),{on:false,drawn:true})
-  for (const asked of arms) for (const android of [true,false]) for (const proof of [true,false])
-    assert.deepEqual(earlyMode(asked,android,proof,.2),{on:asked === 'on',drawn:false},'asked: uncounted')
-  assert.deepEqual(earlyMode('sideways',true,true,.2),{on:false,drawn:false},'a capture takes off')
-  assert.deepEqual(earlyMode(null,false,true),{on:false,drawn:false})
-})
-
-test('an Android phone is told from a tablet, an iPhone and a computer with a touch screen',() => {
-  const pixel = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
-  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1'
-  assert.equal(androidPhone({agent:pixel,coarse:true,width:412,height:915}),true)
-  assert.equal(androidPhone({agent:pixel,coarse:true,width:915,height:412}),true,'on its side')
-  assert.equal(androidPhone({agent:pixel,coarse:true,width:800,height:1280}),false,'a tablet')
-  assert.equal(androidPhone({agent:pixel,coarse:false,width:412,height:915}),false,'a mouse')
-  assert.equal(androidPhone({agent:iphone,coarse:true,width:393,height:852}),false)
-  assert.equal(androidPhone({agent:undefined,coarse:true,width:393,height:852}),false)
+test('every page starts the island\'s workers early, a capture only when asked',() => {
+  assert.equal(earlyMode(null),true)
+  assert.equal(earlyMode(undefined,false),true)
+  assert.equal(earlyMode(null,true),false,'a capture takes off')
+  for (const proof of [true,false]) {
+    assert.equal(earlyMode('on',proof),true)
+    assert.equal(earlyMode('off',proof),false)
+    assert.equal(earlyMode('sideways',proof),!proof,'asked for neither: as if not asked')
+  }
+  assert.deepEqual(arms,['on','off'])
+  // Nothing is drawn by lot and nothing of it is counted.
+  const main = readFileSync(new URL('../src/main.js',import.meta.url),'utf8')
+  assert.match(main,/const early=island&&earlyMode\(params\.get\('early'\),proof\)\n/)
+  assert.doesNotMatch(main,/report\?\.early|androidPhone/)
 })
 
 test('workers hired early are handed to a build of their tier that wants them, else let go',() => {

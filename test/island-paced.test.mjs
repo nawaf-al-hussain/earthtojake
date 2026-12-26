@@ -106,7 +106,7 @@ test('paced, a worker sends a far region only once the page has taken those befo
   const worker = globalThis.self
   assert.deepEqual(posted.splice(0),[{ready:true}])
   const settle = async () => { for (let k = 0; k < 5; k++) await tick() }
-  const message = {kind:'far',url:'https://example.com/far.bin',grid,bands,pads:true,simple:true,regions:[[0,8,0,8],[8,16,0,8],[16,24,0,8]]}
+  const message = {kind:'far',url:'https://example.com/far.bin',grid,bands,simple:true,regions:[[0,8,0,8],[8,16,0,8],[16,24,0,8]]}
   // As before: every region, then the end, with no word from the page.
   worker.onmessage({data:{...message,id:1}})
   await settle()

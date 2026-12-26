@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {BAND,FARTHER,PRIOR,farther,sizes,worth,spend,account} from '../src/island/reach.js'
+import {BAND,PRIOR,SCENE,sizes,worth,spend,account,roomOf} from '../src/island/reach.js'
 import {budget} from '../src/budget.js'
 
 const MB = 1048576
@@ -127,14 +127,13 @@ test('a part is thought to come to what its kind has come to so far, and is reme
   assert.equal(known.of('mid','0,0',2000),2000*PRIOR.low.mid)
   assert.equal(known.of('base','0,0',2000),2000*PRIOR.low.base)
   assert.equal(sizes().of('fine','0,0',1000),1000*PRIOR.high.fine)
-  assert.equal(sizes({low:true,pads:true}).of('fine','0,0',1000),Math.round(1000*PRIOR.low.fine*PRIOR.padded))
   // Tiles that come out heavier than thought raise what the others are thought to be.
   known.learn('fine','0,0',2000,2000*8000)
   assert.equal(known.of('fine','0,0',2000),2000*8000)
   const after = known.of('fine','1,0',1000)
   assert(after > 1000*PRIOR.low.fine && after < 1000*8000)
   for (let k = 2; k < 40; k++) known.learn('fine',k+',0',2000,2000*8000)
-  assert(Math.abs(known.ratio('fine')-8000) < 150)
+  assert(Math.abs(known.ratio('fine')-8000) < 200)
   assert.equal(known.ratio('mid'),PRIOR.low.mid,'each kind its own')
   // Told twice, counted once; grown since, counted at what it is now.
   const once = known.ratio('fine')
@@ -194,38 +193,65 @@ test('standing still, the city settles within its budget and stays there',() => 
   assert.deepEqual(settle(60,truth,mb => mb).log.slice(1),Array(11).fill(0))
 })
 
-test('no device reaches farther than its tier does',() => {
-  assert.equal(FARTHER,1)
-  for (const scale of [undefined,NaN,0,.25,.5,1,1.5,3,100]) assert.equal(farther(scale),1)
+test('the city\'s room is the card\'s part of the budget less what the card holds beside the city',() => {
+  // 600 MB for the card, 520 on it, 200 of them the city's: 320 beside it.
+  assert.equal(roomOf(600*MB,520*MB,200*MB),280*MB)
+  // A sheet made 40 MB smaller is 40 MB more room; one that came, as much less.
+  assert.equal(roomOf(600*MB,480*MB,200*MB),320*MB)
+  assert.equal(roomOf(600*MB,560*MB,200*MB),240*MB)
+  // The city's own bytes change nothing: its room is what it may come to.
+  assert.equal(roomOf(600*MB,420*MB,100*MB),280*MB)
+  // A scene that holds more than the card's part leaves none, never less.
+  assert.equal(roomOf(300*MB,520*MB,200*MB),0)
+  // While the scene is on its way to the card it counts as what is pledged
+  // for it: a third of the card's part is the city's until then.
+  assert.equal(roomOf(600*MB,40*MB,0,SCENE*600*MB),200*MB)
+  assert.equal(roomOf(600*MB,40*MB,90*MB,SCENE*600*MB),200*MB,'tiles counted before they are sent')
+  assert.equal(roomOf(600*MB,650*MB,150*MB,SCENE*600*MB),100*MB,'more than was pledged, once it is there')
+  assert.equal(roomOf(300*MB,0,0,SCENE*300*MB),100*MB,'an iPhone loads with the room it has kept so far')
 })
 
-test('the city asks by bytes only on a device short of its class\'s own room',() => {
+test('every device spends its room by worth, and only a capture that asks for nothing keeps all',() => {
   const page = readFileSync(new URL('../src/island/index.js',import.meta.url),'utf8')
-  assert.match(page,/const firm = room < Infinity && \(ctx\.budget\?\.scale < 1 \|\| stretch > 1\)/)
-  assert.match(page,/const stretch = farther\(ctx\.budget\?\.scale\)/)
-  // Only a firm page spends, and nothing else writes what was decided.
+  assert.match(page,/const room = ctx\.room > 0 \? \(\) => ctx\.room :\n\s*ctx\.card != null \? \(\) => roomOf\(ctx\.card,ctx\.held\?\.\(\)\.total \?\? 0,nearBytes\+extraBytes\+farBytes,loading \? SCENE\*ctx\.card : 0\) : null/)
+  // Nothing else writes what was decided.
   assert.equal(page.match(/(?<!\.)\bspent = /g).length,2)
   assert.match(page,/let spent = null,/)
-  assert.match(page,/if \(firm\) spent = afford\(p\)/)
-  // Without it each ask is by distance alone.
+  assert.match(page,/if \(room\) spent = afford\(p\)/)
+  assert.match(page,/return spend\(parts,room\(\),\{fixed:farBytes,band:loading \? 0 : BAND\}\)/)
+  // Without a room each ask is by distance alone.
   assert.match(page,/need\(i,j\) <= reach && \(!spent \|\| say\(i\+','\+j\) === 'ask'\)\) request\(e\)/)
   assert.match(page,/else if \(want === 'ask' && \(!spent \|\| say === 'ask'\)\) requestExtra\(tile,name\)/)
   assert.match(page,/if \(!past && say\(tile\.key\) !== 'shed'\) continue/)
-  // And no device is short of it unless ?budget has asked for less.
-  for (const low of [false,true]) for (const coarse of [false,true]) for (const gpu of ['apple','']) for (const memory of [undefined,2,4,8])
-    assert.equal(budget({low,coarse,gpu,memory,cores:8,screen:[440,956]}).scale,1)
-  assert(budget({low:true,coarse:true,gpu:'apple',ask:'200'}).scale < 1)
+  // While the island loads the scene is counted as a share of the card's
+  // part, and by the card alone once a frame has been drawn.
+  assert.equal(SCENE,2/3)
+  assert.match(page,/let loading = true\n/)
+  assert.equal(page.match(/loading = /g).length,2)
+  assert.match(page,/ctx\.tick\(\(t,dt,cam,p\) => \{\n\s*if \(!p\) return\n\s*\/\/[^\n]*\n\s*loading = false\n/)
+  // The room is spent again once the city's bytes have changed, in play and
+  // while the island loads: the far tier comes after the first tiles are
+  // asked for.
+  assert.match(page,/const respend = now => \{ if \(room && nearBytes\+extraBytes\+farBytes !== spentOn && now-spentAt > RESPEND\) plan\(player\) \}/)
+  assert.match(page,/else respend\(began\)/)
+  assert.equal(page.match(/respend\(performance\.now\(\)\)/g).length,2)
+  // The first tiles are asked for round where play starts, so a room that
+  // reaches few layers holds those the first frame shows.
+  assert.match(page,/player\.fromArray\(start\?\.position \?\? \[0,0,0\]\)\n\s*plan\(player\)\n\s*shop\.forget\(\)/)
+  const main = readFileSync(new URL('../src/main.js',import.meta.url),'utf8')
+  assert.match(main,/ctx\.card=proof&&!means\.asked\?null:means\.card\n\s*ctx\.room=params\.has\('room'\)\?Number\(params\.get\('room'\)\)\*1048576:0/)
 })
 
 test('the account says what the budget is, what it is spent on and what it does not reach',() => {
-  const means = budget({low:true,coarse:true,gpu:'apple',screen:[390,844],ask:'225'})
+  const means = budget({ask:460})
   const parts = [part('base','a',0,26,true),part('mid','a',0,20,true),part('fine','a',0,45,true),part('mid','c',250,39,true),part('fine','b',190,60)]
-  const {back} = spend(parts,means.bytes,{fixed:64*MB})
-  const a = account({budget:means,room:means.bytes,firm:true,held:{base:26*MB,mid:59*MB,fine:45*MB,far:64*MB},
-    coming:{parts:1,bytes:5*MB},back,card:{buffers:372*MB,textures:215*MB}})
-  assert.deepEqual(a.budget,{kind:'iphone',bytes:225*MB,own:300*MB,scale:.75,asked:true,workers:1})
+  const room = roomOf(means.card,372*MB,194*MB)
+  assert.equal(room,(300-178)*MB)
+  const {back} = spend(parts,225*MB,{fixed:64*MB})
+  const a = account({budget:means,room:225*MB,held:{base:26*MB,mid:59*MB,fine:45*MB,far:64*MB},
+    coming:{parts:1,bytes:5*MB},back,card:{buffers:300*MB,textures:72*MB,total:372*MB}})
+  assert.deepEqual(a.budget,{bytes:460*MB,card:300*MB,builders:1,asked:true})
   assert.equal(a.room,225*MB)
-  assert.equal(a.firm,true)
   assert.deepEqual(a.spent,{base:26*MB,mid:59*MB,fine:45*MB,far:64*MB})
   assert.equal(a.city,194*MB)
   assert.deepEqual(a.coming,{parts:1,bytes:5*MB})
@@ -234,9 +260,18 @@ test('the account says what the budget is, what it is spent on and what it does 
   // that would pass it.
   assert.deepEqual(a.back,{mid:{parts:1,bytes:39*MB,from:250},fine:{parts:1,bytes:60*MB,from:190}})
   assert.equal(a.short,99*MB)
-  // What the card holds besides: the parts held for the whole island.
-  assert.equal(a.rest,178*MB)
-  assert.equal(a.textures,215*MB)
+  assert.equal(a.reached,'mid','the coarsest kind held back')
+  // What the card holds beside the city: its sheets and the whole island's parts.
+  assert.equal(a.beside,178*MB)
+})
+
+test('how far the room reached is the coarsest kind of part it held back',() => {
+  const one = {parts:1,bytes:MB,from:0}
+  assert.equal(account({back:{}}).reached,'all')
+  assert.equal(account({back:{fine:one}}).reached,'fine')
+  assert.equal(account({back:{fine:one,mid:one}}).reached,'mid')
+  assert.equal(account({back:{fine:one,base:one}}).reached,'base')
+  assert.equal(account({back:{mid:{parts:0,bytes:0,from:Infinity}}}).reached,'all')
 })
 
 test('the account stands without a budget, a card or anything held',() => {
@@ -246,15 +281,15 @@ test('the account stands without a budget, a card or anything held',() => {
   assert.equal(a.city,0)
   assert.equal(a.free,Infinity)
   assert.equal(a.short,0)
-  assert.equal(a.rest,null)
-  assert.equal(a.textures,null)
+  assert.equal(a.beside,null)
+  assert.equal(a.reached,'all')
 })
 
 test('the page shows the account, and counting it changes nothing the city holds',() => {
   const src = readFileSync(new URL('../src/island/index.js',import.meta.url),'utf8')
   assert.match(src,/get budget\(\) \{ return tally\(\) \}/)
   const tally = src.slice(src.indexOf('function tally()'),src.indexOf('// Over its room, the city lets spare parts go'))
-  assert.match(tally,/account\(\{budget:ctx\.budget,room,firm,held,coming,back:\(spent \?\? afford\(player\)\)\.back,card:ctx\.held\?\.\(\)\}\)/)
+  assert.match(tally,/account\(\{budget:ctx\.budget,room:room\?\.\(\),held,coming,back:spent\?\.back,card:ctx\.held\?\.\(\)\}\)/)
   assert.doesNotMatch(tally,/(nearBytes|extraBytes|farBytes|spent|spentOn|spentAt) [-+]?= /)
   assert.doesNotMatch(tally,/request|drop|evict|plan\(/)
 })

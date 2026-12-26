@@ -97,7 +97,6 @@ test('the galleries\' ring lies beyond every place the tower\'s own rule shows t
 
 test('what the towers\' galleries held from the first frame, and hold now',async () => {
   const island = towers({low:true}), parts = island.driver.parts
-  island.ctx.pads = true
   const raw = parts.map(p => weigh(make(p.make)))
   // On the card of a phone: packed and padded.
   const phone = []
@@ -179,7 +178,6 @@ test('the landing\'s ring lies beyond every place its own rule shows the fine wo
 
 test('what the landing\'s fine work held from the first frame, and holds now',async () => {
   const island = landings({low:true}), parts = island.driver.parts
-  island.ctx.pads = true
   const raw = parts.map(p => weigh(make(p.make)))
   const phone = []
   for (const part of parts) {

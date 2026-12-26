@@ -599,7 +599,7 @@ test('drawn plain, the wide scenery is cut as before: the same squares, together
     return new Mesh(g,new MeshBasicMaterial())
   }
   // Each triangle as the words of its three corners, position and colour.
-  const corner = (g,i) => [...g.attributes.position.array.slice(3*i,3*i+3),...g.attributes.color.array.slice(3*i,3*i+3)].join(' ')
+  const corner = (g,i) => [g.attributes.position,g.attributes.color].flatMap(a => [a.getX(i),a.getY(i),a.getZ(i)]).join(' ')
   const triangles = g => { const t = [], a = g.index.array; for (let k = 0; k < a.length; k += 3) t.push([0,1,2].map(j => corner(g,a[k+j])).join('|')); return t }
   const all = triangles(make().geometry).sort()
   const opts = {size:2500,triangles:8,each:6,margin:60,free:true}

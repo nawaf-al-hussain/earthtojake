@@ -140,6 +140,32 @@ test('a sheet is cut to its kind\'s share once, and shared as its source was',()
   assert.deepEqual(ctx.sheets.done,cut)
 })
 
+test('a source that one sheet alone held is let go as it is cut',() => {
+  const painted = map => { map.isCanvasTexture = true }
+  const alone = canvas(1024,1024), shared = canvas(1024,1024), hooked = canvas(1024,1024), plain = canvas(1024,1024)
+  let closed = 0
+  const bitmap = {width:1024,height:512,close:() => { closed++ }}, element = {width:1024,height:512,tagName:'IMG'}
+  const root = scene({image:alone,name:'Signal hatch',set:painted},{image:bitmap,name:'Signal hatch'},
+    {image:shared,name:'Signal hatch',set:painted},{image:shared,name:'Signal hatch',set:painted},
+    {image:hooked,name:'Signal hatch',set:map => { painted(map); map.onUpdate = () => {} }},
+    {image:plain,name:'Signal hatch'},{image:element,name:'Signal hatch'})
+  const ctx = {sheets:sheetBudget({ask:'0.5'})}
+  assert.equal(trim(ctx,root,shrink).length,6)
+  const [a,b,c,d,e,f,g] = maps(root)
+  for (const map of [a,c,d,e,f]) assert.deepEqual([map.image.width,map.image.height],[512,512])
+  assert.deepEqual([alone.width,alone.height],[1,1],'A canvas the page painted is emptied')
+  assert.equal(closed,1,'A bitmap is closed')
+  assert.equal(c.image,d.image)
+  assert.equal(shared.width,1024,'One that two sheets hold stays, as it does once sent')
+  assert.equal(hooked.width,1024,'So does one whose sheet has a hook of its own')
+  assert.equal(plain.width,1024,'and a canvas that is not the page\'s to empty')
+  assert.deepEqual([g.image.width,element.width],[512,1024],'A decoded picture cannot be emptied')
+  // A sheet that comes later with the emptied source is given its cut.
+  const later = scene({image:alone,name:'Signal hatch',set:painted})
+  assert.deepEqual(trim(ctx,later,() => assert.fail('cut twice')),[])
+  assert.equal(maps(later)[0].image,a.image)
+})
+
 test('what must stay as painted is left alone',() => {
   const sheets = [
     {image:canvas(512,512),name:'Crowd names'},

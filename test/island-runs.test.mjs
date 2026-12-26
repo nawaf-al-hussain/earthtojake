@@ -79,19 +79,18 @@ test('without the extension a page draws by reach, each run on its own',()=>{
   assert.deepEqual(calls.splice(0),[['one',60,0],['one',60,180]])
 })
 
-test('desktops draw by view; half of phones and tablets by view and half by reach, where the browser can draw several runs at once',()=>{
-  assert.deepEqual(splitMode(null,false,.2),{mode:'reach',drawn:false})
-  assert.deepEqual(splitMode('view',false,.2),{mode:'reach',drawn:false})
-  assert.deepEqual(splitMode(null,true,.2),{mode:'view',drawn:true})
-  assert.deepEqual(splitMode(null,true,.7),{mode:'reach',drawn:true})
-  assert.deepEqual(splitMode('reach',true,.2),{mode:'reach',drawn:false})
-  assert.deepEqual(splitMode('view',true,.7),{mode:'view',drawn:false})
-  assert.deepEqual(splitMode('sideways',true,.7),{mode:'reach',drawn:true})
-  // A desktop, with no coarse pointer: by view, uncounted, unless it asks.
-  assert.deepEqual(splitMode(null,true,.7,false),{mode:'view',drawn:false})
-  assert.deepEqual(splitMode('reach',true,.2,false),{mode:'reach',drawn:false})
-  assert.deepEqual(splitMode(null,false,.2,false),{mode:'reach',drawn:false})
-  assert.deepEqual(splitMode(null,true,.7,true),{mode:'reach',drawn:true})
+test('a page draws by view where the browser can draw several runs at once, but for an iPhone or iPad',()=>{
+  // splitMode(asked, multi, apple, coarse)
+  assert.equal(splitMode(null,true),'view')
+  assert.equal(splitMode(null,true,false,false),'view')
+  assert.equal(splitMode(null,true,true,false),'view','a computer with Apple graphics')
+  assert.equal(splitMode(null,true,true,true),'reach','an iPhone or iPad')
+  assert.equal(splitMode(null,false),'reach')
+  assert.equal(splitMode('view',false,false,false),'reach','asked for, where the browser cannot')
+  assert.equal(splitMode('reach',true,false,false),'reach')
+  assert.equal(splitMode('view',true,true,true),'view','asked for')
+  assert.equal(splitMode('sideways',true,true,true),'reach')
+  assert.equal(splitMode('sideways',true),'view')
   assert.equal(runner(context(false).gl,'view').mode,'reach')
 })
 

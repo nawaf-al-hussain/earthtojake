@@ -123,7 +123,7 @@ test('the far shores fold too, cut into squares as the page cuts them', () => {
   // The page pads the squares it cuts (perf/chunks.js): folded there as well.
   const root = new T.Scene(), mesh = new T.Mesh(r.walls,new T.MeshBasicMaterial())
   root.add(mesh)
-  assert.ok(chunk(root,{pads:true,free:true,triangles:1000}) > 1)
+  assert.ok(chunk(root,{free:true,triangles:1000}) > 1)
   for (const square of mesh.children) {
     assert.equal(square.geometry.attributes.cell,undefined)
     assert.equal(square.geometry.attributes.color.itemSize,4)

@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -54,15 +55,15 @@ test('geometries that share a field share its padded buffer, and it crosses from
   assert.equal(g.attributes.surface.data.stride,4)
 })
 
-test('both ways of letting go pad only when asked, and drop the padded sources once sent',()=>{
-  for(const pads of [false,true])for(const way of [
-    scene=>release({scene,pads}),
-    scene=>shed(scene,{pads})
+test('both ways of letting go pad the fields, and drop the padded sources once sent',()=>{
+  for(const way of [
+    scene=>release({scene}),
+    scene=>shed(scene)
   ]){
     const scene=new T.Scene(),material=new T.ShaderMaterial({vertexColors:true}),g=batch()
     scene.add(new T.Mesh(g,material))
     way(scene)
-    assert.equal(!!g.attributes.normal.isInterleavedBufferAttribute,pads)
+    assert.equal(g.attributes.normal.isInterleavedBufferAttribute,true)
     for(const a of Object.values(g.attributes)){
       const buffer=bufferOf(a)
       assert(buffer.array)
@@ -74,20 +75,31 @@ test('both ways of letting go pad only when asked, and drop the padded sources o
 })
 
 test('wide scenery is padded once it is cut, or sorted to be drawn by its squares in view',()=>{
-  for(const pads of [false,true])for(const multi of [false,true]){
+  for(const multi of [false,true]){
     const g=batch(6),root=new T.Scene(),mesh=new T.Mesh(g,new T.MeshBasicMaterial()),attached=[]
     g.attributes.position.array.set([0,0,0, 1,0,0, 0,0,1, 900,0,0, 901,0,0, 900,0,1])
     g.setIndex([0,1,2,3,4,5])
     const before=numbers(g.attributes.surface)
     root.add(mesh)
-    assert.equal(chunk(root,{size:100,triangles:1,free:true,pads,runs:{multi,attach:(...a)=>attached.push(a)}}),2)
+    assert.equal(chunk(root,{size:100,triangles:1,free:true,runs:{multi,attach:(...a)=>attached.push(a)}}),2)
     const cut=multi?[g.attributes]:mesh.children.map(o=>o.geometry.attributes)
     assert.equal(attached.length,multi?1:0)
     assert.deepEqual(cut.flatMap(a=>numbers(a.surface)),before)
     for(const a of cut)for(const f of [a.normal,a.color,a.surface]){
-      assert.equal(step(f)%4===0,pads)
+      assert.equal(step(f)%4,0)
       bufferOf(f).onUploadCallback()
       assert.equal(bufferOf(f).array,null)
     }
   }
+})
+
+test('every device is given the padded layout: nothing asks which',()=>{
+  const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8')
+  for(const name of ['main.js','world.js','render/index.js','render/release.js','render/trickle.js','island/index.js','island/asks.js',
+    'island/worker.js','island/approach.js','island/reach.js','island/perf/chunks.js'])
+    assert.doesNotMatch(read(name),/\bpads\b/,name)
+  assert.match(read('island/worker.js'),/for \(const g of \[result\.shade,\.\.\.drawn\]\) pad\(g,done,null,free\)/)
+  assert.match(read('render/release.js'),/\n  pad\(g, done, attributes\)/)
+  assert.match(read('render/trickle.js'),/\n    pad\(g,steps\)/)
+  assert.match(read('island/perf/chunks.js'),/\n    pad\(g,padded,null,own \? spent : null\)/)
 })

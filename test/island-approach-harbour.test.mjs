@@ -115,7 +115,6 @@ test('the far blocks stand until the full model is on the card, then it shows as
 
 test('what the full models held from the first frame, and hold now',async () => {
   const island = built({low:true}), list = late(island), parts = list.map(s => s.part)
-  island.ctx.pads = true
   const raw = parts.map(p => weigh(make(p.make)))
   // On the card of a phone: packed and padded.
   const phone = []

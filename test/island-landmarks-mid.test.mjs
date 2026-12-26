@@ -4,6 +4,8 @@ import {midtown} from '../src/island/landmarks/mid.js'
 import {groundAt,STREET,WATER,above,inside} from '../src/island/landmarks/kit.js'
 import {ripple8,exchange11} from '../src/island/landmarks/lower.js'
 import {empire} from '../src/island/landmarks/empire.js'
+import {VIEW,rectangles} from '../src/island/landmarks/times-content.js'
+import {readFileSync} from 'node:fs'
 
 const near = (a,b,e,message) => assert.ok(Math.abs(a-b) <= e,`${message}: ${a} vs ${b}`)
 const built = new Map(midtown.map(e => [e.key,e.build()]))
@@ -30,6 +32,28 @@ test('every midtown landmark builds within its budget',() => {
     for (const [x,z] of [[box.min.x,box.min.z],[box.max.x,box.max.z]])
       assert.ok(Math.hypot(x-e.center[0],z-e.center[1]) <= e.radius+8,`${e.key}: within its radius`)
   }
+})
+
+test('the boards that fill Times Square\'s best view carry no id, and the screens\' shader reads no list',() => {
+  const {screens} = built.get('times').near, mark = screens.getAttribute('screen')
+  // A board has an aspect; the parts that are no screen have none.
+  let kept = 0
+  const ids = new Set()
+  for (let v = 0; v < mark.count; v++) {
+    if (mark.getW(v) > 0 && mark.getZ(v) < 0) kept++
+    else if (mark.getZ(v) >= 0) ids.add(mark.getZ(v))
+  }
+  assert.ok(kept >= 4*VIEW.keep && kept%4 === 0,`${kept} corners of ${VIEW.keep} boards`)
+  // The rest keep theirs, and are all the street's light is read from.
+  assert.ok(ids.size > 100)
+  assert.ok(rectangles(screens).every(r => ids.has(r.id)))
+  // Nothing in the shader is picked from a list the page sends, and no
+  // gradient is asked for inside a branch.
+  const source = readFileSync(new URL('../src/island/landmarks/times-content.js',import.meta.url),'utf8')
+  const reel = source.slice(source.indexOf('const decls = '),source.indexOf('export const SCREEN = '))
+  assert.doesNotMatch(reel,/uniform \w+ \w+\[/)
+  assert.equal(reel.match(/fwidth|dFd[xy]/g).length,3)
+  assert.ok(reel.indexOf('fwidth') < reel.indexOf('if(id>-.5'))
 })
 
 test('the Empire State Building is the start, on a landable terrace',() => {
@@ -116,4 +140,17 @@ test('each landmark is lifted where it stands: downtown ones as tall as their ne
     for (const g of Object.values(r.near).filter(Boolean)) { if (!g.boundingBox) g.computeBoundingBox(); high = Math.max(high,g.boundingBox.max.y) }
     assert.ok(high > above(real)+1,`${e.key}: drawn up to ${high.toFixed(1)}`)
   }
+})
+
+test('the haze reads its glows from a picture, and a train is picked without a list',async () => {
+  const source = readFileSync(new URL('../src/island/landmarks/times-content.js',import.meta.url),'utf8')
+  const haze = source.slice(source.indexOf('const hazeVertex = '),source.indexOf('const hazeFragment = '))
+  assert.doesNotMatch(haze,/uniform[^;]*\[/)
+  assert.equal(haze.match(/texelFetch\(glows/g).length,2)
+  const {eachTrain} = await import('../src/world/rail/slots.js')
+  const states = [{},{},{}], {uniforms,declare,pick} = eachTrain(states)
+  assert.deepEqual(Object.keys(uniforms),['train0','train1','train2'])
+  assert.ok(Object.values(uniforms).every((u,i) => u.value === states[i]),'each told by the object the page moves')
+  assert.equal(declare,'uniform vec4 train0, train1, train2;')
+  assert.match(pick,/^vec4 train=train0;\s+if\(surface\.x>0\.5\) train=train1;\s+if\(surface\.x>1\.5\) train=train2;$/)
 })

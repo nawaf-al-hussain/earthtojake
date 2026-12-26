@@ -58,29 +58,27 @@ test('a view-culled mesh keeps its index through the phone tier\'s shed',() => {
 })
 
 test('a view-culled mesh lets its vertices go once on the card, and still chooses what is drawn',() => {
-  for (const pads of [false,true]) {
-    const scene = new T.Scene(), mesh = strip(), other = strip(), ticks = []
-    scene.add(mesh,other)
-    watch({tick:f => ticks.push(f)},mesh)
-    const whole = mesh.geometry.index.array.slice(), held = mesh.geometry.attributes.position.array.byteLength
-    assert.equal(shed(scene,{pads}),2*held+other.geometry.index.array.byteLength,
-      'what it tells of counts the vertices, not the index that stays')
-    assert.ok(mesh.geometry.boundingSphere,'bounds are found while the vertices can be read')
-    // (A padded field is one buffer for all that share it.)
-    const position = bufferOf(mesh.geometry.attributes.position)
-    position.onUploadCallback()
-    mesh.geometry.index.onUploadCallback()
-    assert.ok(!position.array?.byteLength,'the vertices are let go')
-    assert.deepEqual(mesh.geometry.index.array,whole,'the index is not')
-    const drawn = []
-    for (const [x,yaw] of [[0,0],[0,Math.PI/2],[-150,-Math.PI/2],[150,Math.PI/2],[0,Math.PI]]) {
-      for (const f of ticks) f(0,0,camera(x,yaw))
-      drawn.push(mesh.geometry.drawRange.count)
-    }
-    assert.ok(mesh.geometry.index.version > 0)
-    assert.ok(new Set(drawn).size > 1 && drawn.every(n => n <= whole.length),'what is drawn follows the view')
-    assertUpdatable(mesh)
+  const scene = new T.Scene(), mesh = strip(), other = strip(), ticks = []
+  scene.add(mesh,other)
+  watch({tick:f => ticks.push(f)},mesh)
+  const whole = mesh.geometry.index.array.slice(), held = mesh.geometry.attributes.position.array.byteLength
+  assert.equal(shed(scene),2*held+other.geometry.index.array.byteLength,
+    'what it tells of counts the vertices, not the index that stays')
+  assert.ok(mesh.geometry.boundingSphere,'bounds are found while the vertices can be read')
+  // (A padded field is one buffer for all that share it.)
+  const position = bufferOf(mesh.geometry.attributes.position)
+  position.onUploadCallback()
+  mesh.geometry.index.onUploadCallback()
+  assert.ok(!position.array?.byteLength,'the vertices are let go')
+  assert.deepEqual(mesh.geometry.index.array,whole,'the index is not')
+  const drawn = []
+  for (const [x,yaw] of [[0,0],[0,Math.PI/2],[-150,-Math.PI/2],[150,Math.PI/2],[0,Math.PI]]) {
+    for (const f of ticks) f(0,0,camera(x,yaw))
+    drawn.push(mesh.geometry.drawRange.count)
   }
+  assert.ok(mesh.geometry.index.version > 0)
+  assert.ok(new Set(drawn).size > 1 && drawn.every(n => n <= whole.length),'what is drawn follows the view')
+  assertUpdatable(mesh)
 })
 
 test('a view-culled mesh keeps its index through release',() => {

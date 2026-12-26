@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {readFileSync} from 'node:fs'
 import {budgets,levels,resolution} from '../src/quality.js'
 
 // A browser for graphics(): storage, the pointer, memory and page events.
@@ -62,7 +63,7 @@ test('a page after one the browser killed opens as any other',()=>{
 
 test('a capture build leaves storage alone',()=>{
   const b=browser({coarse:true,saved:{'swing-quality':'high'}})
-  const g=open('quality=high',true,{capPhoneHigh:true})
+  const g=open('quality=high',true)
   assert.equal(g.low,false)
   assert.equal(g.quality.mode,'high')
   assert.equal(g.quality.samples,levels[0].samples)
@@ -70,40 +71,41 @@ test('a capture build leaves storage alone',()=>{
   assert.deepEqual(b.saved(),{'swing-quality':'high'})
 })
 
-test('in Manhattan a phone\'s High keeps to the light tier\'s pixels and samples',()=>{
-  browser({coarse:true})
-  const g=open('quality=high',false,{capPhoneHigh:true})
-  assert.equal(g.quality.mode,'high')
-  assert.equal(g.quality.name,'full')
-  assert.equal(g.quality.samples,0)
-  assert.equal(g.quality.budget.most,budgets.low.most)
-  const capped=resolution(g.quality,390,844,3).nominal
-  browser({coarse:true})
-  const auto=open('',false,{capPhoneHigh:true})
-  assert.equal(resolution(auto.quality,390,844,3).nominal,capped)
-  // Changing the mode in the pause menu keeps the cap.
-  auto.cycle()
-  assert.equal(auto.quality.mode,'high')
-  assert.equal(auto.quality.samples,0)
-  assert.equal(auto.quality.budget.most,budgets.low.most)
-  // Auto and Low on the phone are as before.
-  auto.cycle()
-  assert.equal(auto.quality.budget,budgets.low)
+test('a phone\'s High keeps to the light tier\'s pixels and samples, in every city',()=>{
+  for(const city of ['manhattan','sunset',undefined]){
+    const etc=city?{city}:undefined
+    browser({coarse:true})
+    const g=open('quality=high',false,etc)
+    assert.equal(g.quality.mode,'high')
+    assert.equal(g.quality.name,'full')
+    assert.equal(g.quality.samples,0)
+    assert.equal(g.quality.budget.most,budgets.low.most)
+    const capped=resolution(g.quality,390,844,3).nominal
+    browser({coarse:true})
+    const auto=open('',false,etc)
+    assert.equal(resolution(auto.quality,390,844,3).nominal,capped)
+    // Changing the mode in the pause menu keeps the cap.
+    auto.cycle()
+    assert.equal(auto.quality.mode,'high')
+    assert.equal(auto.quality.samples,0)
+    assert.equal(auto.quality.budget.most,budgets.low.most)
+    // Auto and Low on the phone are as before.
+    auto.cycle()
+    assert.equal(auto.quality.budget,budgets.low)
+  }
+  // No city says otherwise: the page tells graphics() only which city it is.
+  const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8')
+  assert.match(main,/const gfx=graphics\(params,proof,\{city:mapName\}\)/)
 })
 
-test('Sunset City\'s High, and High on a desktop, are as before',()=>{
-  browser({coarse:true})
-  const phone=open('quality=high',false,{capPhoneHigh:false})
-  assert.equal(phone.quality.samples,levels[0].samples)
-  assert.equal(phone.quality.budget,budgets.high)
-  browser({coarse:true})
-  const plain=open('quality=high')
-  assert.equal(plain.quality.samples,levels[0].samples)
-  assert.equal(plain.quality.budget,budgets.high)
+test('High on a desktop is as before',()=>{
   browser()
-  const desk=open('quality=high',false,{capPhoneHigh:true})
+  const desk=open('quality=high')
   assert.equal(desk.quality.samples,levels[0].samples)
   assert.equal(desk.quality.budget,budgets.high)
+  // A touch-screen laptop with a mouse is no phone.
+  browser({coarse:false,memory:16})
+  assert.equal(open('quality=high',false,{city:'sunset'}).quality.budget,budgets.high)
 })
 
 test('on the light tier the render scale waits for a streamed world; a desktop asks but does not wait',()=>{
@@ -115,13 +117,13 @@ test('on the light tier the render scale waits for a streamed world; a desktop a
     return {resized,asked}
   }
   browser({coarse:true})
-  const phone=play(open('',false,{capPhoneHigh:true}),()=>true)
+  const phone=play(open('',false),()=>true)
   assert.equal(phone.resized,0)
   assert.equal(phone.asked,240)
   browser({coarse:true})
-  assert(play(open('',false,{capPhoneHigh:true}),()=>false).resized>0,'a quiet world')
+  assert(play(open('',false),()=>false).resized>0,'a quiet world')
   browser()
-  const desk=play(open('',false,{capPhoneHigh:true}),()=>true)
+  const desk=play(open('',false),()=>true)
   assert(desk.resized>0)
   assert.equal(desk.asked,240)
 })
@@ -400,61 +402,4 @@ test('where Auto ends: its last level at that level\'s lowest scale, only where 
   assert.equal(open('quality=high').bottom(1920,1080),null)
   browser()
   assert.equal(open('quality=low').bottom(1920,1080),null)
-})
-
-test('an arm of the comparison starts at the plainest step and its governor keeps still',()=>{
-  // Slow frames with nothing arriving: the light tier's governor sheds, a still one does not.
-  const play=(g,options)=>{
-    let resized=0
-    const pace=g.pace(null,()=>{resized++},()=>false,options)
-    pace.size(393,852)
-    const before=[g.quality.level,g.quality.scale]
-    for(let i=0;i<600;i++)pace.frame(.05,5,i*50)
-    return {resized,moved:before[0]!==g.quality.level||before[1]!==g.quality.scale}
-  }
-  browser({coarse:true})
-  assert(play(open('climb=off')).resized>0,'the governor of the class\'s own steps')
-  browser({coarse:true})
-  assert.deepEqual(play(open('climb=off'),{still:true}),{resized:0,moved:false})
-  // barest: Auto's last level at that level's lowest scale, whatever was kept.
-  const b=browser({coarse:true})
-  const g=open()
-  const bottom=g.bottom(393,852)
-  g.barest(393,852)
-  assert.deepEqual([g.quality.level,g.quality.scale],[bottom.level,bottom.scale])
-  assert.equal(g.lowest(393,852),true)
-  assert.deepEqual(play(g,{still:true}),{resized:0,moved:false})
-  // And a still page keeps no step for other visits.
-  assert.deepEqual(Object.keys(b.saved()).filter(k=>k!=='swing-quality'),[])
-})
-
-test('a bare start keeps still for its first seconds, then climbs as the tier does',()=>{
-  // Fast frames, 60 a second, with nothing arriving: stamps are the frames' own.
-  const play=(g,pace,from,seconds)=>{
-    let resized=0
-    for(let i=0;i<seconds*60;i++)pace.frame(1/60,3,(from+i/60)*1000)
-    return [g.quality.level,g.quality.scale]
-  }
-  browser({coarse:true})
-  const g=open()
-  g.barest(393,852)
-  const bottom=[g.quality.level,g.quality.scale]
-  let resized=0
-  const pace=g.pace(null,()=>{resized++},()=>false,{still:true,frees:60})
-  pace.size(393,852)
-  assert.deepEqual(play(g,pace,100,59.9),bottom)
-  assert.equal(resized,0)
-  // Let go at 60 s after its first frame: up a step at a time to the top.
-  play(g,pace,160,4)
-  assert(resized<=1)
-  const top=play(g,pace,164,120)
-  assert.deepEqual(top,[g.quality.range[0],1])
-  assert(resized>=3)
-  // With no such time it stays for the whole visit.
-  browser({coarse:true})
-  const h=open()
-  h.barest(393,852)
-  const stay=h.pace(null,()=>{throw new Error('resized')},()=>false,{still:true})
-  stay.size(393,852)
-  assert.deepEqual(play(h,stay,100,240),bottom)
 })

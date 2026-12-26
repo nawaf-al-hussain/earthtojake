@@ -9,15 +9,14 @@ const regions = [{cells:[0,8,0,8]},{cells:[8,16,0,8]}]
 const path = name => new URL('https://example.com/'+name)
 
 test('what is asked of the workers ahead is what the page asks for later: each job is sent once',() => {
-  for (const pads of [false,true]) for (const low of [false,true]) {
+  for (const low of [false,true]) {
     const sent = [], shop = pool(8,8,() => ({postMessage(m) { sent.push(m) }}))
     // Made anew for each side, as if each wrote its own.
     const every = ask => [ask.far(regions,true),ask.base(),ask.far([regions[0]]),...index.tiles.map(e => ask.tile(e))]
-    for (const m of every(asks({index,path,low,pads}))) shop.ahead(m)
+    for (const m of every(asks({index,path,low}))) shop.ahead(m)
     assert.equal(sent.length,5)
-    for (const m of every(asks({index,path,low,pads}))) shop.run(m)
+    for (const m of every(asks({index,path,low}))) shop.run(m)
     assert.equal(sent.length,5,'none is asked twice')
-    for (const m of sent) if (m.kind !== 'base') assert.equal(m.pads,pads,m.kind+' is padded as the page asks')
   }
 })
 

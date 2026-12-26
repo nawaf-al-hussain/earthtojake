@@ -84,12 +84,12 @@ const index = {grid:{i0:0,j0:0,cols:16,rows:8},bands:[1,2],files:{base:'base.bin
 const regions = [{cells:[0,8,0,8]},{cells:[8,16,0,8]}]
 
 test('a region\'s boxes are asked for again alone and without the towers; the first ask is as it was',() => {
-  const ask = asks({index,path:name => new URL('https://example.com/'+name),low:true,pads:true})
+  const ask = asks({index,path:name => new URL('https://example.com/'+name),low:true})
   const first = ask.far(regions,true), again = ask.far([regions[1]],true,false)
-  assert.deepEqual(first,{kind:'far',url:'https://example.com/far.bin',grid:index.grid,bands:index.bands,pads:true,
+  assert.deepEqual(first,{kind:'far',url:'https://example.com/far.bin',grid:index.grid,bands:index.bands,
     regions:[[0,8,0,8],[8,16,0,8]],simple:true,towers:true})
-  assert.deepEqual(again,{kind:'far',url:first.url,grid:index.grid,bands:index.bands,pads:true,regions:[[8,16,0,8]],simple:true})
-  assert.deepEqual(ask.far([regions[1]]),{kind:'far',url:first.url,grid:index.grid,bands:index.bands,pads:true,regions:[[8,16,0,8]]})
+  assert.deepEqual(again,{kind:'far',url:first.url,grid:index.grid,bands:index.bands,regions:[[8,16,0,8]],simple:true})
+  assert.deepEqual(ask.far([regions[1]]),{kind:'far',url:first.url,grid:index.grid,bands:index.bands,regions:[[8,16,0,8]]})
   // Never mistaken for what was asked ahead (pool.js).
   const keys = [first,again,ask.far([regions[1]]),ask.far([regions[1]],true)].map(m => keyOf(m))
   assert.equal(new Set(keys).size,4)

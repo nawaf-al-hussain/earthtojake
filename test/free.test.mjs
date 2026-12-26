@@ -201,7 +201,7 @@ test('a worker\'s geometry gives its bytes back as each buffer reaches the card'
 })
 
 test('letting a scene go frees the padded copies made for it, and no array of the scene\'s own',() => {
-  for (const way of [scene => release({scene,pads:true}),scene => shed(scene,{pads:true})]) {
+  for (const way of [scene => release({scene}),scene => shed(scene)]) {
     const scene = new T.Scene(), g = new T.BufferGeometry(), n = 6
     const own = {
       position:new Float32Array(3*n).fill(2),normal:new Int16Array(3*n).fill(5),color:new Uint8Array(3*n).fill(9),
@@ -270,14 +270,16 @@ test('cut scenery sends the same bytes, and gives back the arrays nothing else h
     assert.equal(chunk(new T.Group().add(plain.mesh),{...options,free:true}),4)
     const a = parts(plain.mesh).map(upload)
     assert.equal(a.length,cut ? 4 : 1)
+    // Sorted, not cut, its fields are the ones it was built with, a fourth number after every three.
+    if (!cut) for (const name of fields) assert.deepEqual(a[0][name].sent.filter((_,i) => i%4 < 3),plain.was[name],name)
     // Its builder's, or (lone) a geometry that nothing else holds, as a worker's is.
-    for (const pads of [false,true]) for (const lone of [false,true]) {
+    for (const lone of [false,true]) {
       const made = wide(), {own,was} = made
       if (lone) alone(made.mesh.geometry)
-      assert.equal(chunk(new T.Group().add(made.mesh),{...options,free:true,pads}),4)
+      assert.equal(chunk(new T.Group().add(made.mesh),{...options,free:true}),4)
       // What it was built from, before anything is sent.
       for (const [name,array] of Object.entries(own)) {
-        const gone = moves && lone && (cut || pads && fields.includes(name))
+        const gone = moves && lone && (cut || fields.includes(name))
         if (gone) assert.equal(array.length,0,name+': copied from and not drawn, given back at once')
         else if (name === 'index') assert.deepEqual([...array].sort((x,y) => x-y),[...was.index].sort((x,y) => x-y))
         else assert.deepEqual([...array],was[name],name)
@@ -285,12 +287,12 @@ test('cut scenery sends the same bytes, and gives back the arrays nothing else h
       const b = parts(made.mesh).map(upload)
       assert.equal(b.length,a.length)
       for (const [k,part] of a.entries()) for (const name of [...drawn,...fields]) {
-        const one = part[name], other = b[k][name], padded = pads && fields.includes(name)
-        assert.deepEqual(padded ? other.sent.filter((_,i) => i%4 < 3) : other.sent,one.sent,name+': the same numbers are sent')
-        if (padded) assert.equal(other.sent.length,one.sent.length/3*4,name+': a fourth number after every three')
+        const one = part[name], other = b[k][name], padded = fields.includes(name)
+        assert.deepEqual(other.sent,one.sent,name+': the same numbers are sent')
+        if (padded) assert.equal(other.sent.length%4,0,name+': a fourth number after every three')
         // A square's arrays and a padded copy are made by the cutter; the rest is its builder's unless it is alone.
         if (cut || lone || padded) { if (moves) assert.equal(other.array.length,0,name+': given back as it is sent') }
-        else assert.equal(other.array.length,one.sent.length,name+': its builder\'s, the collector\'s')
+        else assert.equal(other.array.length,other.sent.length,name+': its builder\'s, the collector\'s')
       }
       // What its builder may still read, once everything is on the card.
       if (!lone) for (const [name,array] of Object.entries(own)) {
@@ -306,7 +308,7 @@ test('scenery that came padded is not cut, and its copies are not given back',()
   pad(g)
   const came = ['normal','color','surface'].map(k => g.attributes[k].data)
   for (const options of [{triangles:8,runs:{multi:true,attach() {}}},{size:2500,triangles:8}])
-    assert.equal(chunk(new T.Group().add(mesh),{...options,free:true,pads:true}),0)
+    assert.equal(chunk(new T.Group().add(mesh),{...options,free:true}),0)
   for (const b of came) {
     assert.equal(Object.hasOwn(b,'onUploadCallback'),false)
     assert.equal(b.array.length,64,'Made elsewhere: whoever made it may read it')

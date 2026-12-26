@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {KEEP,through,surplus,room} from '../src/island/spare.js'
+import {KEEP,through,surplus} from '../src/island/spare.js'
 
 const MB = 1048576
 
@@ -36,19 +36,6 @@ test('over its room the city lets go of what cannot be seen first, the farthest 
   assert.deepEqual(surplus([small,large],MB),[large])
 })
 
-test('a device gives the city room by what it is, and less after the browser ended its page',() => {
-  const desktop = room(), laptop = room({low:true}), phone = room({low:true,coarse:true}), small = room({low:true,coarse:true,memory:4})
-  assert(desktop > laptop && laptop > phone && phone > small)
-  // No device's room is under what the city asks for standing still at the
-  // median place, some 200 MB on the light tier and 240 MB on the full one.
-  assert(small >= 250*MB && desktop >= 600*MB)
-  // An iPhone tells no memory.
-  assert.equal(room({low:true,coarse:true,memory:undefined}),phone)
-  // A page that follows one the browser ended holds the same.
-  for (const died of [1,2,9]) assert.equal(room({low:true,coarse:true,died}),phone)
-  for (const r of [desktop,laptop,phone,small]) assert(Number.isInteger(r) && r > 0)
-})
-
 test('the island counts every byte it lets go of',() => {
   // What trimTo weighs is nearBytes+extraBytes+farBytes: a layer let go
   // without its bytes taken off would leave the city over its room for good.
@@ -56,5 +43,5 @@ test('the island counts every byte it lets go of',() => {
   const added = source.match(/extraBytes \+= /g)?.length ?? 0, taken = source.match(/extraBytes -= /g)?.length ?? 0
   assert.equal(added,1)
   assert.equal(taken,2,'where a layer is dropped and where its tile is')
-  assert.match(source,/const room = ctx\.room > 0 \? ctx\.room : Infinity/,'no room given: all that lingers is kept')
+  assert.match(source,/const room = ctx\.room > 0 \? \(\) => ctx\.room :\n\s*ctx\.card != null \? \(\) => roomOf\(ctx\.card,ctx\.held\?\.\(\)\.total \?\? 0,nearBytes\+extraBytes\+farBytes,loading \? SCENE\*ctx\.card : 0\) : null/,'no room given: all that lingers is kept')
 })
