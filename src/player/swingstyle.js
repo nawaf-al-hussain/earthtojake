@@ -8,8 +8,9 @@
 import { mix, smooth, abs } from './atelier.js'
 
 // How much of each accent a family takes: the lazy hang keeps most of its
-// own shape, and the plumb and the swan are lines of their own, left alone.
-const SHARE = [1, 1, 1, 1, 1, .8, .45, 0, 0]
+// own shape, and the plumb, the swan, the swallow and the helix are lines of
+// their own, left alone. A family added later is left alone until listed.
+const SHARE = [1, 1, 1, 1, 1, .8, .45, 0, 0, 0, 0]
 
 const WHIP = {lean:40, fold:-20, bend:4, longLift:-26, longKnee:16, longOpen:9, longToe:38,
   shortLift:2, shortKnee:74, shortOpen:12, shortToe:32, reach:-56, spread:42, elbow:14}
@@ -25,7 +26,7 @@ const OPENS = [KICK, SCISSOR, KICK, DRAW, SCISSOR, DRAW, KICK, SCISSOR, KICK]
 
 // ahead: -1 at the back of the arc, 0 under the anchor, 1 out in front.
 export function accents({ahead, speed, climb, hold, style}) {
-  const share = (SHARE[style] ?? .8)*hold
+  const share = (SHARE[style] ?? 0)*hold
   return {
     whip: .85*share*(1-smooth(.08,.62,abs(ahead)))*smooth(11,28,speed),
     open: .9*share*smooth(.22,.72,ahead)*smooth(.5,6,climb)

@@ -18,7 +18,7 @@ test('the legs open only while climbing out in front', () => {
 })
 
 test('the plumb, the swan and a held catch keep their own shapes', () => {
-  for (const over of [{style:7}, {style:8}, {hold:0}]) {
+  for (const over of [{style:7}, {style:8}, {style:9}, {style:10}, {style:42}, {hold:0}]) {
     assert.equal(at({...over}).whip, 0)
     assert.equal(at({...over, ahead:.9}).open, 0)
   }
