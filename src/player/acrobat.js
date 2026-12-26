@@ -1603,9 +1603,9 @@ export function acrobat({rig,root,uniforms}) {
     // last and not so far. The first take throws the arm back and lifts
     // the eyes first. Same feet, same palms, same contact either way.
     const bow=take===1
-    pelvis.set(-h*.04*low,mix(.86,.455-.04*depth,low),-.07*low)
+    pelvis.set(-h*.04*low,mix(.86,.414-.04*depth,low),-.07*low)
     const hip=roll(-h*7*low).multiply(pitch(8+(bow?34:27)*low)).multiply(yaw(h*(bow?10:18)*low))
-    const back=roll(-h*4*low).multiply(pitch(13+(bow?68:47)*low)).multiply(yaw(-h*(bow?8:15)*low))
+    const back=roll(-h*4*low).multiply(pitch(13+(bow?74:62)*low)).multiply(yaw(-h*(bow?8:15)*low))
     const head=roll(-h*3*low).multiply(pitch(6+low*mix(bow?30:47,bow?-2:-9,up))).multiply(yaw(-h*9*low*up))
     spine(hip,back,head)
     for(const {side,solve,socket,reach} of legs) {
@@ -1615,14 +1615,14 @@ export function acrobat({rig,root,uniforms}) {
       end.sub(start).clampLength(.27,reach-.006).add(start)
       solve(start,end,side*(front ? .19 : .4),front ? 0 : .97*low,front ? 0 : .5*low,side*(front ? .3 : .72))
     }
-    plant(-h,V(-h*.2,.03+.5*rise,.37-.2*rise),true,rise)
+    plant(-h,V(-h*.161,-.13+.6*rise,.26-.1*rise),true,rise,true)
     if(bow) arm(h,-4-38*low,22+26*low,14+10*low,62,.32,9,-6)
     else arm(h,-12-57*low,36+25*low,7,25,.32,14,-12)
     // The far palm taps through the compression and lifts with the eyes:
     // a second contact at the impact, gone before the picture settles on
     // its one hand. Not a plant — the palm only rides the blow.
     const tap=low*(1-smooth(.04,.22,age))
-    if(tap>.01)plant(h,V(h*.24,.02+.3*rise,.42-.06*low),true,tap)
+    if(tap>.01)plant(h,V(h*.2,-.08+.3*rise,.27-.06*low),true,tap,true)
     aimX=-.15*h
     aimY=mix(bow?-.55:-.6,bow?.05:.2,up)
     furrow=-.7*low
@@ -1978,7 +1978,7 @@ export function acrobat({rig,root,uniforms}) {
       trickTime+=dt*(closing ? (done<.28 ? -2.6 : 2.6) : 1)
       if(trickTime<=0 || trickTime>=trickSpan) trick=null
       else {
-        trickTurn.setFromAxisAngle(trickAxis,TAU*trickSide*smooth(0,1,trickTime/trickSpan))
+        trickTurn.setFromAxisAngle(trickAxis,TAU*(flips[trick]?.turns??1)*trickSide*smooth(0,1,trickTime/trickSpan))
         joints.hip.b.quaternion.premultiply(trickTurn)
       }
     }

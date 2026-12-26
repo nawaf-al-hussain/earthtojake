@@ -10,7 +10,7 @@
 export const flips = {
   front: {span:.62, side:1},
   back:  {span:.66, side:-1},
-  double:{span:1.18, side:-1},
+  double:{span:1.18, side:-1, turns:2},
   // The corkscrew: the same tuck taken round the line of travel instead of
   // across the shoulders, so the turn reads as a drill, not a somersault.
   cork:  {span:.74, side:-1}
