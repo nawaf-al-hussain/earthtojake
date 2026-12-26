@@ -21,6 +21,7 @@ import {bounded} from '../bounded.js'
 import {dance} from '../dance.js'
 import {depth} from '../layers.js'
 import {aerial} from '../../render/aerial.js'
+import {normalizeBind} from '../bind-normalize.mjs'
 
 const u=value=>({value})
 const V=()=>new T.Vector3()
@@ -141,6 +142,12 @@ export function makeSpiderPlayer(asset,shared={},look={}){
   }
   const bones=mesh.skeleton.bones
   const bind=mesh.skeleton.boneInverses.map(m=>m.clone().invert())
+  // The rip's bind re-aimed onto the tuned convention (bind-normalize.mjs):
+  // every solver aim inherits the bind's limb directions, and the imported
+  // rips ship their own — arms 54-71° out (Carla: 45°), TASM2 a wide-stride
+  // thigh bind. The skin's inverses are rebuilt with it, so the skinning
+  // stays exact at the new bind.
+  normalizeBind(bones, bind, mesh.skeleton.boneInverses)
   const table={bones,bind}
   // The web lines' sockets: each hand's own origin, as the spool reads it.
   const hand=name=>bones.find(b=>b.name===name)
