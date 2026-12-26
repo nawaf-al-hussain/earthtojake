@@ -699,3 +699,41 @@ the retired ids, local boot + Character panel driven live — **105 rows,
 Spider-Man present, zero errors** — and a kept native (Spider-Gwen)
 picked and animating (11,587 px / 3 s, zero errors). No deploy — the
 owner's freeze holds; the retirement rides the next owner-token deploy.
+## 2026-12-26 — every printed effect gets a switch: the Print page of the pause menu
+
+The owner asked for the printed visual effects — the plate slip, the ghost
+doubling, the figure's airborne ink among them — to be toggleable from the
+menu/settings. The print already had one gain per effect (`render/look.js`'s
+table: ink, plates, ghost, screen, hatch, rim, glass, rooms, glow,
+flourish, and the two the level presets hold back, group and layers); what
+it lacked was a way for a player to reach them. The pause menu grows a
+seventh tile, **Print** (`game/input/print.js`, the controlsPanel pattern):
+one switch per effect, "All on" and "All off" over them, each switch kept
+in this browser (`swing-print` in localStorage, the sense.js pattern —
+junk in a kept record reads back as the defaults, unknown names drop,
+values become plain booleans).
+
+Three marks had no gain to switch, so they gained one: the **grain** and
+the **vignette** (baked into `finish.frag`'s printed pass, now scaled by
+`extra.y`/`extra.z`) and the **figure's airborne ink** — the whole
+`player/edge.js` treatment (the pose gathered into an ink mass at speed,
+the night hold that darkens the figure after dusk, the sunward streak and
+offset blue return, the foil accents), gated by `extra.w` from `look.js`'s
+tick. The state reaches the gains through a new `look.stock()`: the menu
+hands the whole switch state over, and every level change — a Graphics
+cycle, a shed scale on a slow machine — re-applies it after the preset
+lands, so no preset can turn a switch back on and no switch can raise a
+mark above its level's own strength. With every switch on, the picture is
+byte-for-byte the shipped one; the bare tier still sheds grain, vignette
+and figure ink first, as the print always has.
+
+Verified: `test:activity` 1301/1301 (one first-run flake in
+`test/free.test.mjs`, the recorded environmental memory-accounting assert,
+green on the repeat run — the same flake the bind-normalize landing
+sampled); the browser halves `--minimal` and `--touch` green locally
+(SHA-256 `7c2f1e44…`, both halves' zero-error asserts passed); and a live
+drive of the page itself — tile opens it, the eighteen controls all
+present, a flip lands in storage at once and survives a reload, All off /
+All on round-trips, zero page errors (`scripts/print_drive.mjs` outside
+the repo, screenshots held by the owner's report). No deploy — the
+owner's freeze holds; the landing rides the next owner-token deploy.
