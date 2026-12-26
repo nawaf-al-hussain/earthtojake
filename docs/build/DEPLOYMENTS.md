@@ -1847,3 +1847,56 @@ session (the eighteenth record's guard).
 **Not deployed.** Production still serves `index-BuGzUze9.js` with the
 nine-pack roster; the next deploy — the roster restore's step 6, on the
 owner's token — carries this pair to the Worker from `main`'s tip.
+
+## 2026-12-26 (twentieth record) — the roster restored: the runbook executed end to end, the whole 106-pack cast live again with the three takes and the perch pair
+
+The owner's token arrived. The eighteenth record's runbook, step by
+step, on `main`'s tip `f74668d` (nothing reverted, nothing rebuilt
+blind — every count checked before the next step ran):
+
+1. **Rollback.** `wrangler@4.173.1 rollback b60e9127-179e-4e21-9c9e-b6c29c579a48`
+   — deployed to 100% of traffic. Production served the sixteenth
+   deploy's whole 107-block asset set again (briefly with the old JS —
+   ADR-002's "a rollback re-lands what it loses" covers the window).
+2. **Pack recovery.** `node scripts/restore-spider.mjs --force` against
+   the rolled-back deployment's own bundle and blocks: **106/106
+   recovered byte-exact**, every pack hash matching its inlined slug
+   (`out/people/` back to 106 files). `spider.bin` matched the
+   2026-12-21 production pack (`3b45a4be59bab7d6`, 746,249 B) and its
+   block answered 200 on the live worker again.
+3. **Rebuild.** `npx vite build --mode edge` over the standing packs
+   (the scans constraint from the seventeenth record still holds — no
+   scans, so pack/native regeneration stays owed, it does not block
+   this): `index-BSRFTgmd.js`, 1,562.65 kB, 107 blocks in
+   `out/edge/scene/`.
+4. **Local preflight (before any deploy).** `roster_check.mjs` PASS —
+   106 packs, 106 mapped, 107 blocks (a pack-blind tree now fails
+   here, not on the Worker). Boot green: HUD correct, 12,187 frame
+   pixels changed in 3 s, zero errors. Menu drive green: 108 people
+   rows, the Spider-Man row present, zero errors.
+5. **Deploy.** `wrangler@4.173.1 deploy` from `main`'s tip — worker
+   **`99b2a9d1-510c-40e1-ad1e-440e2e768fb3`**, production serving
+   `index-BSRFTgmd.js` (sha256
+   `ff83b0da489cbc72beab0c570a170661ec95fb0830b17a71d1ceac6da1911b4d`).
+6. **Live checks (the sixteenth record's set).** `probe-live.mjs`: the
+   spider pack 200 (746,342 B through the handshake) and the roster
+   control block 200 (380,316 B — the block the eighteenth record
+   found at 404). `menu_pick.mjs spider` on production: the account
+   tile opens, the Spider-Man row picks, the world resumes and the
+   figure animates on the crown (3,507 frame pixels in 3 s), zero
+   page errors.
+
+**What rode along.** The deploy is `main`'s tip, so the whole-roster
+restore also went live with the three new takes (`12e788a`: the plumb,
+the reach, the bow) and the perch handoff pair (`d20caa8`: the
+gargoyle's solved two-bone arm plant, the on-ones perch draw, the
+chest-folding crouch) — the nineteenth record's "not deployed" note is
+closed. Tagged `release/roster-restore-2026-12-26`. Registry
+`lastDeploy` moved to this record; the restore session checked out.
+
+**Still lost, owner-only** (unchanged from the eighteenth record's
+inventory): `out/scans/` and the SU rips drop — re-supplyable only by
+the owner; they feed pack/native *regeneration*, not deploys from the
+standing packs. The fifteenth/sixteenth sessions' screenshots are
+replaced by this record's own checks.
+

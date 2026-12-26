@@ -454,3 +454,17 @@ plant (rest + footing bands unchanged, all green), full suite
 **1271/1271**, browser halves `--minimal` / `--keys` / `--touch` green
 (one known WebGL flake retried on `--keys`). Not deployed — the deploy
 rides the roster restore (both need the owner token).
+
+**The token arrived and both threads shipped** (2026-12-26, the
+twentieth record): the eighteenth record's runbook executed end to end
+— rollback to `b60e9127`, **106/106 packs recovered byte-exact** from
+the rolled-back deployment's own bundle, rebuild, `roster_check` PASS
+(106/106/107), boot + menu green, deployed `main`'s tip `f74668d`
+(worker `99b2a9d1`, bundle `index-BSRFTgmd.js`, sha256
+`ff83b0da…`) — and the whole 106-pack cast, the three takes and the
+perch handoff pair are live together, verified with the sixteenth
+record's checks (probe 200s, the Spider-Man pick animating on
+production, zero errors). Tagged `release/roster-restore-2026-12-26`.
+Still owner-only: `out/scans/` and the SU rips drop (pack/native
+regeneration inputs, not deploy blockers).
+

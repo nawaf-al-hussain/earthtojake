@@ -70,22 +70,13 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [
-    {
-      "agent": "restore",
-      "branch": "main",
-      "worktree": "/home/z/my-project/work/repo-earthtojake",
-      "scope": ["src/player/movement.js", "src/player/windup.js", "src/player/cadence.js", "test/perch.test.mjs", "test/figure.test.mjs", "docs/build/DEPLOYMENTS.md", "docs/agents/REGISTRY.md", "STATUS.md"],
-      "when": "2026-12-26",
-      "task": "roster-loss forensics + recovery runbook (blocked on owner token); land the archived mp-port perch handoff pair (d41ca4f+a28ac70) onto main, take-aware"
-    }
-  ],
+  "sessions": [],
   "lastDeploy": {
     "when": "2026-12-26",
-    "bundle": "index-BuGzUze9.js",
-    "sha256": "276302f1cce308d3e98254cd9bb1702337b26708a960f3f0eeaceb4a5ece51cc",
-    "worker": "0a59ecd4-de22-4ffa-9512-bd5fae0c5d41",
-    "record": "docs/build/DEPLOYMENTS.md — seventeenth record"
+    "bundle": "index-BSRFTgmd.js",
+    "sha256": "ff83b0da489cbc72beab0c570a170661ec95fb0830b17a71d1ceac6da1911b4d",
+    "worker": "99b2a9d1-510c-40e1-ad1e-440e2e768fb3",
+    "record": "docs/build/DEPLOYMENTS.md — twentieth record (the roster restore)"
   }
 }
 ```
@@ -116,4 +107,4 @@ ledger rows back to 2026-12-18) is preserved at
 | 2026-12-26 ~05:00 | restore | Scope widened by one file: `test/perch-takes.test.mjs` joins the claim — the gargoyle take's bands there were measured against the old euler hold and must re-band to the solved plant (the rest take's bands and the footing test hold unchanged). |
 | 2026-12-26 ~06:30 | restore | Checked out — both tasks landed on `main` as two commits (docs + the perch pair). The eighteenth record (roster-loss forensics, full loss inventory, the recovery runbook — rollback `b60e9127` → `restore-spider.mjs` → rebuild → deploy, waiting on the owner token) with `scripts/roster_check.mjs` guarding the count; the nineteenth record carries the perch handoff pair landed take-aware (`d41ca4f`+`a28ac70` content, rest take kept, gargoyle solved), 1271/1271 + three browser halves green. The glide patch assessed as already landed (`f53876e`) — nothing applied. Scope claim released; final head recorded in the second commit. |
 | 2026-12-26 ~06:25 | native | Checked out — LANDED. The §5 knee forensics line rebased onto the 2026-12-26 mainline tip `f74668d` (over anim's `d20caa8` take-aware swing) and landed on `main` as `763ec8c..4e0d4c5` (registry check-in, the forensics harness `scripts/knee-forensics.mjs`, the §5 record in `docs/NATIVE-MODELS.md`, plus a re-verification item: the forensics re-run deterministic on the rebased tip — the conclusions hold (spacings 1.0000, root→hip-only skeleton drift, knee tearing miles-specific, the rigid counterfactual does not eliminate it), while the ground control reads x4.09 where the audit stamped x7.26, so absolute ratios are recipe-stamped). No deploy — the owner's freeze holds and `lastDeploy` (`index-BuGzUze9.js`, worker `0a59ecd4`) is untouched. Scope released. |
-
+| 2026-12-26 ~06:45 | restore | Checked in briefly (token window) and out the same session: the eighteenth record's runbook executed end to end on the owner's fresh token. Rollback to `b60e9127` at 100% of traffic; `restore-spider.mjs --force` recovered **106/106** packs byte-exact (every hash matched its slug; `spider.bin` matched the 2026-12-21 production pack, its block 200 again); rebuild over the standing packs → `index-BSRFTgmd.js`; `roster_check` PASS (106 packs, 106 mapped, 107 blocks); boot + menu green (108 rows, Spider-Man present, zero errors); deployed `main`'s tip `f74668d` — worker `99b2a9d1`, verified live (probe 200s, the pick animating, zero errors; the twentieth record); tagged `release/roster-restore-2026-12-26`. The three takes and the perch handoff pair went live with the whole roster. Scope released; sessions emptied. |
