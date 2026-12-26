@@ -1,3 +1,4 @@
+import { styleSwing } from './swingstyle.js'
 import {coast} from './coast.js'
 import {freeFlight,chainBuild} from './performance.js'
 import {swimming} from './swim.js'
@@ -680,6 +681,11 @@ export function acrobat({rig,root,uniforms}) {
       bend=mix(bend,9,drawn)
       fold=mix(fold,-6,drawn)
     }
+    // The arc's two accents: the whip under the anchor, the legs opening out
+    // in front. The catch and the lazy dangle keep their own pictures.
+    ;({lean,fold,bend,longLift,longKnee,longOpen,longToe,shortLift,shortKnee,shortOpen,shortToe,reach,spread,elbow}=styleSwing(
+      {lean,fold,bend,longLift,longKnee,longOpen,longToe,shortLift,shortKnee,shortOpen,shortToe,reach,spread,elbow},
+      {ahead:clamp(-line.z/.75,-1,1),speed:v.length(),climb:v.y,hold:catchUp*(1-stretch)*(1-trail)*(1-idle),style:beat.style}))
     // Wrapped round the corner of a building, the whole figure lies in
     // toward the wall. The outside leg sweeps wide and the eyes are
     // already down the next street.
@@ -814,6 +820,43 @@ export function acrobat({rig,root,uniforms}) {
     furrow=mix(brow,furrow,strength)
     drag=mix(side,drag,strength)
     jolt=mix(rise,jolt,strength)
+  }
+
+  // Off a good line the body snaps long for a beat before it does anything
+  // else: chest thrown forward and arched, both arms swept back, legs
+  // trailing with one knee soft.
+  function burst(beat,v) {
+    const h=beat.hand
+    const lean=clamp(72-Math.atan2(v.y,Math.hypot(v.x,v.z))*180/PI*.6,40,96)
+    const base=pitch(lean)
+    pelvis.set(0,.95,-.08)
+    spine(base,base.clone().multiply(pitch(-22)),pitch(lean-50))
+    leg(h,base,-16,5,5,12,38)
+    leg(-h,base,-4,8,8,58,32)
+    for(const side of [1,-1]) arm(side,-54,46,10,10,.06,8,-8)
+    aimY=-.22
+  }
+
+  // A committed dive: head first down the line of the fall, legs together
+  // and pointed. Each dive take carries its own arms (laid back along the
+  // sides, spread like a swallow, or one fist leading), and the air keeps
+  // working the shape so it is never a statue.
+  function spear(beat,v) {
+    const h=beat.hand
+    const lean=clamp(90+Math.atan2(-v.y,Math.hypot(v.x,v.z))*180/PI*.8,100,156)
+    const take=(beat.style??0)%3, buffet=Math.sin(beat.age*8.5), sway=Math.sin(beat.age*2.3)
+    const base=roll(3*h+5*sway).multiply(pitch(lean))
+    pelvis.set(0,.96,-.05)
+    spine(base,base.clone().multiply(pitch(-9)),pitch(lean-46))
+    leg(h,base,-4+2*buffet,3,3,5+3*sway,44)
+    leg(-h,base,3-2*buffet,4,4,22-5*sway,40)
+    if(take===1) for(const side of [1,-1]) arm(side,-34+3*buffet*side,66,10,14,.06,10,-6)
+    else {
+      if(take===2) arm(h,148+2*buffet,12,6,8,.6,4,0)
+      else arm(h,-66+3*buffet,17,8,9,.08,10,-6)
+      arm(-h,-66-3*buffet,17+8*take,8,9,.08,10,-6)
+    }
+    aimY=-.3
   }
 
   // The grip opens before the arm comes down. Follow through from the
@@ -967,8 +1010,12 @@ export function acrobat({rig,root,uniforms}) {
       overlay(open,crest,beat,v)
       if(trick && !flips[trick]) overlay(sin(PI*smooth(0,1,trickTime/trickSpan))**.6*(1-brake),drawIn,beat,v)
     }
+    if(beat.origin==='release' && !flips[trick] && beat.age<.46)
+      overlay(.92*smooth(0,.08,beat.age)*(1-smooth(.22,.46,beat.age))*(1-brake)*(1-dive),burst,beat,v)
     overlay(dive,plunge,beat,v)
     overlay(freefall*(1-brake),highDive,beat,v)
+    // Held long enough and falling fast enough, the dive becomes a spear.
+    overlay(dive*smooth(26,42,-v.y)*(1-entry),spear,beat,v)
     // A tucked flip keeps its ball over a fast fall too.
     if(flips[trick]) overlay(sin(PI*smooth(0,1,trickTime/trickSpan))**.6*(1-brake),drawIn,beat,v)
     if(fly.wing>.001) overlay(fly.wing,glideHold,beat,v)
