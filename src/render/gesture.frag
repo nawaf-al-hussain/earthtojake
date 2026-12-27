@@ -89,7 +89,12 @@ vec3 impressionInk(vec3 col,vec2 p,vec2 q,float dots,float grain){
   // The impressions are the player's switch too (trace.y, the menu's
   // Print page): zero, no trail is drawn.
   float opacity=echo.w*trace.y*(1.-actorMask);
-  vec3 blue=vec3(.086,.811,1.083),red=vec3(1.16,.12,.226);
+  // In Noir the print carries no colour, and a blue impression would sit
+  // in monochrome as a near-black the picture never asked for: each trail
+  // takes its own grey instead, a light one where the blue stood and a
+  // dark one where the red did, so the echo keeps its two voices.
+  vec3 blue=mix(vec3(.086,.811,1.083),vec3(1.04,1.02,.99),noir.x);
+  vec3 red=mix(vec3(1.16,.12,.226),vec3(.05,.05,.05),noir.x);
   vec3 work=mix(col,red,clamp(far*opacity*.73,0.,.87));
   return mix(work,blue,clamp(near*opacity,0.,.95));
 }

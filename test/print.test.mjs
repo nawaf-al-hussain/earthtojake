@@ -5,6 +5,7 @@
 // every shed scale.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { EFFECTS, defaults, readOf, printSettings, row, page, printPanel } from '../src/game/input/print.js'
 import { look } from '../src/render/look.js'
 
@@ -16,20 +17,21 @@ const memory = () => {
 }
 const silent = () => { throw new Error('no storage') }
 
-test('the effects: seventeen, named, each with its word and what it does',()=>{
-  assert.equal(EFFECTS.length,17)
+test('the effects: nineteen, named, each with its word and what it does',()=>{
+  assert.equal(EFFECTS.length,19)
   assert.deepEqual(EFFECTS.map(e=>e.name),
-    ['ink','plates','ghost','stroke','echo','screen','hatch','rim','glass','rooms','glow','flourish','grain','vignette','air','group','layers'])
+    ['noir','bars','ink','plates','ghost','stroke','echo','screen','hatch','rim','glass','rooms','glow','flourish','grain','vignette','air','group','layers'])
   for (const effect of EFFECTS) {
     assert.equal(effect.name,row(effect,true).match(/data-act="([^"]+)"/)[1],effect.name)
     assert(effect.label && effect.what,effect.name+' needs its word and its what')
   }
 })
 
-test('the defaults: every mark on but the two the level presets hold back',()=>{
+test('the defaults: every mark on but the two the level presets hold back and the two modes',()=>{
   const state = defaults()
-  assert.equal(Object.keys(state).length,17)
-  for (const effect of EFFECTS) assert.equal(state[effect.name],!(effect.name==='group'||effect.name==='layers'))
+  assert.equal(Object.keys(state).length,19)
+  for (const effect of EFFECTS)
+    assert.equal(state[effect.name],!(effect.name==='group'||effect.name==='layers'||effect.name==='noir'||effect.name==='bars'))
 })
 
 test('a kept state reads back: partial merges over the defaults, junk is the defaults',()=>{
@@ -126,6 +128,8 @@ test('look(): every gain the page names is on the gain table, at the presets’ 
   assert.deepEqual([0,1,2].map(n=>look.levels[n].air),[0,1,1])
   assert.deepEqual([0,1,2].map(n=>look.levels[n].stroke),[1,1,1],'the strokes run at every tier, as they always have')
   assert.deepEqual([0,1,2].map(n=>look.levels[n].echo),[0,1,1],'the echoes are shed at the bare tier, as gesture.js sheds them')
+  assert.deepEqual([0,1,2].map(n=>look.levels[n].noir),[0,0,0],'no preset holds noir — a mode, not a tier strength')
+  assert.deepEqual([0,1,2].map(n=>look.levels[n].bars),[0,0,0],'no preset holds the bars either')
 })
 
 test('look.stock(): a switch holds over every quality level and shed scale',()=>{
@@ -147,6 +151,86 @@ test('look.stock(): a switch holds over every quality level and shed scale',()=>
   assert.equal(look.gain.plates,.7,'the bare tier’s own plate slip stands')
   look.stock(null)
   assert.equal(look.gain.ink,.6,'cleared, the presets stand alone')
+})
+
+test('look.stock(): a mode runs at full strength at every tier, and no preset turns it back',()=>{
+  const {look} = stage()
+  look.quality(2)
+  look.stock({...defaults(),noir:true,bars:true})
+  assert.equal(look.gain.noir,1,'noir on at level 2')
+  assert.equal(look.gain.bars,1,'the bars with it')
+  look.quality(0)   // the bare tier: a mode is not shed with the tiers
+  assert.equal(look.gain.noir,1,'noir still on at level 0')
+  assert.equal(look.gain.bars,1)
+  look.quality(1)
+  assert.equal(look.gain.noir,1)
+  // Off, it is off at every tier; cleared, the presets stand alone.
+  look.stock({...defaults(),noir:false,bars:false})
+  assert.equal(look.gain.noir,0)
+  assert.equal(look.gain.bars,0)
+  look.stock(null)
+  assert.equal(look.gain.noir,0,'the presets hold neither')
+  // A Graphics cycle (quality() again) keeps a mode that is on.
+  look.stock({...defaults(),noir:true})
+  look.quality(2)
+  look.quality(0)
+  assert.equal(look.gain.noir,1,'the cycle never turns the mode back')
+})
+
+test('the tick lands noir on its own uniform: off nothing, on the mode, the bar and the still clock',()=>{
+  const {tickers,u,look} = stage()
+  look.quality(2)
+  look.stock({...defaults(),noir:false,bars:false})
+  tickers[0](0,.016)
+  assert.deepEqual(u.noir.value.toArray(),[0,0,0,0],'noir off: the pass takes nothing')
+  look.stock({...defaults(),noir:true,bars:true})
+  tickers[0](.2,.016)
+  // A node has no camera aspect, so the bar reads off the fallback screen;
+  // and no matchMedia, so the clock runs as a page without the reduced-
+  // motion request does — the lamp wobbles, never far.
+  assert.equal(u.noir.value.x,1,'noir on')
+  assert.ok(u.noir.value.y>.01&&u.noir.value.y<.5,'the bar is the 2.39:1 gate, sane on any screen')
+  assert.ok(Math.abs(u.noir.value.w-1)<.03,'the lamp holds near its own light')
+  // The seed steps at the shutter, twenty-four times a second, and holds
+  // inside one; the flicker redraws at its own beat, sixteen a second, and
+  // holds inside that. t=.2 sits in the fourth shutter, t=.21 crosses into
+  // the fifth, t=.23 stays inside it, t=.5 crosses again.
+  assert.equal(u.noir.value.z,1,'the seed stepped once, at the shutter the frame sits in')
+  const lamp = u.noir.value.w
+  tickers[0](.21,.016)
+  assert.equal(u.noir.value.z,2,'the next shutter steps the seed once more')
+  tickers[0](.23,.016)
+  assert.equal(u.noir.value.z,2,'the same shutter, the same seed')
+  assert.equal(u.noir.value.w,lamp,'the same beat, the same light')
+  tickers[0](.5,.016)
+  assert.equal(u.noir.value.z,3,'and the shutter after')
+  // The bars off leave the bar at zero; the amount stands.
+  look.stock({...defaults(),noir:true,bars:false})
+  tickers[0](.7,.016)
+  assert.equal(u.noir.value.x,1)
+  assert.equal(u.noir.value.y,0,'no gate without the bars switch')
+  // Off again, and the uniform goes quiet at once.
+  look.stock({...defaults()})
+  tickers[0](.9,.016)
+  assert.deepEqual(u.noir.value.toArray(),[0,0,0,0])
+})
+
+test('the printed pass: noir tones under the filmic knee, the film over the toned frame',()=>{
+  const frag = readFileSync(new URL('../src/render/finish.frag',import.meta.url),'utf8')
+  assert.match(frag,/uniform vec4 noir;/,'the pass carries noir on its own uniform')
+  assert.match(frag,/if\(noir\.x<=0\.\)return col;/,'the tone leaves the picture untouched while noir is off')
+  assert.match(frag,/if\(noir\.x<=0\.\)return c;/,'the film leaves it untouched too')
+  const main = frag.slice(frag.indexOf('void main()'))
+  const toned = main.indexOf('filmic(noirGrade('), filmed = main.indexOf('noirFilm(col,p')
+  assert.ok(toned>=0,'the tone is taken under the filmic knee')
+  assert.ok(filmed>toned,'the film goes over the toned frame, last of all')
+  assert.match(main,/col=filmic\(noirGrade\(max\(col,vec3\(0\.\)\)\)\);/)
+  assert.match(main,/col=noirFilm\(col,p,gl_FragCoord\.xy\);/)
+  // The grey voices the trails take while noir stands: read out of
+  // gesture.frag, where the echoes are drawn.
+  const trail = readFileSync(new URL('../src/render/gesture.frag',import.meta.url),'utf8')
+  assert.match(trail,/mix\(vec3\(\.086,\.811,1\.083\),vec3\(1\.04,1\.02,\.99\),noir\.x\)/,'the blue trail takes its light grey')
+  assert.match(trail,/mix\(vec3\(1\.16,\.12,\.226\),vec3\(\.05,\.05,\.05\),noir\.x\)/,'the red trail takes its dark grey')
 })
 
 test('the tick carries the three printed gains to the pass on extra.y/z/w and the motion family on trace',()=>{

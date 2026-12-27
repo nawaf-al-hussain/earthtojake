@@ -26,11 +26,15 @@ const {smoothstep,clamp}=MathUtils
 // (game/input/print.js) keeps one switch per effect in this browser and
 // hands the state to look.stock(), re-applied here over every level and
 // shed scale. A switch left on is the preset's own strength; off, the
-// gain is zero whatever the level.
+// gain is zero whatever the level. Two of the page's effects are modes,
+// not strengths — noir, the whole picture in black and white, and the
+// letterbox bars cut with it — and no preset holds either: a switch
+// turned on carries one at full strength at every level (they cost a
+// handful of sums, nothing to shed), and off, zero, the presets alone.
 export const levels=[
-  {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0,flourish:0,grain:0,vignette:0,air:0,stroke:1,echo:0},
-  {screen:.8,hatch:.8,ink:1,plates:1,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1},
-  {screen:1,hatch:1,ink:1,plates:1,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1}
+  {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0,flourish:0,grain:0,vignette:0,air:0,stroke:1,echo:0,noir:0,bars:0},
+  {screen:.8,hatch:.8,ink:1,plates:1,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1,noir:0,bars:0},
+  {screen:1,hatch:1,ink:1,plates:1,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1,noir:0,bars:0}
 ]
 // Distance between dots as a fraction of the picture height.
 const pitch=1/96
@@ -49,6 +53,31 @@ export function look(ctx){
   // smear the street takes at speed (x) and the red and blue impressions
   // trailing the figure (y). The menu's Print page switches both.
   const trace=u.trace={value:new Vector2()}
+  // Noir's own uniform (finish.frag): the amount (x), the letterbox's bar
+  // (y), the grain's seed (z) and the projector's flicker (w). The seed
+  // steps at the projector's shutter, twenty-four times a second, and the
+  // flicker is drawn here on the CPU, where it can be irregular without an
+  // unbounded time inside a shader hash. A player who asks the browser for
+  // reduced motion holds both still: the seed stands, the lamp holds.
+  const noir=u.noir={value:new Vector4()}
+  const still=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
+  let shutter=-1,seed=0,throb=-1,exposure=1
+  function noirClock(t){
+    if(gain.noir<=.001){noir.value.set(0,0,0,0);return}
+    if(!still){
+      const frame=Math.floor(t*24)
+      if(frame!==shutter){shutter=frame;seed=(seed+1)&63}
+      const beat=Math.floor(t*16)
+      if(beat!==throb){throb=beat
+        const dip=Math.random()<.04?-.03:0
+        exposure=1+(Math.random()-.5)*.024+.008*Math.sin(t*7.3)*Math.sin(t*2.1)+dip}
+    }else exposure=1
+    // The bars are the gate a 2.39:1 print cuts out of this screen's own
+    // shape: half the height a wider picture would leave over, nothing
+    // where the screen is already that wide.
+    const bars=gain.bars>.001?Math.max(0,Math.min(.5,(1-(camera.aspect||1.7778)/2.39)*.5)):0
+    noir.value.set(1,bars,seed,exposure)
+  }
   // The gain of the layered air, and the hour without the shade of a canyon.
   const mist=u.mist={value:new Vector2()}
   // Screen position, age from 0 to 1 and strength of each flourish.
@@ -62,15 +91,17 @@ export function look(ctx){
   let chosen=2,ceiling=2
   // The player's per-effect switches (game/input/print.js), or none. On a
   // level change the preset lands first, then the switches: on, the
-  // preset's own value; off, zero. So a switch survives every Graphics
+  // preset's own value — full strength for a mode, which no preset holds —
+  // off, zero. So a switch survives every Graphics
   // cycle and every shed scale, and nothing the presets do can turn one
   // back on.
   let stock=null
+  const modes={noir:1,bars:1}
   function quality(n){
     chosen=clamp(Math.round(n),0,levels.length-1)
     level=Math.min(chosen,ceiling)
     Object.assign(gain,levels[level])
-    if(stock)for(const name in stock)gain[name]=stock[name]?levels[level][name]:0
+    if(stock)for(const name in stock)gain[name]=stock[name]?(modes[name]??levels[level][name]):0
     return level
   }
   // The frame clock shrinks the picture when a machine falls behind.
@@ -167,6 +198,7 @@ export function look(ctx){
     extra.value.set(gain.flourish*paint,gain.grain,gain.vignette,gain.air)
     trace.value.set(gain.stroke,gain.echo)
     mist.value.set(gain.layers*paint,u.dusk?.value??0)
+    noirClock(t)
     for(const mark of marks){
       const age=(t-mark.start)/mark.life
       const live=age>=0&&age<1

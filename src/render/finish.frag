@@ -10,6 +10,9 @@ uniform vec4 press,extra,burst,dash,panel;
 // The motion family's own gains (render/look.js): the strokes' (x) and
 // the impressions' (y) — the menu's Print page switches both.
 uniform vec2 trace;
+// Noir's own uniform (render/look.js): the amount (x), the letterbox's
+// bar (y), the grain's seed (z) and the projector's flicker (w).
+uniform vec4 noir;
 varying vec2 point;
 vec4 filmDepths;
 float actorMask;
@@ -64,6 +67,50 @@ float hash(vec2 p){
 vec3 filmic(vec3 col){
   vec3 x = max(vec3(0.),col-.729);
   return min(col,vec3(.729))+x/(1.+x*3.44);
+}
+// Spider Noir (the menu's Print page): the picture in black and white, a
+// 1930s print. The tone is taken on the whole finished picture — print on
+// or off — and it is shaped only under the filmic knee, meeting it with
+// one slope, so the highlights keep the roll-off they already had and the
+// knee stays seamless. A soft toe, never a clip: the blacks fall away
+// without banding against the 8-bit output.
+float noirCurve(float x){
+  const float K=.729;
+  float t=clamp(x/K,0.,1.),u=1.-t;
+  return x+K*t*u*u*(1.9*t-.55);
+}
+vec3 noirGrade(vec3 col){
+  if(noir.x<=0.)return col;
+  float y=clamp(gray(col),0.,16.);
+  vec3 mono=noirCurve(y)*vec3(1.02,1.,.96);
+  // After dark the indigo sits deeper than a print can hold: lift the
+  // hour a little, so dusk keeps its greys instead of crushing to black.
+  mono*=1.+.07*night;
+  return mix(col,mono,noir.x);
+}
+// The film itself, laid over the toned picture: two sizes of grain, mixed
+// into a rough triangle and weighted to the mid-tones, stepping at the
+// projector's shutter on the seed the CPU sends; the flicker rides the
+// same uniform; a ±half-step dither keeps the 8-bit output honest. The
+// grain and the deeper corners ride the player's own Grain and Vignette
+// switches (extra.y/z, the menu's Print page) — noir adds nothing the
+// player has switched off. The bars cut the projector gate's frame.
+vec3 noirFilm(vec3 c,vec2 uv,vec2 px){
+  if(noir.x<=0.)return c;
+  vec2 o=noir.z*vec2(37.,17.);
+  float n=hash(px+o)+hash(floor(px/2.3)+o.yx+19.)-1.;
+  float l=clamp(gray(c),0.,1.);
+  float mids=1.-.6*abs(2.*l-1.);
+  float g=n*.045*extra.y*mids;
+  float vig=1.-.2*extra.z*smoothstep(.25,.707,length(uv-.5));
+  vec3 f=c*vig*noir.w+g;
+  f+=(hash(px+o+3.1)-.5)/255.;
+  c=mix(c,f,noir.x);
+  if(noir.y>.001){
+    float d=min(uv.y,1.-uv.y);
+    c*=mix(1.,smoothstep(noir.y-.003,noir.y+.003,d),noir.x);
+  }
+  return clamp(c,0.,1.);
 }
 vec3 scan(vec2 p, float z) {
   vec2 px=stepSize;
@@ -281,5 +328,10 @@ void main(){
   work=impressionInk(work,p,q,dots,grain);
   if(extra.x>.001)work=flourishes(work,p,grain);
   col=mix(col,work,paint);
-  gl_FragColor=vec4(filmic(max(col,vec3(0.))),1.);
+  // Noir takes the whole finished picture, print on or off, and the film
+  // goes over the toned frame last. Nothing of either stands when the
+  // switch is off: one compare, then the pass as it always was.
+  col=filmic(noirGrade(max(col,vec3(0.))));
+  col=noirFilm(col,p,gl_FragCoord.xy);
+  gl_FragColor=vec4(col,1.);
 }

@@ -4,9 +4,14 @@
 // gains of the print itself (render/look.js: ink, plates, ghost, the
 // strokes, the trails, the rest) and three that had no gain before this
 // page — the grain, the vignette and the figure's own airborne ink
-// (finish.frag, player/edge.js, carried on extra.y/z/w). A switch left on
+// (finish.frag, player/edge.js, carried on extra.y/z/w). Above them the two
+// modes that are not strengths at all: Noir, the whole finished picture in
+// black and white — a 1930s print, with a grain and a flicker of its own —
+// and the letterbox bars it cuts the frame with (render/look.js carries
+// them on their own noir uniform). A switch left on
 // is the level preset's own strength, never
-// more; off, the mark leaves the picture entirely. The state reaches the
+// more (a mode, which no preset holds, runs at its full strength at every
+// level); off, the mark leaves the picture entirely. The state reaches the
 // gains through look.stock() (render/look.js), so a Graphics change or a
 // shed scale re-applies it, and with every switch on the game draws exactly
 // as it did before this page existed.
@@ -15,10 +20,12 @@ import { head } from './ink.js'
 // The key the settings are kept under.
 const KEY = 'swing-print'
 
-// The effects the page offers, in the order it lists them: the print's own
-// gain table first (render/look.js), the page's three additions after, then
-// the two the level presets hold back.
+// The effects the page offers, in the order it lists them: the two modes
+// first, the print's own gain table after (render/look.js), the page's three
+// additions, then the two the level presets hold back.
 export const EFFECTS = [
+  {name:'noir', label:'Spider Noir', what:'the whole picture in black and white — a 1930s print, grain, flicker and all'},
+  {name:'bars', label:'Letterbox', what:'the 2.39:1 frame a projector gate cuts, while Noir is on'},
   {name:'ink', label:'Ink lines', what:'contours and creases'},
   {name:'plates', label:'Plate slip', what:'red and blue print layers apart'},
   {name:'ghost', label:'Ghost doubling', what:'doubled plates at speed and on a quick pan'},
@@ -38,10 +45,15 @@ export const EFFECTS = [
   {name:'layers', label:'Layered air', what:'stepped haze between skylines — off at every level'}
 ]
 
+// The modes: no preset holds them, so a switch turned on carries one at
+// full strength at every level (render/look.js quality()); off is off.
+const MODES = new Set(['noir','bars'])
+
 // The state as it starts: every mark of the print on, the two the level
-// presets hold back (tone groups, layered air) off with them.
+// presets hold back (tone groups, layered air) and the two modes off with
+// them — with every switch at its start the game draws as it always did.
 export const defaults = () => Object.fromEntries(EFFECTS.map(e =>
-  [e.name, e.name !== 'group' && e.name !== 'layers']))
+  [e.name, e.name !== 'group' && e.name !== 'layers' && !MODES.has(e.name)]))
 
 // A kept state as the page reads it: the defaults, whatever a kept record
 // holds over them (unknown names dropped, every value a plain true or
