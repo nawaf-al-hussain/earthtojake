@@ -2601,3 +2601,86 @@ Registry `lastDeploy` moved to this record.
 chat and due for rotation (GitHub → Developer settings → Tokens;
 Cloudflare → Manage API Tokens). No token material lives in this repo or
 this record.
+
+## Thirty-second record — 2026-12-27 ~12:15 — the motion blur and the red and blue trails take their own switches
+
+**The ask.** The owner, after the Print page landed and its switches
+were verified live: two of the effects still have no switch — the
+motion blur, and the red and blue glitch that happens sometimes.
+
+**The find.** Re-verified in the tree before anything was touched. The
+motion blur — `gesture.frag` `rush()`'s wet strokes and smear the street
+takes at speed and on a quick pan — is driven by the `speed` uniform
+alone; `press.z` (the Ghost doubling switch) only styles it, and with
+the ghost off the smear is stronger, not gone, so no switch could
+silence it. The red and blue trails — `impressionInk()`'s impressions,
+`vec3(1.16,.12,.226)` red under `vec3(.086,.811,1.083)` blue, cast
+behind the figure at a flick or a catch — are gated by `echo.w` alone
+(gesture.js writes it from the flick's weight and the stride), no gain
+at all. The plate slip's own red and blue fringe already had its
+switch; these were the two the page missed.
+
+**The fix.** Each takes its own print gain — `stroke`, `echo` — carried
+on a new `trace` uniform (render/look.js writes it beside `press` and
+`extra`; finish.frag declares it; both gates read it in the spliced
+gesture code): `rush()` returns before the strokes when `trace.x` is
+zero — the quick pan's doubled plates stay the Ghost switch's own,
+drawn as they were — and `impressionInk()`'s opacity rides
+`echo.w*trace.y`, so zero leaves no trail. The Print page lists both
+rows between the ghost doubling and the screen dots (**Motion blur** —
+the wet strokes and smear the street takes at speed and on a quick pan;
+**Ink trails** — the red and blue impressions that trail the figure).
+The presets hold today's picture exactly when every switch is on:
+stroke 1 at every level (the strokes have always run at every tier),
+echo 0 at the bare tier (where gesture.js has always shed the echoes).
+A kept state written before the change reads back unchanged — the new
+names take the defaults.
+
+**Gates.** Work on `task/print-motion-traces` (cut from the
+thirty-first record's tip `bc5232c`; the registry check-in `16598ec`
+landed first; re-fetched before the fast-forward — origin had not
+moved). `agent:preflight` green; full node suite **1322/1322**; the
+capture build's live click matrix over **all seventeen switches** —
+each flips, lands in the store at once, the gain moves 0 off / the
+preset's own strength on (stroke 0↔1, echo 0↔1), All off / All on walk
+every gain, a Graphics cycle never turns a switch back, both boot
+probes and the reload probe APPLIED. The browser `--local` desktop walk
+stops at the Account page's `placed()` assertion — named per precedent
+with proof: a byte-identical failure and geometry on the pristine tip
+`16598ec` without the branch's work (the 105-row card at a 480-high
+window: the −.4° tilt's bounding box spreads ~7.5 px past the
+tolerance) — pre-existing, left for the Account page's own domain.
+Landed on `main` as `16598ec..43b7ab5` (fast-forward) and pushed
+before deploying.
+
+**Deploy.** From the tip `43b7ab5` on the owner's token (`wrangler
+whoami` green, account-owned): pack recovery from the live deployment
+**103/103**, `deploy:check` PASS (production still the thirty-first
+record byte-exact), a fresh edge build over the standing packs
+(`vite build --mode edge` with `PLAY_ORIGIN` set per the README's
+deploy line — `npm run edge`'s pack/native steps need owner-only
+sources and were not run; roster **103** packs, **103** mapped,
+**104** blocks), worker **`491869ca-7537-4106-b132-a91f17366888`**,
+bundle **`index-DAPF8-EZ.js`**, 1,578,103 B, sha256
+`cb181cd940818380a3ffb9fd359920dd1b5aceac17529a1c26eba6959aa4756b`
+served byte-exact, the Motion blur and Ink trails rows and the
+`uniform vec2 trace` declaration in the served bytes.
+
+**The thirty-first's miss, found and corrected.** The served
+thirty-first bundle carried **zero** unfolded reporting guards — built
+with `PLAY_ORIGIN` unset (the twenty-ninth record's failure mode): the
+three `vitals.js`/`attempts.js`/`stats.js` guards had constant-folded
+to false and their `location.origin` reads dead-coded away, so play,
+load and race reporting has been silent from the client since that
+deploy. This record's build sets `PLAY_ORIGIN` to the site origin, and
+the served bytes carry all three guards unfolded again.
+
+**Live.** A headless drive of the production site itself: the menu
+offers the Print tile, the page serves all seventeen switches with
+their words, Motion blur and Ink trails start On, flip to Off, land in
+the kept store, survive a reload applied at boot, return On, zero page
+errors.
+
+**Standing obligation, unchanged.** The owner's tokens remain pasted
+in chat and due for rotation. No token material lives in this repo or
+this record.
