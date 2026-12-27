@@ -810,7 +810,7 @@ export function acrobat({rig,root,uniforms}) {
   // Between two lines: one clear shape at the top of each arc, and now and
   // then a full turn about the spine on the way up to it.
   const top=hang({spine,pelvis,leg,arm,pitch,yaw,roll})
-  let figure=0, trick=null, lastTrick=null, trickTime=0, trickSpan=1, trickSide=1, flipUntil=-1
+  let lastAim=null, calledTrick=null, figure=0, trick=null, lastTrick=null, trickTime=0, trickSpan=1, trickSide=1, flipUntil=-1
   const trickAxis=V(), trickTurn=Q()
   function crest(beat,v) {
     const line=top.draw(beat,v,bank,figure)
@@ -1744,6 +1744,11 @@ export function acrobat({rig,root,uniforms}) {
     // flourishes answer it here, drawn and heard only: the motor never
     // moves for it, so flight, clock and race run the same without.
     const armed=!!action.trickGate
+    // A trick called by direction waits until there is room for it, and is
+    // done once per press.
+    const aim=armed ? action.trickAim||null : null
+    if(aim!==lastAim) calledTrick=lastAim=aim
+    const fits=name=>name && !action.dive && (flips[name] ? roomFor(action,flips[name].span) : (action.touchdown??Infinity)>.55)
     const change=abort || hoist!==riding || mode!==action.mode || (reach!==0 && reach!==hand) || move!==lastMove
     if(action.mode!=='jump') kickSide=0
     else if(lastMove==='wallrun' && move!=='wallrun') kickSide=wallSide
@@ -1792,7 +1797,9 @@ export function acrobat({rig,root,uniforms}) {
         // always draws only what the release itself earned.
         const want=rehearsedTrick && (rehearsedTrick==='flip' || rehearsedTrick==='twist' ||
           rehearsedTrick==='barrel' || flips[rehearsedTrick]) ? rehearsedTrick : null
-        const pick=want || (keen && open.length ? open[Math.floor((n-Math.floor(n))*open.length)] : null)
+        const called=fits(calledTrick) ? calledTrick : null
+        if(called) calledTrick=null
+        const pick=want || called || (keen && open.length ? open[Math.floor((n-Math.floor(n))*open.length)] : null)
         lastTrick=pick
         if(pick==='flip') {
           somersault=1.12-.128*smooth(32,84,Math.hypot(rise,beat.speed))
@@ -1878,14 +1885,16 @@ export function acrobat({rig,root,uniforms}) {
     // for it, one drawing at a time on the same cadence a release earns.
     // Drawn and heard only, like every flourish.
     if(armed && !reset && mode==='air' && !action.anchor && !action.gliding &&
-      !action.dive && !trick && !somersault && (action.touchdown??Infinity)>.43 && t>=nextTurn) {
+      !action.dive && !trick && !somersault && (action.touchdown??Infinity)>.43 && (t>=nextTurn || fits(calledTrick))) {
       const airTurns=[]
       if(roomFor(action,flips.back.span)) airTurns.push('back','front')
       if(roomFor(action,flips.cork.span)) airTurns.push('cork')
       if(roomFor(action,flips.double.span)) airTurns.push('double')
       if((action.touchdown??Infinity)>.55) airTurns.push('twist')
       const open=airTurns.filter(name=>name!==lastTrick)
-      const pick=open.length ? open[Math.floor(beat.variation*7.31)%open.length] : null
+      const called=fits(calledTrick) ? calledTrick : null
+      if(called) calledTrick=null
+      const pick=called || (open.length ? open[Math.floor(beat.variation*7.31)%open.length] : null)
       if(pick) {
         trick=pick
         trickTime=1e-4

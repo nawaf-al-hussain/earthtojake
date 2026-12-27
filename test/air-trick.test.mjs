@@ -96,3 +96,10 @@ test('a fall without room draws nothing, gate or no gate',()=>{
   assert.ok(![...named].some(n=>TRICKS.has(n)),
     `no flourish inside the contact forecast: ${JSON.stringify([...named])}`)
 })
+
+test('the stick names the trick: the one called is the one drawn',()=>{
+  for(const name of ['back','cork','barrel']){
+    const drawn=[...fall(own(),.5,air({trickGate:true,trickAim:name}))].filter(n=>TRICKS.has(n))
+    assert.deepEqual(drawn,[name],`called ${name}: ${JSON.stringify(drawn)}`)
+  }
+})

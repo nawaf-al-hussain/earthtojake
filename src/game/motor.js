@@ -65,7 +65,7 @@ export function createMotor(ctx) {
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
-    cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1, trickGate:false}
+    cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1, trickGate:false, trickAim:null}
   // `geo` answers what stands where, for whatever asks without moving (courses/place.js).
   const motor = {position:p, velocity:v, yaw:Math.PI, runSpeed:0, action, reset, step, cast:geo.cast, geo, street:feet.street,
     limits:limits(geo)}
@@ -1282,6 +1282,12 @@ export function createMotor(ctx) {
     lastJump = !!input.jump
     if (input.trickDown) trickGate = !trickGate
     action.trickGate = trickGate
+    // With the gate open the stick also names the trick: back for a
+    // backflip, to a side for a barrel roll, back and to a side for a
+    // corkscrew. Forward names nothing: it is already how she flies. Read
+    // by the drawing only.
+    const side = Math.abs(input.x || 0)
+    action.trickAim = !trickGate ? null : input.y < -.5 ? (side > .35 ? 'cork' : 'back') : side > .5 && !(input.y > .5) ? 'barrel' : null
     zip.tick(dt)
     action.moveAge += dt
     lastGrip = pressed
