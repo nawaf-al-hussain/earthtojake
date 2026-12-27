@@ -2436,3 +2436,63 @@ the union.
 chat and due for rotation (GitHub → Developer settings → Tokens;
 Cloudflare → Manage API Tokens). No token material lives in this repo
 or this record.
+
+## Twenty-ninth record — 2026-12-27 ~04:50–05:45 — the deploy race: the union clobbered, then re-landed, and the reporting fix rides along
+
+A two-agent deploy race, both halves recorded here so the sequence
+stands. The deploy session (its check-in `8ba7655`, pushed ~04:10) ran
+its gates — `deploy:check` PASS at that moment, production still the
+twenty-seventh record's bytes — then built and shipped from the tip:
+worker `eb31bd55-…`, bundle `index-CSHR7cH5.js`, 1,570,164 B, verified
+byte-exact live at ~04:50. What its `deploy:check` could not see: the
+anim session had already shipped twice in the same window — the patch
+deploy (worker `cc7afbb6`, the twenty-eighth record's first half,
+~03:10) and the union re-land over `8ba7655` (worker `51182ef1`,
+bundle `index-D7HpTf-h.js`, recorded 04:24). The ~04:50 deploy
+therefore **superseded the union with the pre-patch tree** — the
+twenty-eighth's animation series was live for ~25 minutes and then
+gone. Caught on the record push (rejected, origin moved), audited
+byte-first (live served `index-CSHR7cH5.js`; the union bundle already
+GC'd, 404 through the CDN), and remediated per ADR-002: a rollback
+re-lands what it loses. Process lesson, recorded: `deploy:check` must
+run immediately before `wrangler`, in the same breath — a chain run as
+separate steps across ~25 minutes is a race window.
+
+**The re-land.** `main` moved to the union tip `04fbd1e`, packs
+re-verified (`restore-spider.mjs --force` **103/103**), rebuilt — and
+the rebuild surfaced a second, older regression: built with
+`PLAY_ORIGIN` unset, the bundle's three reporting guards
+(`vitals.js`/`attempts.js`/`stats.js`: `!!__PLAY_ORIGIN__&&location.
+origin===__PLAY_ORIGIN__`) constant-fold to `!1` — play, load and race
+reporting **disabled**. README's deploy line says
+`PLAY_ORIGIN=https://your.domain npm run deploy`; the re-land sets it
+to the site origin, and the served bundle now carries the three
+unfolded `location.origin==="https://swing.ghostcity-mp.workers.dev"`
+guards. (The byte delta against the superseded union's recorded
+`117572c1…` is consistent with this define — their build carried the
+literal, a plain rebuild does not; their bytes are unrecoverable, so
+the identity claim below rests on the tree + markers + gates, all
+re-run here.)
+
+Gates on the shipped build, run in this session: roster **PASS
+103/103/104**; the union fingerprint in the built bundle (`pelvisY`,
+the sail's pin `<=11`, the sail row `10,2,34,-8,-6`, the hammock row
+`118,20,10,18`, the accents numerics), zero retired ids; node suite
+**1316/1316**; local boot 81,104 px / 3 s zero errors; local menu 105
+rows with the Print tile, zero errors. Deployed from `04fbd1e`'s tree
+on the owner's account-owned token: worker
+**`15d65e6c-a8fd-4363-ae6f-5ba8c1c0b110`**, bundle
+**`index-CIcB7VOz.js`**, 1,576,080 B, sha256
+**`8ace9a962ef2e0ebbbbd0cac2ca130967c227caf8e9b5e09e87b41f6f724a866`**
+— verified live byte-first (`cmp` clean), the three reporting guards
+in the served bytes, every union marker, zero retired ids. Live: boot
+green (81,174 px / 3 s, zero errors), the menu's **105 rows** with the
+Print tile, zero errors, the kept spider pack 200 (746,342 B) and all
+four retired blocks 404 through the real handshake. The union is live
+again — the ledge crouch, the shoulder-driven walk, the emotes, the
+swingstyle accents, the zip's cruise, the wider climb, the sail, the
+hammock and the Print page together — now with reporting on.
+
+Standing obligations unchanged: the owner's tokens rotate after use —
+no token material lives in this repo or this record; `out/scans/` +
+the SU rips still owner-only.
