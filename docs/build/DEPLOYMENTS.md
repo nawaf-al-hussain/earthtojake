@@ -2742,3 +2742,76 @@ inputs byte-verified against the live deployment (**103/103**). Registry
 chat and due for rotation (GitHub → Developer settings → Tokens;
 Cloudflare → Manage API Tokens). No token material lives in this repo or
 this record.
+
+## Thirty-fourth record — 2026-12-27 ~21:00 — the ground run has weight, and the air was measured clean
+
+**The patch.** The owner handed over Claude's `momentum-v2.patch` with the
+word: assess it, see what can be used, do not break anything. Assessed
+before anything was touched: two commits, sequenced deliberately. The
+first gives the ground run **weight** — a new `motion/momentum.js`: the
+run builds up over a few steps instead of snapping to pace, braking grows
+with speed (30–80), turning is an arc that widens with pace (about a
+five-metre circle at a sprint), a hard corner costs some of that pace,
+and reversing means braking through zero first; velocities are
+**support-relative**, so moving platforms carry her, and once under way
+she faces where she is *going*, not where the stick points. Wired into
+the motor's ground branch only — air, glide and walls keep the old clamp —
+with `PHYSICS_VERSION` bumped `2.9 → 3.0` and both routes' physics strings
+with it, per the leaderboard convention: every board row records the
+version it was set on, and boards and stored bests carry over. The
+assist-off camera numbers re-pinned at 1e-4 (the camera follows the
+motor), the island course's physics assertion updated. The second commit
+fixes exactly the regression the first would have made: a run released
+beside a roof edge carried her over it — so the motor now probes the
+ground where an easy stop would end (`feet.below`, the stopping-room
+heuristic `pace²/60 + .5` m) and a stop beside a drop **bites at once**,
+as a skid does; pinned by a full-motor roof test, walk and run, released
+with .6 m of roof left and required to still be on it 90 frames later.
+Nothing momentum-related existed on the tip before (the module is new —
+"v2" is the patch's own revision); `follow.test.mjs`'s re-pinned numbers
+are the camera honestly tracking the new physics. The carriage layer of
+the thirty-third record rides on top unchanged (it follows whatever speed
+does, and its own unit tests are untouched).
+
+**The gate.** Full suite on the branch: **1343/1343, nothing red** — the
+momentum and edge tests 6/6 in isolation. Cut `task/ground-momentum` from
+the noir tip `73fa9ae`, session checked in on the branch, origin
+re-fetched before the fast-forward (it had not moved); landed on `main`
+as `ccc7994..c8b1349` and pushed before deploying.
+
+**The air-feel investigation.** In parallel, the owner reported that the
+free-fall and dive animations feel off without being able to pinpoint
+what changed. Measured rather than guessed: a probe drove the player's
+own `movement()` through a canonical run → leap → free fall → dive on the
+pre-v5 tip (`8ba7655`) and on the current tree, dumping the drawn rig at
+sampled frames. Result: the **free-fall pose is byte-identical** between
+the two trees (88 bones, every sampled fall frame equal to 4e-3); the
+**dive's entry blend is the same curve on both** (the same ten-frame
+deceleration into the plunge), and the steady dive pose converges within
+ten frames; the descent ramp (`descent.js` untouched), the spear overlay's
+gating, the swing accents (hold-gated), the emotes' turning path (crowd
+and flip frames only) and the carriage (air frames reset) were each ruled
+out by reading; the motor's physics in the whole range changed only by
+the trick call's `trickAim` (read by the drawing only); and the print
+defaults reproduce the old picture exactly ("with every switch on the
+game draws exactly as it did before this page existed"), with noir off by
+default. What *did* change, by design, is the dive's wardrobe: the
+compass joined the crest shapes as the thirteenth weight and the kite as
+the fourteenth, so a dive now sometimes opens into those silhouettes
+where it used to draw only the older set. For the owner's own A/B: pin a
+family with `?take=0..13` (`0` being the plain take) to compare the dive
+shapes against the old vocabulary, and note that **B toggles the trick
+gate** — with the gate left open, stick directions call flourishes at
+once instead of the old cadence, which reads as the air drawing
+differently; press B once to close it and compare. The standing
+obligation is unchanged: the owner's tokens remain due for rotation.
+
+**Deploy.** From the tip `c8b1349` on the owner's token: worker
+`a979c333-38a0-44e5-a691-6ff3a567a26f`, bundle `index-BxPx4ivJ.js`,
+verified live byte-first — sha256
+`d2ea83ee2ed68c87194ab68629ac94b02f0a39a29efaf17d00bcc1708843b722`
+served, byte-exact with the local build, the momentum turn-rate constant
+in the served bytes exactly once, with the trick call's `trickAim`, the
+carriage's pivot bounds, the sail row, the hammock row and `pelvisY` all
+intact. Pack inputs byte-verified against the live deployment
+(**103/103**). Registry `lastDeploy` moved to this record.
