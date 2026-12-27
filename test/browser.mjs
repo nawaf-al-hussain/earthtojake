@@ -756,13 +756,13 @@ async function desktop(page,responses){
   await pressed(page,'toggleSound',true)
   assert.equal(await page.evaluate(()=>localStorage.getItem('swing-sound')),null)
   assert.equal(await page.locator('dialog [data-do="toggleTwos"],dialog [data-do="toggleStats"],dialog .sharing').count(),0)
-  // Six tiles, in order: Account, Multiplayer, the Leaderboard, Map,
-  // Controls and Restart. (The Leaderboard shows once the board can be
-  // had, which this local server has none of.)
+  // Seven tiles, in order: Account, Multiplayer, the Leaderboard, Map,
+  // Controls, Print and Restart. (The Leaderboard shows once the board can
+  // be had, which this local server has none of.)
   assert.deepEqual(await page.locator('dialog .actions:not(.make)>button').evaluateAll(l=>l.map(b=>b.dataset.panel||b.dataset.do)),
-    ['entry','crowd','board','map','controls','reset'])
+    ['entry','crowd','board','map','controls','print','reset'])
   assert.deepEqual(await page.locator('dialog .actions:not(.make)>button:not([hidden]):not([data-do="board"])').evaluateAll(l=>l.map(b=>b.innerText.replace(/\s+/g,' ').trim())),
-    ['Account','Multiplayer','Map','Controls','Restart R'])
+    ['Account','Multiplayer','Map','Controls','Print','Restart R'])
   // Map: the big map a click away, the Course Builder, and every course,
   // this city's marked; View map opens the big map, and Escape returns to
   // the page, whose Back returns to its tile.
