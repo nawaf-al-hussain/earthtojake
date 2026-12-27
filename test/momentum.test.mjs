@@ -1,0 +1,37 @@
+// The ground run's weight: build-up, braking, arcs and reversals.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { momentum } from '../src/game/motion/momentum.js'
+
+const dt = 1/60
+function run(from, to, frames, input={run:true}) {
+  let v = from, travelled = 0
+  for (let i = 0; i < frames; i++) {
+    v = momentum(v[0],v[1],to[0],to[1],dt,input)
+    travelled += Math.hypot(...v)*dt
+  }
+  return { v, speed: Math.hypot(...v), travelled }
+}
+
+test('she builds up to a run over a few steps, not at once', () => {
+  assert(run([0,0],[0,7.6],6).speed < 3)
+  assert(run([0,0],[0,7.6],40).speed > 7.5)
+})
+
+test('a stop takes room but never much of it', () => {
+  for (const pace of [7.6, 12]) {
+    const out = run([0,pace],[0,0],60)
+    assert(out.speed === 0 && out.travelled > .4 && out.travelled < 2.2, `${pace}: ${out.travelled}`)
+  }
+})
+
+test('a turn is an arc, wider at a sprint', () => {
+  const heading = v => Math.abs(Math.atan2(v[0],v[1]))
+  const jog = heading(run([0,7.6],[7.6,0],6).v), sprint = heading(run([0,17.4],[17.4,0],6).v)
+  assert(jog > sprint && sprint > .2 && jog < 1.5)
+})
+
+test('reversing brakes first and then goes back', () => {
+  assert(run([0,7.6],[0,-7.6],4).v[1] > 0)
+  assert(run([0,7.6],[0,-7.6],60).v[1] < -7)
+})

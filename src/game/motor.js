@@ -1,4 +1,5 @@
 import { Vector3, MathUtils } from 'three'
+import { momentum } from './motion/momentum.js'
 import { geometry } from './motion/geometry.js'
 import { body } from './motion/body.js'
 import { limits } from './motion/limits.js'
@@ -15,7 +16,7 @@ import { wallRun } from './motion/wallrun.js'
 
 // Bumped whenever a change to the movement would alter a timed run. Each
 // leaderboard row records the version it was set on; boards carry over.
-export const PHYSICS_VERSION = '2.9'
+export const PHYSICS_VERSION = '3.0'
 
 export const G = 23.5
 const { clamp } = MathUtils
@@ -432,7 +433,12 @@ export function createMotor(ctx) {
       // should still finish within a step of the edge.
       const drive = input.walk ? 28 : input.run ? 94 : 56
       const stop = Math.max(44,Math.min(146,8.3*pace0))
-      delta.clampLength(0,dt*(braking ? Math.max(stop,drive) : drive))
+      if (action.mode === 'ground' && !input.glide) {
+        const x = v.x-support.vx, z = v.z-support.vz
+        const [nx,nz] = momentum(x,z,x+delta.x,z+delta.z,dt,input)
+        delta.x = nx-x
+        delta.z = nz-z
+      } else delta.clampLength(0,dt*(braking ? Math.max(stop,drive) : drive))
     }
     v.add(delta)
     v.y = support.s?.vy || 0
@@ -1369,7 +1375,12 @@ export function createMotor(ctx) {
     }
     if (onFoot(action.mode)) {
       walk(dt,input,grip)
-      if (!action.wall) face(intent.x,intent.z,dt)
+      // Once under way she faces where she is going, not where the stick is.
+      const gx = v.x-(support?.vx || 0), gz = v.z-(support?.vz || 0)
+      if (!action.wall) {
+        if (action.mode === 'ground' && !input.glide && Math.hypot(gx,gz) > 1) face(gx,gz,dt)
+        else face(intent.x,intent.z,dt)
+      }
     } else {
       fly(dt,input,grip,viewPitch)
       if (action.ascent) {
