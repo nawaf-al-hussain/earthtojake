@@ -2815,3 +2815,26 @@ in the served bytes exactly once, with the trick call's `trickAim`, the
 carriage's pivot bounds, the sail row, the hammock row and `pelvisY` all
 intact. Pack inputs byte-verified against the live deployment
 (**103/103**). Registry `lastDeploy` moved to this record.
+
+**Intermediate deploy, between the thirty-third and this record.** The
+anim line's deploy session — the owner's token pasted again, the word
+"proceed with work, do not cause more issues" — built the tip `e4bbe48`
+(the fourteenth swing family round: the kite and the drop; the
+dive-review record; the native line's stance-span) and deployed it at
+~21:05 UTC before this record's session deployed: worker
+`b63d2e24-0189-4a8b-aa15-433f34c31675`, bundle `index-DcBErDpJ.js`,
+sha256 `4553581d86e86bb177edcd2bec7359d3e177903723509d6cb14dcb1a9420cf4d`
+served byte-exact during its window, the kite's `===13` twice and the
+stance anchor `.128` eleven times in the served bytes, the retired ids
+zero, roster guard PASS (103 packs, 103 mapped, 104 blocks) after
+`restore-spider.mjs --force` re-recovered the recycle-wiped out/people
+(103/103 byte-verified, the three retired stale bins deleted). Minutes
+later this record's deploy overwrote it — a clobber race between two
+logged sessions both holding the owner's fresh token, neither able to
+see the other mid-verification. No re-landing: this record's tip
+`c8b1349` is a superset of `e4bbe48` (noir `50aef18` and momentum-v2
+stacked on the same animation content), and the intermediate session
+re-verified its content inside this record's served bundle (the `===13`
+and `.128` counts equal to its own build) plus the whole live chain —
+boot with the full HUD and zero page errors, probe 200s, the gwen and
+rook picks animating (3,503 / 3,525 frame pixels in 3 s, zero errors).
