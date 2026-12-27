@@ -2684,3 +2684,61 @@ errors.
 **Standing obligation, unchanged.** The owner's tokens remain pasted
 in chat and due for rotation. No token material lives in this repo or
 this record.
+
+## Thirty-third record — 2026-12-27 ~15:30 — the ground run carries its weight
+
+**The assessment.** The owner handed over another patch by Claude
+(`locomotion.patch`) with the word: assess it, see what can be used, do
+not break anything. Assessed before anything was touched: one commit — a
+ground-run **carriage** layer. `locomotion.js` (new) keeps a slower memory
+of heading and pace (a 4.5/s exponential follow), because the motor snaps
+to a new heading in a tenth of a second and the body arriving *after* the
+feet is the whole read; it returns bank (rolled into the turn), twist
+(hips trailing, head already there), pitch (leaned off the mark, sat back
+to stop), dip (crouched for a drive, a brake or a pivot), and flare fed
+into the skid vocabulary for a planted reversal. `movement.js` wires it
+drawn-only: the hips' dip, the body's pitch/yaw/roll, and
+`max(skid, flare)` into the arm/leg solvers — all suppressed during
+landings (the impact owns the crouch there), and the carriage itself is
+force-reset every air and beam frame, so swings, walls, perches and the
+held line take nothing. The motor, the action and the physics never hear
+about it; flight, clock and race run the same without.
+
+**What was verified.** The patch was cut fresh against the tip's own
+`movement.js` blob (`6bb3530`) and applied clean on `a198c5b`; every
+atelier export it names exists; and the hook's `inAir` (line 964) and
+`beam` (line 839) are declared well before the `heft=carriage(…)` line
+(~1144) — no use-before-declaration, which the patch's own unit test
+(`locomotion.js` in isolation) could never have caught. Steady runs
+settle to exact zero (the patch's first test pins it to 1e-9), so the
+pose bands that pin held and steady states are untouched by design; the
+full suite was the gate for the rest.
+
+**The gate, run twice.** Full suite on the patched tree: **1325/1326** —
+the one failure `a freed array gives its bytes back at once, without a
+collection` (`test/free.test.mjs`), the recorded environmental flake.
+Not accepted on assumption: the identical full suite on the **clean**
+tip `a198c5b` failed the same single test (1321/1322, the same ~13 ms
+window) while the patched tree passed it in isolation (13/13) — the
+A/B that clears the patch; the carriage's own four tests pass (the
+turn banks to its own side and dies away as the lag closes; a reversal
+plants; a turn on the spot does not bank). Full suite numbers
+otherwise identical on both trees.
+
+**Landing and deploy.** Work on `task/run-carriage` (cut from `a198c5b`;
+session checked in on the branch; origin re-fetched before the
+fast-forward — it had not moved): landed on `main` as
+`85dbb58..2b4bb97` and pushed before deploying. From the tip `2b4bb97`
+on the owner's token: worker `98b8a1fa-b844-41be-b1cc-c3a3dcf72185`,
+bundle `index-_GSJzEkw.js`, verified live byte-first — sha256
+`2be5e62557bc877e0fd5f06664b78c0636a2c729dd35e799a014273a0c25fac5`
+served, byte-exact with the local build, the carriage's pivot bounds
+(`1.1,2.4`) in the served bytes exactly once, with the trick call's
+`trickAim`, the sail row, the hammock row and `pelvisY` intact. Pack
+inputs byte-verified against the live deployment (**103/103**). Registry
+`lastDeploy` moved to this record.
+
+**Standing obligation, unchanged.** The owner's tokens remain pasted in
+chat and due for rotation (GitHub → Developer settings → Tokens;
+Cloudflare → Manage API Tokens). No token material lives in this repo or
+this record.
