@@ -2389,3 +2389,50 @@ Standing obligations unchanged: the owner's tokens are due for rotation
 (the deploy token deleted from the sandbox after use);
 `out/scans/` + the SU rips still owner-only — the build re-bundled over
 the standing packs.
+## Twenty-eighth record — 2026-12-27 ~03:10 — the animation patch series lands
+
+Claude's series (upload/animations-v5.patch — ten commits, v2→v3→v4→v5
+of one evolving line, re-cut by its author against the landing line's
+tree) applied CLEAN on the tip and landed as ten commits; the first
+deploy of it superseded the sail/hammock union (the twenty-seventh
+record, above) on production for ~40 minutes until this line rebased
+over that tip and the union went back out (this record's deploy is the
+union). What it adds: the perch rebuilt as a ledge crouch
+(knees forward and up, the right palm planted on the edge between her
+feet, the left forearm over its knee — arms solved rather than posed,
+fingers still on the deck); a shoulder-driven walk (arm swing to
+56.7°), a leaning sprint drive, a wide-armed skid, the roll seated on
+the deck by a girth probe; the three-point landing reaching the roof and
+the double flip turning twice; the finger gun and the wave posed
+whole-body (cocked hip, counter-tilted chest, tipped head, shot recoil);
+three new emotes (a big stretch, a peace sign, a bow); turning bodies
+drawn on ones; the new swingstyle.js accents — a whip through the arc
+bottom and the legs opening out in front (kick/scissor/draw per family),
+a release burst, a fast dive turning into a head-first spear — one
+drawn layer over the nine swing families (SHARE aligned to the tip's
+family list, verified: the plumb, the swan and the take-selector's
+swallow/helix left alone); and the zip still working after the yank
+(one knee drawn up, the hips rolling over) with a wider crawl climb.
+Pose only — no pack, worker or loader changes.
+
+Gates: the full suite 1303/1303 (contact poses on the deployed rig,
+emote tests, swingstyle tests, re-pinned perch takes, the double-turn
+assert); the audit sample converges (spider/gwen/spidervenom/tam:
+bindArm 45, bindThigh 1.6, bindShin 4.4, idle arms 15–15.7, walk thigh
+arcs 2.3–41.9); pack inputs byte-verified against the live deployment
+(103/103). Deployed from the tip: worker
+`cc7afbb6-6c3b-4412-ab16-ccacc107a5d3`, bundle `index-CVZtsAcT.js`,
+verified live byte-first: sha256
+`ace3c4afd544e299b3213c16d74024d3cf1b4bf70b883c9094e9f760e5e236e1`
+served. That deploy superseded the sail union on production for ~40
+minutes; the rebase over `8ba7655` went back out as the UNION: worker
+`51182ef1-0e09-43f2-9453-edf797bc88d4`, bundle `index-D7HpTf-h.js`,
+sha256 `117572c1627602905b06906b41baeca2e1d4b7babd4966f804c8cb9de6b78307` served, byte-exact with the local build — the sail row
+`10,2,34,-8,-6`, the hammock row `118,20,10,18`, `pelvisY` and the
+accents markers all in the served bytes. Registry `lastDeploy` moved to
+the union.
+
+**Standing obligation, unchanged.** The owner's tokens remain pasted in
+chat and due for rotation (GitHub → Developer settings → Tokens;
+Cloudflare → Manage API Tokens). No token material lives in this repo
+or this record.
