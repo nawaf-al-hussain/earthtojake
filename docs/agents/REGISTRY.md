@@ -72,30 +72,13 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [
-    {
-      "agent": "anim",
-      "branch": "task/web-attach-trick-call",
-      "worktree": "/home/z/my-project/scripts/animwork/push-repo",
-      "scope": [
-        "src/crowd/actors.js",
-        "test/crowd-actors.test.mjs",
-        "src/game/motor.js",
-        "src/player/acrobat.js",
-        "test/air-trick.test.mjs",
-        "docs/agents/REGISTRY.md",
-        "docs/build/DEPLOYMENTS.md"
-      ],
-      "since": "2026-12-27T07:26:00Z",
-      "task": "the owner's word — the web no longer attaching to the hand: land the one-line crowd matrix refresh on a task branch (the mp ledger untouched, rebase before landing), and analyze + add the attached trick-choice.patch; one deploy covering both, the thirty-first record"
-    }
-  ],
+  "sessions": [],
   "lastDeploy": {
     "when": "2026-12-27",
-    "bundle": "index-D9cIAJUY.js",
-    "sha256": "397ee292f6f7085f3c7c6e0f92680e8ee4b36b1ed94cdaec2d1494da7090ee74",
-    "worker": "c1e51b8a-029c-4332-b7f1-906a3f3a397d",
-    "record": "docs/build/DEPLOYMENTS.md — thirtieth record (the compass and the scroll go live: the thirteenth swing family round deployed from the tip, the stale retired-pack leftovers re-cleaned before the build, roster 103/103/104, live verified on a Manhattan spawn)"
+    "bundle": "index-CopCZxIY.js",
+    "sha256": "4ed2c4d1b1ecf3360c280b3b084125019367c08d20bc2d4919f7a7ca4a39705f",
+    "worker": "a7be6f92-655c-4cc8-9459-1b465d8aff30",
+    "record": "docs/build/DEPLOYMENTS.md — thirty-first record (the web follows the hand again: the crowd solve refreshes its matrices every frame — the emotes line's on-ones turns had left the strand reading a wrist up to a second old; and a trick can be called: back, side or both name the flourish with the gate open, drawn only)"
   }
 }
 ```
@@ -166,3 +149,4 @@ ledger rows back to 2026-12-18) is preserved at
 | 2026-12-27 ~08:40 | print | Checked in — `task/print-boot-stock` @ `a57501e` (cut from main's tip). The owner asked whether every printed effect's switch really turns on and off; the answer came from a live run, not a read: a headless boot of the capture build, the pause menu opened, every switch clicked, the gains read back through the capture build's own `look`. The click matrix is whole — all fifteen switches flip, each lands in the store at once (`swing-print`), the gain drops to 0 when a switch goes off and back to the preset's own strength when it comes on; All off / All on walk every gain; a Graphics cycle never turns a switch back; the group and the layered air stand at their presets' 0 either way, as the presets hold them. One real fault found: **the kept state is never applied at boot** — `look.stock()` rides only the page's own clicks, so a reload brings every kept "off" quietly back until the Print page is touched (probed twice: a pre-seeded `{ink,grain,vignette:false}` boots at the level's presets; a switch set off through the page itself reads gain 1 at the next boot). The fix is one line in `src/main.js` — the stock handed to the gains where the panel is offered (the panel already takes `ctx.look` there), before the first frame paints. Scope `src/main.js`, file-disjoint from the live anim session's claim (they hold `test/`, so the suite stands as written — the boot wiring has no unit file and the browser gate already walks the menu); the fix's proof is the same live probe re-run, both boot probes reading APPLIED. Tests: node suite, the browser `--local` half, the probe. Deploys planned: no — the fix rides the next owner-token deploy, as the print page itself did. |
 | 2026-12-27 ~09:10 | print | Checked out — LANDED. `task/print-boot-stock` landed on `main` as `a545aae..558fa35` (fast-forward; the branch rebased over the thirtieth record's tip first, the registry conflict resolved with the anim entry kept emptied and the append-only ledger kept whole), branch deleted. The fix: the print page's kept switches handed to the gains at boot — one line in `src/main.js` (`ctx.look.stock(print.state())` where the panel is offered, before the first frame paints) — a kept "off" no longer quietly returns after a reload. Verification, all on the owner's question "does the toggle work properly": the live click matrix green (all fifteen switches, the store at once, gain 0 off / the preset's own strength on, All off / All on, a Graphics cycle never turning a switch back, group and layered air at their presets' 0 either way); both boot probes APPLIED on the re-run, the reload probe too; the plate slip's framebuffer proof 12,312 sampled px against a 154 px motion noise floor on the production build (the ink lines' carrier pass proven with it; the thin strokes' own diff sits near the crowd noise at the sampling stride). Suite 1321/1321 on the landed tree — the one red mid-run was `free.test.mjs`, the recorded environmental transient (fails on the pristine tip too, green on retry — named as the swan and anim sessions named it). No deploy — the fix rides the next owner-token deploy, as the print page itself did. Scope released, session entry emptied. |
 | 2026-12-27 ~07:26 | anim | Checked in on `task/web-attach-trick-call` (cut from the print-boot tip `ae5af60`): the owner’s word — the web no longer attaching to the hand; land the one-line fix on a task branch (a crowd file, so the mp ledger stays untouched, rebase before landing), and analyze + add the attached `trick-choice.patch`. Root cause re-verified in the tree before touching anything: the crowd ‘Body’ stubs the scene’s own matrix pass (`updateMatrixWorld(){}`), so the only world-matrix refreshes are the explicit ones — and the procedural crowd solve refreshed **only when `poseHold.apply` returned true** (wrote a held key). Since the emotes line drew a turning body on ones, `apply` answers false on every turning frame (`turning → next = NONE`) while the bones keep moving each frame — the strand’s wrist exit then read the `matrixWorld` of the hand’s last written pose, up to a second old mid-turn, and the line attached where the hand had been. The spider path and the player’s own `movement()` already refresh unconditionally; the fix gives the crowd solve the same invariant, one line, plus the `crowd-actors` test mirror synced (it had also been missing the turning argument since the emotes line). Then the trick-call patch rides the same branch as its own commit. Plan: full suite, re-rebase onto a fresh `origin/main`, land, one deploy, the thirty-first record. Deploys planned: yes — on the owner’s token. |
+| 2026-12-27 ~09:40 | anim | Checked out — LANDED AND DEPLOYED. `task/web-attach-trick-call` complete on `main` as `4be161e4..95cdf35c` (fast-forward; origin re-fetched first and had not moved): the crowd matrix refresh (`04411ac4f517`) — the web follows the hand again, the mp ledger and `mods/mp.js` untouched as asked — and the trick call (`95cdf35caf79`), the owner’s patch landed as its own commit after analysis (clean cut against the compass tip’s own `acrobat.js` blob, applies clean, drawn-only, room-gated, once per press). The thirty-first deploy from the tip `95cdf35c` on the owner’s token: worker `a7be6f92-655c-4cc8-9459-1b465d8aff30`, bundle `index-CopCZxIY.js`, sha256 `4ed2c4d1…9705f` served byte-exact, the `trickAim` marker in the served bytes with the sail row, the hammock row and `pelvisY` intact. Suite **1322/1322** on the branch (the compass tip’s 1321 + the call’s test; the crowd-actors and air-trick halves 18/18 in isolation); packs 103/103 byte-verified. Registry `lastDeploy` moved to this record; the session entry removed. The owner’s tokens remain due for rotation. |

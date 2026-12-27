@@ -2545,3 +2545,59 @@ figure animating **18,013 px / 3 s** on screen; zero errors through
 the whole drive. The pack layer rides the same handshake the probe
 uses (spider 200, roster control 200). The compass and the scroll are
 live; the token deleted from the sandbox after use.
+
+## Thirty-first record — 2026-12-27 ~09:40 — the web follows the hand again, and a trick can be called
+
+**The regression.** The owner reported the web no longer attaching to the
+hand as it did before. Root cause, re-verified in the tree before anything
+was touched: the crowd character's `Body` class stubs the scene's own
+matrix pass (`updateMatrixWorld(){}` — the mesh is bound where its bones
+were last posed), so the only world-matrix refreshes on the crowd path are
+the explicit ones — and the procedural solve refreshed **only when
+`poseHold.apply` returned true** (a held key written). The emotes line
+(animation series v5, the twenty-eighth record) drew a turning body on
+ones, which makes `apply` answer false on *every* turning frame
+(`turning → next = NONE`) while the bones keep moving each frame. During a
+turn the strand's wrist exit therefore read the `matrixWorld` of the
+hand's last *written* pose — up to a second old — and the drawn line
+attached to where the hand had been. The spider path and the player's own
+`movement()` already refreshed unconditionally every frame; the crowd
+solve now does too, one line (`04411ac4`), restoring the invariant "the
+lines and the level of detail read the bones that are about to be drawn".
+The `crowd-actors` test mirror, which replicates the solve loop exactly as
+the game poses the player, takes the same shape — and also gained the
+turning argument it had been missing since the emotes line. The mp ledger
+and `mods/mp.js` untouched, as the owner asked.
+
+**The improvement.** The owner's attached `trick-choice.patch` was
+analyzed (clean cut against the compass tip's own `acrobat.js` blob;
+applies clean; drawn-only) and landed as its own commit (`95cdf35c`):
+with the trick gate open, the stick now names the flourish — back for a
+backflip, a side for a barrel roll, back and a side together for a
+corkscrew — on the press and only with room for it (a called trick waits
+for clearance, draws in place of the random pick, and is spent once per
+press; forward names nothing, being already how she flies). The motor
+only writes `action.trickAim`; nothing physics-side moves for it, so
+flight, clock and race run the same without. `test/air-trick.test.mjs`
+walks the three calls and asserts the one called is the one drawn.
+
+**Gates.** Work on `task/web-attach-trick-call` (cut from the print-boot
+tip `ae5af60`; session checked in on the branch; re-fetched before the
+fast-forward — origin had not moved): full suite **1322/1322** (the
+compass tip's 1321 + the call's new test), `crowd-actors` +
+`air-trick` halves 18/18 in isolation, pack inputs byte-verified against
+the live deployment (**103/103**). Landed on `main` as
+`4be161e4..95cdf35c` (fast-forward) and pushed before deploying.
+
+**Deploy.** From the tip `95cdf35c` on the owner's token: worker
+`a7be6f92-655c-4cc8-9459-1b465d8aff30`, bundle `index-CopCZxIY.js`,
+verified live byte-first — sha256
+`4ed2c4d1b1ecf3360c280b3b084125019367c08d20bc2d4919f7a7ca4a39705f`
+served, byte-exact with the local build, the `trickAim` marker in the
+served bytes with the sail row, the hammock row and `pelvisY` intact.
+Registry `lastDeploy` moved to this record.
+
+**Standing obligation, unchanged.** The owner's tokens remain pasted in
+chat and due for rotation (GitHub → Developer settings → Tokens;
+Cloudflare → Manage API Tokens). No token material lives in this repo or
+this record.
