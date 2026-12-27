@@ -164,7 +164,62 @@ export function makeSpiderPlayer(asset,shared={},look={}){
   const ground=Math.min(...['foot_l','foot_r','ball_l','ball_r'].map(bindY)
     .filter(v=>v!==null))
   const pelvisY=hipY!==null&&Number.isFinite(ground)?hipY-ground:undefined
-  const table={bones,bind,pelvisY}
+  // The body the stance reads: the mesh's own hip-band half-width in
+  // metres. The stance constants in movement() are absolute metres tuned
+  // on the rook — on the imported casts they splay the slim rips and cramp
+  // the bulky ones, and the 57-joint bind every rip shares cannot tell the
+  // bodies apart (the skeletons measure .083-.085 hips across the whole
+  // roster; the MESH is where Venom-class is wide and Black Cat slim).
+  // The packs ship unit-box vertices whose metre reconstruction is baked
+  // into the skinning (nodeWorld·IBM is one uniform scale+shift at bind —
+  // measured k .87-1.21 across the builders), so the band's |x| spread
+  // through that composite is the hips the player sees. Torso-driven
+  // vertices only: the A-pose arms cross the band and would read as hips.
+  // Measured roster: the lean rips .131-.134, the slim cluster .15-.163,
+  // Agent Venom .179, Spider-Ham .272, Iron Spider .317. Recorded beside
+  // pelvisY; movement() guards it and falls back to the tuned constants
+  // when a pack carries none (rook-class, the crowd wire rigs).
+  const bulk=(()=>{
+    try{
+      const idx=bones.findIndex(b=>b.name==='hip')
+      const pa=mesh.geometry.attributes.position
+      const si=mesh.geometry.attributes.skinIndex
+      const sw=mesh.geometry.attributes.skinWeight
+      if(idx<0||!pa||!si||!sw)return undefined
+      root.updateMatrixWorld(true)
+      const hipWorld=new T.Vector3()
+      bones[idx].getWorldPosition(hipWorld)
+      const eff=new T.Matrix4().multiplyMatrices(bones[idx].matrixWorld,
+        mesh.skeleton.boneInverses[idx])
+      const p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3()
+      eff.decompose(p,q,s)
+      const k=s.x
+      // The dequantization must be a uniform scale+shift to mean anything.
+      if(!(k>.3&&k<3)||Math.abs(s.y-k)>1e-3||Math.abs(s.z-k)>1e-3)return undefined
+      const N={Int8Array:127,Int16Array:32767,Uint8Array:255,Uint16Array:65535}
+      const nrm=pa.normalized?(N[pa.array.constructor.name]??1):1
+      const wsr=sw.array.constructor===Uint8Array?255
+        :sw.array.constructor===Uint16Array?65535:1
+      const TORSO=/^(hip|spine|pelvis|root)/
+      const xs=[]
+      for(let i=0;i<pa.count;i++){
+        const y=k*pa.array[i*3+1]/nrm+p.y
+        if(y<hipWorld.y-.05||y>hipWorld.y+.10)continue
+        let best=-1,bw=0
+        for(let j=0;j<4;j++){
+          const w=sw.array[i*4+j]/wsr
+          if(w>bw){bw=w;best=si.array[i*4+j]}
+        }
+        if(!TORSO.test(bones[best]?.name??''))continue
+        xs.push(Math.abs(k*pa.array[i*3]/nrm+p.x))
+      }
+      if(xs.length<20)return undefined
+      xs.sort((a,b)=>a-b)
+      const half=xs[Math.min(xs.length-1,Math.floor(.9*xs.length))]
+      return half>.08&&half<.4?half:undefined
+    }catch{return undefined}
+  })()
+  const table={bones,bind,pelvisY,bulk}
   // The web lines' sockets: each hand's own origin, as the spool reads it.
   const hand=name=>bones.find(b=>b.name===name)
   const exits=['hand_l','hand_r'].map(name=>{

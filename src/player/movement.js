@@ -541,8 +541,8 @@ function stepUp(root,legs,rise,start) {
   }
 }
 
-function stance(side,lead) {
-  return {target:V(side*.128,0,side*lead*.085-.064),yaw:side*(side===lead ? .111 : .272)}
+function stance(side,lead,width=.128) {
+  return {target:V(side*width,0,side*lead*.085-.064),yaw:side*(side===lead ? .111 : .272)}
 }
 
 function ankle(leg,base,lead,slide,sink,prior,carry) {
@@ -831,6 +831,19 @@ function arm({joints,pose},leg,body) {
 
 export function movement({table,root,uniforms,feet,eyes}) {
   const rig=skeleton(table)
+  // The stance width reads the body, not the rook: the tuned .128 was
+  // metres on the rook-class figure, and every imported cast — slim or
+  // hulking — inherited it. Each native pack records its own hip-band
+  // half-width at load (spider/index.js, beside pelvisY); the foot targets
+  // ride that measure with the anchor that keeps the measured look at the
+  // slim cluster (gwen .152 → .128, the tune) — the lean rips narrow, the
+  // Venom-class bodies widen. Guards: a missing, implausible or
+  // non-finite measure keeps the tuned constants exactly, so rook-class,
+  // the crowd wire rigs and the bridge shadow stand where they always
+  // stood. The crouch and ledge stances keep their own offsets from it
+  // (.115 and .155 were .128 minus/plus the same deltas).
+  const stanceWidth=table.bulk!=null&&Number.isFinite(table.bulk)
+    ? clamp(table.bulk-.024,.09,.24) : .128
   const {joints,legs,pose}=rig
   table.rig=rig
   const perform=repertoire()
@@ -924,7 +937,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
   }
   let traveling=false,stopSide=1,brace=0,arrival=0
   function park(leg) {
-    const {target,yaw}=beam ? perch(beam,leg.side,stopSide) : stance(leg.side,stopSide)
+    const {target,yaw}=beam ? perch(beam,leg.side,stopSide) : stance(leg.side,stopSide,stanceWidth)
     target.applyAxisAngle(Y,root.rotation.y).add(frame.position)
     target.y=0
     return {target,yaw:root.rotation.y+yaw}
@@ -1289,7 +1302,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
       // side, toes turned out under knees that open past the elbows.
       if(ready?.down && !beam) {
         const k=sat(ready.press/.93)
-        base.x=mix(base.x,leg.side*.115,k)
+        base.x=mix(base.x,leg.side*(stanceWidth-.013),k)
         base.z=mix(base.z,0,k)
         leg.heading=mix(leg.heading,leg.side*.38,k)
       }
@@ -1300,7 +1313,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
       // out, the left forward under the arm that rests on it.
       if(ready?.down && !beam) {
         const k=sat(ready.press/.93)
-        base.x=mix(base.x,leg.side*0.155,k)
+        base.x=mix(base.x,leg.side*(stanceWidth+.027),k)
         base.z=mix(base.z,leg.side*0.03,k)
         leg.heading=mix(leg.heading,leg.side*.4,k)
       }
