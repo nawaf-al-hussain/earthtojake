@@ -900,3 +900,90 @@ zero errors, the pause menu's seven tiles with the Print tile, the
 Account page's **105 rows ending in `spider`**, the figure animating
 **18,013 px / 3 s**, zero errors through the drive. The compass and the
 scroll are live.
+
+## 2026-12-27 — the animation line stacks the kite and the drop (the fourteenth swing family round)
+
+The owner's word — the fourteenth swing family round, and a review of
+the dive animation first. The repo was already at the tip the line last
+landed (`232f5ea`, the run-carriage deploy) with `sessions: []` — no
+live agent work to review beyond the thirty-third record's own A/B, so
+the round's review budget went into the dive system itself.
+
+**The dive, reviewed** (read-only — no tree change): the two falls the
+owner asked about are real and distinct. The passive fall — a release,
+a ledge, a jump's long drop — rides `freeFlight`'s family pose into the
+universal descent take (`descent.js`: fifteen keyframes over ~6.2
+seconds of fall, the shoulder-slip roll entry, a steep headfirst entry
+past 35 m/s, the mid-fall whole turn when the clearance allows it, the
+streamline, the speed-reactive face). A **Q press** (`KeyQ:'dive'`) is a
+different machine: every fresh tap redraws the family out of the
+thirteen weights (`choose([1,1,1.5,1,1,1,.8,.7,1,.9,.85,.8,.85])`,
+never the same one twice), keys the plunge overlay off
+`action.dive ? .35+.65*fast : smooth(-17,-34,-v.y)` so a dive commits
+faster than an earned fall, stacks the spear over it at 26→42 m/s (three
+arm takes: laid back, spread like a swallow, one fist leading), opens
+the descent's room gate wider (75 vs 51 clearance) and enters it
+already headfirst at clock 1.14, and folds the web wings for the dive.
+Compared with the older dives: the series gave each family its own dive
+flavor — the swan's gathered knees, the swallow's deeper lay, the
+helix's unwind, the sail's held roll, all living in the families' own B
+poses and all pinned by their flight tests through real dive phases —
+while the plumb, the swan and the compass carry their dive signatures
+as `plunge()` flags (the compass's added in the thirteenth round, its
+split held wide into the steep fall). Found and recorded, not changed:
+the swallow, the helix and the sail carry no `plunge()` flag — their
+dive character rides the family B pose under the generic overlay and
+their pinned bands hold, but at full dive saturation the generic
+arms/lean partially cover their signature reads (the compass flag is
+the fix pattern if the owner ever wants it).
+
+- **The kite, the fourteenth swing family** (`performance.js`
+  `lines[13]`, the ninth cast-only take, `acrobat.js` hold case 13):
+  the free arm raised wide off the shoulder line — **the one hold that
+  lifts the free wrist clear above it**. The round's first sketch (a
+  level T, "the arms' sideways spread") was measured against the whole
+  cast and found crowded — every family's free wrist sits within a
+  narrow lateral band, and the swallow's level wing already rides it —
+  so the survey (`probe_new_takes.mjs --pin0`…`--pin13`, the free wrist
+  identified as the wrist farther from the anchor, read in the body's
+  own shoulder-line frame) moved the exclusive read to the elevation:
+  **29.5-29.9° through the sway against the turning family's 24.1°
+  ceiling** — the 5.4° margin the test pins at 27°. The elbows near
+  straight (9.9° max, the straightest of the cast with the speed
+  line), the chest square face-down — no roll (stack .09 against the
+  sail's .17 floor) and no wound twist (.01 against the helix's .13
+  floor) — the legs streaming long together behind (spread .38 max,
+  the compass owns the split), knees near straight (19.8°), the chest
+  laying 14-25° like the arches. Carried through the held swing (a
+  slow sway) and through the plunge: a **kite flag beside the plumb's,
+  the swan's and the compass's** holds the wide line into the steep
+  fall (hands 1.30-1.33 through the early window, the lead knee long,
+  the body laying deeper) before the universal descent takes the long
+  fall. The flag's deltas were tuned empirically — the first draft
+  narrowed the dive span; the arm vocabulary was calibrated off the
+  rig (in the hold's chest frame `open` reads as elevation + ~25°, and
+  the spear's +166 lift is the precedent for the scale that works).
+- **The drop, the eleventh crest shape** (`hang.js` `shapes[10]`): the
+  compose before the fall — both hands up along the old line's
+  direction, the body gathered straight down under them, the chest
+  square with no wound twist, the legs hanging together with soft
+  knees and the toes pointed, the chin already down the fall; on the
+  descent the chest squares into the send, the near hand rises early
+  for the next line and the far hand follows, the legs staying under
+  the hips.
+- The `?take` pin guard accepts every family `0..13`; the dive chooser
+  walks the fourteenth weight (.85); the freeFlight fall fold keeps the
+  leading knee long for the family alongside the compass's guard.
+`test/kite-flight.test.mjs` pins `?take=13&vary=.75` and bands exactly
+those reads (five tests: the pin, the finite walk, the raised wing,
+the square body, the plunge); `takes.test.mjs` walks fourteen families
+and eleven crest shapes. Two honest notes: the air between lines is
+owned by the coast arc's follow-through — every family's air wrist
+span converges to 1.23-1.30 and no family band is pinned there (the
+compass made the same choice); the first capture run used the
+pre-tuning spread and is superseded by `out/replay/round14-kite-final`.
+
+**Tests.** Full node suite **1331/1331** (the landed baseline's 1325
+plus this round's five, zero failures, the recorded `free.test.mjs`
+flake quiet this run). Browser halves on the same build SHA `6a75f50e`:
+`--minimal`, `--keys` and `--touch` all green.
