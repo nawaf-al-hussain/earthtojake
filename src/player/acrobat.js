@@ -1300,7 +1300,7 @@ export function acrobat({rig,root,uniforms}) {
       const lift=max(0,push)**2
       const angle=side*(.155+.203*lift+.062*wide)
       let rock=(-50-14*lead+43*lift)*D
-      const x=side*(.223+.022*wide+.079*lift)+stride*cross*step
+      const x=side*(.27+.022*wide+.095*lift)+stride*cross*step
       const y=.523-low+(.332-.171*across)*lead-.044*lift
       const z=.349-(.305+.038*dash-.03*crouch+.038*emphasis*side)*lift
       const end=V(x,y,z)
@@ -1312,15 +1312,15 @@ export function acrobat({rig,root,uniforms}) {
       const a=end.x-start.x,b=end.z-start.z
       const down=Math.sqrt(max(.012,(reach-.014)**2-a*a-b*b))
       end.y=max(start.y-down,end.y)
-      solve(start,end,angle,rock,0,side*(1.05+.088*lead-.35*lift+.045*wide+.114*Math.abs(cross)))
+      solve(start,end,angle,rock,0,side*(1.28+.088*lead-.35*lift+.045*wide+.114*Math.abs(cross)))
 
       const aHand=Math.asin(-side*sweep)
       const free=max(0,-side*pull)**2
       const rise=free ? -side*sweep : stroke(aHand,min(1.366-.23*Math.abs(cross),v.y/(.347*rate)))
       const slide=free ? -side*sweep : stroke(aHand,6/(reachSide*rate))
-      const span=.276+.032*wide-.015*dash+(.125+.028*emphasis)*free
+      const span=.33+.032*wide-.015*dash+(.14+.028*emphasis)*free
       const point=V(side*span+reachSide*cross*slide,
-        1.354-low+.014*stretch+(.347-.182*across)*rise,
+        1.354-low+.014*stretch+(.39-.2*across)*rise,
         .294-(.107+.012*cut)*free-reachIn)
       const plantWeight=shop?shopReach(shop,side,beat.foot,point,cross):0
       // Pass under the sill, then wrap the fingers onto its outer band.
@@ -1447,10 +1447,14 @@ export function acrobat({rig,root,uniforms}) {
     const head=roll(-9*line.x).multiply(pitch(clamp(lean-56*away-9*tuck,-24,34)))
       .multiply(yaw(13*bank))
     pelvis.set(-h*.021,.905-.05*yank+.03*arrive,-.05-.05*away*(1-arrive))
-    spine(hip,back,head)
     const snap=yank*(1-away)
-    leg(h,base,-15+57*snap+79*tuck+50*run+3*tail,6,5,13+71*snap+84*tuck+24*run,36-25*tuck-6*run,4)
-    leg(-h,base,5+46*snap+96*tuck+55*run-3*tail,8,8,37+52*snap+66*tuck+18*run,31-21*tuck-5*run,-5)
+    // After the yank and before the gather the flight keeps working: one
+    // knee draws up and the hips roll slowly over to the other side.
+    const cruise=smooth(.2,.42,age)*(1-arrive)
+    hip.multiply(yaw(h*13*cruise*(1+.3*sin(age*5.1))))
+    spine(hip,back,head)
+    leg(h,base,-15+57*snap+79*tuck+50*run+3*tail-7*cruise,6,5,13+9*cruise+71*snap+84*tuck+24*run,36-25*tuck-6*run,4)
+    leg(-h,base,5+46*snap+96*tuck+55*run-3*tail+34*cruise,8,8,37+55*cruise+52*snap+66*tuck+18*run,31-21*tuck-5*run,-5)
     // The second fist takes the line a hand's breadth below the first.
     lastBend=clamp(21+44*yank+33*arrive,9,65)
     pull(h,anchor,lastBend)
@@ -1485,8 +1489,10 @@ export function acrobat({rig,root,uniforms}) {
     pelvis.set(-h*.021,.905-.05*yank,-.05-.05*away)
     spine(hip,back,head)
     const snap=yank*(1-away)
-    leg(h,base,-15+57*snap+3*tail,6,5,13+71*snap,36,4)
-    leg(-h,base,5+46*snap-3*tail,8,8,37+52*snap,31,-5)
+    // Once the yank is spent one knee draws up and stays working.
+    const cruise=smooth(.2,.42,age), pump=cruise*(1+.18*sin(age*5.1))
+    leg(h,base,-15+57*snap+3*tail-9*cruise,6,5,13+71*snap+10*cruise,36,4)
+    leg(-h,base,5+46*snap-3*tail+44*pump,8,10,37+52*snap+66*pump,31,-5)
     arm(h,mix(31,-56,away)+3*tail,mix(26,15,away),8,mix(72,9,away),.36,12,-8)
     arm(-h,mix(24,-62,away)-3*tail,mix(29,19,away),8,mix(78,13,away),.36,12,-9)
     aimX=.3*bank
