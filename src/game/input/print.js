@@ -1,10 +1,11 @@
 // The Print page of the pause menu: every printed effect the game lays over
 // the picture and onto the figure, each its own switch, kept in this browser
-// (localStorage, as the camera's settings are kept, sense.js). The twelve
-// gains of the print itself (render/look.js: ink, plates, ghost, the rest)
-// and three that had no gain before this page — the grain, the vignette and
-// the figure's own airborne ink (finish.frag, player/edge.js, carried on
-// extra.y/z/w). A switch left on is the level preset's own strength, never
+// (localStorage, as the camera's settings are kept, sense.js). The fourteen
+// gains of the print itself (render/look.js: ink, plates, ghost, the
+// strokes, the trails, the rest) and three that had no gain before this
+// page — the grain, the vignette and the figure's own airborne ink
+// (finish.frag, player/edge.js, carried on extra.y/z/w). A switch left on
+// is the level preset's own strength, never
 // more; off, the mark leaves the picture entirely. The state reaches the
 // gains through look.stock() (render/look.js), so a Graphics change or a
 // shed scale re-applies it, and with every switch on the game draws exactly
@@ -21,6 +22,8 @@ export const EFFECTS = [
   {name:'ink', label:'Ink lines', what:'contours and creases'},
   {name:'plates', label:'Plate slip', what:'red and blue print layers apart'},
   {name:'ghost', label:'Ghost doubling', what:'doubled plates at speed and on a quick pan'},
+  {name:'stroke', label:'Motion blur', what:'the wet strokes and smear the street takes at speed and on a quick pan'},
+  {name:'echo', label:'Ink trails', what:'the red and blue impressions that trail the figure'},
   {name:'screen', label:'Screen dots', what:'halftone on half-lit surfaces'},
   {name:'hatch', label:'Hatching', what:'lines in shadow'},
   {name:'rim', label:'Sun rim', what:'the hot edge of a cast shadow'},

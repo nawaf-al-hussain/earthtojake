@@ -16,10 +16,10 @@ const memory = () => {
 }
 const silent = () => { throw new Error('no storage') }
 
-test('the effects: fifteen, named, each with its word and what it does',()=>{
-  assert.equal(EFFECTS.length,15)
+test('the effects: seventeen, named, each with its word and what it does',()=>{
+  assert.equal(EFFECTS.length,17)
   assert.deepEqual(EFFECTS.map(e=>e.name),
-    ['ink','plates','ghost','screen','hatch','rim','glass','rooms','glow','flourish','grain','vignette','air','group','layers'])
+    ['ink','plates','ghost','stroke','echo','screen','hatch','rim','glass','rooms','glow','flourish','grain','vignette','air','group','layers'])
   for (const effect of EFFECTS) {
     assert.equal(effect.name,row(effect,true).match(/data-act="([^"]+)"/)[1],effect.name)
     assert(effect.label && effect.what,effect.name+' needs its word and its what')
@@ -28,7 +28,7 @@ test('the effects: fifteen, named, each with its word and what it does',()=>{
 
 test('the defaults: every mark on but the two the level presets hold back',()=>{
   const state = defaults()
-  assert.equal(Object.keys(state).length,15)
+  assert.equal(Object.keys(state).length,17)
   for (const effect of EFFECTS) assert.equal(state[effect.name],!(effect.name==='group'||effect.name==='layers'))
 })
 
@@ -124,39 +124,49 @@ test('look(): every gain the page names is on the gain table, at the presets’ 
   assert.deepEqual([0,1,2].map(n=>look.levels[n].grain),[0,1,1])
   assert.deepEqual([0,1,2].map(n=>look.levels[n].vignette),[0,1,1])
   assert.deepEqual([0,1,2].map(n=>look.levels[n].air),[0,1,1])
+  assert.deepEqual([0,1,2].map(n=>look.levels[n].stroke),[1,1,1],'the strokes run at every tier, as they always have')
+  assert.deepEqual([0,1,2].map(n=>look.levels[n].echo),[0,1,1],'the echoes are shed at the bare tier, as gesture.js sheds them')
 })
 
 test('look.stock(): a switch holds over every quality level and shed scale',()=>{
   const {look} = stage()
   look.quality(2)
-  look.stock({...defaults(),ink:false,ghost:false,grain:true})
+  look.stock({...defaults(),ink:false,ghost:false,grain:true,stroke:false})
   assert.equal(look.gain.ink,0,'ink off at level 2')
   assert.equal(look.gain.ghost,0)
   assert.equal(look.gain.grain,1)
+  assert.equal(look.gain.stroke,0,'the strokes off')
+  assert.equal(look.gain.echo,1,'the trails stand at the preset')
   assert.equal(look.gain.plates,1,'an untouched switch keeps the preset')
   look.quality(0)   // the bare tier: its own preset, then the switches again
   assert.equal(look.gain.ink,0,'ink still off at level 0')
   assert.equal(look.gain.grain,0,'level 0 sheds the grain — the preset says so')
+  assert.equal(look.gain.stroke,0,'the strokes still off at level 0')
+  assert.equal(look.gain.echo,0,'level 0 sheds the trails — the preset says so')
   assert.equal(look.gain.ink,0)
   assert.equal(look.gain.plates,.7,'the bare tier’s own plate slip stands')
   look.stock(null)
   assert.equal(look.gain.ink,.6,'cleared, the presets stand alone')
 })
 
-test('the tick carries the three printed gains to the pass on extra.y/z/w',()=>{
+test('the tick carries the three printed gains to the pass on extra.y/z/w and the motion family on trace',()=>{
   const {tickers,u,look} = stage()
   look.quality(2)
-  look.stock({...defaults(),grain:false,vignette:false,air:false})
+  look.stock({...defaults(),grain:false,vignette:false,air:false,stroke:false,echo:false})
   tickers[0](0,.016)
   assert.equal(u.extra.value.x,1,'flourishes on')
   assert.equal(u.extra.value.y,0,'grain off')
   assert.equal(u.extra.value.z,0,'vignette off')
   assert.equal(u.extra.value.w,0,'airborne ink off')
+  assert.equal(u.trace.value.x,0,'the strokes off')
+  assert.equal(u.trace.value.y,0,'the trails off')
   look.stock({...defaults()})
   tickers[0](.1,.016)
   assert.equal(u.extra.value.y,1,'grain on again')
   assert.equal(u.extra.value.z,1)
   assert.equal(u.extra.value.w,1)
+  assert.equal(u.trace.value.x,1,'the strokes on again')
+  assert.equal(u.trace.value.y,1,'the trails on again')
   assert.equal(u.press.value.x,1,'press keeps its own gains')
   assert.equal(u.press.value.y,1)
 })

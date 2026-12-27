@@ -13,18 +13,24 @@ const {smoothstep,clamp}=MathUtils
 //   glow    screened halo of lamps and signs          flourish  bursts, speed lines, impact panels
 //   grain   film grain over the picture               vignette the dark corners
 //   air     the figure's own ink, at speed and after dark
+//   stroke  the wet strokes and smear the street takes at speed
+//   echo    the red and blue impressions that trail the figure
 // The tone groups and the layered air are off at every level: they lift
 // the shade into a pale violet and veil the far city, and the evening
 // loses its dark canyons and its contrast. look.set() can still raise them.
+// The strokes run at every level — they always have — and the echoes
+// stand at zero on the bare tier, as gesture.js has always shed them
+// there: with every switch on, every level draws exactly as it did
+// before the Print page existed.
 // Every gain is the player's to drop as well: the menu's Print page
 // (game/input/print.js) keeps one switch per effect in this browser and
 // hands the state to look.stock(), re-applied here over every level and
 // shed scale. A switch left on is the preset's own strength; off, the
 // gain is zero whatever the level.
 export const levels=[
-  {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0,flourish:0,grain:0,vignette:0,air:0},
-  {screen:.8,hatch:.8,ink:1,plates:1,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1,grain:1,vignette:1,air:1},
-  {screen:1,hatch:1,ink:1,plates:1,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1,grain:1,vignette:1,air:1}
+  {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0,flourish:0,grain:0,vignette:0,air:0,stroke:1,echo:0},
+  {screen:.8,hatch:.8,ink:1,plates:1,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1},
+  {screen:1,hatch:1,ink:1,plates:1,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1}
 ]
 // Distance between dots as a fraction of the picture height.
 const pitch=1/96
@@ -39,6 +45,10 @@ export function look(ctx){
   const grade=u.grade={value:new Vector4()}
   const press=u.press={value:new Vector4()}
   const extra=u.extra={value:new Vector4()}
+  // The motion family's gains, on their own uniform: the strokes and
+  // smear the street takes at speed (x) and the red and blue impressions
+  // trailing the figure (y). The menu's Print page switches both.
+  const trace=u.trace={value:new Vector2()}
   // The gain of the layered air, and the hour without the shade of a canyon.
   const mist=u.mist={value:new Vector2()}
   // Screen position, age from 0 to 1 and strength of each flourish.
@@ -155,6 +165,7 @@ export function look(ctx){
     // switches this file carries for the printed pass (finish.frag) and
     // the figure's ink (player/edge.js) — grain, vignette, airborne ink.
     extra.value.set(gain.flourish*paint,gain.grain,gain.vignette,gain.air)
+    trace.value.set(gain.stroke,gain.echo)
     mist.value.set(gain.layers*paint,u.dusk?.value??0)
     for(const mark of marks){
       const age=(t-mark.start)/mark.life

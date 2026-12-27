@@ -7,6 +7,9 @@ uniform vec2 stepSize;
 uniform float nearZ,farZ,focus,paint,night,vision,inkLoad;
 uniform vec3 sunRay;
 uniform vec4 press,extra,burst,dash,panel;
+// The motion family's own gains (render/look.js): the strokes' (x) and
+// the impressions' (y) — the menu's Print page switches both.
+uniform vec2 trace;
 varying vec2 point;
 vec4 filmDepths;
 float actorMask;

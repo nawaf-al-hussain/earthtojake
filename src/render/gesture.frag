@@ -37,6 +37,10 @@ vec3 rush(vec3 col,vec2 p,float z,float grain) {
     }
     if(speed.y<.022||z>1650.)return col;
   }
+  // The strokes are the player's switch too (trace.x, the menu's Print
+  // page): zero, the street stays drawn and still under a quick pan's
+  // doubling, and no smear is taken at speed.
+  if(trace.x<=.001)return col;
 
   float turn=.76*speed.y*smoothstep(.0017,.028,m);
   float weight=smoothstep(.0012,.018,m)*speed.y;
@@ -82,7 +86,9 @@ vec3 impressionInk(vec3 col,vec2 p,vec2 q,float dots,float grain){
   float area=clamp(.213+.68*(dots+.21)+.154*grain+.237*sliver,0.,1.);
   float near=area*a+.81*abs(a-b);
   float far=(area*.83*c+.89*abs(c-d));
-  float opacity=echo.w*(1.-actorMask);
+  // The impressions are the player's switch too (trace.y, the menu's
+  // Print page): zero, no trail is drawn.
+  float opacity=echo.w*trace.y*(1.-actorMask);
   vec3 blue=vec3(.086,.811,1.083),red=vec3(1.16,.12,.226);
   vec3 work=mix(col,red,clamp(far*opacity*.73,0.,.87));
   return mix(work,blue,clamp(near*opacity,0.,.95));
