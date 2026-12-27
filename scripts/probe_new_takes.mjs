@@ -23,7 +23,9 @@ globalThis.location={search:mode==='--plumb' ? '?take=7&vary=.75'
   : mode==='--swallow' ? '?take=9&vary=.75'
   : mode==='--helix' ? '?take=10&vary=.75'
   : mode==='--sail' ? '?take=11&vary=.75'
-  : mode==='--compass' ? '?take=12&vary=.75' : `?vary=${pin}`}
+  : mode==='--compass' ? '?take=12&vary=.75'
+  : mode==='--kite' ? '?take=13&vary=.75'
+  : mode.startsWith('--pin') ? `?take=${Number(mode.slice(5))}&vary=.75` : `?vary=${pin}`}
 const {Bone,Group,Vector2,Vector3,Vector4}=await import('three')
 const {movement}=await import('../src/player/movement.js')
 const {tree}=await import('../src/crowd/rig-layout.js')
@@ -349,6 +351,87 @@ if(mode==='--3pt' || mode==='--3ptB'){
   console.log('DIVE: spread min',Math.min(...dive.map(r=>r.spread)).toFixed(2),
     'stagger max',Math.max(...dive.map(r=>r.stagger)).toFixed(2))
   console.log('ALL FINITE',rows.every(r=>r.finite))
+}else if(mode==='--kite'||mode.startsWith('--pin')){
+  // Hold a swing, release, then a dive — all under one take pin. The
+  // shared reads for every family: the wrists' perpendicular distance
+  // from the hip→head axis (the kite's T opens the free wrist clear off
+  // the body; every other family keeps its wrists near the line of the
+  // spine — a wing thrown ahead or arms pressed low all ride close to
+  // that axis), and the wrist-to-wrist span once both arms are free (the
+  // release and the dive). --kite prints the full detail; --pin<N> prints
+  // the compact HOLD summary the survey walks.
+  const anchor=new Vector3(0,16,-6)
+  const {animate,root,bones}=rig()
+  const rows=[]
+  const base={dive:false,touchdown:Infinity,clearance:150,impact:0,windup:false,
+    hand:1,anchor,tension:1.6,catchAge:Infinity,catchSpeed:70,hoist:null,holdDist:0,
+    releaseQuality:0,releaseRise:0,runWall:null,wall:null,sample:null,grade:null,
+    support:null,beam:null,water:null,gliding:false,trickGate:false,wetTouch:false,move:null,moveAge:0}
+  const anchorV=new Vector3(0,16,-6)
+  const wingOf=()=>{
+    // Only the free wrist carries the family's character; the grip wrist
+    // rides the anchor for every family. The read is the free wrist's
+    // LATERAL offset along the body's own shoulder line — the kite's T
+    // opens it wide sideways (the arm lies along the shoulder axis); a
+    // wing thrown ahead (the swallow) or arms pressed low along the body
+    // (the compass) stand across that axis and read small. The frame
+    // comes from the body itself, so the body's lay never skews it.
+    const wrists=['_l','_r'].map(side=>at(bones,'hand'+side))
+    const free=wrists[0].distanceTo(anchorV)>wrists[1].distanceTo(anchorV)?wrists[0]:wrists[1]
+    const shoulderLine=new Vector3().subVectors(at(bones,'upperarm_r'),at(bones,'upperarm_l')).normalize()
+    const chest=at(bones,'upperarm_l').clone().add(at(bones,'upperarm_r')).multiplyScalar(.5)
+    return Math.abs(free.clone().sub(chest).dot(shoulderLine))
+  }
+  // A longer air: the release flourish owns the first .46s, so the
+  // family's own air line is read past it (f 96+); the dive follows.
+  for(let f=0;f<150;f++){
+    const t=f/60
+    const phase=f<72?'swing':f<108?'air':'dive'
+    const action={...base,mode:phase==='swing'?'swing':'air',age:t,
+      velocity:phase==='swing'?new Vector3(0,-2,14):phase==='air'?new Vector3(0,-6,16):new Vector3(0,-16,3),
+      dive:phase==='dive',anchor:phase==='swing'?anchor:null,
+      clearance:phase==='swing'?40:80,touchdown:Infinity}
+    root.position.set(0,0,0);root.rotation.y=0
+    animate(t,1/60,14,f===0,action)
+    root.updateMatrixWorld(true)
+    const stack=Math.abs(at(bones,'upperarm_l').y-at(bones,'upperarm_r').y)
+    const stagger=Math.abs(at(bones,'foot_l').z-at(bones,'foot_r').z)
+    const shoulders=Math.abs(at(bones,'upperarm_l').z-at(bones,'upperarm_r').z)
+    const hands=at(bones,'hand_l').distanceTo(at(bones,'hand_r'))
+    rows.push({f,phase,kneeL:knee(bones,'_l'),kneeR:knee(bones,'_r'),spread:spreadOf(bones),
+      chest:chestFromUp(bones),elbowL:elbow(bones,'_l'),elbowR:elbow(bones,'_r'),
+      stack,stagger,shoulders,hands,wing:wingOf(),
+      finite:bones.every(b=>b.quaternion.toArray().concat(b.position.toArray()).every(Number.isFinite))})
+  }
+  const hold=rows.filter(r=>r.phase==='swing'&&r.f>=36&&r.f<=70)
+  const air=rows.filter(r=>r.phase==='air'&&r.f>=96)
+  const dive=rows.filter(r=>r.phase==='dive'&&r.f>=128)
+  const diveEarly=rows.filter(r=>r.phase==='dive'&&r.f>=110&&r.f<=122)
+  if(mode==='--kite')for(const r of rows.filter(r=>r.f%4===0))console.log(
+    r.f,r.phase,'knees',r.kneeL.toFixed(0),r.kneeR.toFixed(0),'spread',r.spread.toFixed(2),
+    'chestFromUp',r.chest.toFixed(0),'elbows',r.elbowL.toFixed(0),r.elbowR.toFixed(0),
+    'wing',r.wing.toFixed(2),'hands',r.hands.toFixed(2),
+    'stack',r.stack.toFixed(2),'stag',r.stagger.toFixed(2),'shld',r.shoulders.toFixed(2),'finite',r.finite)
+  console.log('HOLD: knees max',Math.max(...hold.map(r=>Math.max(r.kneeL,r.kneeR))).toFixed(1),
+    'spread max',Math.max(...hold.map(r=>r.spread)).toFixed(2),
+    'wing max',Math.max(...hold.map(r=>r.wing)).toFixed(2),
+    'hands max',Math.max(...hold.map(r=>r.hands)).toFixed(2),
+    'stagger max',Math.max(...hold.map(r=>r.stagger)).toFixed(2),
+    'stack max',Math.max(...hold.map(r=>r.stack)).toFixed(2),
+    'shoulders max',Math.max(...hold.map(r=>r.shoulders)).toFixed(2),
+    'elbow max',Math.max(...hold.map(r=>Math.max(r.elbowL,r.elbowR))).toFixed(1),
+    'elbow min',Math.min(...hold.map(r=>Math.min(r.elbowL,r.elbowR))).toFixed(1),
+    'chest min',Math.min(...hold.map(r=>r.chest)).toFixed(0),'chest max',Math.max(...hold.map(r=>r.chest)).toFixed(0))
+  console.log('AIR: hands min',Math.min(...air.map(r=>r.hands)).toFixed(2),'hands max',Math.max(...air.map(r=>r.hands)).toFixed(2))
+  console.log('DIVE: hands min',Math.min(...dive.map(r=>r.hands)).toFixed(2),
+    'knees max',Math.max(...dive.map(r=>Math.max(r.kneeL,r.kneeR))).toFixed(1))
+  console.log('DIVE88: hands min',Math.min(...diveEarly.map(r=>r.hands)).toFixed(2),
+    'hands max',Math.max(...diveEarly.map(r=>r.hands)).toFixed(2),
+    'wing min',Math.min(...diveEarly.map(r=>r.wing)).toFixed(2),
+    'spread max',Math.max(...diveEarly.map(r=>r.spread)).toFixed(2),
+    'stack max',Math.max(...diveEarly.map(r=>r.stack)).toFixed(2),
+    'knees max',Math.max(...diveEarly.map(r=>Math.max(r.kneeL,r.kneeR))).toFixed(1))
+  console.log('ALL FINITE',rows.every(r=>r.finite))
 }else{
-  console.log('usage: probe_new_takes.mjs --3pt <vary> | --plumb | --swan | --swallow | --helix | --sail | --compass')
+  console.log('usage: probe_new_takes.mjs --3pt <vary> | --plumb | --swan | --swallow | --helix | --sail | --compass | --kite | --pin<N>')
 }

@@ -493,6 +493,35 @@ export function acrobat({rig,root,uniforms}) {
         bend-=5*sway
         break
       }
+      case 13: { // The kite. The free arm raised wide off the shoulder
+        // line — the one hold that lifts the free wrist clear above it
+        // (every family's hold keeps its free wrist at or below the
+        // shoulder line; the kite opens past 29°). The elbow near
+        // straight, the fingers loose; the chest lays square to the
+        // course face-down — no roll and no wound twist — the legs
+        // streaming long together behind with the toes pointed. A slow
+        // sway through the wind.
+        const sway=sin(PI*sat(age/.82))
+        lean-=5+4*tail
+        fold-=5+3*tail
+        twist=4+3*tail
+        turn=4
+        bankIn=4
+        longLift=-12+6*sway
+        longKnee=12+5*sway
+        longOpen=10
+        longToe=32
+        shortLift=-8+7*sway
+        shortKnee=15+5*tail
+        shortOpen=9
+        shortToe=29
+        reach=2-4*tail
+        spread=84+5*hang
+        elbow=14
+        cross=4
+        bend-=5*sway
+        break
+      }
     }
 
     // In a run of casts, take the momentum of the last release into a
@@ -954,22 +983,23 @@ export function acrobat({rig,root,uniforms}) {
     const plumb=beat.style===7 ? 1 : 0
     const swan=beat.style===8 ? 1 : 0
     const compass=beat.style===12 ? 1 : 0
-    const lean=clamp(88+angle-14*(1-high)+11*tuck+2*breathe-6*arrow+4*cradle+plumb*(9+3*breathe)-9*swan-6*compass,87,166)
-    const tilt=h*(9+14*beat.variation+31*spiral-13*split+8*sweep+6*breathe-5*arrow+7*cradle+plumb*3-6*compass)-29*bank
+    const kite=beat.style===13 ? 1 : 0
+    const lean=clamp(88+angle-14*(1-high)+11*tuck+2*breathe-6*arrow+4*cradle+plumb*(9+3*breathe)-9*swan-6*compass+kite*(7+2*breathe),87,166)
+    const tilt=h*(9+14*beat.variation+31*spiral-13*split+8*sweep+6*breathe-5*arrow+7*cradle+plumb*3-6*compass-kite*5)-29*bank
     const base=roll(tilt).multiply(pitch(lean))
     const hip=base.clone().multiply(yaw(h*(-8+24*glide+11*tuck-4*cradle+8*compass)))
     const back=base.clone().multiply(yaw(h*(9+16*spiral-28*glide+10*cradle-9*compass))).multiply(pitch(4+12*tuck-6*spread+6*cradle))
     const head=roll(tilt*.77).multiply(pitch(lean-41+8*tuck-8*cradle)).multiply(yaw(13*bank))
     pelvis.set(-h*.047,.954-.055*sweep,-.116+.086*high)
     spine(hip,back,head)
-    leg(h,base,-7+34*tuck+46*split-10*arrow+8*cradle-plumb*2-swan*16-7*compass,6+9*turn+8*glide+58*compass,7,
-      17+14*sweep+46*tuck+61*split+7*trail-12*arrow+16*cradle-plumb*11-swan*8-3*compass-10*sweep*compass,28-11*split+6*arrow+plumb*6+swan*8+2*compass,5)
-    leg(-h,base,9+18*spiral+13*glide+44*tuck-22*split-8*arrow+10*cradle-plumb*13-swan*18-19*compass,
-      9+13*spiral+7*glide+9*cradle+49*compass,13,37+27*spiral+54*tuck-21*split+14*sweep-8*trail-14*arrow+18*cradle-plumb*20-swan*12-19*compass-14*sweep*compass,24-17*tuck+plumb*8+swan*7+3*compass,-6)
-    arm(h,-28+166*spear+65*glide-18*split-46*arrow+26*cradle+plumb*72-swan*24-16*compass,
-      18+49*glide+18*turn+15*sweep+21*spiral+7*trail-6*arrow+14*cradle+swan*22+4*compass-15*sweep*compass,13+16*spear+plumb*10-5*compass,17+22*tuck+plumb*38+swan*6+5*compass,.056,16,-12)
-    arm(-h,-44+122*spiral+28*glide+11*tuck-38*arrow+22*cradle+plumb*66-swan*28-8*compass,
-      23+48*glide+13*turn+12*sweep+18*split-9*trail-8*arrow+16*cradle+swan*20+3*compass-12*sweep*compass,14-8*compass,18+26*split+22*tuck+plumb*30-swan*14+6*compass,.12+plumb*.08,11,-8)
+    leg(h,base,-7+34*tuck+46*split-10*arrow+8*cradle-plumb*2-swan*16-7*compass-kite*2,6+9*turn+8*glide+58*compass-kite*2,7,
+      17+14*sweep+46*tuck+61*split+7*trail-12*arrow+16*cradle-plumb*11-swan*8-3*compass-10*sweep*compass-kite*7,28-11*split+6*arrow+plumb*6+swan*8+2*compass+kite*3,5)
+    leg(-h,base,9+18*spiral+13*glide+44*tuck-22*split-8*arrow+10*cradle-plumb*13-swan*18-19*compass-kite*5,
+      9+13*spiral+7*glide+9*cradle+49*compass-kite*3,13,37+27*spiral+54*tuck-21*split+14*sweep-8*trail-14*arrow+18*cradle-plumb*20-swan*12-19*compass-14*sweep*compass-kite*9,24-17*tuck+plumb*8+swan*7+3*compass+kite*4,-6)
+    arm(h,-28+166*spear+65*glide-18*split-46*arrow+26*cradle+plumb*72-swan*24-16*compass+kite*50,
+      18+49*glide+18*turn+15*sweep+21*spiral+7*trail-6*arrow+14*cradle+swan*22+4*compass-15*sweep*compass+kite*10,13+16*spear+plumb*10-5*compass-kite*2,17+22*tuck+plumb*38+swan*6+5*compass-kite*4,.056,16,-12)
+    arm(-h,-44+122*spiral+28*glide+11*tuck-38*arrow+22*cradle+plumb*66-swan*28-8*compass+kite*50,
+      23+48*glide+13*turn+12*sweep+18*split-9*trail-8*arrow+16*cradle+swan*20+3*compass-12*sweep*compass+kite*10,14-8*compass-kite*2,18+26*split+22*tuck+plumb*30-swan*14+6*compass-kite*5,.12+plumb*.08,11,-8)
     aimX=.35*bank
     aimY=-.36-.14*high
     furrow=-.44

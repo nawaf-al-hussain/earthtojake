@@ -87,7 +87,18 @@ const shapes=[
   [[[12,5,-12,-4,36,-16],[-28,12,6,24,28,4],[16,10,-4,20,26,-2],
      [88,16,24,58,.3,10,-6],[-42,12,8,26,.16,10,-8]],
    [[18,3,-6,-2,14,-8],[-34,8,4,14,30,3],[22,8,-2,12,28,-2],
-     [96,20,10,40,.14,10,-8],[-36,14,6,22,.12,10,-9]]]
+     [96,20,10,40,.14,10,-8],[-36,14,6,22,.12,10,-9]]],
+  // Drop. The compose before the fall: both hands up along the old
+  // line's direction, the body gathered straight down under them — the
+  // chest square to the course with no wound twist, the legs hanging
+  // together with soft knees and the toes pointed, the chin already down
+  // the fall. On the descent the chest squares into the send, the near
+  // hand rises early for the next line and the far hand follows, the
+  // legs staying under the hips.
+  [[[-18,4,-4,6,2,12],[46,7,3,18,30,3],[54,6,-3,22,28,-3],
+     [128,14,6,16,.10,10,-6],[96,12,4,20,.08,12,-8]],
+   [[-8,3,-2,2,0,6],[40,8,3,14,28,3],[48,7,-3,18,26,-3],
+     [136,16,8,14,.12,10,-6],[108,14,6,18,.08,12,-8]]]
 ]
 export const hangShapes=shapes.length
 
