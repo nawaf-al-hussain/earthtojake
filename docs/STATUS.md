@@ -881,3 +881,22 @@ tree: `--minimal` and `--touch` green; `--keys` red once at the recorded
 environmental mode (a pace wait timing out with the page back at the
 boot menu — the sandbox's chromium-1200) and green on the clean re-run,
 the whole desktop portion passing.
+
+**Deployed** (2026-12-27, the thirtieth record): the branch landed as a
+fast-forward `9f65747..a57501e` and deployed from the tip on the owner's
+token — worker `c1e51b8a-029c-4332-b7f1-906a3f3a397d`, bundle
+`index-D9cIAJUY.js` (1,576,902 B, sha256 `397ee292…`) byte-exact on
+production, every union marker in the served bytes (the thirteenth
+chooser weight, the compass row, the scroll row, the plunge's compass
+flag), zero retired ids, the `PLAY_ORIGIN` reporting guards unfolded.
+The build's first pass mapped 106 packs — the three retired models
+turned out to be stale workspace leftovers the pack recovery doesn't
+overwrite; re-cleaned per the twelfth round's precedent and re-built to
+roster **PASS 103/103/104** (the exact-count hardening for
+`roster_check.mjs` noted for the owning domain). Live: boot into
+Manhattan — this run's spawn, where the preflight's `'city'`-text wait
+never matches, so the verification reads the HUD — **19,436 px / 3 s**
+zero errors, the pause menu's seven tiles with the Print tile, the
+Account page's **105 rows ending in `spider`**, the figure animating
+**18,013 px / 3 s**, zero errors through the drive. The compass and the
+scroll are live.
