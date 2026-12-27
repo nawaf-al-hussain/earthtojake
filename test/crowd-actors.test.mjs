@@ -224,7 +224,7 @@ function own(){
     hold.restore()
     animate(t,dt,s.pace,reset,action)
     follow(dt,reset,uniforms.curlLag.value)
-    if(hold.apply(t,dt,reset,action,feet.stunt))root.updateMatrixWorld(true)
+    hold.apply(t,dt,reset,action,feet.stunt,!!feet.turn);root.updateMatrixWorld(true)
     feet.stroke=0
   }}
 }
