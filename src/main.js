@@ -542,8 +542,11 @@ function realtime(ctx,game,wardrobe,spider=null){
   ui.menu.offer(controlsPanel({device:()=>ui.device,sense}),'controls')
   // Print: every printed effect, each its own switch, kept in this browser.
   // The gains take the state at once (look.stock), so the open card's
-  // picture behind answers a switch in the same frame.
+  // picture behind answers a switch in the same frame. The kept state is
+  // handed over here too, before the first frame paints: a reload brings
+  // the browser's own switches back, not the presets.
   ui.menu.offer(printPanel({print,look:ctx.look}),'print')
+  ctx.look.stock(print.state())
   if(!proof)remember()
   // Courses players make: the maker, and a course a link brings, loaded the
   // first time either is wanted and never before.
