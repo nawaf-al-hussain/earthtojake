@@ -860,3 +860,86 @@ ankle absorbs the leg's tip as its own flexion. Rendered foot-frame delta:
 feet aim composes with the authored bind exactly as it did before the
 re-aim existed. Contract: `test/bind-normalize.test.mjs` "the ankle stops
 the turn".
+
+## 12. The proportion-aware stance, and what the stiffness probe measured (2026-12-27, task/stance-span)
+
+**The stance reads the body** (the owner's word: the wide stance reads
+right on the bulky Venom-class bodies and splayed on the slim ones — a
+blanket narrowing would break the bulky look). The stance constants were
+absolute metres tuned on the rook: `stance()`'s `.128`, the crouch
+override `.115`, the ledge override `.155`. Every imported cast inherited
+them. The 57-joint bind every rip shares cannot tell the bodies apart —
+the skeletons measure `.083-.085` hip half-span across the whole roster
+(little-venom's `.125`, the family-fit child, the one exception) — the
+**mesh** is where Venom-class is wide and Black Cat slim.
+
+Each native pack now records its own **hip-band half-width** at load
+(`spider/index.js`, beside `pelvisY`): the packs ship unit-box normalized
+int16 vertices whose metre reconstruction is baked into the skinning
+(`nodeWorld·IBM` is one uniform scale+shift at bind — k `.865-1.21` across
+the builders), so the hip band's |x| spread measured through that
+composite is the body the player sees. Torso-driven vertices only
+(dominant weight on `hip|spine|pelvis|root`): the A-pose arms cross the
+band and would read as hips (measured: gwen's all-vertex p90 `.724` —
+the arms — against `.152` torso-only). Measured roster: the lean rips
+`.131-.134` (anti-venom, carnage, ghost, all-new-spider-man,
+ancient-venom), the slim cluster `.15-.163` (gwen, bombshell, 1602,
+black-cat), Agent Venom `.179`, Spider-Ham `.272`, Iron Spider `.317`
+(armor skirt). `movement()` consumes it guarded: `bulk−.024` clamped
+`.09-.24`, the anchor keeping the measured look at the slim cluster
+(gwen `.152 → .128`, the tune); the crouch/ledge overrides keep their own
+`−.013/+.027` offsets from it. Every table without a measure — rook-class
+(their meshes are unit-space too but the atelier rebuilds them at
+runtime; no raw measure), the crowd wire rigs, the bridge shadow, a NaN —
+keeps `.128` exactly. Contract: `test/stance-span.test.mjs`; live
+re-capture on the rebuilt bundle: Spider-Ham stands wider, Black Cat
+narrower, gwen unchanged. Suite 1334/1334.
+
+**What the probe measured about the stiffness read** (the owner's other
+word: the imported casts swing/acrobat/trick less fluid than the
+rook-class figures). `scripts/stance-span-probe.mjs` measures the bind
+frame's roll about each limb axis after the re-aim, per pack, against the
+layout tree's identity convention:
+
+| bone | the spider-family cluster | the venom-family cluster | canon tree |
+| --- | --- | --- | --- |
+| lowerarm | −11.8° to −12° | −8.8° to −9.4° | 0° |
+| hand | −23.3° to −24° | −16.3° to −17.3° | 0° |
+| upperleg | 0° | 0° | 0° |
+| lowerleg | −7.2° to −8.3° | −7.8° to −15.5° | 0° |
+| foot | 0° (the §11 ankle stop) | 0° | 0° |
+
+Two conventions, not one: the spider-family rips and the venom-family
+rips re-aimed onto the same limb **directions** (the audit's convergence
+holds) but carry different residual **rolls** about the limb axes — the
+shortest-arc re-aim composes each ancestor's turn onto the descendants'
+frames, and the roll is the one degree of freedom that turn leaves
+behind. Within a pack it is constant; between packs the wrist plane
+differs up to ~7° and the knee plane up to ~8° — the same aim constants
+render on tilted planes, one figure to the next.
+
+Not landed here, on purpose: snapping the rolls to the layout's identity
+convention would make the imports mutually exact, but the aims were tuned
+against the **rook's** bind frames, and rook's own rolls are measurable
+only through the capture build's runtime table (the atelier rebuilds her
+skeleton at load; the raw scene pack's IBM frames do not survive offline
+decomposition — measured: her per-bone composites are not uniform, unlike
+every builder-built pack). The candidate fix is a swing-twist decomposition
+in `bind-normalize.mjs` (drop each limb bone's twist about its child
+axis; positions ride the seg turns unchanged, the §11 ankle stop keeps
+its authored quats, the IBM rebuild keeps the skin exact) — the anim line
+should measure rook's convention first (`?capture` + `player.bind`) and
+pin the convention the snap targets. The probe's numbers above are the
+before-picture.
+
+Two more candidates the probe surfaced, for the record: (1) the SU
+builder folds every rip's fifteen digit joints into `hand` (the MAP), so
+the layout's synthesized finger chains carry no mesh weights and the
+procedural idle curl moves empty bones — the hands read mitten-still
+against rook's curled ones; mapping the digit groups onto the five finger
+chains (a bind-position heuristic orders them) is a builder change only —
+the packs are deploy-time artifacts, not committed bytes. (2) The `spider`
+pack alone carries the baked ASM2 idle/walk/run clips blended over the
+procedural pose on the ground states; the other 102 are pure procedural —
+any ground-state fluidity gap between TASM2 and the rest is that
+asymmetry, not the rig. Neither is touched in this record's commits.
