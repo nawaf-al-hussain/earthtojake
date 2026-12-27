@@ -75,7 +75,19 @@ const shapes=[
   [[[-30,8,-6,-10,-8,16],[-38,14,4,34,30,4],[-24,10,2,26,26,-2],
      [118,20,10,18,.12,10,-6],[64,26,8,26,.08,12,-8]],
    [[-14,6,-4,-6,-6,10],[-24,10,4,26,26,2],[-16,8,2,20,24,-2],
-     [104,18,8,16,.10,10,-6],[92,22,6,20,.08,12,-8]]]
+     [104,18,8,16,.10,10,-6],[92,22,6,20,.08,12,-8]]],
+  // Scroll. Wound a quarter-turn about the old line's axis at the crest —
+  // the twist the crest has never held (its next-wound shape carries less
+  // than two-thirds of this). The chest yawed round toward the old hand
+  // with the hips countering, the near hand thrown across up the old line
+  // with the elbow folded, the far hand resting low behind the hip, the
+  // legs long together with soft knees, the head looking back over the
+  // lead shoulder. On the fall the wound body unwinds square into the
+  // send and the far hand reaches for the line.
+  [[[12,5,-12,-4,36,-16],[-28,12,6,24,28,4],[16,10,-4,20,26,-2],
+     [88,16,24,58,.3,10,-6],[-42,12,8,26,.16,10,-8]],
+   [[18,3,-6,-2,14,-8],[-34,8,4,14,30,3],[22,8,-2,12,28,-2],
+     [96,20,10,40,.14,10,-8],[-36,14,6,22,.12,10,-9]]]
 ]
 export const hangShapes=shapes.length
 

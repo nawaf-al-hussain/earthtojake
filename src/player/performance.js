@@ -11,17 +11,17 @@ export function chainBuild(links) {
 
 // Pose families, in the same order as the launch and flight drawings below:
 // reach, split stride, folded knees, turning across the body, broad float,
-// and seven takes only a cast can offer: the speed line, the lazy hang, the
-// plumb, the swan, the swallow, the helix, and the sail. Prefer economical
-// shapes at rest and longer lines at a full sprint.
+// and eight takes only a cast can offer: the speed line, the lazy hang, the
+// plumb, the swan, the swallow, the helix, the sail, and the compass. Prefer
+// economical shapes at rest and longer lines at a full sprint.
 const emphasis = {
-  stand: [6,1,3,2,6,0,0,0,0,0,0,0],
-  stride:[4,7,3,3,4,0,0,0,0,0,0,0],
-  run:   [5,8,4,5,3,0,0,0,0,0,0,0],
-  bound: [4,8,6,5,2,0,0,0,0,0,0,0],
-  edge:  [1,2,2,4,8,0,0,0,0,0,0,0],
-  wall:  [3,5,3,4,2,0,0,0,0,0,0,0],
-  swing: [3,3,3,3,3,2,2,2,2,2,2,2]
+  stand: [6,1,3,2,6,0,0,0,0,0,0,0,0],
+  stride:[4,7,3,3,4,0,0,0,0,0,0,0,0],
+  run:   [5,8,4,5,3,0,0,0,0,0,0,0,0],
+  bound: [4,8,6,5,2,0,0,0,0,0,0,0,0],
+  edge:  [1,2,2,4,8,0,0,0,0,0,0,0,0],
+  wall:  [3,5,3,4,2,0,0,0,0,0,0,0,0],
+  swing: [3,3,3,3,3,2,2,2,2,2,2,2,2]
 }
 
 // In the offline capture and test builds, ?take=N pins a pose family so
@@ -36,7 +36,7 @@ const pinned = (() => {
   const raw = params.get('take')
   if (raw == null || raw === '') return null
   const take = Number(raw)
-  return Number.isInteger(take) && take>=0 && take<=11 ? take : null
+  return Number.isInteger(take) && take>=0 && take<=12 ? take : null
 })()
 const pinnedVary = (() => {
   if (!debug) return null
@@ -133,7 +133,7 @@ export function repertoire() {
     // passively earned steep falls keep the shape their jump chose.
     const diving=!!action?.dive && !action.anchor && !action.ascent
     if(diving && !beat.dive) {
-      style=choose([1,1,1.5,1,1,1,.8,.7,1,.9,.85,.8])
+      style=choose([1,1,1.5,1,1,1,.8,.7,1,.9,.85,.8,.85])
       Object.assign(beat,{style,variation:draw(),dive:true})
     } else if(!diving && beat.dive) beat.dive=false
     beat.age=Math.max(0,t-since)
@@ -255,6 +255,19 @@ const lines = [
       [-44,20, 6, 20,.09, 12, -8],[-50,26, 4, 24,.07, 11, -7]],
     [[16, 4, 28, -6, -4],[-24, 8, 2, 16,26, 3],[-30,10,-2, 18,24,-3],
       [-40,22, 5, 22,.08, 11, -7],[-46,28, 3, 26,.06, 10, -6]]
+  ],
+  // The compass: the legs split wide to both sides from the hips — the
+  // sideways spread no flight family holds (every family's feet stay
+  // within half a metre of each other). The two straight lines drawn
+  // about the hips' hinge, the knees near straight, the toes pointed;
+  // the chest lays square to the course like the face-up arches — no
+  // roll and no wound twist — both arms pressed low along the body. The
+  // dive keeps the split and lays the body a touch deeper into the fall.
+  [
+    [[16, -3, 2, -12, -6],[-16, 64, 4, 12, 30, 3],[-22, 58, -3, 16, 27, -3],
+      [-46, 22, 8, 22, .08, 12, -8],[-52, 26, 6, 24, .07, 11, -7]],
+    [[22, -2, 4, -10, -4],[-22, 66, 4, 10, 31, 3],[-28, 60, -3, 13, 28, -3],
+      [-50, 24, 6, 24, .07, 11, -7],[-56, 28, 4, 26, .06, 10, -6]]
   ]
 ]
 
@@ -362,7 +375,7 @@ export function freeFlight({spine,pelvis,leg,arm,pitch,yaw,roll,prepare}) {
     back[3]=mix(back[3]+7*tilt+(style===2?2:12)*heel,29+9*wind+11*tilt,fall)
     knee[0]=mix(knee[0]+(still?-10:0)+6*tilt+5*heel,46+7*wind+18*tilt,fall)
     knee[1]+=2*tilt+4*balance
-    knee[3]=mix(knee[3]+8*tilt,91-8*wind+16*tilt,fall)
+    knee[3]=mix(knee[3]+8*tilt,(style===12?26:91)-8*wind+16*tilt,fall)
     if(offWall) {
       back[1]+=9*lift
       knee[0]+=13*lift
