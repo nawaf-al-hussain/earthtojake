@@ -2496,3 +2496,52 @@ hammock and the Print page together — now with reporting on.
 Standing obligations unchanged: the owner's tokens rotate after use —
 no token material lives in this repo or this record; `out/scans/` +
 the SU rips still owner-only.
+
+## Thirtieth record — 2026-12-27 ~06:00–06:30 — the compass and the scroll go live
+
+The thirteenth swing family round landed on main as the fast-forward
+`9f65747..a57501e` (five commits: the check-in, the compass + the
+scroll + the pin and chooser, the keys half's seventh tile, the
+thirteenth record, the check-out) and deployed from the tip on the
+owner's token.
+
+**Gates before wrangler.** `deploy:check` PASS (production byte-exact
+with the twenty-ninth record's `index-CIcB7VOz.js`); a fresh
+`vite build --mode edge` with `PLAY_ORIGIN` set to the site origin (the
+twenty-ninth record's reporting lesson: three unfolded
+`location.origin===` guards verified in the built bytes) over the
+standing packs after `restore-spider.mjs --force` recovered the
+recycled workspace's cast **103/103** byte-exact from live. The build's
+first pass mapped **106** packs — the roster floor could not catch it
+(a floor has no ceiling): the three retired packs (`alexross`,
+`miles`, `miles-fn`) were stale workspace leftovers from earlier
+sessions (mtime 12:19/03:06, pre-retirement) that the recovery does
+not overwrite and `npm run edge`'s glob inlines whole. Re-cleaned per
+the twelfth round's precedent ("stale pre-retirement pack copies
+re-cleaned") and re-built: **roster PASS 103/103/104**. Follow-up noted
+for the owning domain: an exact-count (or ceiling) mode for
+`roster_check.mjs` would have failed that build instead of a manual
+catch. Union fingerprint on the built client (`index-D9cIAJUY.js`):
+the thirteenth chooser weight `[1,1,1.5,1,1,1,.8,.7,1,.9,.85,.8,.85]`,
+the compass row `[16,-3,2,-12,-6]`, the scroll row `[12,5,-12,-4,36,-16]`,
+the plunge's `style===12?1:0` flag, zero retired ids; node suite
+**1321/1321**; browser halves `--minimal` and `--touch` green, `--keys`
+green on the clean re-run after one recorded-environmental pace-wait
+timeout.
+
+**Deployed**: worker **`c1e51b8a-029c-4332-b7f1-906a3f3a397d`**, bundle
+**`index-D9cIAJUY.js`**, 1,576,902 B, sha256
+**`397ee292f6f7085f3c7c6e0f92680e8ee4b36b1ed94cdaec2d1494da7090ee74`**
+— byte-exact on production (the served bytes fetched and hashed).
+
+**Live verified**: boot into Manhattan (this run's spawn) — the
+preflight's `'city'`-text wait never matches a Manhattan spawn, so the
+verification reads the HUD instead (`Hold to swing` with no
+`Building skyline`); the boot holds **19,436 px / 3 s** animating with
+zero page errors; the pause menu's seven tiles in order
+(`entry, crowd, board, map, controls, print, reset` — the Print tile
+live); the Account page's **105 roster rows ending in `spider`**; the
+figure animating **18,013 px / 3 s** on screen; zero errors through
+the whole drive. The pack layer rides the same handshake the probe
+uses (spider 200, roster control 200). The compass and the scroll are
+live; the token deleted from the sandbox after use.
