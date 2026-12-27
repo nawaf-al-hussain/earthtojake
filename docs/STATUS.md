@@ -812,3 +812,72 @@ errors, the menu's 105 rows with the new Print tile, Spider-Gwen picked
 and animating (80,897 px / 3 s), the kept spider pack 200 and all four
 retired blocks 404 through the real handshake. The print toggles ride
 along; the sail and the hammock are live.
+
+## 2026-12-27 — the animation line stacks the compass and the scroll (the thirteenth swing family round)
+
+The owner's word — the thirteenth swing family round — with the other
+agents' work reviewed first against the tip (the retirement's guard
+floor at 103 with zero retired ids re-verified, the bind-normalize
+system and the foot fix carrying their tests, the print toggles landed
+with page, store and suite, the twelfth round's sail and hammock
+deployed and live — and, landing mid-round, Claude's ten-commit
+animation patch series with its `swingstyle.js` accents layer, whose
+`SHARE` table leaves any unlisted family alone — the compass enters
+unlisted and untouched). The round rebased twice over concurrent
+landings (the deploy session's check-in `8ba7655`, then the whole
+patch-series union `04fbd1e`); both ledgers kept whole.
+
+- **The compass, the thirteenth swing family** (`performance.js`
+  `lines[12]` + `emphasis`, `?take=12`; the eighth cast-only take): the
+  legs split wide to both sides from the hips — the sideways spread no
+  flight family holds. The two straight lines draw about the hips'
+  hinge with the knees near straight and the toes pointed; the chest
+  lays square to the course like the face-up arches — no roll and no
+  wound twist — and both arms press low along the body. The dive keeps
+  the split: a compass flag in acrobat.js's plunge (beside the plumb's
+  and the swan's) holds the legs' open through the steep fall, and the
+  freeFlight fall fold keeps the leading knee long for the family.
+- **The scroll, the tenth crest shape** (`hang.js` `shapes[9]`): wound
+  a quarter-turn about the old line's axis at the crest — the twist the
+  crest has never held. The chest yawed round toward the old hand with
+  the hips countering, the near hand thrown across up the old line with
+  the elbow folded, the far hand resting low behind the hip, the head
+  looking back over the lead shoulder; on the fall the wound body
+  unwinds square into the send and the far hand reaches for the line.
+
+**Measured, then banded** (`scripts/probe_new_takes.mjs --compass`, the
+plumb's discipline): on the drawn rig the compass's hold opens the feet
+to **1.48-1.52 m** apart — no other family's hold passes 0.61 m (the
+helix's stagger is the widest) — while the legs stream together
+fore-aft (stagger never past 0.13 m — the anti-helix read, the helix
+never closing below 0.21 m) and the body lies square: the shoulders
+never stack (0.12 m max — the anti-sail read, the sail never closing
+below 0.17 m) and never wound fore-aft (0.02 m max — the helix's wound
+split rides at ≥0.13 m). The knees stay near straight (max 20.8°), both
+elbows press low and long (max 18.3°), the chest lays like the arches
+(17-27° off vertical). The plunge holds the split wide into the steep
+fall (spread ≥1.22 m, stagger ≤0.10 m through the plunge) before the
+universal descent takes the long fall.
+`test/compass-flight.test.mjs` pins `?take=12&vary=.75` and bands
+exactly those reads; `takes.test.mjs` walks thirteen families and ten
+crest shapes; the `?take` pin guard accepts every family `0..12` and
+the dive chooser walks the thirteenth weight (.85).
+
+**Found and fixed en route** (the round's claim covers `test/`): the
+print toggles' landing co-evolved `test/menu.test.mjs` for the seventh
+tile but left the browser `--keys` half's own Account-page lists at six
+tiles — the first `--keys` run over a post-print tree failed there.
+Seven tiles now, Print between Controls and Restart; the half then
+passed whole.
+
+**Tests.** Full node suite **1321/1321** on the rebased tree (the
+union's baseline + the compass's five). One transient red on the way:
+`test/free.test.mjs`'s allocation-accounting assertion failed four
+runs in a row mid-session — including three on a pristine `origin/main`
+worktree with none of this line's commits in it — and then passed with
+the rest of the suite; the sandbox's array-buffer accounting under
+session memory pressure, not the tree's. Browser halves on the rebased
+tree: `--minimal` and `--touch` green; `--keys` red once at the recorded
+environmental mode (a pace wait timing out with the page back at the
+boot menu — the sandbox's chromium-1200) and green on the clean re-run,
+the whole desktop portion passing.
