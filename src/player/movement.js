@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { acrobat } from './acrobat.js'
 import { windup, setWeight, sweep } from './windup.js'
+import { locomotion } from './locomotion.js'
 import { repertoire } from './performance.js'
 import { tightrope, leaveCable, perch, footing, counterpoise, reach } from './balance.js'
 import { landingOf } from './phases.js'
@@ -874,6 +875,8 @@ export function movement({table,root,uniforms,feet,eyes}) {
       return true
     }
   }
+  const carriage=locomotion()
+  let heft
   let previousYaw,previousSpeed,strideSpeed,cycle=0,move=0,run=0,dash=0,steer=0,lean=0,lastMove=0
   // A roll or a three-point landing replaces the whole figure for a moment.
   // Keep the stride running underneath, so the shoes are in step when the
@@ -1138,6 +1141,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
     lean=init ? 0 : damp(lean,clamp((speed-previousSpeed)/max(.001,dt*8),-1,1),10,dt)
     previousYaw=yaw
     previousSpeed=speed
+    heft=carriage(yaw,speed,dt,init||inAir||!!beam)
     if(init) {
       for(const leg of legs)leg.resume=leg.pan=null
       move=pace
@@ -1233,6 +1237,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
       center.x+=.044*lead*sink
       center.y-=(.284-.131*run+.066*slide+impact.depth)*sink
     } else if(skid) center.y-=.27*skid
+    if(!landing) center.y-=heft.dip
     if(landing && touchPose) {
       const carry=1-smooth(0,.084,age)
       center.lerp(touchPose.position,carry)
@@ -1349,6 +1354,11 @@ export function movement({table,root,uniforms,feet,eyes}) {
       (landing ? impact.twist*lead*sink : 0)
     let rollBody=.11*weight-.039*sway-(.147+.125*run+.137*dash)*steer*move+.01*sin(1.764*t)+
       (landing ? impact.tilt*lead*sink : 0)-.088*(slope?.bank||0)+(beam?.roll||0)
+    if(!landing) {
+      pitch+=heft.pitch
+      yawBody+=heft.twist
+      rollBody+=heft.bank
+    }
     if(ready) {
       pitch=mix(pitch-.079*ready.lift,ready.down ? 0.98 : .866,ready.fold)
       yawBody=mix(yawBody,ready.down ? 0 : -ready.lead*.174,ready.fold)
@@ -1369,7 +1379,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
     const head=aim(.028+.031*(1-move)+.043*run+.016*accent-.019*breath-sight.pitch+.302*sink,
       sight.yaw+.016*sin(t*1.21)+.021*twist-.069*brace,rollBody*.34-.109*sight.yaw+.016*sin(t*1.32))
     pose('head',head)
-    const body={skid,root,action,t,phase,move,run,dash,chest,breath,steer,settle,catchArm,lead,landing:impact,beam,ready}
+    const body={skid:max(skid,landing ? 0 : heft.flare),root,action,t,phase,move,run,dash,chest,breath,steer,settle,catchArm,lead,landing:impact,beam,ready}
     if(typeof __TEST__!=='undefined' && __TEST__)
       (globalThis.qa??={}).rookBody={brace:catchArm,readyDown:ready?.down,readyWeight:ready?.weight}
     for(const leg of legs) arm(rig,leg,body)
