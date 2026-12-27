@@ -435,7 +435,12 @@ export function createMotor(ctx) {
       const stop = Math.max(44,Math.min(146,8.3*pace0))
       if (action.mode === 'ground' && !input.glide) {
         const x = v.x-support.vx, z = v.z-support.vz
-        const [nx,nz] = momentum(x,z,x+delta.x,z+delta.z,dt,input)
+        // Letting go beside a drop still finishes within a step of the edge,
+        // as a skid does: probe the ground where an easy stop would end.
+        const pace = Math.hypot(x,z), room = pace*pace/60+.5
+        const edge = flat(intent) < .05 && pace > 1 &&
+          !feet.below(p.x+x/pace*room,p.y+.6,p.z+z/pace*room,3.2)
+        const [nx,nz] = momentum(x,z,x+delta.x,z+delta.z,dt,input,edge)
         delta.x = nx-x
         delta.z = nz-z
       } else delta.clampLength(0,dt*(braking ? Math.max(stop,drive) : drive))

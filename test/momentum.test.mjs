@@ -35,3 +35,12 @@ test('reversing brakes first and then goes back', () => {
   assert(run([0,7.6],[0,-7.6],4).v[1] > 0)
   assert(run([0,7.6],[0,-7.6],60).v[1] < -7)
 })
+
+test('beside a drop the stop bites at once', () => {
+  const stop = edge => {
+    let v = [0,7.6], travelled = 0
+    for (let i = 0; i < 60; i++) { v = momentum(v[0],v[1],0,0,dt,{run:true},edge); travelled += Math.hypot(...v)*dt }
+    return travelled
+  }
+  assert(stop(true) < .25 && stop(false) > .6, `${stop(true)} ${stop(false)}`)
+})
