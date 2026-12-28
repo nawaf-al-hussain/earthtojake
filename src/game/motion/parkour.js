@@ -33,6 +33,38 @@ export function parkour(geo,body,p,v,action,wind) {
       Math.min(s.w,s.d) >= .75 && s.maxY-p.y <= 1.45 && s.minY <= p.y+.12
   }
 
+  // Benches, barriers and planters too thin to stand on: a sprint goes
+  // clean over them.
+  function thin(s) {
+    return (s.tag === 'freight' || s.tag === 'prop' || s.tag === 'stoop') && !s.slope && !s.dynamic &&
+      Math.min(s.w,s.d) >= .2 && Math.min(s.w,s.d) < .75 &&
+      s.maxY-p.y > .45 && s.maxY-p.y <= 1.2 && s.minY <= p.y+.12
+  }
+
+  // Over and down the far side. The far footing must be level with this
+  // one, so a hurdle never carries her off a roof.
+  function overTop() {
+    const depth = Math.abs(normal.x)*wall.w+Math.abs(normal.z)*wall.d
+    if (depth > .9) return false
+    start.copy(p)
+    end.copy(p).addScaledVector(normal,-(depth+.95))
+    const landing = body.below(end.x,p.y+.55,end.z,.8,.2)
+    if (!landing || landing.s?.dynamic || Math.abs(landing.y-p.y) > .25) return false
+    end.y = landing.y
+    crest = wall.maxY+.14
+    for (let i=1; i<=18; ++i) {
+      vaultPoint(i*VAULT/18)
+      if (!body.clear(point.x,point.y,point.z)) return false
+    }
+    action.rail = false
+    action.rimDrop = 0
+    action.crest = crest-end.y
+    action.rise = end.y-start.y
+    action.over = true
+    v.set(0,climb,0)
+    return true
+  }
+
   // When a wall pins the runner against a low obstacle, judge the
   // approach along the wall. Keep the actual contact for the vault.
   function cornerStep(a,b,intent,press) {
@@ -115,7 +147,8 @@ export function parkour(geo,body,p,v,action,wind) {
     const storey = walking && s.tag === 'building' && !s.slope && s.h < 2.5 &&
       (width >= 2.5 || (planted && width >= 1.65 && length >= 4))
     const terrace = (storey || bulkhead) && rise <= 1.22
-    if (!low) {
+    const over = rushing && thin(s)
+    if (!low && !over) {
       if (s.r || !s.grip || !s.roof) return false
       // A grippable steel post must be tall and narrow, with enough
       // width to brace against. This excludes the rails and cables.
@@ -172,10 +205,11 @@ export function parkour(geo,body,p,v,action,wind) {
     across.set(-nz,0,nx)
     side = clamp(v.dot(across),-6,6)
     climb = clamp(6.5+.31*speed+.23*v.y,7,14)
-    short = low || terrace
-    action.rushed = !!(rushing && low)
+    short = low || terrace || over
+    action.over = false
+    action.rushed = !!(rushing && (low || over))
     corner = rim || (planted && (width < 1.65 || contact.braced))
-    if (short && !canVault(equipment)) {
+    if (short && !(over ? overTop() : canVault(equipment))) {
       wall = null
       return false
     }
@@ -196,7 +230,7 @@ export function parkour(geo,body,p,v,action,wind) {
     // momentum at touchdown, especially when stepping onto the hood.
     const u = Math.max(0,t-.17)/(VAULT-.17)
     point.lerpVectors(start,end,short && wall?.tag === 'parked' ? u*u*(2-u) : smoothstep(t,.17,.345))
-    point.y = start.y+(crest-start.y)*smoothstep(t,0,.17)-(crest-end.y)*smoothstep(t,.32,VAULT)
+    point.y = start.y+(crest-start.y)*smoothstep(t,0,.17)-(crest-end.y)*smoothstep(t,action.over ? .255 : .32,VAULT)
     return point
   }
 
@@ -757,5 +791,5 @@ export function parkour(geo,body,p,v,action,wind) {
     v.copy(normal).multiplyScalar(10+5*out).addScaledVector(across,heading.dot(across)*9+side*.6)
     v.y = 12.4
   }
-  return {normal,low:(s,at)=>lowObstacle(s) && s.maxY-at.y <= 1.2,face:()=>wall,reset,canvas,covering,shelter,cornerStep,approach,launch,mount,catchWall,canVault,ascend,cross,rebound,vault,short:()=>short,curved:()=>wall?.tag === 'bay'}
+  return {normal,low:(s,at)=>(lowObstacle(s) || thin(s)) && s.maxY-at.y <= 1.2,face:()=>wall,reset,canvas,covering,shelter,cornerStep,approach,launch,mount,catchWall,canVault,ascend,cross,rebound,vault,short:()=>short,curved:()=>wall?.tag === 'bay'}
 }

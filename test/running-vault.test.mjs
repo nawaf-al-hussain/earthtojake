@@ -25,3 +25,32 @@ test('sprinting at a waist-high box vaults it out of the stride',()=>{
   assert(out.vaulted,'vaulted')
   assert(out.slowest>1,'never came to a stop first: '+out.slowest.toFixed(2))
 })
+
+const bench=(z,h)=>({...box(z,h),d:.45})
+function hurdle(shapes,run=true){
+  const motor=createMotor({shapes})
+  motor.reset([0,0,0],0,0)
+  let t=0, vaulted=false, low=0
+  for(let i=0;i<150;i++){
+    motor.step(t+=beat,beat,{x:0,y:i<20?0:1,run:run&&i>=20},0,0)
+    vaulted ||= motor.action.mode==='vault'
+    low=Math.min(low,motor.position.y)
+  }
+  return {vaulted,low,z:motor.position.z}
+}
+
+test('a sprint goes clean over a bench and lands beyond it',()=>{
+  const out=hurdle([floor,bench(7,.8),bench(-7,.8)])
+  assert(out.vaulted,'vaulted')
+  assert(Math.abs(out.z)>7.6,'past it: '+out.z.toFixed(2))
+})
+
+test('a bench at the edge of a roof is never hurdled off it',()=>{
+  const roof={tag:'building',x:0,y:-5,z:0,w:60,h:10,d:14.6}
+  const out=hurdle([roof,bench(7,.8),bench(-7,.8)])
+  assert(!out.vaulted,'no hurdle')
+})
+
+test('walking into a bench does not hurdle it',()=>{
+  assert(!hurdle([floor,bench(7,.8),bench(-7,.8)],false).vaulted)
+})
