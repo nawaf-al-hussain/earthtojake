@@ -335,15 +335,15 @@ export function makeSpiderPlayer(asset,shared={},look={}){
           if(d.pos)d.restP=d.bone.position.clone()
           else d.restQ=d.bone.quaternion.clone()
         if(target&&target!==clipState){
-          if(clipState)clipActions[key(clipState)].fadeOut(fade)
+          if(clipState)clipActions[clipState].fadeOut(fade)
           clipState=target
-          const act=clipActions[key(clipState)]
+          const act=clipActions[clipState]
           act.enabled=true
           act.setLoop(loop?T.LoopRepeat:T.LoopOnce,Infinity)
           act.clampWhenFinished=!loop
           act.reset().fadeIn(fade).setEffectiveTimeScale(loop?tscale:1)
         }else if(target&&loop&&tscale&&clipState){
-          const act=clipActions[key(clipState)]
+          const act=clipActions[clipState]
           act.setEffectiveTimeScale(act.getEffectiveTimeScale()
             +(tscale-act.getEffectiveTimeScale())*(1-Math.exp(-(dt||.016)*8)))
         }
