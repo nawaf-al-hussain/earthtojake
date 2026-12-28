@@ -102,7 +102,11 @@ export function parkour(geo,body,p,v,action,wind) {
       s.roof && !s.slope && !s.r && width >= .3 && rise <= 1.45 && s.minY <= p.y+.12
     // A slow approach can leave a small sideways drift along the stacked
     // edge. Allow a planted step while the runner faces it squarely.
-    const low = parked || equipment || lowObstacle(s) && (planted || walking && Math.hypot(v.x,v.z) < .5 &&
+    // A run held square into something waist high goes over it out of the
+    // stride, with no stop to plant first. The arc is checked as ever.
+    const rushing = flow && walking && speed > 3 && rise <= 1.2 && nx*intent.x+nz*intent.z < -.9
+    const low = parked || equipment || lowObstacle(s) && (planted || rushing ||
+      walking && Math.hypot(v.x,v.z) < .5 &&
       nx*intent.x+nz*intent.z < -.9 && body.stackTop(s,p,nx,nz) != null)
     // A short rooftop storey may need a step up the face before
     // the mantle. Only engage it from a planted approach at its base.
@@ -752,5 +756,5 @@ export function parkour(geo,body,p,v,action,wind) {
     v.copy(normal).multiplyScalar(10+5*out).addScaledVector(across,heading.dot(across)*9+side*.6)
     v.y = 12.4
   }
-  return {normal,face:()=>wall,reset,canvas,covering,shelter,cornerStep,approach,launch,mount,catchWall,canVault,ascend,cross,rebound,vault,short:()=>short,curved:()=>wall?.tag === 'bay'}
+  return {normal,low:(s,at)=>lowObstacle(s) && s.maxY-at.y <= 1.2,face:()=>wall,reset,canvas,covering,shelter,cornerStep,approach,launch,mount,catchWall,canVault,ascend,cross,rebound,vault,short:()=>short,curved:()=>wall?.tag === 'bay'}
 }

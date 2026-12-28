@@ -16,7 +16,7 @@ import { wallRun } from './motion/wallrun.js'
 
 // Bumped whenever a change to the movement would alter a timed run. Each
 // leaderboard row records the version it was set on; boards carry over.
-export const PHYSICS_VERSION = '3.0'
+export const PHYSICS_VERSION = '3.1'
 
 export const G = 23.5
 const { clamp } = MathUtils
@@ -495,7 +495,9 @@ export function createMotor(ctx) {
       const hood = flow && hit.s.tag === 'parked' && support.s?.tag === 'parked' && hit.speed > 1.1
       if (planted && corner?.s.tag === 'building' && hit.s.tag === 'building' &&
           Math.abs(corner.nx*hit.nx+corner.nz*hit.nz) < .01) hit.pilaster = true
-      if ((planted || pressing || hood) && facing && catchWall(hit,true,planted,intent,flow) ||
+      // Sprinting at it needs no press: the first contact is enough.
+      const rushing = flow && input.run && hit.speed > 3 && walls.low(hit.s,p)
+      if ((planted || pressing || hood || rushing) && facing && catchWall(hit,true,planted,intent,flow && input.run) ||
           planted && ledge && catchWall(ledge,true,true,delta) ||
           planted && other && catchWall({...corner,braced:true},true,true,intent,flow)) {
         heldDive = !!input.dive
