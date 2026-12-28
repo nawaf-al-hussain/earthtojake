@@ -999,27 +999,46 @@ export function acrobat({rig,root,uniforms}) {
     const swan=beat.style===8 ? 1 : 0
     const compass=beat.style===12 ? 1 : 0
     const kite=beat.style===13 ? 1 : 0
+    // The commit — the dive's signature. A fresh press belongs to the fall
+    // before it belongs to a flavor: the chest crosses the line ahead of the
+    // hips, both arms sweep into the dive's own lead line (the fist-forward
+    // shape the spear flavor carries) and the eyes take the ground — eased
+    // over the first act, the same committed read at every ledge, on every
+    // flavor. The flavor then takes the body back as its own spice, and the
+    // fall hands it on to the descent arc and the spear as before. Keyed to
+    // diveAge and gated to the fresh press alone, so the passive fold keeps
+    // round 16's own eased read and the kite's plunge window (which opens
+    // at .4 s into the fall) finds the commit already gone. The rise rides
+    // the blend-in itself — the body goes straight into the line, never
+    // sampling the flavor first — and the settle hands the body back before
+    // the descent arc takes it.
+    const commit=beat.dive ? smooth(.02,.1,diveAge)*(1-smooth(.2,.34,diveAge)) : 0
     const lean=clamp(88+angle-14*(1-high)+11*tuck+2*breathe-6*arrow+4*cradle+plumb*(9+3*breathe)-9*swan-6*compass+kite*(7+2*breathe),87,166)
     const tilt=h*(9+14*beat.variation+31*spiral-13*split+8*sweep+6*breathe-5*arrow+7*cradle+plumb*3-6*compass-kite*5)-29*bank
     const base=roll(tilt).multiply(pitch(lean))
     const hip=base.clone().multiply(yaw(h*(-8+24*glide+11*tuck-4*cradle+8*compass)))
-    const back=base.clone().multiply(yaw(h*(9+16*spiral-28*glide+10*cradle-9*compass))).multiply(pitch(4+12*tuck-6*spread+6*cradle))
-    const head=roll(tilt*.77).multiply(pitch(lean-41+8*tuck-8*cradle)).multiply(yaw(13*bank))
+    const back=base.clone().multiply(yaw(h*(9+16*spiral-28*glide+10*cradle-9*compass))).multiply(pitch(4+12*tuck-6*spread+6*cradle+14*commit))
+    const head=roll(tilt*.77).multiply(pitch(lean-41+8*tuck-8*cradle+9*commit)).multiply(yaw(13*bank))
     pelvis.set(-h*.047,.954-.055*sweep,-.116+.086*high)
     spine(hip,back,head)
     leg(h,base,-7+34*tuck+46*split-10*arrow+8*cradle-plumb*2-swan*16-7*compass-kite*2,6+9*turn+8*glide+58*compass-kite*2,7,
       17+14*sweep+46*tuck+61*split+7*trail-12*arrow+16*cradle-plumb*11-swan*8-3*compass-10*sweep*compass-kite*7,28-11*split+6*arrow+plumb*6+swan*8+2*compass+kite*3,5)
     leg(-h,base,9+18*spiral+13*glide+44*tuck-22*split-8*arrow+10*cradle-plumb*13-swan*18-19*compass-kite*5,
       9+13*spiral+7*glide+9*cradle+49*compass-kite*3,13,37+27*spiral+54*tuck-21*split+14*sweep-8*trail-14*arrow+18*cradle-plumb*20-swan*12-19*compass-14*sweep*compass-kite*9,24-17*tuck+plumb*8+swan*7+3*compass+kite*4,-6)
-    arm(h,-28+166*spear+65*glide-18*split-46*arrow+26*cradle+plumb*72-swan*24-16*compass+kite*50,
-      18+49*glide+18*turn+15*sweep+21*spiral+7*trail-6*arrow+14*cradle+swan*22+4*compass-15*sweep*compass+kite*10,13+16*spear+plumb*10-5*compass-kite*2,17+22*tuck+plumb*38+swan*6+5*compass-kite*4,.056,16,-12)
-    arm(-h,-44+122*spiral+28*glide+11*tuck-38*arrow+22*cradle+plumb*66-swan*28-8*compass+kite*50,
-      23+48*glide+13*turn+12*sweep+18*split-9*trail-8*arrow+16*cradle+swan*20+3*compass-12*sweep*compass+kite*10,14-8*compass-kite*2,18+26*split+22*tuck+plumb*30-swan*14+6*compass-kite*5,.12+plumb*.08,11,-8)
+    // The commit sweeps each arm into the dive's own lead line — the lead
+    // arm up the fall the way the spear flavor points it (138), the trail
+    // arm pressed along the body — and lets go into the flavor's own arms.
+    const leadP=-28+166*spear+65*glide-18*split-46*arrow+26*cradle+plumb*72-swan*24-16*compass+kite*50
+    const leadY=18+49*glide+18*turn+15*sweep+21*spiral+7*trail-6*arrow+14*cradle+swan*22+4*compass-15*sweep*compass+kite*10
+    const trailP=-44+122*spiral+28*glide+11*tuck-38*arrow+22*cradle+plumb*66-swan*28-8*compass+kite*50
+    const trailY=23+48*glide+13*turn+12*sweep+18*split-9*trail-8*arrow+16*cradle+swan*20+3*compass-12*sweep*compass+kite*10
+    arm(h,mix(leadP,138,commit),mix(leadY,6,commit),13+16*spear+plumb*10-5*compass-kite*2,17+22*tuck+plumb*38+swan*6+5*compass-kite*4,.056,16,-12)
+    arm(-h,mix(trailP,-44,commit),mix(trailY,-6,commit),14-8*compass-kite*2,18+26*split+22*tuck+plumb*30-swan*14+6*compass-kite*5,.12+plumb*.08,11,-8)
     aimX=.35*bank
-    aimY=-.36-.14*high
+    aimY=-.36-.14*high-.14*commit
     furrow=-.44
     drag=-.54*bank+.26*h*sweep
-    jolt=.94-.33*sweep
+    jolt=.94-.33*sweep+.06*commit
   }
 
   // The last part of a descent over the river. Fold into a line from

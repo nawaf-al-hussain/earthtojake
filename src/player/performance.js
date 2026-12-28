@@ -136,9 +136,16 @@ export function repertoire() {
     // redraws the plunge out of the families, never the one just drawn,
     // so working the button walks one fall through different dives. The
     // passively earned steep falls keep the shape their jump chose.
+    // The row is the dive's cast list, and round 17 is its first retune
+    // since birth: the birth row was near-flat, its three unlisted slots
+    // drawing 19% of presses into the flavor-less base pose — a dive that
+    // never committed to anything. The line flavors carry it now (the
+    // spear, the arrow, the plumb lead the row) with the compass and the
+    // kite at their cast share and the character shapes a touch under;
+    // the unlisted generics drop to spices, 9% of the button.
     const diving=!!action?.dive && !action.anchor && !action.ascent
     if(diving && !beat.dive) {
-      style=choose([1,1,1.5,1,1,1,.8,.7,1,.9,.85,.8,.85,.85])
+      style=choose([1.4,.8,1,1,.9,1.2,.7,1.3,.9,.4,.4,.4,1.2,1.2])
       Object.assign(beat,{style,variation:draw(),dive:true})
     } else if(!diving && beat.dive) beat.dive=false
     beat.age=Math.max(0,t-since)
