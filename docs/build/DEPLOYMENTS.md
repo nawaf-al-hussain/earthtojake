@@ -3066,3 +3066,67 @@ the figure animating **81,291 frame pixels in 3 s, zero errors**. Registry
 `lastDeploy` moved to this record; tagged
 `release/trick-cadence-2026-12-28`. The standing obligation is unchanged:
 the owner's tokens remain due for rotation.
+
+## The thirty-ninth record — the dive's signature and the fall's chase ride out
+
+2026-12-29. The owner's token arrived with the word — check the latest
+state, then deploy. The check came first and it changed the picture:
+origin's `main` had moved eleven past the sandbox's checkout. Rounds 15
+(the swing rebalance `234a090`) and 16 (the fall's first update since
+birth `57da9a3`) stood already, and **round 17 itself had landed** — the
+anim line's own session checked in (`601c883`), landed the dive's commit
+and row retune `d79f94e`, checked out (`9b9fbb3`) and staged the
+thirty-ninth deploy on the tip, waiting on the owner's token, with the
+sessions-block repair `eff0479` on top. The sandbox fast-forwarded
+`d30934b..eff0479` and re-ran every gate; nothing was re-implemented and
+nothing reverted — the dive is the anim line's own round 17, whole.
+
+What rides out is main's tip `eff0479`: **round 17, the dive as a
+signature, not a lottery** — the fresh press commits the chest +14° past
+the hips into the dive's own lead line (the fist-forward 138 the spear
+flavor points), eased on diveAge (rise .02–.10 s, settle .20–.34 s), keyed
+to the fresh press alone so the passive fold keeps round 16's read
+byte-old and every plunge band holds; and the dive draw row's first
+retune since birth — `[1.4,.8,1,1,.9,1.2,.7,1.3,.9,.4,.4,.4,1.2,1.2]`,
+the line flavors carrying the button at 47.5% of draws against the birth
+row's near-flat 19% into the flavor-less base pose. Round 16's earned
+chase rides with it (the descent clock ×1.42 past 31 m/s, the line keys
+arriving at 108 m of real fall) and round 15's swing rebalance (the
+pendulum back at 23 of 31, every listed family's accents unfenced); the
+native line's su-twist work rides the same tree. The three verbs the
+boredom postmortem named — swinging, falling, diving — now each carry
+their landed round: 15, 16, 17.
+
+Gates: `deploy:check` **PASSED** pre-deploy (production byte-exact at the
+thirty-eighth's `index-CQQO43Nq.js`, `204d3eb2…` — re-downloaded and
+confirmed before building); the packs byte-verified (`restore-spider
+--force`, **103/103 recovered**, spider `3b45a4be59bab7d6` matching the
+production pack); the full node suite **1370/1370** on the rebased tree
+(122 s, 0 fail); the scans constraint stood (no `out/scans` in this
+sandbox) so the edge was a fresh `vite build --mode edge` over the
+standing packs, the thirty-fifth/ thirty-seventh/ thirty-eighth recipe;
+the rounds verified in the built bytes before shipping — all four
+markers ×1 each (round 15's `SHARE` and `OPEN_SHARE` rows, round 16's
+`?1.42:1`, round 17's dive draw row) where the live thirty-eighth bundle
+held 0/0/0/0 on the same greps; preflight boot clean on the local build
+(canvas 720×480, zero page errors, **81,188 frame pixels in 3 s**) and
+the menu drive reading the roster (105 grid entries, Spider-Man present,
+zero errors).
+
+Deployed from the tip `eff0479` on the owner's token: worker
+`16ad65b7-4e33-4403-9734-3960deed15e5`, 15 modified assets uploaded,
+1,088 already uploaded (every pack byte-identical — the roster
+untouched). Verified live: bundle `index-1F0vytGI.js`, sha256
+`0854566889a9ebe4b89c0239a7c7ea579cc94dc21f3b7b01a7bcb4190a0924f3`
+(1,593,334 B) served byte-exact, the four markers in the served bytes,
+the island chunk byte-exact (814,414 B). One rollout transient
+disclosed, gone on the diagnostic re-run: the first live boot probe
+caught the island chunk 404 inside the propagation window (the
+thirty-fourth's pattern — the chunk answered 200/814,414 B on the direct
+re-read and the probe re-run was clean). The boot: canvas 720×480, zero
+page errors, **80,703 frame pixels in 3 s**, the HUD naming the city. A
+live spider pick (scripts/menu_pick.mjs): the Account tile, the spider
+row found, the figure animating **81,082 frame pixels in 3 s, zero
+errors**. Registry `lastDeploy` moved to this record; tagged
+`release/dive-signature-2026-12-29`. The standing obligation is
+unchanged: the owner's tokens remain due for rotation.

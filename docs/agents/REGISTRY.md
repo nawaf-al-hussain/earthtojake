@@ -74,11 +74,11 @@ date, record pointer.
   "mainline": "main",
   "sessions": [],
   "lastDeploy": {
-    "when": "2026-12-28",
-    "bundle": "index-CQQO43Nq.js",
-    "sha256": "204d3eb2612d9460b02417e66745c3de1112467c11199bd9b4029f6b54283aa4",
-    "worker": "54b61654-65ed-49a2-889c-d53036ffcc9b",
-    "record": "docs/build/DEPLOYMENTS.md — thirty-eighth record (the trick cadence and the run push ride out: the air vocabulary earns its turns sooner — flip rise 22→18 and release 18→14, barrel 27→22, front 30→24, the per-swing frequency restored — the sprint push 24→60 at physics 3.2, boards keep their key, and the swing-twist snap reading the recorded pose full-strength on every skin, ripped or rook-class; the owner's three re-sent vault patches assessed as the thirty-fifth's own batch, already landed whole; deployed 6ce021a, bundle byte-exact live, boot zero errors, the live spider pick animating)"
+    "when": "2026-12-29",
+    "bundle": "index-1F0vytGI.js",
+    "sha256": "0854566889a9ebe4b89c0239a7c7ea579cc94dc21f3b7b01a7bcb4190a0924f3",
+    "worker": "16ad65b7-4e33-4403-9734-3960deed15e5",
+    "record": "docs/build/DEPLOYMENTS.md — thirty-ninth record (the dive's signature and the fall's chase ride out: round 17 — the dive commit keyed to diveAge, gated to the fresh press alone, and the dive draw row's first retune since birth, the line flavors carrying the button at 47.5% of draws — round 16's earned chase at ×1.42, round 15's swing rebalance with every listed family's accents unfenced, the native line's su-twist work riding the same tree; the anim line's own session had landed round 17 as d79f94e and staged this deploy on the owner's token; the sandbox fast-forwarded d30934b..eff0479 first and re-ran every gate, nothing re-implemented, nothing reverted; deployed eff0479, bundle byte-exact live, one island-chunk 404 inside the propagation window disclosed and gone on the diagnostic re-run, boot zero errors, the live spider pick animating)"
   }
 }
 ```
