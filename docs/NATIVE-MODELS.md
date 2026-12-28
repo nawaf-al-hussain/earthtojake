@@ -943,3 +943,61 @@ pack alone carries the baked ASM2 idle/walk/run clips blended over the
 procedural pose on the ground states; the other 102 are pure procedural —
 any ground-state fluidity gap between TASM2 and the rest is that
 asymmetry, not the rig. Neither is touched in this record's commits.
+
+## 13. The digit chains join the skin — the idle curl moves real mesh (2026-12-28, task/su-digits)
+
+§12's candidate (1), executed. The SU rips' Clown001 skins carry fifteen
+REAL weighted digit joints per hand — every one of the thirty arm-digit
+joints across the drop is in use (measured on Agent Venom: 26-43 vertices
+per proximal joint, the palm itself 143) — and the builder's MAP folded
+every one of them into `hand`, so the layout's synthesized finger chains
+carried no mesh weights and the procedural idle curl moved empty bones:
+the hands read mitten-still against rook's curled ones, one more piece of
+the imported casts' stiffness read.
+
+The mapping (`scripts/lib/su-digits.mjs`, spliced into
+`scripts/su-native.mjs` after the MAP fold, before the facial catch-all):
+where a side carries the full set, the five digit chains map onto the
+layout's five finger chains — **the exporter's numbering is not
+trusted**; the rule orders off the chains' own bind positions. The thumb
+is the chain whose first joint sits nearest the palm (measured d1 .055
+against .115-.123 for the four fingers, a 2x margin), the four long
+chains order by their first joint's file-Z spread, palmar-most first:
+index +.083, middle +.036, ring +.022, pinky -.014 — the measured family
+pattern is identical to ~3 mm on Agent Venom and 1602 Spider-Man, both
+sides (the Clown bind every healthy file shares to the millimetre, the
+A-pose symmetric). The finger chain positions then bake from the source
+digits' own bind positions through the same W loop as every mapped bone
+(§4 step 3), the `_end` finger joints still synthesize at their hand
+scale, and the builder's bind audit extended to the working map so the
+finger chains are audited against their sources exactly like the limbs.
+
+Guard: a side missing any joint of any chain keeps the fold — the mitt
+stands, byte-compatible with the shipped behavior. The full 97-character
+rebuild runs it as measured: **93 packs map** (186 sides), **4 keep the
+mitt** — the reduced/chibi rigs whose digit chains are genuinely
+incomplete (spidergwen2, spiderham, spidermanhomecoming, spidervenom),
+the same rigs that synthesize their own upper-arm joint.
+
+Verification (agent-venom, old fold vs the mapping, same audit recipe):
+
+| check | fold (shipped) | mapped |
+| --- | --- | --- |
+| bind sanity, hand (median) | 10.7 cm | **6.5 cm** |
+| finger-dominant vertices | 0 | **319 of 2400** |
+| idle-curl moved vertices (left hand) | 0 | **162, max 7.54 cm, mean 1.11 cm** |
+| hand-region edges >1.15x under the curl | 0 (nothing moves) | 6 of 1124, worst x1.21, mean x1.001 |
+| body-pose stretch (arms-down/forward/swing) | x2.24 / x4.48 / x4.20 | identical |
+| pack size | 319,015 B | 321,982 B |
+
+The probe (`scripts/su-digits-probe.mjs`) curls the finger chains by
+movement()'s own loose amounts through the page's trusted decode path;
+the fold's zeros are the mitten-still read the owner felt, the mapped
+numbers are rook-class articulation. The body poses' stretch numbers are
+byte-identical — nothing outside the hands moved. The runtime is
+untouched: movement() always posed the finger chains; the packs now
+follow. The packs are deploy-time artifacts — production's bundle
+carries the fold until the owner's next rebuild + deploy, and the
+contract rides in `test/su-digits.test.mjs` (the ordering rule, the
+r-side suffix, the numbering-not-trusted shuffle, the fold guard).
+Suite 1348/1348 node (1343 baseline + 5).

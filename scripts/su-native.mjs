@@ -42,6 +42,7 @@ import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer'
 import sharp from 'sharp'
 import * as T from 'three'
 import {tree,names} from '../src/crowd/rig-layout.js'
+import {digitFingerMap,FINGERS} from './lib/su-digits.mjs'
 
 const SRC=process.env.SU_SOURCE??'/home/z/my-project/upload/newchars/rips/all'
 const OUT='out/people'
@@ -381,6 +382,24 @@ async function build(c){
   }
   const fingerRe=/^(thumb|index|middle|ring|pinky)(_\d\d?|_end)?$/
   const map={...MAP}
+  // The digit chains: the rips carry fifteen REAL weighted digit joints
+  // per hand (§12's named candidate), and the MAP's fold into `hand` left
+  // the layout's finger chains carrying no mesh weights — the procedural
+  // idle curl moved empty bones. Where a side carries the full set, the
+  // five chains map onto the finger chains, ordered off their own bind
+  // positions (scripts/lib/su-digits.mjs — the exporter's numbering is
+  // not trusted); the finger chain positions then bake from the source
+  // digits' own bind positions through the same W loop below, and the
+  // bind audit covers them. A side missing a chain keeps the fold — the
+  // mitt stands, exactly the shipped behavior.
+  for(const S of ['L','R']){
+    const got=digitFingerMap(bindP,S)
+    if(!got){console.log(c.id+': '+S+' hand keeps the mitt — a digit chain is incomplete');continue}
+    for(const [src,dst] of Object.entries(got.map))map[src]=dst
+    console.log(c.id+': '+S+' digits -> '
+      +got.assign.map((g,i)=>FINGERS[i]+'='+g).join(' ')
+      +' (d1 '+got.d1.join('/')+', z '+got.z.join('/')+')')
+  }
   // Some rips add a facial chain (Jaw, Jaw_grp, Tongue_a..d — the only
   // joints the family table misses anywhere in the drop). They fold into
   // the head, the same anchor the layout's own jaw/eye/mouth joints are
@@ -416,11 +435,13 @@ async function build(c){
     return m
   })
   // Bind audit: the mapped bones' rebuilt world positions must reproduce
-  // the source's bind exactly.
+  // the source's bind exactly — the working map (the finger chains ride
+  // in with the digit mapping), first reverse match per name, the same
+  // rule the W loop uses, so audit and bake can never disagree.
   {
     let dev=0
     order.forEach((name,i)=>{
-      const key=Object.keys(MAP).find(k=>MAP[k]===name)
+      const key=Object.keys(map).find(k=>map[k]===name)
       if(!key)return
       const src=bindP[key]
       const got=newWorld[i].elements
