@@ -43,6 +43,7 @@ import sharp from 'sharp'
 import * as T from 'three'
 import {tree,names} from '../src/crowd/rig-layout.js'
 import {digitFingerMap,FINGERS} from './lib/su-digits.mjs'
+import {twistJointMap} from './lib/su-twist.mjs'
 
 const SRC=process.env.SU_SOURCE??'/home/z/my-project/upload/newchars/rips/all'
 const OUT='out/people'
@@ -399,6 +400,41 @@ async function build(c){
     console.log(c.id+': '+S+' digits -> '
       +got.assign.map((g,i)=>FINGERS[i]+'='+g).join(' ')
       +' (d1 '+got.d1.join('/')+', z '+got.z.join('/')+')')
+  }
+  // The twist chains, the digit fold's disease one bone earlier (§12): the
+  // rips carry four REAL weighted twist bones (the probe — 34,485 vertices
+  // touch one, 21,342 twist-dominant; the forearms split elbow/twist on 98
+  // of 100 sources, the upper arms carry their WHOLE skin on the twist on
+  // 56) and the MAP folds every one into its limb, so the layout's own
+  // twist joints ship weightless and every twist driver moves empty bones
+  // on the imported casts. Every twist bone the skin actually weighs maps
+  // onto its own layout joint (scripts/lib/su-twist.mjs — weighted
+  // presence, not the name: the exporter names Arm1 on rips it weighs
+  // nothing on) and bakes its position from the source twist's bind —
+  // mid-arm, not the synthesized offset — with the bind audit covering it
+  // like any mapped bone. The shipped procedural path renders unchanged
+  // (the twist joint is a rigid child of its limb — the same skinning
+  // matrix either way; the stretch audit measures it) — what changes is
+  // that the twist skin now follows twist drivers, as it followed the
+  // source rig's own twist bones. Where no twist bone carries weights
+  // (spiderham's mitt arms) nothing maps and the fold stands.
+  {
+    const weighted=new Set()
+    {
+      let cursor=0
+      for(let v=0;v<nv;v++){
+        for(let k=0;k<vcount[v];k++)
+          if(wArr[vIdx[cursor+k*wStride+wtOff]]>0)weighted.add(jn[vIdx[cursor+k*wStride+wOff]])
+        cursor+=vcount[v]*wStride
+      }
+    }
+    for(const S of ['L','R']){
+      const got=twistJointMap(weighted,S)
+      const gotKeys=Object.keys(got)
+      for(const [src,dst] of Object.entries(got))map[src]=dst
+      if(gotKeys.length)console.log(c.id+': '+S+' twists -> '
+        +gotKeys.map(k=>k.replace('Clown001','')+'='+got[k]).join(', '))
+    }
   }
   // Some rips add a facial chain (Jaw, Jaw_grp, Tongue_a..d — the only
   // joints the family table misses anywhere in the drop). They fold into

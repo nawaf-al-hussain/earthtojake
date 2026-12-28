@@ -1023,3 +1023,51 @@ bone, 21,342 twist-dominant) and the weighted-presence survey (the
 forearms split elbow/twist on 98 of 100 sources; the upper arms carry
 their whole skin on the twist on 56 of 100 — Arm1 named but
 zero-weighted — both weighted on 41, twist bones absent on 3).
+
+## 15. The twist chains join the skin — every twist driver moves real mesh (2026-12-29, task/su-twist-pelvis)
+
+§12's folded-twist candidate, executed. The rips' Clown001 skins carry
+four REAL weighted twist bones per body (L/R `Arm1_twist` mid-upper-arm,
+L/R `Arm2_twist` mid-forearm) and the builder's MAP folded every one into
+its limb bone, so the layout's own twist joints (`rig-layout.js`:
+`upperarm_twist`, `lowerarm_twist`) shipped weightless — every twist
+driver (the retarget path's ForeTwist transfer, `spider/bridge.js`;
+shoes' `lowerleg_twist` skin; any future clip bank) moved empty bones on
+the imported casts. `scripts/lib/su-twist.mjs` maps every twist bone the
+skin actually WEIGHS onto its own layout joint (weighted presence, not
+the name — the exporter names `Arm1` on 56 of 100 sources it weighs
+nothing on); the joint then bakes its position from the source twist's
+own bind (mid-arm, not the synthesized offset) and the bind audit covers
+it like any mapped bone. Where no twist bone carries weights nothing maps
+and the fold stands (spiderham's mitt arms, Little Venom's upper arms).
+
+The rendering under the shipped procedural path is UNCHANGED, and that is
+a proof, not a hope: the layout's twist joint is a rigid translation
+child of its limb, so a vertex's skinning matrix is the same product
+either way (`M_twist = M_limb` identically at bind and under any limb
+rotation). Measured A/B (`scripts/su-twist-ab.mjs`, agent-venom,
+1602-spider-man, spidergwen2, spidervenom, spiderham):
+
+| check | fold (shipped) | mapped |
+| --- | --- | --- |
+| vertices on each layout twist joint | 0 | **162–276 per joint** |
+| twist driver 45° on upperarm_twist_l | **0 vertices moved** | **162–276 moved, max 10.1–11.0 cm** |
+| limb pose identity (upperarm_l 30°), worst per-vertex difference | — | **0.000 cm** (spidergwen2 0.014 cm — float reorder) |
+| body-pose stretch (arms-down/forward/swing/crouch) | x2.24 / x4.48 / x4.20 / x49.49 | **identical worsts** |
+| REAL movement() ground, edges >1.15x | 394 / 783 / 279 | **369 / 609 / 283** (the twist skin now deforms coherently inside its own joint) |
+| pack size | +0.5–1.6 KiB per pack | — |
+
+The stretch audit's worst-edge ratios are byte-identical across every
+pose (the same numbers §13 recorded, so the harness reproduces the
+digit session's baseline exactly), and the stretched-edge count DROPS on
+the real ground pose — the mid-arm skin that used to tear across the
+limb/twist weight boundary now follows one joint. The full 97-character
+rebuild runs it: **97 of 97 built, 0 failed**, the bind audit exact on
+every mapped twist. The runtime is untouched and the twist joints stay
+procedurally at rest — what changes is that the imported casts' twist
+skin now follows twist drivers, as it followed the source rig's own
+twist bones. The packs are deploy-time artifacts — production carries
+the fold until the owner's next rebuild + deploy. The contract rides in
+`test/su-twist.test.mjs` (weighted presence decides, the twist-only
+upper arm maps, the unweighted fold stands, spiderham maps nothing).
+Suite 1364/1364 node (1357 baseline + 5 twist + 2 dance).
