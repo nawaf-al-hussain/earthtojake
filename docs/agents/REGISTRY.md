@@ -72,11 +72,7 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": []
-      "since": "2026-12-28T17:57:00Z",
-      "task": "round 17, the dive as a signature, not a lottery: an authored commit at the head of every powered dive (the chest takes the line, both arms sweep into the fall, eased, keyed to diveAge, gated to the fresh press) and the dive draw row's first retune since birth (the line flavors carry, the unlisted generics drop to spices); the plunge bands byte-old, contracts re-measured"
-    }
-  ],
+  "sessions": [],
   "lastDeploy": {
     "when": "2026-12-28",
     "bundle": "index-CQQO43Nq.js",
