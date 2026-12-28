@@ -17,21 +17,22 @@ const memory = () => {
 }
 const silent = () => { throw new Error('no storage') }
 
-test('the effects: nineteen, named, each with its word and what it does',()=>{
-  assert.equal(EFFECTS.length,19)
+test('the effects: twenty-two, named, each with its word and what it does',()=>{
+  assert.equal(EFFECTS.length,22)
   assert.deepEqual(EFFECTS.map(e=>e.name),
-    ['noir','bars','ink','plates','ghost','stroke','echo','screen','hatch','rim','glass','rooms','glow','flourish','grain','vignette','air','group','layers'])
+    ['noir','bars','venom','neon','symbiote','ink','plates','ghost','stroke','echo','screen','hatch','rim','glass','rooms','glow','flourish','grain','vignette','air','group','layers'])
   for (const effect of EFFECTS) {
     assert.equal(effect.name,row(effect,true).match(/data-act="([^"]+)"/)[1],effect.name)
     assert(effect.label && effect.what,effect.name+' needs its word and its what')
   }
 })
 
-test('the defaults: every mark on but the two the level presets hold back and the two modes',()=>{
+test('the defaults: every mark on but the two the level presets hold back and the five modes',()=>{
   const state = defaults()
-  assert.equal(Object.keys(state).length,19)
+  assert.equal(Object.keys(state).length,22)
+  const modes = new Set(['noir','bars','venom','neon','symbiote'])
   for (const effect of EFFECTS)
-    assert.equal(state[effect.name],!(effect.name==='group'||effect.name==='layers'||effect.name==='noir'||effect.name==='bars'))
+    assert.equal(state[effect.name],!(effect.name==='group'||effect.name==='layers'||modes.has(effect.name)))
 })
 
 test('a kept state reads back: partial merges over the defaults, junk is the defaults',()=>{
@@ -130,6 +131,9 @@ test('look(): every gain the page names is on the gain table, at the presets’ 
   assert.deepEqual([0,1,2].map(n=>look.levels[n].echo),[0,1,1],'the echoes are shed at the bare tier, as gesture.js sheds them')
   assert.deepEqual([0,1,2].map(n=>look.levels[n].noir),[0,0,0],'no preset holds noir — a mode, not a tier strength')
   assert.deepEqual([0,1,2].map(n=>look.levels[n].bars),[0,0,0],'no preset holds the bars either')
+  assert.deepEqual([0,1,2].map(n=>look.levels[n].venom),[0,0,0],'no preset holds the venom charge')
+  assert.deepEqual([0,1,2].map(n=>look.levels[n].neon),[0,0,0],'no preset holds 2099')
+  assert.deepEqual([0,1,2].map(n=>look.levels[n].symbiote),[0,0,0],'no preset holds the symbiote')
 })
 
 test('look.stock(): a switch holds over every quality level and shed scale',()=>{
@@ -156,34 +160,47 @@ test('look.stock(): a switch holds over every quality level and shed scale',()=>
 test('look.stock(): a mode runs at full strength at every tier, and no preset turns it back',()=>{
   const {look} = stage()
   look.quality(2)
-  look.stock({...defaults(),noir:true,bars:true})
+  look.stock({...defaults(),noir:true,bars:true,venom:true,neon:true,symbiote:true})
   assert.equal(look.gain.noir,1,'noir on at level 2')
   assert.equal(look.gain.bars,1,'the bars with it')
+  assert.equal(look.gain.venom,1,'the venom charge on at level 2')
+  assert.equal(look.gain.neon,1,'2099 with it')
+  assert.equal(look.gain.symbiote,1,'the symbiote with it')
   look.quality(0)   // the bare tier: a mode is not shed with the tiers
   assert.equal(look.gain.noir,1,'noir still on at level 0')
   assert.equal(look.gain.bars,1)
+  assert.equal(look.gain.venom,1,'the suits are not shed with the tiers either')
+  assert.equal(look.gain.neon,1)
+  assert.equal(look.gain.symbiote,1)
   look.quality(1)
   assert.equal(look.gain.noir,1)
+  assert.equal(look.gain.venom,1)
   // Off, it is off at every tier; cleared, the presets stand alone.
-  look.stock({...defaults(),noir:false,bars:false})
+  look.stock({...defaults(),noir:false,bars:false,venom:false,neon:false,symbiote:false})
   assert.equal(look.gain.noir,0)
   assert.equal(look.gain.bars,0)
+  assert.equal(look.gain.venom,0)
+  assert.equal(look.gain.neon,0)
+  assert.equal(look.gain.symbiote,0)
   look.stock(null)
   assert.equal(look.gain.noir,0,'the presets hold neither')
+  assert.equal(look.gain.venom,0,'the presets hold no suit either')
   // A Graphics cycle (quality() again) keeps a mode that is on.
-  look.stock({...defaults(),noir:true})
+  look.stock({...defaults(),noir:true,venom:true})
   look.quality(2)
   look.quality(0)
   assert.equal(look.gain.noir,1,'the cycle never turns the mode back')
+  assert.equal(look.gain.venom,1,'nor a suit')
 })
 
-test('the tick lands noir on its own uniform: off nothing, on the mode, the bar and the still clock',()=>{
+test('the tick lands noir on its own uniform and the suits on theirs: off nothing, on the mode',()=>{
   const {tickers,u,look} = stage()
   look.quality(2)
-  look.stock({...defaults(),noir:false,bars:false})
+  look.stock({...defaults(),noir:false,bars:false,venom:false,neon:false,symbiote:false})
   tickers[0](0,.016)
   assert.deepEqual(u.noir.value.toArray(),[0,0,0,0],'noir off: the pass takes nothing')
-  look.stock({...defaults(),noir:true,bars:true})
+  assert.deepEqual(u.suit.value.toArray(),[0,0,0,0],'the suits off: the pass takes nothing')
+  look.stock({...defaults(),noir:true,bars:true,venom:true,neon:true,symbiote:true})
   tickers[0](.2,.016)
   // A node has no camera aspect, so the bar reads off the fallback screen;
   // and no matchMedia, so the clock runs as a page without the reduced-
@@ -191,6 +208,7 @@ test('the tick lands noir on its own uniform: off nothing, on the mode, the bar 
   assert.equal(u.noir.value.x,1,'noir on')
   assert.ok(u.noir.value.y>.01&&u.noir.value.y<.5,'the bar is the 2.39:1 gate, sane on any screen')
   assert.ok(Math.abs(u.noir.value.w-1)<.03,'the lamp holds near its own light')
+  assert.deepEqual(u.suit.value.toArray(),[1,1,1,0],'each suit its own channel, the fourth spare')
   // The seed steps at the shutter, twenty-four times a second, and holds
   // inside one; the flicker redraws at its own beat, sixteen a second, and
   // holds inside that. t=.2 sits in the fourth shutter, t=.21 crosses into
@@ -204,28 +222,50 @@ test('the tick lands noir on its own uniform: off nothing, on the mode, the bar 
   assert.equal(u.noir.value.w,lamp,'the same beat, the same light')
   tickers[0](.5,.016)
   assert.equal(u.noir.value.z,3,'and the shutter after')
+  // The suits are a still read: no clock of their own, the channels stand.
+  assert.deepEqual(u.suit.value.toArray(),[1,1,1,0],'the suits keep their channels over the clock')
+  // One suit alone lands on its own channel only.
+  look.stock({...defaults(),venom:true})
+  tickers[0](.6,.016)
+  assert.deepEqual(u.suit.value.toArray(),[1,0,0,0],'venom alone')
+  look.stock({...defaults(),neon:true})
+  tickers[0](.7,.016)
+  assert.deepEqual(u.suit.value.toArray(),[0,1,0,0],'2099 alone')
+  look.stock({...defaults(),symbiote:true})
+  tickers[0](.8,.016)
+  assert.deepEqual(u.suit.value.toArray(),[0,0,1,0],'the symbiote alone')
   // The bars off leave the bar at zero; the amount stands.
   look.stock({...defaults(),noir:true,bars:false})
-  tickers[0](.7,.016)
+  tickers[0](.9,.016)
   assert.equal(u.noir.value.x,1)
   assert.equal(u.noir.value.y,0,'no gate without the bars switch')
-  // Off again, and the uniform goes quiet at once.
+  // Off again, and both uniforms go quiet at once.
   look.stock({...defaults()})
-  tickers[0](.9,.016)
+  tickers[0](1.1,.016)
   assert.deepEqual(u.noir.value.toArray(),[0,0,0,0])
+  assert.deepEqual(u.suit.value.toArray(),[0,0,0,0])
 })
 
-test('the printed pass: noir tones under the filmic knee, the film over the toned frame',()=>{
+test('the printed pass: the suits colour the picture, noir tones it under the filmic knee, the film over the toned frame',()=>{
   const frag = readFileSync(new URL('../src/render/finish.frag',import.meta.url),'utf8')
   assert.match(frag,/uniform vec4 noir;/,'the pass carries noir on its own uniform')
+  assert.match(frag,/uniform vec4 suit;/,'the pass carries the suits on their own uniform')
   assert.match(frag,/if\(noir\.x<=0\.\)return col;/,'the tone leaves the picture untouched while noir is off')
   assert.match(frag,/if\(noir\.x<=0\.\)return c;/,'the film leaves it untouched too')
+  for (const grade of ['venomGrade','neonGrade','symbioteGrade'])
+    assert.match(frag,new RegExp('if\\(a<=0\\.\\)return col;'),grade+' leaves the picture untouched while its switch is off')
   const main = frag.slice(frag.indexOf('void main()'))
   const toned = main.indexOf('filmic(noirGrade('), filmed = main.indexOf('noirFilm(col,p')
   assert.ok(toned>=0,'the tone is taken under the filmic knee')
   assert.ok(filmed>toned,'the film goes over the toned frame, last of all')
-  assert.match(main,/col=filmic\(noirGrade\(max\(col,vec3\(0\.\)\)\)\);/)
+  assert.match(main,/col=filmic\(noirGrade\(suitGrade\(max\(col,vec3\(0\.\)\)\)\)\);/,'the suit colours the picture before noir\'s tone is taken over it')
   assert.match(main,/col=noirFilm\(col,p,gl_FragCoord\.xy\);/)
+  // Each grade reads the finished picture by its own channel, in one
+  // order: venom, then 2099, then the symbiote.
+  const wrapper = frag.slice(frag.indexOf('vec3 suitGrade'),frag.indexOf('vec3 scan'))
+  assert.match(wrapper,/venomGrade\(col,suit\.x\)/)
+  assert.match(wrapper,/neonGrade\(col,suit\.y\)/)
+  assert.match(wrapper,/symbioteGrade\(col,suit\.z\)/)
   // The grey voices the trails take while noir stands: read out of
   // gesture.frag, where the echoes are drawn.
   const trail = readFileSync(new URL('../src/render/gesture.frag',import.meta.url),'utf8')

@@ -26,15 +26,17 @@ const {smoothstep,clamp}=MathUtils
 // (game/input/print.js) keeps one switch per effect in this browser and
 // hands the state to look.stock(), re-applied here over every level and
 // shed scale. A switch left on is the preset's own strength; off, the
-// gain is zero whatever the level. Two of the page's effects are modes,
+// gain is zero whatever the level. Five of the page's effects are modes,
 // not strengths — noir, the whole picture in black and white, and the
-// letterbox bars cut with it — and no preset holds either: a switch
-// turned on carries one at full strength at every level (they cost a
-// handful of sums, nothing to shed), and off, zero, the presets alone.
+// letterbox bars cut with it, and the three suit grades beside them,
+// venom, 2099 and symbiote, the finished picture recoloured to a suit's
+// own light — and no preset holds any: a switch turned on carries one at
+// full strength at every level (they cost a handful of sums, nothing to
+// shed), and off, zero, the presets alone.
 export const levels=[
-  {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0,flourish:0,grain:0,vignette:0,air:0,stroke:1,echo:0,noir:0,bars:0},
-  {screen:.8,hatch:.8,ink:1,plates:1,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1,noir:0,bars:0},
-  {screen:1,hatch:1,ink:1,plates:1,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1,noir:0,bars:0}
+  {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0,flourish:0,grain:0,vignette:0,air:0,stroke:1,echo:0,noir:0,bars:0,venom:0,neon:0,symbiote:0},
+  {screen:.8,hatch:.8,ink:1,plates:1,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1,noir:0,bars:0,venom:0,neon:0,symbiote:0},
+  {screen:1,hatch:1,ink:1,plates:1,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1,noir:0,bars:0,venom:0,neon:0,symbiote:0}
 ]
 // Distance between dots as a fraction of the picture height.
 const pitch=1/96
@@ -60,6 +62,12 @@ export function look(ctx){
   // unbounded time inside a shader hash. A player who asks the browser for
   // reduced motion holds both still: the seed stands, the lamp holds.
   const noir=u.noir={value:new Vector4()}
+  // The suit grades' own uniform (finish.frag): the venom charge (x),
+  // Spider-2099 (y) and the symbiote (z), one switch each, the fourth
+  // channel spare. A grade is a still read of the finished picture — no
+  // clock of its own, nothing to hold under a reduced-motion request —
+  // and it rides no preset: the modes map below carries it whole.
+  const suit=u.suit={value:new Vector4()}
   const still=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
   let shutter=-1,seed=0,throb=-1,exposure=1
   function noirClock(t){
@@ -96,7 +104,7 @@ export function look(ctx){
   // cycle and every shed scale, and nothing the presets do can turn one
   // back on.
   let stock=null
-  const modes={noir:1,bars:1}
+  const modes={noir:1,bars:1,venom:1,neon:1,symbiote:1}
   function quality(n){
     chosen=clamp(Math.round(n),0,levels.length-1)
     level=Math.min(chosen,ceiling)
@@ -197,6 +205,7 @@ export function look(ctx){
     // the figure's ink (player/edge.js) — grain, vignette, airborne ink.
     extra.value.set(gain.flourish*paint,gain.grain,gain.vignette,gain.air)
     trace.value.set(gain.stroke,gain.echo)
+    suit.value.set(gain.venom,gain.neon,gain.symbiote,0)
     mist.value.set(gain.layers*paint,u.dusk?.value??0)
     noirClock(t)
     for(const mark of marks){

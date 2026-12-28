@@ -4,11 +4,15 @@
 // gains of the print itself (render/look.js: ink, plates, ghost, the
 // strokes, the trails, the rest) and three that had no gain before this
 // page — the grain, the vignette and the figure's own airborne ink
-// (finish.frag, player/edge.js, carried on extra.y/z/w). Above them the two
+// (finish.frag, player/edge.js, carried on extra.y/z/w). Above them the five
 // modes that are not strengths at all: Noir, the whole finished picture in
 // black and white — a 1930s print, with a grain and a flicker of its own —
 // and the letterbox bars it cuts the frame with (render/look.js carries
-// them on their own noir uniform). A switch left on
+// them on their own noir uniform), and the three suit grades beside them,
+// each recolouring the finished picture to a suit's own light before
+// Noir's tone is taken over it — the Venom charge, Spider-2099 and the
+// Symbiote (finish.frag, on their own suit uniform) — so Noir stays a pure
+// print whatever suit stands under it. A switch left on
 // is the level preset's own strength, never
 // more (a mode, which no preset holds, runs at its full strength at every
 // level); off, the mark leaves the picture entirely. The state reaches the
@@ -20,12 +24,16 @@ import { head } from './ink.js'
 // The key the settings are kept under.
 const KEY = 'swing-print'
 
-// The effects the page offers, in the order it lists them: the two modes
-// first, the print's own gain table after (render/look.js), the page's three
-// additions, then the two the level presets hold back.
+// The effects the page offers, in the order it lists them: the five modes
+// first (Noir and the letterbox, then the three suit grades), the print's
+// own gain table after (render/look.js), the page's three additions, then
+// the two the level presets hold back.
 export const EFFECTS = [
   {name:'noir', label:'Spider Noir', what:'the whole picture in black and white — a 1930s print, grain, flicker and all'},
   {name:'bars', label:'Letterbox', what:'the 2.39:1 frame a projector gate cuts, while Noir is on'},
+  {name:'venom', label:'Venom charge', what:"Miles's mode — the dusk's blues lift toward the electric and his reds run hotter"},
+  {name:'neon', label:'Spider-2099', what:"the future's grade — Nueva York's deep blue, a magenta heat on the highlights"},
+  {name:'symbiote', label:'Symbiote', what:"the black suit's grade — the colour drains to its darkness and red alone keeps its voice"},
   {name:'ink', label:'Ink lines', what:'contours and creases'},
   {name:'plates', label:'Plate slip', what:'red and blue print layers apart'},
   {name:'ghost', label:'Ghost doubling', what:'doubled plates at speed and on a quick pan'},
@@ -47,10 +55,10 @@ export const EFFECTS = [
 
 // The modes: no preset holds them, so a switch turned on carries one at
 // full strength at every level (render/look.js quality()); off is off.
-const MODES = new Set(['noir','bars'])
+const MODES = new Set(['noir','bars','venom','neon','symbiote'])
 
 // The state as it starts: every mark of the print on, the two the level
-// presets hold back (tone groups, layered air) and the two modes off with
+// presets hold back (tone groups, layered air) and the five modes off with
 // them — with every switch at its start the game draws as it always did.
 export const defaults = () => Object.fromEntries(EFFECTS.map(e =>
   [e.name, e.name !== 'group' && e.name !== 'layers' && !MODES.has(e.name)]))

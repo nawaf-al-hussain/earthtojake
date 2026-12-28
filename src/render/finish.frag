@@ -13,6 +13,10 @@ uniform vec2 trace;
 // Noir's own uniform (render/look.js): the amount (x), the letterbox's
 // bar (y), the grain's seed (z) and the projector's flicker (w).
 uniform vec4 noir;
+// The suit grades' own uniform (render/look.js): the venom charge (x),
+// Spider-2099 (y) and the symbiote (z), one switch each, the fourth
+// channel spare.
+uniform vec4 suit;
 varying vec2 point;
 vec4 filmDepths;
 float actorMask;
@@ -111,6 +115,55 @@ vec3 noirFilm(vec3 c,vec2 uv,vec2 px){
     c*=mix(1.,smoothstep(noir.y-.003,noir.y+.003,d),noir.x);
   }
   return clamp(c,0.,1.);
+}
+// The suit grades (game/input/print.js): three modes that colour the
+// finished picture before noir's tone is taken over it, so noir stays a
+// pure black-and-white print whatever suit stands under it. Each is one
+// slope-continuous read — smoothsteps on the channels' leads, one mix by
+// the switch — never a clip: the additions fade before the filmic knee
+// can catch them, and at zero each returns the picture untouched.
+// Venom charge: Miles's mode. Every blue that leads its channels lifts
+// toward the electric, out to where the knee catches it; the spider's
+// reds run hotter over the suit; the street's shade cools a step.
+vec3 venomGrade(vec3 col,float a){
+  if(a<=0.)return col;
+  float lead=smoothstep(.004,.1,col.b-max(col.r,col.g));
+  float ember=smoothstep(.004,.1,col.r-max(col.g,col.b));
+  vec3 charged=col*(vec3(.94,.985,1.09)+vec3(.07,.04,-.11)*ember)
+    +vec3(-.028,.036,.115)*lead;
+  charged.r+=.19*ember*(1.-smoothstep(.64,1.02,col.r));
+  charged*=1.-.05*smoothstep(.3,.64,gray(col));
+  return mix(col,charged,a);
+}
+// Spider-2099: the future's grade. The picture steps into Nueva York's
+// deep blue — the reds and greens give a little, the blues deepen — and
+// where the light lands it lands hot, a magenta edge over the highlights;
+// the blacks fall a hair further, into the night's own ultramarine.
+vec3 neonGrade(vec3 col,float a){
+  if(a<=0.)return col;
+  float l=gray(col);
+  vec3 cooled=col*vec3(.9,.955,1.13);
+  float hot=smoothstep(.42,.8,l);
+  cooled+=vec3(.085,0.,-.012)*hot+vec3(0.,0.,.04)*(1.-smoothstep(.3,.72,l));
+  return mix(col,cooled,a);
+}
+// Symbiote: the black suit's grade. The colour drains toward the suit's
+// own darkness — contrast hardens and the mids fall — and only the
+// spider's red keeps its voice, the rest greys; what light remains takes
+// a cold rim. The fall is a multiply on a clamped curve: nothing bands,
+// nothing clips.
+vec3 symbioteGrade(vec3 col,float a){
+  if(a<=0.)return col;
+  float keep=smoothstep(.01,.14,col.r-max(col.g,col.b));
+  vec3 dark=max(vec3(0.),(col-.46)*1.2+.42);
+  dark=mix(vec3(gray(dark)),dark,.62+.38*keep);
+  dark*=1.+.07*(1.-smoothstep(.55,1.,gray(dark)));
+  return mix(col,dark,a);
+}
+vec3 suitGrade(vec3 col){
+  col=venomGrade(col,suit.x);
+  col=neonGrade(col,suit.y);
+  return symbioteGrade(col,suit.z);
 }
 vec3 scan(vec2 p, float z) {
   vec2 px=stepSize;
@@ -328,10 +381,11 @@ void main(){
   work=impressionInk(work,p,q,dots,grain);
   if(extra.x>.001)work=flourishes(work,p,grain);
   col=mix(col,work,paint);
-  // Noir takes the whole finished picture, print on or off, and the film
-  // goes over the toned frame last. Nothing of either stands when the
-  // switch is off: one compare, then the pass as it always was.
-  col=filmic(noirGrade(max(col,vec3(0.))));
+  // The suit grade colours the finished picture first; noir's tone is
+  // taken over whatever it shaped, so noir stays a pure print. Nothing of
+  // either stands when the switches are off: a compare each, then the
+  // pass as it always was.
+  col=filmic(noirGrade(suitGrade(max(col,vec3(0.)))));
   col=noirFilm(col,p,gl_FragCoord.xy);
   gl_FragColor=vec4(col,1.);
 }
