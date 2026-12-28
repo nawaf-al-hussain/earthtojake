@@ -214,7 +214,8 @@ vec3 rainfall(vec3 col,vec2 p,float z,vec3 veil){
     vec2 f=vec2(w.x*.83+w.z*.55,w.y)*vec2(i==0?2.2:i==1?3.6:5.2,2.1);
     f.y-=t*pace;
     f.x+=f.y*.18;
-    float s=dropSheet(f,i*17.31)*(i==0?.5:i==1?.38:.26);
+    float seed=i==0?0.:i==1?17.31:34.62;
+    float s=dropSheet(f,seed)*(i==0?.5:i==1?.38:.26);
     col=mix(col,ink,keep*s*weather.x);
   }
   // The far sheet: past the strokes the shower is a falling haze that
