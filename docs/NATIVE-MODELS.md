@@ -1001,3 +1001,25 @@ carries the fold until the owner's next rebuild + deploy, and the
 contract rides in `test/su-digits.test.mjs` (the ordering rule, the
 r-side suffix, the numbering-not-trusted shuffle, the fold guard).
 Suite 1348/1348 node (1343 baseline + 5).
+
+## 14. The >4-influences question, measured closed (2026-12-29, task/su-twist-pelvis)
+
+§12's stiffness candidates included the builder's top-4 weight cap and
+the missing second skin channel (JOINTS_1): if the rips carried more than
+four influences per vertex, the cap drops skin. `scripts/su-twist-probe.mjs`
+walks every source dae's `vertex_weights` and measures it. The answer:
+**no vertex in the drop carries more than four influences** — of 174,492
+vertices across the 94 directory rips: 60,928 carry 1, 57,035 carry 2,
+55,748 carry 3, 781 carry 4, **zero carry 5 or more**, total weight lost
+to the cap 0.000 (worst single vertex 0.0000). The top-4 cap is a
+mathematical no-op on this drop, and the renderer could not consume a
+second channel anyway: three.js 0.180's GLTFLoader maps `JOINTS_0` alone
+(`JOINTS_0: 'skinIndex'` is the whole remap table — a JOINTS_1 accessor
+would be ignored, and the shader skinning budget is four influences per
+vertex). The assumption dies on the data, not on the renderer: nothing to
+retain, nothing to migrate, the cap stands as correct. The probe also
+produced the twist survey §15 builds on (34,485 vertices touching a twist
+bone, 21,342 twist-dominant) and the weighted-presence survey (the
+forearms split elbow/twist on 98 of 100 sources; the upper arms carry
+their whole skin on the twist on 56 of 100 — Arm1 named but
+zero-weighted — both weighted on 41, twist bones absent on 3).
