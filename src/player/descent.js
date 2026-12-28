@@ -82,14 +82,14 @@ export function descent({spine,pelvis,arm,leg,pitch,roll,yaw}) {
   const [body,a,b,left,right]=arc[0].slice(1).map(row=>row.slice())
   const face={}
   let distance=0, clock=0, angle=0, phase=0, room=false, turn=false, tilt=0
-  let steep=false, elapsed=0
+  let steep=false, elapsed=0, steepEase=0, earned=false
   let bank=0, force=0, hurry=0, now=0
   function step(t,dt,reset,action,v,lean) {
     const down=Math.max(0,-v.y)
     if(reset || action.mode!=='air' || down<1){
       distance=clock=angle=phase=force=hurry=0
-      room=turn=steep=false
-      elapsed=0
+      room=turn=steep=earned=false
+      elapsed=steepEase=0
     }
     if(action.mode!=='air' || down<1) return 0
     now=t
@@ -101,11 +101,25 @@ export function descent({spine,pelvis,arm,leg,pitch,roll,yaw}) {
       // A powered dive can already be headfirst as a high ledge clears.
       // Enter on the shoulder, keeping that angle through the rotation.
       clock=steep ? 1.14 : 0
+      steepEase=steep ? 1 : 0
     }
     if(!room) return 0
     elapsed+=dt
-    const target=Math.sqrt(distance/11.75)
+    // The arc runs ahead of the fall — but only once the fall has earned
+    // it. Free-fall seconds on their own put the line keys at 216 m, past
+    // every roof in Manhattan, so a long fall spent its whole life in the
+    // tumble's first act; and the dive's own timing is left at its birth
+    // tuning, where the plunge flavors hold their bands. A passive fall
+    // earns the acceleration with its commit (below), and the clock then
+    // chases the arc ×1.42 — the fold to a medium drop, the streamline to
+    // a tower's worth — smoothly, at the chase's own 1.49 a second.
+    const free=Math.sqrt(distance/11.75)
+    const target=Math.min(free*(earned ? 1.42 : 1), 6.4)
     clock=reset?target:Math.min(clock+1.49*dt,target)
+    // The blend-in, the corner-turn's window and its phase all stay keyed
+    // to the clock, as at birth: early in a fall the clock lags the free
+    // -fall square root while it chases, and that lag is part of the read
+    // — the plunge flavors count on the descent taking the body slowly.
     const step=steep ? smooth(0,.34,elapsed) : smooth(.34,.98,clock)
     if(clock>1.22 && clock<1.38 && gap>73) turn=true
     if(turn) {
@@ -113,6 +127,15 @@ export function descent({spine,pelvis,arm,leg,pitch,roll,yaw}) {
       const goal=smooth(1.26,2.4,clock)
       phase=finish ? mix(phase,phase<.5?0:1,1-Math.exp(-19*dt)) : goal
     }
+    // A passive fall earns the chase-down as the speed builds: past 31 m/s
+    // and after the turn's window (so the roll still starts in its own
+    // tumble), the body folds into the line the dive enters at the ledge —
+    // eased over about half a second, never a snap.
+    if(!steep && down>31 && free>1.45) {
+      steep=true
+      earned=true
+    }
+    if(steep && steepEase<1) steepEase=Math.min(1,steepEase+dt*2.1)
     angle=360*phase
     bank=lean
     force=smooth(17,98,down)
@@ -130,7 +153,7 @@ export function descent({spine,pelvis,arm,leg,pitch,roll,yaw}) {
     sample(left,4,u+.057)
     sample(right,5,u-.081)
     if(steep) {
-      const speed=1-smooth(1.8,4.3,u)
+      const speed=(1-smooth(1.8,4.3,u))*steepEase
       body[0]=mix(body[0],149,.73*speed)
       body[3]=mix(body[3],144,.67*speed)
       body[5]=mix(body[5],102,.67*speed)
