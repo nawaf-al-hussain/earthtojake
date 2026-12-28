@@ -1071,3 +1071,20 @@ the fold until the owner's next rebuild + deploy. The contract rides in
 `test/su-twist.test.mjs` (weighted presence decides, the twist-only
 upper arm maps, the unweighted fold stands, spiderham maps nothing).
 Suite 1364/1364 node (1357 baseline + 5 twist + 2 dance).
+
+## 16. The dance rides the pack pelvis (2026-12-29, task/su-twist-pelvis)
+
+§11's per-pack pelvis left one hardcoded `.923` standing: the dance's hip
+height (`dance.js` `apply()`), so every imported cast danced 7–8% low
+against its own gait (the 106-pack audit median .995, 3/106 within ±.03
+of the rook constant). movement() now carries the measure on the rig
+(`rig.pelvis`, finite-guarded — tables without one keep no field and the
+.923 the moves were tuned on) and the dance reads it guarded at the one
+place the constant stood; the moves' own deltas (the bow's dip, the
+glide's sink) stay absolute metres, tuned against the default rig.
+Contract in `test/dance-pelvis.test.mjs` on the synthetic layout rig the
+retarget harness's fallback builds: a measured table dances at its own
+height with the whole choreography riding the base exactly (the
+same-clock hip delta against the default table is the full .072 at every
+tick past the dance's own fade-in), an unmeasured table keeps .923 to the
+byte. Rook-class and the crowd wire rigs stand where they always stood.
