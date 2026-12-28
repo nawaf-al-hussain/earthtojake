@@ -83,21 +83,6 @@ date, record pointer.
       ],
       "since": "2026-12-28T05:40:00Z",
       "task": "the animation viewer's full-variation catalog: a capture-only ?shape= pin (the crest-shape analogue of ?take) so every release figure can be recorded on demand; no wire or production change"
-    },
-    {
-      "agent": "native",
-      "branch": "task/su-twist-pelvis",
-      "worktree": "/home/z/my-project/earthtojake",
-      "scope": [
-        "scripts/su-native.mjs",
-        "scripts/su-twist-probe.mjs",
-        "test/su-twist.test.mjs",
-        "src/player/movement.js",
-        "src/player/dance.js",
-        "docs/NATIVE-MODELS.md"
-      ],
-      "since": "2026-12-29T01:30:00Z",
-      "task": "the remaining stiff/wide line: twist retention in the SU builder (the fold glues 34,485 twist vertices onto the limb bones, the layout's twist joints weightless), the >4-weights JOINTS_1 assumption measured (expected dead), and dance()'s hardcoded .923 pelvis riding the pack's measured height (scope narrowed on preflight: the append-only ledger leaves the claim — the registry is shared by design)"
     }
   ],
   "lastDeploy": {
@@ -210,3 +195,5 @@ ledger rows back to 2026-12-18) is preserved at
 | 2026-12-29 ~01:30 | native | Checked in on `task/su-twist-pelvis` (cut from main's tip `eddbcab`): the owner's word — the remaining stiff/wide line: the twist retention in `su-native.mjs` (§12's folded-twist candidate — the rips' four arm-twist bones, 34,485 vertices / 21,342 twist-dominant by the probe, glue onto the limb bones while the layout's own twist joints ship weightless), the >4-weights JOINTS_1 assumption (expected dead — three.js 0.180 reads JOINTS_0 only; the probe measures it), and the dance's hardcoded `.923` pelvis (dance.js `apply()` — the last constant standing now that movement() rides `table.pelvisY`). Scope: `scripts/su-native.mjs`, `scripts/su-twist-probe.mjs` (new), `test/su-twist.test.mjs` (new), `src/player/movement.js` (the rig's pelvis field only), `src/player/dance.js`, `docs/NATIVE-MODELS.md` §12, this registry. Tests: the new su-twist contract, the stretch audit on rebuilt venom-class and slim packs, the full node suite. Deploys planned: no — the owner's token. No TASM2 (the re-animation is another session's line). |
 
 | 2026-12-29 ~01:50 | native | Scope narrowed by one file, dropped (no new file joins the claim): `docs/agents/REGISTRY.md` — the append-only ledger is shared by design and every session edits it; keeping it in the claim mechanically overlaps every live entry (the anim line's own entry lists it) and preflight hard-fails the pair. The claim is now code-only: the builder, the probe, the contract tests, movement()'s rig pelvis field, dance.js, NATIVE-MODELS.md. |
+
+| 2026-12-29 ~02:05 | native | Checked out — LANDED. `task/su-twist-pelvis` complete on `main` as `d30934b..d2c04f2` (fast-forward; origin re-fetched first — it had moved mid-session, the anim line's swing-fall round, rebased onto their tip before landing, the only overlap the ledger itself, both sides' rows kept newest-last). The work: the dance rides the pack's own standing pelvis (`rig.pelvis`, the last hardcoded .923 standing, the choreography riding the base exactly, rook-class byte-kept — `e1e9e34`); the >4-influences JOINTS_1 assumption measured closed on the data — zero vertices over four influences of 174,492, total cap loss 0.000, and three.js 0.180's GLTFLoader reads JOINTS_0 alone, the cap stands as correct (`75637a8`); the §12 folded-twist candidate — every twist bone the skin weighs maps onto the layout's own twist joint, the fold's glue measured off (twist joints 0 → 162–276 live vertices each, a 45° twist drive moves 10.1–11.0 cm of skin where the fold moved zero, limb-pose identity 0.000 cm — the shipped rendering provably unchanged, the REAL ground pose's stretched edges DROP 394→369 and 783→609, 97/97 rebuilt, +0.5–1.6 KiB a pack — `171b819`). The gates: the full node suite 1365/1365 on the rebased tree (1358 the anim line's + 2 dance + 5 twist), vite build clean, agent:preflight --agent native --pre-land passed on the mainline tip. No deploy — the owner's token; the rebuilt packs ride the next owner rebuild + deploy. No TASM2 touched (the re-animation is another session's line). Scope note: the ledger left the machine-block claim at preflight (the shared append-only registry cannot be a private claim — `d2c04f2`). |
