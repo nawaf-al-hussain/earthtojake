@@ -6,6 +6,7 @@ import {onSigns} from '../player/signs.js'
 import {createMotor} from './motor.js'
 import {createLens} from './camera.js'
 import {createFiber} from './fiber.js'
+import {hourWave} from './hour.js'
 import {createRoutes} from './routes.js'
 import {ends} from './dances.js'
 import {canyon} from '../render/canyon.js'
@@ -129,6 +130,11 @@ export function play(ctx,asset,first){
   const standoff=onSigns(ctx)
   const state={paused:false,paint:true,night:false,summit:false}
   let frame=0,t=0,twilight=0,origin=0
+  // The hour's switch (the Print page's Hour mode — render/look.js
+  // carries the modes on the gains the switches land on): on, the dusk
+  // walks its round (game/hour.js); off, the stock target state.night
+  // holds, exactly as it always has.
+  const hourOn=()=>ctx.look?.gain?.hour>.001
 
   function animate(first=false){
     const p=motor.position
@@ -157,7 +163,9 @@ export function play(ctx,asset,first){
     ctx.scoreOffset=scoreTime-start
     ctx.cut?.()
     frame=0
-    twilight=+state.night
+    // The hour on its own round (game/hour.js) rides the game clock: a
+    // reset restarts it with the run, so a course keeps its own evening.
+    twilight=hourOn()?hourWave(t):+state.night
     routes.reset()
     motor.reset(position,heading,start)
     actor.root.position.copy(motor.position).add(standoff(motor.position,motor.action,0))
@@ -189,7 +197,11 @@ export function play(ctx,asset,first){
     actor.root.position.copy(motor.position).add(standoff(motor.position,motor.action,beat))
     lens.update(beat,input,actor.root.position,routes.target)
     routes.step(t,beat,motor,input)
-    twilight+=Math.min(beat,Math.max(-beat,+state.night-twilight))
+    // The hour: on, the dusk walks its round (game/hour.js — a pure wave
+    // of the game clock, so the same t draws the same evening); off, the
+    // stock ramp to where state.night says, byte for byte as it ran.
+    if(hourOn())twilight=hourWave(t)
+    else twilight+=Math.min(beat,Math.max(-beat,+state.night-twilight))
     animate()
   }
 

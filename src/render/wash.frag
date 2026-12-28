@@ -1,6 +1,10 @@
 uniform float time, wind, paint, night, coverage, cutoff;
 uniform vec3 sun;
 uniform vec4 tone, grade;
+// The weather (render/look.js): the rain's amount (x), the fall clock (y),
+// the gust's breath (z), w spare. Zero while the Print page's Rain switch
+// is off — every finish that reads it adds nothing then.
+uniform vec4 weather;
 uniform sampler2D strokeSheet;
 #ifdef MEMBRANE
 uniform sampler2D feltWeather;
