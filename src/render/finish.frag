@@ -209,7 +209,7 @@ vec3 rainfall(vec3 col,vec2 p,float z,vec3 veil){
   for(int i=0;i<3;i++){
     float d=i==0?3.4:i==1?8.5:18.;
     if(z<=d)break;
-    vec3 w=world*vec4(view*d,1.);
+    vec3 w=(world*vec4(view*d,1.)).xyz;
     float pace=i==0?14.5:i==1?11.:8.5;
     vec2 f=vec2(w.x*.83+w.z*.55,w.y)*vec2(i==0?2.2:i==1?3.6:5.2,2.1);
     f.y-=t*pace;
