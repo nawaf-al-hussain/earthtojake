@@ -400,7 +400,12 @@ export function dance(rig) {
     const place=p => p.sub(pivot).applyQuaternion(tilt).add(pivot).applyAxisAngle(Y,s.spin)
     const R=q => yaw(tilt.clone().multiply(q))
 
-    const center=place(V(s.cx,.923+s.cy,s.cz))
+    // The pelvis rides the pack's own standing height — the same measured
+    // pelvisY the gait consumes (movement() sets rig.pelvis from the
+    // load-time measure, spider/index.js) — with the default rig's .923
+    // where a table carries none. The move deltas (cy, the dips) stay
+    // absolute: they were tuned in metres against the default rig.
+    const center=place(V(s.cx,(rig.pelvis??.923)+s.cy,s.cz))
     const hip=R(aim(...s.hip))
     joints.hip.b.position.copy(center)
     pose('hip',hip)

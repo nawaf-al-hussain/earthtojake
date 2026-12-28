@@ -845,6 +845,11 @@ export function movement({table,root,uniforms,feet,eyes}) {
   const stanceWidth=table.bulk!=null&&Number.isFinite(table.bulk)
     ? clamp(table.bulk-.024,.09,.24) : .128
   const {joints,legs,pose}=rig
+  // The dance rides the same measured pelvis the gait does: the pack's own
+  // standing height (spider/index.js, ground→hip at load) travels on the
+  // rig; tables without a measure (rook-class, the crowd wire rigs) keep
+  // the .923 the moves were tuned on.
+  rig.pelvis=Number.isFinite(table.pelvisY)?table.pelvisY:undefined
   table.rig=rig
   const perform=repertoire()
   const fly=acrobat({rig,root,table,uniforms,feet})
