@@ -173,6 +173,7 @@ export function parkour(geo,body,p,v,action,wind) {
     side = clamp(v.dot(across),-6,6)
     climb = clamp(6.5+.31*speed+.23*v.y,7,14)
     short = low || terrace
+    action.rushed = !!(rushing && low)
     corner = rim || (planted && (width < 1.65 || contact.braced))
     if (short && !canVault(equipment)) {
       wall = null

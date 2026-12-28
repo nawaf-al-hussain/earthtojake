@@ -1431,7 +1431,18 @@ export function acrobat({rig,root,uniforms}) {
     const sink=hurdle?.048:tuck?.156:.247
     pelvis.set(-h*offset*press,.724-sink*press+.179*out,-.211+.164*fold)
     spine(hip,back,roll(.61*tilt).multiply(pitch(-8+(hurdle?19:39)*press+17*out)))
-    if(hurdle) {
+    // Taken out of a run it is a speed vault: one hand on the top, the hips
+    // rolled over it and both legs swept long to the free side.
+    if(action.rushed && !hurdle) {
+      const swing=roll(-h*44*press).multiply(hip)
+      pelvis.set(-h*.16*press,.74-.14*press+.17*out,-.19+.14*fold)
+      spine(swing,back,roll(.4*tilt).multiply(pitch(-6+22*press+15*out)))
+      leg(h,swing,16+58*press-24*out,6,4,70-44*press+20*out,20,-6)
+      leg(-h,swing,30+62*press-20*out,8+10*press,4,96-52*press+12*out,14,-6)
+      const palm=action.rail ? .016 : -(action.rimDrop||0)
+      plant(h,V(h*(.31+.17*sweep),lip+.031+palm+.62*sweep,.34-.85*over),true,sweep)
+      arm(-h,20+30*press-40*out,30+66*press,12,24+20*out,.2,12,-10)
+    } else if(hurdle) {
       leg(h,base,27-34*fold,11,5,82+27*press,19,-7)
       leg(-h,base,80+21*press-49*out,14,16,111-35*fold,5,-8)
       arm(h,46+21*fold-65*out,45,18,57-22*out,.39,16,-8)
