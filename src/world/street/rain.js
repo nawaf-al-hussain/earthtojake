@@ -48,14 +48,27 @@ export function runoff(c,r,width,length,junction) {
 // A wet road catches the color above it. Project the low facades to give the
 // glints perspective as the camera crosses the avenue. Narrow, broken marks
 // suggest the lit windows without requiring a second rendering of the city.
+// A shower (the Print page's Rain switch, render/look.js on weather.x)
+// stands on this same road: the water climbs toward slick, the reflected
+// ray chops with the raindrops' own rings, the shop windows print a little
+// harder and bright flecks sparkle where drops strike. Every term carries
+// its weather.x, so with the shower off this finish is the road it always
+// drew — a follow-up lane stands in the module header: snow, the other
+// weather, would whiten the kerbs and the roofs the way this wetens the
+// asphalt, and rides the same uniform's spare channel.
 export const roadGlaze = /* glsl */`
   alpha=coverage;
   float grit=(w.r-.5)*.34+(b.a-.5)*.38+(s.b-.5)*.44;
-  float wet=clamp(1.-mark.a+grit,0.,1.);
+  float wet=clamp(1.-mark.a+grit+weather.x*.52,0.,1.);
   float slick=smoothstep(.32,.62,wet);
   float shade=1.-.76*bright;
   float stroke=smoothstep(.31,.68,w.b*.74+b.g*.26);
   vec3 ray=reflect(-eye,N);
+  // The rain's own chop: the reflected ray shivers with the rings each
+  // drop's strike sends across the water, walking with the shower's fall
+  // clock (weather.y), a breath more where the road is roughest.
+  ray.xz+=weather.x*.014*vec2(sin(p.x*2.9+weather.y*9.1),cos(p.z*3.1+weather.y*7.3))*(.62+.38*grit);
+  ray.y+=weather.x*.009*sin(p.x*.71+p.z*.93+weather.y*4.7);
   vec2 grid=vec2(mod(p.x+70.,82.)-41.,mod(p.z+2.,74.)-37.);
   if(p.z<-80.) grid.y=p.z+120.;
   else if(p.z<0.) grid.y=p.z+42.;
@@ -77,6 +90,9 @@ export const roadGlaze = /* glsl */`
                vec3(.09,.18,.36)+vec3(.12,.045,.069)*west,night);
   vec3 wall=mix(vec3(.135,.129,.217),vec3(.074,.084,.146),night);
   wall+=mix(vec3(.069,.08,.105),vec3(.159,.055,.036),card)*lights;
+  // The shower hardens the shop windows' own print: under rain the panes
+  // carry further across the water, the trim's hot colour with them.
+  wall+=weather.x*lights*vec3(.105,.088,.074)*(1.+.6*trim);
   wall+=mix(vec3(.24,.78,.88),vec3(1.,.51,.27),step(.31,fract(card*4.)))*trim;
   vec3 reflected=mix(wall,sky,up);
   float varnish=mix(.31,.68,slick)*(.4+.6*edge)*(.63+.55*stroke);
@@ -85,6 +101,12 @@ export const roadGlaze = /* glsl */`
   vec3 cover=lit*(1.-.12*wet)+shade*vec3(.013,.019,-.026);
   cover=mix(cover,reflected,shine*varnish);
   cover+=hot*(.19+wet)*vec3(.97,.5,.23)*(.37+.63*stroke);
+  // Strikes sparkle: a sparse hash of the road's own cells, each a fleck
+  // that brightens and fades on the fall clock, the gloss of a drop
+  // catching a lamp. None of it stands while the shower is off.
+  vec2 strikeCell=floor(p.xz*1.7);
+  float strike=fract(sin(dot(strikeCell,vec2(12.9898,78.233)))*43758.5453);
+  cover+=weather.x*.085*smoothstep(.78,.94,strike)*(.5+.5*sin(weather.y*7.+strike*40.))*vec3(.9,1.,1.05);
   lit=mix(lit,cover,paint);
   // At tower height the road is only a few pixels wide. Keep a moving
   // pair of brush marks for the headlights and tail lights as the last

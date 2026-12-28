@@ -17,20 +17,20 @@ const memory = () => {
 }
 const silent = () => { throw new Error('no storage') }
 
-test('the effects: twenty-two, named, each with its word and what it does',()=>{
-  assert.equal(EFFECTS.length,22)
+test('the effects: twenty-four, named, each with its word and what it does',()=>{
+  assert.equal(EFFECTS.length,24)
   assert.deepEqual(EFFECTS.map(e=>e.name),
-    ['noir','bars','venom','neon','symbiote','ink','plates','ghost','stroke','echo','screen','hatch','rim','glass','rooms','glow','flourish','grain','vignette','air','group','layers'])
+    ['noir','bars','venom','neon','symbiote','hour','rain','ink','plates','ghost','stroke','echo','screen','hatch','rim','glass','rooms','glow','flourish','grain','vignette','air','group','layers'])
   for (const effect of EFFECTS) {
     assert.equal(effect.name,row(effect,true).match(/data-act="([^"]+)"/)[1],effect.name)
     assert(effect.label && effect.what,effect.name+' needs its word and its what')
   }
 })
 
-test('the defaults: every mark on but the two the level presets hold back and the five modes',()=>{
+test('the defaults: every mark on but the two the level presets hold back and the seven modes',()=>{
   const state = defaults()
-  assert.equal(Object.keys(state).length,22)
-  const modes = new Set(['noir','bars','venom','neon','symbiote'])
+  assert.equal(Object.keys(state).length,24)
+  const modes = new Set(['noir','bars','venom','neon','symbiote','hour','rain'])
   for (const effect of EFFECTS)
     assert.equal(state[effect.name],!(effect.name==='group'||effect.name==='layers'||modes.has(effect.name)))
 })
@@ -134,6 +134,8 @@ test('look(): every gain the page names is on the gain table, at the presets’ 
   assert.deepEqual([0,1,2].map(n=>look.levels[n].venom),[0,0,0],'no preset holds the venom charge')
   assert.deepEqual([0,1,2].map(n=>look.levels[n].neon),[0,0,0],'no preset holds 2099')
   assert.deepEqual([0,1,2].map(n=>look.levels[n].symbiote),[0,0,0],'no preset holds the symbiote')
+  assert.deepEqual([0,1,2].map(n=>look.levels[n].hour),[0,0,0],'no preset holds the hour')
+  assert.deepEqual([0,1,2].map(n=>look.levels[n].rain),[0,0,0],'no preset holds the rain')
 })
 
 test('look.stock(): a switch holds over every quality level and shed scale',()=>{
@@ -160,37 +162,48 @@ test('look.stock(): a switch holds over every quality level and shed scale',()=>
 test('look.stock(): a mode runs at full strength at every tier, and no preset turns it back',()=>{
   const {look} = stage()
   look.quality(2)
-  look.stock({...defaults(),noir:true,bars:true,venom:true,neon:true,symbiote:true})
+  look.stock({...defaults(),noir:true,bars:true,venom:true,neon:true,symbiote:true,hour:true,rain:true})
   assert.equal(look.gain.noir,1,'noir on at level 2')
   assert.equal(look.gain.bars,1,'the bars with it')
   assert.equal(look.gain.venom,1,'the venom charge on at level 2')
   assert.equal(look.gain.neon,1,'2099 with it')
   assert.equal(look.gain.symbiote,1,'the symbiote with it')
+  assert.equal(look.gain.hour,1,'the hour on at level 2')
+  assert.equal(look.gain.rain,1,'the rain with it')
   look.quality(0)   // the bare tier: a mode is not shed with the tiers
   assert.equal(look.gain.noir,1,'noir still on at level 0')
   assert.equal(look.gain.bars,1)
   assert.equal(look.gain.venom,1,'the suits are not shed with the tiers either')
   assert.equal(look.gain.neon,1)
   assert.equal(look.gain.symbiote,1)
+  assert.equal(look.gain.hour,1,'the hour is not shed with the tiers either')
+  assert.equal(look.gain.rain,1)
   look.quality(1)
   assert.equal(look.gain.noir,1)
   assert.equal(look.gain.venom,1)
+  assert.equal(look.gain.hour,1)
   // Off, it is off at every tier; cleared, the presets stand alone.
-  look.stock({...defaults(),noir:false,bars:false,venom:false,neon:false,symbiote:false})
+  look.stock({...defaults(),noir:false,bars:false,venom:false,neon:false,symbiote:false,hour:false,rain:false})
   assert.equal(look.gain.noir,0)
   assert.equal(look.gain.bars,0)
   assert.equal(look.gain.venom,0)
   assert.equal(look.gain.neon,0)
   assert.equal(look.gain.symbiote,0)
+  assert.equal(look.gain.hour,0)
+  assert.equal(look.gain.rain,0)
   look.stock(null)
   assert.equal(look.gain.noir,0,'the presets hold neither')
   assert.equal(look.gain.venom,0,'the presets hold no suit either')
+  assert.equal(look.gain.hour,0,'the presets hold no hour either')
+  assert.equal(look.gain.rain,0,'the presets hold no shower either')
   // A Graphics cycle (quality() again) keeps a mode that is on.
-  look.stock({...defaults(),noir:true,venom:true})
+  look.stock({...defaults(),noir:true,venom:true,hour:true,rain:true})
   look.quality(2)
   look.quality(0)
   assert.equal(look.gain.noir,1,'the cycle never turns the mode back')
   assert.equal(look.gain.venom,1,'nor a suit')
+  assert.equal(look.gain.hour,1,'nor the hour')
+  assert.equal(look.gain.rain,1,'nor the shower')
 })
 
 test('the tick lands noir on its own uniform and the suits on theirs: off nothing, on the mode',()=>{
@@ -246,23 +259,55 @@ test('the tick lands noir on its own uniform and the suits on theirs: off nothin
   assert.deepEqual(u.suit.value.toArray(),[0,0,0,0])
 })
 
+test('the tick lands the weather on its uniform: off nothing, on the shower eases in, breathes and falls',()=>{
+  const {tickers,u,look} = stage()
+  look.quality(2)
+  look.stock({...defaults(),rain:false})
+  tickers[0](0,.016)
+  assert.deepEqual(u.weather.value.toArray(),[0,0,0,0],'the shower off: the pass and the streets take nothing')
+  look.stock({...defaults(),rain:true})
+  tickers[0](.5,.016)
+  const amount=u.weather.value.x,fall=u.weather.value.y
+  assert.ok(amount>.002&&amount<.5,'the shower eases in — never a step, and the gust keeps it under its whole')
+  assert.ok(fall>.005&&fall<.1,'the fall clock has walked one frame')
+  assert.ok(u.weather.value.z>.6&&u.weather.value.z<1,'the gust breathes inside its band')
+  assert.equal(u.weather.value.w,0,'the fourth channel spare')
+  // The fall walks with the frames; the amount climbs toward its whole.
+  for(let i=1;i<=20;i++)tickers[0](.5+i*.016,.016)
+  assert.ok(u.weather.value.y>fall,'the fall clock walked on')
+  assert.ok(u.weather.value.x>amount,'the amount climbed toward its whole')
+  const peak=u.weather.value.x
+  // Off again: the shower lifts, faster than it arrived, and settles to
+  // its zeros — the streets and the picture as they were before it came.
+  look.stock({...defaults(),rain:false})
+  for(let i=0;i<40;i++)tickers[0](2+.016*i,.016)
+  assert.ok(u.weather.value.x<peak,'the shower is lifting')
+  for(let i=40;i<120;i++)tickers[0](2+.016*i,.016)
+  assert.ok(u.weather.value.x<peak/4,'and mostly gone')
+  for(let i=120;i<500;i++)tickers[0](2+.016*i,.016)
+  assert.deepEqual(u.weather.value.toArray(),[0,0,0,0],'settled, the uniform holds its zeros')
+})
+
 test('the printed pass: the suits colour the picture, noir tones it under the filmic knee, the film over the toned frame',()=>{
   const frag = readFileSync(new URL('../src/render/finish.frag',import.meta.url),'utf8')
   assert.match(frag,/uniform vec4 noir;/,'the pass carries noir on its own uniform')
   assert.match(frag,/uniform vec4 suit;/,'the pass carries the suits on their own uniform')
+  assert.match(frag,/uniform vec4 weather;/,'the pass carries the weather on its own uniform')
   assert.match(frag,/if\(noir\.x<=0\.\)return col;/,'the tone leaves the picture untouched while noir is off')
   assert.match(frag,/if\(noir\.x<=0\.\)return c;/,'the film leaves it untouched too')
+  assert.match(frag,/if\(weather\.x<=\.001\|\|z>=2600\.\)return col;/,'the shower leaves the picture untouched while rain is off')
   for (const grade of ['venomGrade','neonGrade','symbioteGrade'])
     assert.match(frag,new RegExp('if\\(a<=0\\.\\)return col;'),grade+' leaves the picture untouched while its switch is off')
   const main = frag.slice(frag.indexOf('void main()'))
-  const toned = main.indexOf('filmic(noirGrade('), filmed = main.indexOf('noirFilm(col,p')
-  assert.ok(toned>=0,'the tone is taken under the filmic knee')
+  const rained = main.indexOf('col=rainfall(col,p,z,veil)'), toned = main.indexOf('filmic(noirGrade('), filmed = main.indexOf('noirFilm(col,p')
+  assert.ok(rained>=0,'the shower prints over the finished picture')
+  assert.ok(toned>rained,'the grades and the tone are taken over what the shower drew')
   assert.ok(filmed>toned,'the film goes over the toned frame, last of all')
   assert.match(main,/col=filmic\(noirGrade\(suitGrade\(max\(col,vec3\(0\.\)\)\)\)\);/,'the suit colours the picture before noir\'s tone is taken over it')
   assert.match(main,/col=noirFilm\(col,p,gl_FragCoord\.xy\);/)
   // Each grade reads the finished picture by its own channel, in one
   // order: venom, then 2099, then the symbiote.
-  const wrapper = frag.slice(frag.indexOf('vec3 suitGrade'),frag.indexOf('vec3 scan'))
+  const wrapper = frag.slice(frag.indexOf('vec3 suitGrade'),frag.indexOf('// The shower, drawn'))
   assert.match(wrapper,/venomGrade\(col,suit\.x\)/)
   assert.match(wrapper,/neonGrade\(col,suit\.y\)/)
   assert.match(wrapper,/symbioteGrade\(col,suit\.z\)/)

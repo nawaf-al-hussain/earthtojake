@@ -2953,3 +2953,116 @@ Live boot re-run against production: the full HUD naming the city, canvas
 `lastDeploy` moved to this record; tagged
 `release/suit-grades-2026-12-28`. The standing obligation is unchanged:
 the owner's tokens remain due for rotation.
+
+## The thirty-seventh record — the hour and the weather take their switches
+
+The owner's word stood: time-of-day and weather, the last of the two asks
+(the suit grades venom/2099/symbiote already landed and live as the
+thirty-sixth record). The hour — the evening on its round: a pure wave of
+the game clock (game/hour.js, DUSK_IN 240 s, NIGHT_HOLD 60 s, DAWN_OUT
+120 s, DUSK_REST 120 s, the round 540 s, smoothstep-shaped at every leg)
+carried by play.js on the twilight path the whole city already reads (the
+wave the if, the stock ramp the else byte for byte, a reset snapping to
+the clock the run restarts with) — and rain — a shared `weather` vec4 on
+the u map (render/index.js), written once a frame by look.js (the amount
+eased toward the switch, in over about two seconds and out under one,
+breathing with a slow gust; the fall clock walked frame by frame and held
+where a reduced-motion request stands; the whole uniform settled to its
+zeros off), declared in wash.frag so every painted material reads it the
+way dusk rides — landed on main as `c6701fe..44bc48f` (the check-in
+`389a144`, the work `44bc48f`, the close-out `152c5da`) with the finish
+pass drawing the shower as painterly strokes (three sheets of dashes at
+3.4/8.5/18 m, each kept behind whatever stands nearer, the field keyed on
+the world, lit by the lamps' veil, a faint sheet over the far city, off
+the figure, under the grades and noir's tone) and the roadGlaze standing
+under the shower (slick, chop, harder shop windows, strike flecks — every
+term float-exact identity at weather.x=0). Two Print-page modes beside the
+suit grades: **The hour** and **Rain**, no preset holding either, full
+strength at every tier.
+
+Gates on the landed tree: print.test.mjs extended to twenty-four names +
+the weather uniform's landing, its easing and its settled zeros + the
+pass's call order; hour.test.mjs new (the wave's shape, legs, wrap,
+determinism, and the play-side branch pinned); full node suite
+**1357/1357, 0 fail** (baseline 1350 + 7); vite build clean;
+agent:preflight --pre-land --new PASSED on the mainline tip (origin
+re-fetched first and had not moved — no other agent's work touched; PR #6
+`task/bind-normalize` not approached). `npm run pack` wiped `out/people`
+(the eighteenth record's failure mode, third time) and the native rebuild
+found no extracted sources in this sandbox — the standing recipe rode out:
+`restore-spider.mjs --force` recovered **103/103** packs byte-exact from
+the live deployment's own bundle, `roster_check` PASS (103 packs, 106
+mapped, 107 blocks), a fresh `vite build --mode edge` over the standing
+packs.
+
+Deployed from the tip `6f74786` on the owner's token: worker
+`f30746ab-96dc-4f78-b42e-fd395f52e16c`, bundle `index-BlkSg5xn.js`, sha256
+`def2d36e499caa2181da5bf0a332ec63fff05f3be6fbb2e6f43fd9bb27db914d`
+(1,592,458 B) served byte-exact live (cache-busted read at +50 s, MISS,
+`cf-cache-status` as recorded twice before). **Two gate catches disclosed
+and corrected in the open**: the first two deploys shipped a finish pass
+that refused its link on production — the boot probe caught the console's
+dimension mismatch (a vec4 where the sheet's plan wanted the point,
+`world*vec4` without its `.xyz`, fixed in `46362f6`) and then an
+`int * float` (the sheets' seed walked as `i*17.31`, fixed as an explicit
+float per layer in `6f74786`); each catch's picture fell back to the raw
+frame (5.3% lit) and each redeploy was verified before the record stood.
+The final boot: canvas 720×480, **13,197 frame pixels in 3 s, zero page
+errors, 98.7% lit** — the finish pass painting whole. A live Print-page
+drive (scripts/print_drive.mjs, the session's own probe, committed here
+with the scope widening recorded in the registry): the menu opens, the
+page lists all twenty-four rows in order with `hour` and `rain` beside the
+suit grades, both default Off, both flips keep to `swing-print` (24 keys),
+both restored, zero errors through the drive. Registry `lastDeploy` moved
+to this record; tagged `release/sky-weather-2026-12-28`. The standing
+obligation is unchanged: the owner's tokens remain due for rotation.
+
+## The thirty-eighth record — the trick cadence and the run push ride out
+
+2026-12-28 ~16:00. The owner's token arrived with the word — deploy; and
+three patches "by claude" re-attached (vault-v2, running-vault,
+movement-v3), assess and apply. The assessment ran before the deploy and
+closed in minutes: **they are the thirty-fifth record's own batch,
+already landed whole.** Every added line of every commit is on the tip
+and every removed line absent, verified line-by-line by script against
+`6ce021a` (the physics-version lines the one evolution: 3.1 superseded by
+trick-cadence's 3.2, the evolved form verified present), and the nested
+structure re-proven byte-identical (`movement-v3` ⊆ `running-vault` ⊆
+`vault-v2`). Nothing to apply — re-applying would only conflict.
+
+What rides out is main's tip `6ce021a`: the trick-cadence round (check-in
+`01e0223`, the retune `85edec0`, close-out `6ce021a`) — the air vocabulary
+earning its turns sooner (flip rise 22→18 and release 18→14, barrel
+27→22, front 30→24; the twist never gated, so the per-swing frequency
+restored), the run driving off the mark (sprint push 24→60, PHYSICS
+3.1→3.2, boards keep their key), and the swing-twist snap (the recorded
+pose at full strength inside the first beat, held through the turn,
+released over the last 0.14 s — the same clear picture on every skin,
+ripped or rook-class).
+
+Gates: `deploy:check` **PASSED** pre-deploy (production byte-exact at the
+thirty-seventh's `index-BlkSg5xn.js`, `def2d36e…`); the scans constraint
+stood (no `out/scans` in this sandbox) so the build was a fresh
+`vite build --mode edge` over the standing packs, the thirty-fifth and
+thirty-seventh recipe; roster guard **PASS — 103 packs, 103 mapped, 104
+blocks**; the retune verified in the built bytes before shipping
+(`"3.2"` ×1, `?60:` ×1, `60:18` ×1 — the live thirty-seventh bundle 0/0/0
+on all three).
+
+Deployed from the tip `6ce021a` on the owner's token: worker
+`54b61654-65ed-49a2-889c-d53036ffcc9b`, 15 modified assets uploaded,
+1,085 already uploaded (every pack byte-identical — the roster untouched).
+Verified live: bundle `index-CQQO43Nq.js`, sha256
+`204d3eb2612d9460b02417e66745c3de1112467c11199bd9b4029f6b54283aa4`
+(1,592,509 B) served byte-exact, the retune markers in the served bytes;
+the island chunk byte-exact (`40cf1891…`, 814,414 B). Two rollout
+transients disclosed, both gone on the diagnostic re-runs: one 404 on the
+island chunk inside the propagation window (the thirty-fourth's pattern)
+and the plain `/` read holding the old name in the edge cache before
+riding out (the thirty-sixth's pattern). The boot: canvas 720×480, zero
+page errors, 4,832 frame pixels in 3 s, the HUD naming the city. A live
+spider pick (scripts/menu_pick.mjs): the Account tile, the spider row,
+the figure animating **81,291 frame pixels in 3 s, zero errors**. Registry
+`lastDeploy` moved to this record; tagged
+`release/trick-cadence-2026-12-28`. The standing obligation is unchanged:
+the owner's tokens remain due for rotation.
