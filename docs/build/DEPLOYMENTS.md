@@ -2838,3 +2838,67 @@ re-verified its content inside this record's served bundle (the `===13`
 and `.128` counts equal to its own build) plus the whole live chain —
 boot with the full HUD and zero page errors, probe 200s, the gwen and
 rook picks animating (3,503 / 3,525 frame pixels in 3 s, zero errors).
+
+## Thirty-fifth record — 2026-12-28 ~03:50 — the braced step and the running vault
+
+**Three patches, one decision.** The owner handed over three patches from
+Claude — `vault-v2.patch`, `running-vault.patch`, `movement-v3.patch` —
+with the word: assess all of them, decide what to include, include it.
+The assessment before anything was touched: they are **nested revisions
+of one work stream**, proven by blob hashes rather than by trust —
+`movement-v3` is one commit (the braced step), `running-vault` is that
+commit plus the vault physics, and `vault-v2` is that plus the speed-vault
+pose; every shared commit is **byte-identical across the three** (the same
+pre/post blob pairs), and all nine preimage blobs equal the tip's own
+files at `8994091`. So the inclusion was **`vault-v2` alone** — it
+contains the other two exactly, and applying them separately would only
+conflict; nothing of theirs is left out.
+
+**What landed.** Three commits. First, the **braced step** (drawn only):
+the carriage of the thirty-third record grows a `plant` weight that fires
+only out of a real run — the pace memory above four and the brake or the
+pivot strong — and `movement.js` lets a stop or a reversal borrow the
+skid's split stance through `slide`, guarded to grounded, non-landing,
+non-beam frames, with `heft?.plant ?? 0` covering the first frame; a walk
+never plants, and the new unit test pins all four regimes (a run stop
+plants, a reversal plants, a walk stop does not, a steady run does not).
+Second, the **running vault** (physics): a sprint held square into
+something waist-high catches and vaults it out of the stride, without
+stopping to plant first — the `rushing` term in the parkour's low-obstacle
+engagement (≤ 1.2 m, faced squarely, above speed 3) and a new `rushing`
+catch in the motor; the changed `catchWall` flow argument was read
+carefully and the parameter is dead in that function's body, so walkers
+keep `pressing` exactly as before; `PHYSICS_VERSION` bumped `3.0 → 3.1`
+with both routes' physics strings and the island course's assertion, per
+the board convention — every row records its version and boards carry
+over; pinned by a full-motor test that sprints at waist-high boxes and
+requires the vault to engage without ever slowing below one metre a
+second. Third, the **speed-vault pose** (drawn only): taken out of a run
+the vault reads as a speed vault — one hand planted on the top, the hips
+rolled over it, both legs swept long to the free side — while the planted
+vault keeps its hurdle.
+
+**The gate.** Full suite on the branch: **1344/1345** — the one failure
+the recorded `free.test.mjs` environmental flake, and the A/B matrix this
+time was complete: the **clean tip `8994091` fails the same test in the
+full suite (1342/1343) and even in isolation (12/13)** under the sandbox's
+current memory pressure, while the patched tree passes it in two of three
+isolated runs and fails nothing else; the patch's own two new tests pass.
+Cut `task/run-vault` from `8994091`, session checked in on the branch,
+origin re-fetched before the fast-forward (it had not moved); landed on
+`main` as `ac6ffb2..3cee498` and pushed before deploying. (The registry's
+intervening row stands as written: the deploy-session clobber of the
+thirty-fourth was verified content-superset and left as recorded.)
+
+**Deploy.** From the tip `3cee498` on the owner's token: worker
+`ea8fcb3c-e59b-4707-bb9d-dc5fdaafc269`, bundle `index-BJr9uxeO.js`,
+verified live byte-first — sha256
+`f33710c9fd2458174cc2bb1927f470a685bbc7b0f2f7d98e8fd13db020b88f8b`
+served, byte-exact with the local build, the speed-vault's swept-leg and
+planted-hand constants (`70-44*`, `96-52*`, `.31+.17*`) each in the served
+bytes exactly once, with the momentum turn-rate, the carriage's pivot
+bounds, the trick call's `trickAim`, the sail row, the hammock row and
+`pelvisY` all intact. Pack inputs byte-verified against the live
+deployment (**103/103**). Registry `lastDeploy` moved to this record. The
+standing obligation is unchanged: the owner's tokens remain due for
+rotation.
