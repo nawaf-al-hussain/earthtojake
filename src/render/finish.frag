@@ -17,10 +17,6 @@ uniform vec4 noir;
 // Spider-2099 (y) and the symbiote (z), one switch each, the fourth
 // channel spare.
 uniform vec4 suit;
-// The weather's own uniform (render/look.js): the shower's amount (x),
-// the fall clock (y, held under a reduced-motion request), the gust's
-// breath (z), w spare. Zeros while the Print page's Rain switch is off.
-uniform vec4 weather;
 varying vec2 point;
 vec4 filmDepths;
 float actorMask;
@@ -168,60 +164,6 @@ vec3 suitGrade(vec3 col){
   col=venomGrade(col,suit.x);
   col=neonGrade(col,suit.y);
   return symbioteGrade(col,suit.z);
-}
-// The shower, drawn (the Print page's Rain switch, render/look.js on the
-// weather uniform): the falling rain as the print would carry it — short
-// dashes of the fall, each sheet at its own distance in front of the
-// lens, the field keyed on the world so a pan does not drag the rain,
-// every sheet kept behind whatever stands nearer than it (the scene's own
-// depth is the mask). The strokes take their light from the lamps' veil —
-// the shower shows where the shoplights and the signs do, a cool ink
-// elsewhere — and the far city takes a faint sheet instead of strokes.
-// Under a reduced-motion request the fall clock stands (weather.y, held
-// by look.js): the strokes are there, none of them moves. Off, one
-// compare, and the picture is the one this pass always drew.
-// One dash of the fall, in its own cell: a stroke off the cell's middle
-// at the cell's own offset, a head and a tail to it, and a sparse hash of
-// cells drawn at all. The field's own scroll carries the fall — the
-// pattern is keyed on the world, so the camera's pan does not drag it.
-float dropSheet(vec2 f,float seed){
-  vec2 id=floor(f),g=fract(f)-.5;
-  float h=hash(id+seed);
-  float x=g.x+h*.62-.31;
-  float line=1.-smoothstep(.05,.13,abs(x));
-  float y=fract(g.y+h);
-  float dash=smoothstep(.02,.16,y)*(1.-smoothstep(.42,.66,y));
-  return line*dash*step(.4,h);
-}
-vec3 rainfall(vec3 col,vec2 p,float z,vec3 veil){
-  if(weather.x<=.001||z>=2600.)return col;
-  vec3 view=normalize((invProj*vec4(p*2.-1.,0.,1.)).xyz);
-  float t=weather.y;
-  // The lamp light the strokes cross, as a weight: cool ink where the
-  // night is bare, the lamp's own warmth where the veil is lit.
-  float lamp=clamp(gray(veil)*1.6,0.,1.);
-  vec3 ink=mix(vec3(.42,.52,.74),vec3(1.06,.94,.78),lamp);
-  // Three sheets of the fall, near strokes big and few, far ones fine:
-  // each at its own distance in front of the lens, each kept behind
-  // whatever stands nearer than it (the scene's own depth is the mask),
-  // all off the figure.
-  float keep=smoothstep(1.1,2.6,z)*(1.-actorMask);
-  for(int i=0;i<3;i++){
-    float d=i==0?3.4:i==1?8.5:18.;
-    if(z<=d)break;
-    vec3 w=(world*vec4(view*d,1.)).xyz;
-    float pace=i==0?14.5:i==1?11.:8.5;
-    vec2 f=vec2(w.x*.83+w.z*.55,w.y)*vec2(i==0?2.2:i==1?3.6:5.2,2.1);
-    f.y-=t*pace;
-    f.x+=f.y*.18;
-    float seed=i==0?0.:i==1?17.31:34.62;
-    float s=dropSheet(f,seed)*(i==0?.5:i==1?.38:.26);
-    col=mix(col,ink,keep*s*weather.x);
-  }
-  // The far sheet: past the strokes the shower is a falling haze that
-  // cools the city behind it, gone by the sky's own depth.
-  float far=weather.x*.045*smoothstep(60.,240.,z)*(1.-smoothstep(1500.,2500.,z));
-  return mix(col,vec3(.30,.37,.55),far);
 }
 vec3 scan(vec2 p, float z) {
   vec2 px=stepSize;
@@ -439,10 +381,6 @@ void main(){
   work=impressionInk(work,p,q,dots,grain);
   if(extra.x>.001)work=flourishes(work,p,grain);
   col=mix(col,work,paint);
-  // The shower prints over the finished picture and under the grades:
-  // the suits colour what it drew and noir tones the whole, so the rain
-  // keeps the print's own order.
-  col=rainfall(col,p,z,veil);
   // The suit grade colours the finished picture first; noir's tone is
   // taken over whatever it shaped, so noir stays a pure print. Nothing of
   // either stands when the switches are off: a compare each, then the

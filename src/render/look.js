@@ -26,22 +26,20 @@ const {smoothstep,clamp}=MathUtils
 // (game/input/print.js) keeps one switch per effect in this browser and
 // hands the state to look.stock(), re-applied here over every level and
 // shed scale. A switch left on is the preset's own strength; off, the
-// gain is zero whatever the level. Seven of the page's effects are modes,
+// gain is zero whatever the level. Six of the page's effects are modes,
 // not strengths — noir, the whole picture in black and white, and the
 // letterbox bars cut with it, the three suit grades beside them, venom,
 // 2099 and symbiote, the finished picture recoloured to a suit's own
-// light, and above them the city's own hour and weather: the hour, the
-// evening walking its round from dusk into night and back (game/hour.js,
-// play.js carries it on the twilight the whole city already reads), and
-// the rain, the shower look.js breathes onto the weather uniform for the
-// finish pass's falling strokes and the roadGlaze's slick streets — and
-// no preset holds any: a switch turned on carries one at full strength
+// light, and above them the city's own hour: the evening walking its
+// round from dusk into night and back (game/hour.js, play.js carries it
+// on the twilight the whole city already reads) — and no preset holds
+// any: a switch turned on carries one at full strength
 // at every level (they cost a handful of sums, nothing to shed), and
 // off, zero, the presets alone.
 export const levels=[
-  {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0,flourish:0,grain:0,vignette:0,air:0,stroke:1,echo:0,noir:0,bars:0,venom:0,neon:0,symbiote:0,hour:0,rain:0},
-  {screen:.8,hatch:.8,ink:1,plates:1,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1,noir:0,bars:0,venom:0,neon:0,symbiote:0,hour:0,rain:0},
-  {screen:1,hatch:1,ink:1,plates:1,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1,noir:0,bars:0,venom:0,neon:0,symbiote:0,hour:0,rain:0}
+  {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0,flourish:0,grain:0,vignette:0,air:0,stroke:1,echo:0,noir:0,bars:0,venom:0,neon:0,symbiote:0,hour:0},
+  {screen:.8,hatch:.8,ink:1,plates:1,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1,noir:0,bars:0,venom:0,neon:0,symbiote:0,hour:0},
+  {screen:1,hatch:1,ink:1,plates:1,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1,grain:1,vignette:1,air:1,stroke:1,echo:1,noir:0,bars:0,venom:0,neon:0,symbiote:0,hour:0}
 ]
 // Distance between dots as a fraction of the picture height.
 const pitch=1/96
@@ -73,20 +71,8 @@ export function look(ctx){
   // clock of its own, nothing to hold under a reduced-motion request —
   // and it rides no preset: the modes map below carries it whole.
   const suit=u.suit={value:new Vector4()}
-  // The weather's own uniform (render/index.js made it; wash.frag and
-  // finish.frag read it): the shower's amount (x), its fall clock (y,
-  // held under a reduced-motion request, as noir's seed is), the gust's
-  // breath (z), w spare. The roadGlaze (world/street/rain.js) and the
-  // finish pass's falling strokes (finish.frag) both read it.
-  const weather=u.weather??={value:new Vector4()}
   const still=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
   let shutter=-1,seed=0,throb=-1,exposure=1
-  // The shower's own clock: the amount eased toward the switch (in over
-  // about two seconds, out under one — weather arrives and lifts), the
-  // fall walked frame by frame and held by the reduced-motion request,
-  // and the gust's breath read off the clock itself, so nothing here is
-  // random and a replay draws the shower it drew.
-  let rainEnv=0,rainFall=0
   function noirClock(t){
     if(gain.noir<=.001){noir.value.set(0,0,0,0);return}
     if(!still){
@@ -121,7 +107,7 @@ export function look(ctx){
   // cycle and every shed scale, and nothing the presets do can turn one
   // back on.
   let stock=null
-  const modes={noir:1,bars:1,venom:1,neon:1,symbiote:1,hour:1,rain:1}
+  const modes={noir:1,bars:1,venom:1,neon:1,symbiote:1,hour:1}
   function quality(n){
     chosen=clamp(Math.round(n),0,levels.length-1)
     level=Math.min(chosen,ceiling)
@@ -223,25 +209,6 @@ export function look(ctx){
     extra.value.set(gain.flourish*paint,gain.grain,gain.vignette,gain.air)
     trace.value.set(gain.stroke,gain.echo)
     suit.value.set(gain.venom,gain.neon,gain.symbiote,0)
-    // The weather: the amount eased toward the switch and breathing with
-    // a slow gust (a shower arrives, thickens, lifts — never a step), the
-    // fall clock walked frame by frame and held where a reduced-motion
-    // request stands, the gust's own breath on z for the shaders that
-    // want a second hand on it. Off and settled, all zeros: the streets
-    // and the picture as they always were.
-    const raining=gain.rain>.001
-    rainEnv+=((raining?1:0)-rainEnv)*(1-Math.exp(-(raining?.55:1.7)*(dt>0?dt:0)))
-    // The fall walks while the shower stands or is still lifting out;
-    // settled, the whole uniform holds its zeros, the streets and the
-    // picture exactly as they were before the switch was ever on.
-    if(dt>0&&!still&&(raining||rainEnv>.0005))rainFall+=dt
-    if(rainEnv>.0005){
-      const gust=.62+.38*(.5+.5*Math.sin(t*1.31+Math.sin(t*.47)*1.7))
-      weather.value.set(rainEnv*gust,rainFall,gust,0)
-    }else{
-      rainEnv=0
-      weather.value.set(0,0,0,0)
-    }
     mist.value.set(gain.layers*paint,u.dusk?.value??0)
     noirClock(t)
     for(const mark of marks){
