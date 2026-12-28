@@ -75,10 +75,10 @@ date, record pointer.
   "sessions": [],
   "lastDeploy": {
     "when": "2026-12-28",
-    "bundle": "index-BJr9uxeO.js",
-    "sha256": "f33710c9fd2458174cc2bb1927f470a685bbc7b0f2f7d98e8fd13db020b88f8b",
-    "worker": "ea8fcb3c-e59b-4707-bb9d-dc5fdaafc269",
-    "record": "docs/build/DEPLOYMENTS.md — thirty-fifth record (the braced step and the running vault: the owner's three patches assessed as nested revisions of one work stream and vault-v2 — the byte-identical superset — landed whole: the carriage's plant weight borrowing the skid's split stance on a run stop or reversal, the sprint vault out of the stride with PHYSICS_VERSION 3.1 and the boards carried over, the speed-vault pose; the flow parameter of the changed catchWall verified dead in its body; the recorded free.test flake cleared by a complete A/B matrix)"
+    "bundle": "index-B1jCZp6d.js",
+    "sha256": "bf10a2bf687529eb593a3efec63b4498d68dad7cb903408758be1b701a49bf91",
+    "worker": "08e1cdaf-a87a-4fd3-b188-d55266b2bc59",
+    "record": "docs/build/DEPLOYMENTS.md — thirty-sixth record (the suit grades ride their switches: venom, Spider-2099 and symbiote on the Print page beside Noir, each its own mode on the dedicated suit uniform, the presets holding none, the grade under noir's tone so the print stays pure; landed b2eba98..1812ae9 + the close-out d46e0d0, suite 1350/1350, verified live byte-exact)"
   }
 }
 ```

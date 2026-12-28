@@ -2902,3 +2902,54 @@ bounds, the trick call's `trickAim`, the sail row, the hammock row and
 deployment (**103/103**). Registry `lastDeploy` moved to this record. The
 standing obligation is unchanged: the owner's tokens remain due for
 rotation.
+
+## The thirty-sixth record — the suit grades ride their switches
+
+**2026-12-28. Tip `d46e0d0`** (the suits line's close-out; the work
+`1812ae9`). What shipped: the three suit-themed grade modes on the menu's
+Print page beside Noir — **venom** (Miles's charge: the blues that lead
+their channels lift toward the electric, the spider's reds run hotter, the
+shade cools a step), **Spider-2099** (Nueva York's deep blue, a magenta
+heat on the highlights, the blacks a hair further into the ultramarine)
+and **symbiote** (the colour drains toward the suit's own darkness, the
+mids fall, red alone keeps its voice, a cold rim on what light remains) —
+each its own switch on the dedicated suit uniform (venom x, 2099 y,
+symbiote z, w spare) `look.js` writes beside noir. The presets hold none
+(captures and stock-null draw byte-exact as they always did — one compare
+each while off), `quality()`'s stock application carries a mode at full
+strength at every tier, and the grade colours the finished picture *before*
+noir's tone is taken over it, so Noir stays a pure black-and-white whatever
+suit stands under it. Built on the print line's landed infrastructure
+(`cfcc610`, `43b7ab5`, `50aef18` — verified on main, nothing rebuilt).
+
+**The gate.** Cut `task/suit-grades` from main's tip `b2eba98`, checked in
+(scope: look.js, finish.frag, print.js, print.test.mjs, the registry),
+preflight PASS, pre-land PASS. print.test.mjs **12/12** (twenty-two names,
+the three modes over the tiers, each channel's landing alone and together,
+the pass's call order); full node suite **1350/1350, 0 fail** on the landed
+tree (the browser halves environmentally red as recorded four times — the
+node gate is the suite, per the standing recipe); vite build clean.
+Fast-forwarded onto `main` as `b2eba98..1812ae9` (origin re-fetched first
+and had not moved), branch deleted both sides, the close-out `d46e0d0`
+pushed before deploying.
+
+**Deploy.** `deploy:check` PASSED first (production still the thirty-fifth's
+bundle, sha256 `f33710c9…` verified); roster guard **PASS** (106 packs, 106
+mapped, 107 blocks — the roster the map now holds); the edge rebuilt over
+the standing packs (never `pack.mjs` — the recorded wipe constraint);
+`preflight_boot` clean (full HUD, 80,499 frame pixels in 3 s, zero page
+errors) and `menu_drive` green (account tile, 105 people rows, Spider-Man
+present, zero errors). From the tip on the owner's token: worker
+`08e1cdaf-a87a-4fd3-b188-d55266b2bc59`, bundle `index-B1jCZp6d.js`,
+verified live byte-first — sha256
+`bf10a2bf687529eb593a3efec63b4498d68dad7cb903408758be1b701a49bf91`
+(1,588,566 B) served, byte-exact with the local build, the suit markers
+(`Venom charge`, `Spider-2099`, `Symbiote`) in the served bytes. The
+edge-cache trap recorded twice before hit again — the HKG colo served the
+thirty-fifth's HTML (`cf-cache-status: HIT`) for about a minute after the
+deploy; a cache-busted read at +45 s returned MISS and the new bundle.
+Live boot re-run against production: the full HUD naming the city, canvas
+720×480, 4,297 frame pixels in 3 s, 98.4% lit, zero page errors. Registry
+`lastDeploy` moved to this record; tagged
+`release/suit-grades-2026-12-28`. The standing obligation is unchanged:
+the owner's tokens remain due for rotation.
