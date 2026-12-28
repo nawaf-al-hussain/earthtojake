@@ -15,6 +15,21 @@ import { V, X, Y, Z, PI, TAU, sin, cos, min, max, smooth, sat, mix } from './ate
 const rehearsedTrick = (typeof __CAPTURE__!=='undefined' && __CAPTURE__)
   ? new URLSearchParams(globalThis.location?.search ?? '').get('trick') : null
 
+// The crest-shape analogue of performance.js's ?take pin: in the capture and
+// test builds, ?shape=N pins the release figure the hang draws (0..10 — the
+// arch, the hurdle, the float, the star, the reach, the coil, the pike, the
+// needle, the hammock, the scroll and the drop), so every shape can be
+// recorded and looked at on demand. Production never reads the URL.
+const pinnedShape = ((typeof __CAPTURE__!=='undefined' && __CAPTURE__) ||
+  (typeof __TEST__!=='undefined' && __TEST__))
+  ? (() => {
+      const raw = new URLSearchParams(globalThis.location?.search ?? '').get('shape')
+      if (raw == null || raw === '') return null
+      const n = Number(raw)
+      return Number.isInteger(n) && n>=0 && n<hangShapes ? n : null
+    })()
+  : null
+
 // Pose angles in degrees. Side +1 is the left arm or leg.
 const D = PI / 180
 const Q = () => new T.Quaternion()
@@ -1821,6 +1836,7 @@ export function acrobat({rig,root,uniforms}) {
         // A different shape at the top of every arc. A high or fast release
         // earns a turn as well, never the same one twice running.
         figure=(figure+1+Math.floor(beat.variation*(hangShapes-1)*.999))%hangShapes
+        if(pinnedShape!=null) figure=pinnedShape
         const lift=max(rise,beat.vy), room=action.clearance
         const clear=!action.dive && (action.touchdown??Infinity)>.43
         // A whole somersault comes at most once every few seconds.
