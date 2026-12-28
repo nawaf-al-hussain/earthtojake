@@ -129,3 +129,13 @@ CREATE TABLE IF NOT EXISTS race_owners (player_id TEXT NOT NULL, name TEXT NOT N
 -- that have played at all, kept up from play_players (history.sql).
 -- 'live': the number playing now, counted at most every ten seconds (live.js).
 CREATE TABLE IF NOT EXISTS race_stats (key TEXT PRIMARY KEY, value INTEGER NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID;
+
+-- The ghost of a best run: the replay that rode it, one per browser per
+-- course, and only ever a strict all-time improvement (the Worker checks
+-- the run against its own before it writes). `who` is the row's name as
+-- plain() reads it, so a board row can ask for the ghost beside it; the
+-- row serves only while it is still that browser's best visible time.
+CREATE TABLE IF NOT EXISTS race_replays (route TEXT NOT NULL, player_id TEXT NOT NULL,
+  who TEXT NOT NULL, name TEXT NOT NULL, time_cs INTEGER NOT NULL, set_at INTEGER NOT NULL,
+  data TEXT NOT NULL, PRIMARY KEY (route, player_id)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS race_replays_who ON race_replays (route, who, time_cs);

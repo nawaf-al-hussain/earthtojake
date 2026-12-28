@@ -8,6 +8,7 @@ import {createLens} from './camera.js'
 import {createFiber} from './fiber.js'
 import {hourWave} from './hour.js'
 import {createRoutes} from './routes.js'
+import {createGhost} from './ghost.js'
 import {ends} from './dances.js'
 import {canyon} from '../render/canyon.js'
 
@@ -126,6 +127,10 @@ export function play(ctx,asset,first){
   // The city's race, or a course a player made in its place (course below).
   const own=createRoutes(ctx)
   let routes=own
+  // The ghost: whoever a replay brings to race against, drawn with the
+  // player's own pen (game/ghost.js), on the run's own clock.
+  const ghost=createGhost({scene,u,make:()=>build('ghost-rig',first?.asset||asset,first?.look),
+    outfit:()=>actor.outfit,routes:()=>routes})
   const shade=canyon(ctx.towers??ctx.shapes,ctx.canyon)
   const standoff=onSigns(ctx)
   const state={paused:false,paint:true,night:false,summit:false}
@@ -197,6 +202,7 @@ export function play(ctx,asset,first){
     actor.root.position.copy(motor.position).add(standoff(motor.position,motor.action,beat))
     lens.update(beat,input,actor.root.position,routes.target)
     routes.step(t,beat,motor,input)
+    ghost.step(t,beat)
     // The hour: on, the dusk walks its round (game/hour.js — a pure wave
     // of the game clock, so the same t draws the same evening); off, the
     // stock ramp to where state.night says, byte for byte as it ran.

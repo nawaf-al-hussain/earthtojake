@@ -6,6 +6,8 @@ import { hud } from './routes/hud.js'
 import { footprints } from './routes/minimap.js'
 import { snapshot } from './routes/share.js'
 import { startOrb, inside as inOrb } from './courses/start.js'
+import { createRecorder, createPlayer, readReplay, packReplay, zipReplay, toBase64 } from './replay.js'
+import { keepGhost } from './routes/board.js'
 
 // Leave the course for this long, this far past the next checkpoint, and the run ends.
 const strayTime = 3.5, strayRoom = 170, quietTime = 80, fadeTime = 2.6
@@ -63,7 +65,13 @@ export function createRoutes(ctx, own = chosen) {
   // Free roam after a finish: no course at all until a restart.
   // `hint`: the title card is up, from the page's load or a change of
   // course. `named`: the course's name for it, or none for the city's.
-  const run = {course,legs,state:'idle',hint:own.titled !== false,named:own.named ?? null,roaming:false}
+  const run = {course,legs,state:'idle',hint:own.titled !== false,named:own.named ?? null,roaming:false,ghost:null}
+  // The replay of the run in flight, and the ghost armed against it: the
+  // recorder takes its samples while the run runs; whoever a replay brings
+  // (this browser's own best, or a name's from the board) rides the same
+  // clock from the same roof.
+  const recorder = createRecorder()
+  let specter = null
   // The city's footprints for the map, while its shapes are still here,
   // and where its water is. A city kept whole keeps them for a later course.
   const blocks = ctx.towers ? footprints(around(ctx.towers,plan,start)) : (ctx.footprints ??= footprints(ctx.shapes))
@@ -78,7 +86,7 @@ export function createRoutes(ctx, own = chosen) {
 
   function clear(state='idle') {
     Object.assign(run,{state,mark:0,t:run.t||0,elapsed:0,passed:-Infinity,left:-Infinity,missed:-Infinity,
-      splits:[],best,record:false,motor:null})
+      splits:[],best,record:false,motor:null,ghost:null})
     away = 0
   }
 
@@ -173,6 +181,24 @@ export function createRoutes(ctx, own = chosen) {
       store(key,JSON.stringify(best))
     }
     result = {version,time:run.splits.at(-1),splits:run.splits.slice(),previous,record:run.record}
+    // The replay of the run itself: one last sample where it finished,
+    // packed under the format's own bounds and gzipped off the frame, on
+    // the result for the leaderboard to take. A record also keeps this
+    // browser's own ghost, to race whether the board answers or not.
+    const at = run.motor?.position, act = run.motor?.action
+    if (at && act) {
+      const held = act.hand === 1 || act.hand === 2
+      const rec = recorder.end(at.x, at.y, at.z, run.motor.yaw, act.mode, held ? act.hand : 0,
+        held && act.anchor ? act.anchor : [at.x, at.y, at.z], result.time, result.splits)
+      const packed = rec && packReplay(rec)
+      if (packed) {
+        result.replay = zipReplay(packed).then(toBase64)
+        if (run.record) result.replay.then(data => keepGhost(version, data, result.time)).catch(() => {})
+      }
+    }
+    // Whoever raced: the verdict the card gives, in hundredths.
+    if (specter) result.ghost = {name: specter.name, time: specter.player.timeCs,
+      delta: result.time - specter.player.timeCs}
     framed = false
     news.push({type:'finish'})
   }
@@ -201,11 +227,25 @@ export function createRoutes(ctx, own = chosen) {
     if (run.state === 'ready' && !inside(p)) {
       clear('run')
       run.passed = t
+      // The replay rides from the roof's edge: its first sample here, ten
+      // a second from now to the finish, and the ghost on the same clock.
+      recorder.begin(p.x, p.y, p.z, motor.yaw, motor.action.mode)
       news.push({type:'start'})
     }
     if (run.state === 'run') {
       run.elapsed += dt
       const ring = course[run.mark]
+      const action = motor.action
+      recorder.step(dt, p.x, p.y, p.z, motor.yaw, action.mode, action.hand, action.anchor)
+      if (specter) {
+        const pose = specter.player.at(run.elapsed)
+        const theirs = specter.player.splits[run.mark - 1]
+        const delta = theirs === undefined ? null : Math.round(run.elapsed * 100) - theirs
+        run.ghost = {name: specter.name, pose, delta,
+          chip: theirs === undefined ? 'Racing '+specter.name+'\u2019s ghost'
+            : specter.name+' '+(delta < 0 ? '-'+(-delta / 100).toFixed(1)+'s ahead'
+              : '+'+(delta / 100).toFixed(1)+'s behind')}
+      }
       const s = passing(ring,p,motor)
       if (s >= 0 && s <= 1) {
         run.splits.push(Math.max((run.splits.at(-1)||0)+1,Math.round((run.elapsed-dt*(1-s))*100)))
@@ -267,6 +307,18 @@ export function createRoutes(ctx, own = chosen) {
 
   const poll = ()=>news.shift()
 
+  // Arm a ghost to race: a replay's base64 text — this browser's own kept
+  // best, or one fetched from the board under a name — read back and held
+  // for the next run from the roof. The course's own shape gates it: a
+  // replay of another course races nobody.
+  async function armGhost(text, name) {
+    const made = await readReplay(text).catch(() => null)
+    if (!made || made.rings !== length) return false
+    specter = {name: name || made.name || 'a ghost', player: createPlayer(made), time: made.timeCs}
+    return true
+  }
+  const disarmGhost = () => { specter = null }
+
   // What the big map draws, made when it first opens: every footprint of
   // the city (on the island every tower, where the corner map keeps those
   // near the course), the water, north and the course. `land`, on the
@@ -288,6 +340,11 @@ export function createRoutes(ctx, own = chosen) {
   return {reset,roam,retitle,step,draw,painted,poll,dispose,chart,
     // The start and the checkpoints, for the big map to draw.
     way:{start,course},
+    // The ghost: arm, disarm, and what this frame's run carries of it —
+    // the pose the rig draws (game/ghost.js) and the chip the clock's
+    // neighbours read.
+    ghost:{arm:armGhost,disarm:disarmGhost,get armed(){return !!specter},get name(){return specter?.name ?? ''}},
+    get specter(){return run.ghost},
     get roaming(){return run.roaming},
     get titled(){return run.hint},
     get state(){return run.state},

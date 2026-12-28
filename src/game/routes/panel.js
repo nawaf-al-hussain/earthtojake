@@ -44,6 +44,7 @@ const markup = title => `
     </header>
     <div class="clock"><time></time></div>
     <div class="standing" role="status"><span class="place"></span><span class="versus"></span></div>
+    <p class="ghostline" role="status" hidden></p>
     <p class="prize" role="status" hidden></p>
     <ol class="slice" aria-label="Around you on the board" hidden></ol>
     <form class="who" novalidate hidden>
@@ -54,6 +55,7 @@ const markup = title => `
     </form>
     <div class="say" id="race-say" role="status"></div>
     <footer>
+      <button type="button" class="raceghost" hidden><span>Race my ghost</span></button>
       <button type="button" class="again" data-do="reset">${icon('reset')}<span>Retry</span><kbd>R</kbd></button>
       <button type="button" class="roam" data-do="resume">${icon('play')}<span>Free roam</span><kbd>Esc</kbd></button>
     </footer>
@@ -89,8 +91,10 @@ const pause = ms=>new Promise(go=>setTimeout(go,ms))
 
 // `board`: the city's. A published course raced in its place brings its own
 // (use(), courses/): the card and the board are then that course's, and the
-// city's again when it is done.
-export function racePanel({host,board:own,view,device,outfits}) {
+// city's again when it is done. `raceGhost(who)`: the game's way to arm a
+// ghost to race — null for this browser's own kept one, else a name's from
+// the board — asked from the card's own button or a board row's.
+export function racePanel({host,board:own,view,device,outfits,raceGhost}) {
   host.innerHTML = markup(course.title)
   const get = q=>host.querySelector(q)
   let board = own, title = ()=>course.title
@@ -100,6 +104,7 @@ export function racePanel({host,board:own,view,device,outfits}) {
   get('.where').textContent = where()
   const results = get('.results'), table = get('.board')
   const clock = get('.clock time'), spot = get('.standing .place'), versus = get('.versus'), prize = get('.prize')
+  const ghostline = get('.ghostline'), raceghost = get('.raceghost')
   const who = get('.who'), field = get('#race-name'), keep = who.querySelector('.keep'), change = who.querySelector('.change')
   const slice = get('.slice'), say = get('.say'), again = get('.again'), trophy = get('.trophy')
   const list = get('.list ol'), state = get('.list .state'), pinned = get('.mine'), scroller = get('.list')
@@ -108,6 +113,12 @@ export function racePanel({host,board:own,view,device,outfits}) {
   // build that has it, and the four links (input/stub.js).
   const signup = __SIGNUP__ ? fill(get(':scope > .stub'), 'results') : null
   const rename = get('.board .rename'), renameField = rename.elements.name
+  // A ghost to race, from the card's own button or a board row's: the
+  // game arms it and takes the run back to its start.
+  host.addEventListener('click',e => {
+    const hit = e.target.closest('.pickghost,.raceghost')
+    if (hit) raceGhost?.(hit.classList.contains('raceghost') ? null : hit.dataset.who)
+  })
   let result, data, loading, tab = shown[0], origin = 'menu'
   // Names this browser has had on the board, for a list read before a change.
   const former = new Set()
@@ -123,11 +134,22 @@ export function racePanel({host,board:own,view,device,outfits}) {
     e.textContent = value
     return e
   }
-  function row(rank,entry,own) {
+  function row(rank,entry,own,pick) {
     const li = document.createElement('li')
     if (own) li.className = entry.would ? 'own would' : 'own'
     li.append(cell('rank',rank),cell('name',entry.name),cell('time',time(entry.time)),
       cell('date',entry.would ? 'this run' : date(entry.date)))
+    // Their ghost, when the board's row can fetch one: the row's own
+    // button, naming who it races.
+    if (pick && !entry.would && board.status === 'on') {
+      const theirs = document.createElement('button')
+      theirs.type = 'button'
+      theirs.className = 'pickghost'
+      theirs.dataset.who = entry.name
+      theirs.setAttribute('aria-label','Race the ghost of '+entry.name+'\u2019s best run')
+      theirs.textContent = 'Ghost'
+      li.append(theirs)
+    }
     return li
   }
 
@@ -280,6 +302,15 @@ export function racePanel({host,board:own,view,device,outfits}) {
     const {previous} = result
     versus.textContent = !previous ? 'First finish' : result.record ? 'New best' : 'Best '+time(previous.at(-1))
     versus.className = 'versus'+(previous && result.record ? ' ahead' : '')
+    // The ghost's verdict, when one raced: who, and by how much, in the
+    // same clock the card keeps.
+    const theirs = result.ghost
+    ghostline.hidden = !theirs
+    if (theirs) ghostline.textContent = theirs.delta < 0
+      ? 'You led '+theirs.name+'\u2019s ghost home by '+time(-theirs.delta)
+      : theirs.name+'\u2019s ghost led home by '+time(theirs.delta)
+    // Race the browser's own kept ghost from here, once one is kept.
+    raceghost.hidden = !board.ownGhost
     tell('')
     signup?.paint(true)
     naming(false)
@@ -463,7 +494,7 @@ export function racePanel({host,board:own,view,device,outfits}) {
     }
     const forRun = origin === 'results' ? result : null
     const {rows,at,rank} = placed(tab,forRun)
-    rows.slice(0,50).forEach((r,i)=>list.append(row(i+1,r,i === at)))
+    rows.slice(0,50).forEach((r,i)=>list.append(row(i+1,r,i === at, true)))
     state.textContent = rows.length ? '' : tab === 'day' ? 'No times yet today. Set the first.' : 'No times yet.'
     // Below the rows the board sends, the player's best is pinned under them.
     if (at >= 50 && named && !rows[at].would) {

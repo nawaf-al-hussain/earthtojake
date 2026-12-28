@@ -91,6 +91,16 @@
   clip-path:polygon(0 9%,100% 0,97% 88%,3% 100%);
 }
 
+/* The ghost's verdict under the rank, and the card's own way to race the
+   browser's kept ghost again. */
+.ink-controls .race .ghostline {margin:-6px 0 0;font:italic 700 15px/1.25 Barlow,sans-serif;color:#5a3340}
+.ink-controls .race .ghostline[hidden] {display:none}
+.ink-controls .race .raceghost {
+  color:var(--sheet);background:#295a52;
+  font:italic 800 17px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;
+}
+.ink-controls .race .raceghost[hidden] {display:none}
+
 /* An outfit the run opened: one short line tucked under the rank. */
 .ink-controls .race .prize {display:flex;align-items:center;gap:7px;margin:-6px 0 0;font:500 14px/1.2 Barlow,sans-serif;color:#5a3340}
 .ink-controls .race .prize b {color:var(--ink);font-weight:600}
@@ -194,6 +204,20 @@
   padding:5px 6px;
   border-top:1px solid #54304c41;
 }
+/* A board row with its ghost button: a fifth column, the row's own way
+   to race that run's replay. */
+.ink-controls .race .list li {grid-template-columns:34px 1fr auto 52px auto}
+.ink-controls .race .pickghost {
+  min-height:30px;
+  padding:2px 9px 3px;
+  align-self:center;
+  font:italic 800 14px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;
+  color:var(--ink);
+  background:#cfe8e2;
+  border:1.5px solid #295a52;
+  white-space:nowrap;
+}
+.ink-controls .race .pickghost:active {background:#5fe3cb}
 .ink-controls .race li .rank {font:italic 800 18px/1 'Barlow Condensed',sans-serif;color:#73444b}
 .ink-controls .race li .name {overflow:hidden;text-overflow:ellipsis;white-space:pre;font-weight:500}
 .ink-controls .race li .time {font:italic 800 19px/1 'Barlow Condensed',sans-serif}

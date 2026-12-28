@@ -4,6 +4,7 @@
 // under the player's name; nothing about a player is sent before.
 import { course } from './chosen.js'
 import { check } from './names.js'
+import { MOST_BASE64 } from '../replay.js'
 
 const racerKey = 'swing-racer'
 const uuid = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/
@@ -50,6 +51,16 @@ export function ownBest() {
   const times = [m?.all?.time,m?.day?.time].filter(t=>Number.isSafeInteger(t) && t > 0)
   return times.length ? Math.min(...times) : null
 }
+
+// This browser's own kept ghost: the base64 replay of its best run, with
+// the time it flew, kept as the best times are. Raced from the results
+// card whether the board answers or not.
+const ghostKey = version => 'rook-ghost-'+version
+export function keepGhost(version, data, time) {
+  if (typeof data !== 'string' || !Number.isSafeInteger(time)) return
+  try { write(ghostKey(version), {time, data}) } catch { /* this page only */ }
+}
+function readGhost(version) { return read(ghostKey(version)) }
 
 async function call(path,body) {
   const control = new AbortController()
@@ -189,6 +200,15 @@ export function leaderboard(subject = course) {
     if (!held || result.time < held.result.time) held = {result}
   }
 
+  // A replay of a name's best run, as the board holds one: the base64 the
+  // results card and a board row both race. Nothing is the answer when
+  // the course, the name or the run has none.
+  async function replayFor(who) {
+    if (typeof who !== 'string' || !who) return null
+    const {status:code,data} = await call('/race/replay?route='+version+'&who='+encodeURIComponent(who))
+    return code === 200 && typeof data?.replay === 'string' ? {replay: data.replay, name: data.name, time: data.time} : null
+  }
+
   // A ticket for one run. Asked for at the finish, so nothing is sent before.
   async function ticket(result) {
     const {status:code,data} = await call('/race/start',{v:1,route:version})
@@ -210,12 +230,19 @@ export function leaderboard(subject = course) {
         remember({id,name})
       }
       let reply
+      // The replay rides when the run carries one — under the storage's
+      // own bound, for a run longer than the format holds reads as no
+      // ghost at all — read off the frame before the ticket, so a run and
+      // its replay go together.
+      const replay = result.replay ? await result.replay
+        .then(text => text.length <= MOST_BASE64 ? text : null).catch(() => null) : null
       for (let tries = 0; tries < 2; tries++) {
         if (!result.ticket && !await ticket(result)) {
           reply = {status:0,data:{error:status === 'stale' ? 'version' : 'offline'}}
           break
         }
-        reply = await call('/race/submit',{v:1,route:version,id,name,token:result.ticket,splits:result.splits,input,physics})
+        reply = await call('/race/submit',{v:1,route:version,id,name,token:result.ticket,splits:result.splits,input,physics,
+          ...(replay ? {replay} : {})})
         // A ticket from before a server restart, or two hours old: a new one.
         if (reply.data?.error !== 'token') break
         result.ticket = null
@@ -279,13 +306,16 @@ export function leaderboard(subject = course) {
     return {error:data?.error || 'offline',reason:data?.reason}
   }
 
-  return {probe,retry,load,keep,submit:send,rename,
+  return {probe,retry,load,keep,submit:send,rename,replayFor,
     on(f){ listeners.add(f); return ()=>listeners.delete(f) },
     // Offered unless the site has said it has no board.
     get available(){return !!status && status !== 'none'},
     get status(){return status},
     get name(){return saved()?.name || ''},
     get own(){return own()},
+    // This browser's own kept ghost, or null: {time, data}, the replay's
+    // base64 with the time it flew.
+    get ownGhost(){ return readGhost(version) },
     // The fastest run of this visit not on the board, if it would better an entry.
     get held(){
       const o = own(), t = held?.result.time

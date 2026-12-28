@@ -440,7 +440,16 @@ function realtime(ctx,game,wardrobe,spider=null){
   ui.menu.offer(character)
   follow(()=>people?.rename())
   const panel=racePanel({host:ui.menu.raceCard,board,view:ui.menu.view,device:()=>ui.device,
-    outfits:()=>ui.menu.openPanel('race')})
+    outfits:()=>ui.menu.openPanel('race'),
+    // A ghost to race: this browser's own kept best from the card's own
+    // button (whoever it was), or a name's replay from a board row. Armed,
+    // the run goes back to its start, the ghost from its own first sample.
+    async raceGhost(who){
+      const mine=who?null:board.ownGhost
+      const found=mine?{replay:mine.data,name:board.name||'my ghost'}:who?await board.replayFor(who):null
+      if(!found||!await race.ghost.arm(found.replay,found.name||who))return
+      actions.reset()
+    }})
   ui.menu.raceKeys=panel.navigate
   // Back from the big map to the page it was opened from: the Map page, or
   // the menu's main page.

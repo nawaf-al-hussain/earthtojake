@@ -94,6 +94,20 @@ const style = `
 }
 .ink-route .split.ahead {background:#5fe3cb}
 .ink-route .split.behind {background:#ff8f7c}
+.ink-route .ghost {
+  grid-column:2;
+  grid-row:3;
+  justify-self:start;
+  margin:3px 0 0;
+  padding:4px 11px 6px;
+  font:italic 700 16px/1 'Barlow Condensed',sans-serif;
+  font-variant-numeric:tabular-nums;
+  color:var(--ink);
+  background:var(--paper);
+  clip-path:polygon(1% 8%,100% 0,99% 57%,100% 45%,99% 93%,12% 100%,15% 97%,0 100%);
+}
+.ink-route .ghost.ahead {background:#9ff3e2}
+.ink-route .ghost.behind {background:#ffc9bd}
 .ink-route .note {
   grid-column:2;
   grid-row:2;
@@ -129,7 +143,7 @@ const style = `
   .ink-route .quill {width:26px;height:17px}
   .ink-route .watch {grid-template-columns:auto}
   .ink-route .face {grid-row:auto}
-  .ink-route :is(.split,.note) {grid-column:1;grid-row:auto}
+  .ink-route :is(.split,.note,.ghost) {grid-column:1;grid-row:auto}
   .ink-route .split {position:absolute;left:calc(100% + 6px);top:0}
 }
 /* Top centre, the news: the title card, the city's name or a player
@@ -273,6 +287,7 @@ const markup = `<style>${style}</style>
       </svg>
     </div>
     <span class="split" hidden></span>
+    <span class="ghost" hidden></span>
     <span class="note" role="status"></span>
   </div>
   <div class="hint" role="status" hidden><span class="city"></span><span class="line">Hit every checkpoint</span></div>
@@ -329,7 +344,7 @@ export function hud(blocks,water,north) {
   root.innerHTML=markup
   const get = s=>root.querySelector(s)
   const watch=get('.watch'),leg=get('.leg'),total=get('.total'),timer=get('time'),caption=get('.note')
-  const split=get('.split'),hint=get('.hint')
+  const split=get('.split'),ghostchip=get('.ghost'),hint=get('.hint')
   const named=get('.hint .city')
   const calm=matchMedia('(prefers-reduced-motion: reduce)')
   let fade=0
@@ -478,6 +493,15 @@ export function hud(blocks,water,north) {
       split.classList.toggle('ahead',delta<0)
       split.classList.toggle('behind',delta>0)
       text(split,gap(delta))
+    }
+    // The ghost's own chip, while one races: who it is and where it
+    // stands against this run, its own colours saying which.
+    const theirs=run.ghost
+    ghostchip.hidden=!theirs?.chip
+    if (theirs?.chip) {
+      ghostchip.classList.toggle('ahead',theirs.delta<0)
+      ghostchip.classList.toggle('behind',(theirs.delta ?? 0) > 0)
+      text(ghostchip,theirs.chip)
     }
     text(caption,note(run))
     guide(camera,state==='run' ? course[mark] : null,run.motor)
