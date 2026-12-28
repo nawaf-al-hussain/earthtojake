@@ -214,7 +214,11 @@ const outputs={
   production:'build',
   test:'test',
   capture:'capture',
-  edge:'edge'
+  edge:'edge',
+  // The static-host deploy (GitHub Pages): the game as the edge build
+  // ships it — the spider default, the probes — with the scene fetched by
+  // plain GETs, because a static host cannot answer the worker's handshake.
+  pages:'pages'
 }
 
 export default defineConfig(({command,mode})=>{
@@ -223,6 +227,7 @@ export default defineConfig(({command,mode})=>{
   const target=outputs[mode]
   // The capture build adds a deterministic ?proof clock for replays and tests.
   const capture=target==='capture'
+  const pages=target==='pages'
   const signup=process.env.SIGNUP==='on'
   if(!existsSync('out/pack.bin'))throw Error('Run npm run pack to prepare the scene.')
   // The city's sheet and the score, a file to a phrase.
@@ -251,7 +256,7 @@ export default defineConfig(({command,mode})=>{
     envDir:false,
     publicDir:false,
     define:{
-      __SCENE_PARTS__:JSON.stringify(parts),__PEOPLE__:JSON.stringify(people),__CAPTURE__:capture,__EDGE__:!capture,
+      __SCENE_PARTS__:JSON.stringify(parts),__PEOPLE__:JSON.stringify(people),__CAPTURE__:capture,__EDGE__:!(capture||pages),
       // The test build carries the capture build's rehearsal hooks (?rehearse=),
       // so its poses can be looked at with the renderer they ship in.
       __TEST__:target==='test',

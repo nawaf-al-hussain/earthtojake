@@ -22,6 +22,8 @@ import {dance} from '../dance.js'
 import {depth} from '../layers.js'
 import {aerial} from '../../render/aerial.js'
 import {normalizeBind} from '../bind-normalize.mjs'
+import {spiderController} from './controller.js'
+import {states} from './clips.js'
 
 const u=value=>({value})
 const V=()=>new T.Vector3()
@@ -230,30 +232,40 @@ export function makeSpiderPlayer(asset,shared={},look={}){
   const feet=[V(),V()]
   const eyes=V()
   const animate=movement({table,root,uniforms,feet,eyes})
-  // The baked ASM2 locomotion (scripts/spider-native.mjs): his own bank's
-  // idle/walk/run, retargeted onto the layout rig at build time. A mixer
-  // blends them over the procedural pose on the ground states only — every
-  // other state, and every other character, stays the game's procedural
-  // system. Without the clips in the pack this layer is absent and he is
-  // the pure procedural character.
+  // His own bank, baked onto the layout rig at build time (scripts/
+  // spider-native.mjs): every state the controller can reach plays the
+  // archive's original clip — the gait and its stop, the crouch, the
+  // takeoffs, the rise and the fall, the dive, the landings, the vault,
+  // the wall family, the swing family and the zip — the state machine of
+  // clips.js fed by the same action the procedural rig reads, with the
+  // mixer's pose blended over the procedural one by the eased weight (a
+  // dance still owns the bones while it runs, and at weight zero the
+  // procedural pose survives untouched). A pack with only the old
+  // three-loop bake keeps the ground-only layer; a pack with no bake at
+  // all is the pure procedural character.
   const bank=asset.animations??[]
-  const byName=n=>bank.find(a=>a.name===n)
-  const LOCOMOTION={idle:byName('asm2-idle'),walk:byName('asm2-walk'),run:byName('asm2-run')}
+  const baked=new Map()
+  for(const a of bank)if(a.name.startsWith('asm2-'))baked.set(a.name.slice(5),a)
+  const key=n=>'asm2-'+n
+  const FULL=baked.has('swing_basic_idle')&&baked.has('swing_start_basic')
   let clipMixer=null,clipActions=null,clipState=null,clipWeight=0
+  let machine=null
   const driven=[]
-  if(LOCOMOTION.idle&&LOCOMOTION.walk&&LOCOMOTION.run){
+  if(baked.has('idle')&&baked.has('walk')&&baked.has('run')){
     clipMixer=new T.AnimationMixer(asset.scene)
-    clipActions=Object.fromEntries(Object.entries(LOCOMOTION).map(([k,c])=>{
-      const a=clipMixer.clipAction(c)
-      a.setLoop(T.LoopRepeat,Infinity)
-      return [k,a]}))
+    clipActions=Object.fromEntries([...baked.keys()].map(n=>[key(n),clipMixer.clipAction(baked.get(n))]))
+    // The zip's chain names the one-shot zip-to-run transition; the loop
+    // state rides the flying loop when the pack has it.
+    if(baked.has('grapple_flying_idle_loop'))
+      clipActions[key('grapple_to_run')]=clipMixer.clipAction(baked.get('grapple_flying_idle_loop'))
     const clipBones=new Set()
-    for(const c of Object.values(LOCOMOTION))
+    for(const c of baked.values())
       for(const tr of c.tracks)clipBones.add(tr.name.replace(/\..*$/,''))
     for(const n of clipBones){
       const b=bones.find(x=>x.name===n)
       if(b)driven.push({bone:b,pos:n==='hip'})
     }
+    if(FULL)machine=spiderController({available:new Set(baked.keys()),pose:false})
   }
   const groove=dance(table.rig)
   const follow=hairSpring(table,root)
@@ -292,11 +304,28 @@ export function makeSpiderPlayer(asset,shared={},look={}){
     const dancing=groove(dt,!action||action.mode==='ground',speed,reset)
     if(dancing)root.updateMatrixWorld(true)
     // The clip layer: captured procedural pose, mixer pose on top, blended
-    // by a weight that eases in on the ground states and back out — at
-    // weight zero the procedural pose survives untouched.
+    // by a weight that eases in whenever a clip answers and back out — at
+    // weight zero the procedural pose survives untouched. The controller
+    // (controller.js over clips.js) picks each state's own original clip:
+    // one-shots play out clamped and hold, loops ride their pace at the
+    // ground speed, a state change crossfades by the state's fade, and a
+    // hold (a finished one-shot the state keeps) leaves the mixer alone.
     if(clipMixer){
-      const target=!dancing&&(!action||action.mode==='ground'||action.mode==='land')
-        ?(speed<.7?'idle':speed<5?'walk':'run'):null
+      let target=null,fade=.2,tscale=1,loop=true
+      if(machine){
+        if(reset)machine.reset()
+        const d=machine.update(dt,action,speed)
+        const entry=d.state?states[d.state]:null
+        if(entry){fade=entry.fade??.2;loop=!!entry.loop
+          tscale=entry.pace>0?Math.min(1.9,Math.max(.7,speed/entry.pace)):1}
+        // A hold keeps the playing one-shot (its clamped last pose); a
+        // name the pack somehow lacks answers null, never a crash.
+        const wanted=d.clip??clipState
+        target=!dancing&&d.state&&wanted&&clipActions[key(wanted)]?key(wanted):null
+      }else{
+        target=!dancing&&(!action||action.mode==='ground'||action.mode==='land')
+          ?(speed<.7?key('idle'):key(speed<5?'walk':'run')):null
+      }
       if(reset){clipWeight=0;clipState=null;clipMixer.stopAllAction()}
       clipWeight+=((target?1:0)-clipWeight)*(1-Math.exp(-dt*9))
       if(clipWeight<.01&&!target){
@@ -306,11 +335,17 @@ export function makeSpiderPlayer(asset,shared={},look={}){
           if(d.pos)d.restP=d.bone.position.clone()
           else d.restQ=d.bone.quaternion.clone()
         if(target&&target!==clipState){
-          if(clipState)clipActions[clipState].fadeOut(.15)
+          if(clipState)clipActions[clipState].fadeOut(fade)
           clipState=target
-          clipActions[target].reset().fadeIn(.15).setEffectiveTimeScale(
-            target==='run'?Math.min(Math.max(speed/5.7,.8),2.2)
-              :target==='walk'?Math.min(Math.max(speed/1.4,.8),1.5):1)
+          const act=clipActions[clipState]
+          act.enabled=true
+          act.setLoop(loop?T.LoopRepeat:T.LoopOnce,Infinity)
+          act.clampWhenFinished=!loop
+          act.reset().fadeIn(fade).setEffectiveTimeScale(loop?tscale:1)
+        }else if(target&&loop&&tscale&&clipState){
+          const act=clipActions[clipState]
+          act.setEffectiveTimeScale(act.getEffectiveTimeScale()
+            +(tscale-act.getEffectiveTimeScale())*(1-Math.exp(-(dt||.016)*8)))
         }
         clipMixer.update(dt)
         for(const d of driven){
