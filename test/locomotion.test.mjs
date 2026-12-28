@@ -36,3 +36,10 @@ test('a reversal plants low, and a turn on the spot does not bank', () => {
   assert.equal(still.pivot, 0)
   assert.equal(Math.abs(still.bank), 0)
 })
+
+test('only a stop or reversal out of a run plants the feet', () => {
+  assert(settled(0, 7.6)(0, 0, dt).plant > .8)
+  assert(settled(0, 7.6)(Math.PI, 7.6, dt).plant > .8)
+  assert.equal(settled(0, 2.5)(0, 0, dt).plant, 0)
+  assert.equal(settled(0, 7.6)(0, 7.6, dt).plant, 0)
+})

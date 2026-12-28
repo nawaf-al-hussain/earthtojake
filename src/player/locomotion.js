@@ -27,7 +27,10 @@ export function locomotion() {
       pitch: .27*drive - .38*brake + .2*pivot,
       dip: .05*drive + .09*brake + .13*pivot,
       flare: Math.max(.45*brake, .7*pivot),
-      drive, brake, pivot
+      drive, brake, pivot,
+      // Stopping or reversing out of a real run, one foot reaches out to
+      // brace and the other trails. A walk never does.
+      plant: Math.max(brake,pivot)*smooth(4,7,pace)*smooth(.3,.9,Math.max(brake,pivot))
     }
   }
 }

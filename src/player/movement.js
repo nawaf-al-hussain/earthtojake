@@ -1060,7 +1060,8 @@ export function movement({table,root,uniforms,feet,eyes}) {
     const braking=!inAir && action?.move==='skid' ? 1 : 0
     skid=begin ? braking : damp(skid,braking,braking>skid ? 26 : 9,dt)
     if(skid<.002) skid=0
-    const slide=max(landing ? impact.brake*(1-smooth(.058,.331,age)) : 0,skid)
+    const slide=max(landing ? impact.brake*(1-smooth(.058,.331,age)) : 0,skid,
+      !inAir && !landing && !beam ? .72*(heft?.plant ?? 0) : 0)
     const sink=max(landing ? impact.force*(.27+.73*smooth(0,impact.time,age))*
       (1-smooth(impact.time,impact.recover,age)) : 0,.56*skid)
     const catchArm=landing ? impact.force*(.58+.42*smooth(0,impact.time+.009,age))*
