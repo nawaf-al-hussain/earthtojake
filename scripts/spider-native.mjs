@@ -193,11 +193,31 @@ prim.setAttribute('WEIGHTS_0',wtNew)
 console.log('reweighted',count,'vertices; slots now',
   new Set(newIdx).size,'of',order.length,'bones')
 
-// Bake the archive's base locomotion onto the layout skeleton, so the
-// player can play his own idle/walk/run while every other state — and
-// every other character — stays the game's procedural system. Extend the
-// list as more states move over (the names are the bank's clip names).
-const CLIPS=['idle','walk','run']
+// Bake the archive's animation onto the layout skeleton, so every state
+// the controller (src/player/spider/clips.js) can reach plays his own
+// bank's original clip — the whole state machine, not just the ground
+// gait: the takeoffs, the rise and the fall, the dive, the landings, the
+// vault, the wall family, the swing family and the zip. Every name is a
+// bank clip (verified against out/scans/spiderman/spiderman-animations.gltf)
+// and every name the chains walk down. Swim has no bank take (documented
+// limitation in the controller) and falls back to the idle loop.
+const CLIPS=[
+  // the ground gait and its stop
+  'idle','walk','run','run_stop','crouch_basic',
+  // the air: takeoffs, rise, fall, dive
+  'jump_from_idle_start','jump_from_run_start','jump_from_idle',
+  'jump_from_idle_high','swing_dive',
+  // the ground arrivals and the vault
+  'parkour_land_small','parkour_land_big','jump_over_obstacle1',
+  // the wall family
+  'idle_to_wall_idle','wall_idle','wall_run','wall_move_to_ground',
+  // the swing family and the zip
+  'swing_start_basic','swing_basic_idle','swing_basic_headdown',
+  'swing_quit','grapple_to_run',
+  // the zip's loop: the state's chain names the one-shot zip-to-run
+  // transition; the flying loop is the take the loop state rides.
+  'grapple_flying_idle_loop',
+]
 const BAKE_HZ=30
 
 // The Biped tree and rest locals, read before any node goes away. The
