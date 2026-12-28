@@ -2953,3 +2953,66 @@ Live boot re-run against production: the full HUD naming the city, canvas
 `lastDeploy` moved to this record; tagged
 `release/suit-grades-2026-12-28`. The standing obligation is unchanged:
 the owner's tokens remain due for rotation.
+
+## The thirty-seventh record — the hour and the weather take their switches
+
+The owner's word stood: time-of-day and weather, the last of the two asks
+(the suit grades venom/2099/symbiote already landed and live as the
+thirty-sixth record). The hour — the evening on its round: a pure wave of
+the game clock (game/hour.js, DUSK_IN 240 s, NIGHT_HOLD 60 s, DAWN_OUT
+120 s, DUSK_REST 120 s, the round 540 s, smoothstep-shaped at every leg)
+carried by play.js on the twilight path the whole city already reads (the
+wave the if, the stock ramp the else byte for byte, a reset snapping to
+the clock the run restarts with) — and rain — a shared `weather` vec4 on
+the u map (render/index.js), written once a frame by look.js (the amount
+eased toward the switch, in over about two seconds and out under one,
+breathing with a slow gust; the fall clock walked frame by frame and held
+where a reduced-motion request stands; the whole uniform settled to its
+zeros off), declared in wash.frag so every painted material reads it the
+way dusk rides — landed on main as `c6701fe..44bc48f` (the check-in
+`389a144`, the work `44bc48f`, the close-out `152c5da`) with the finish
+pass drawing the shower as painterly strokes (three sheets of dashes at
+3.4/8.5/18 m, each kept behind whatever stands nearer, the field keyed on
+the world, lit by the lamps' veil, a faint sheet over the far city, off
+the figure, under the grades and noir's tone) and the roadGlaze standing
+under the shower (slick, chop, harder shop windows, strike flecks — every
+term float-exact identity at weather.x=0). Two Print-page modes beside the
+suit grades: **The hour** and **Rain**, no preset holding either, full
+strength at every tier.
+
+Gates on the landed tree: print.test.mjs extended to twenty-four names +
+the weather uniform's landing, its easing and its settled zeros + the
+pass's call order; hour.test.mjs new (the wave's shape, legs, wrap,
+determinism, and the play-side branch pinned); full node suite
+**1357/1357, 0 fail** (baseline 1350 + 7); vite build clean;
+agent:preflight --pre-land --new PASSED on the mainline tip (origin
+re-fetched first and had not moved — no other agent's work touched; PR #6
+`task/bind-normalize` not approached). `npm run pack` wiped `out/people`
+(the eighteenth record's failure mode, third time) and the native rebuild
+found no extracted sources in this sandbox — the standing recipe rode out:
+`restore-spider.mjs --force` recovered **103/103** packs byte-exact from
+the live deployment's own bundle, `roster_check` PASS (103 packs, 106
+mapped, 107 blocks), a fresh `vite build --mode edge` over the standing
+packs.
+
+Deployed from the tip `6f74786` on the owner's token: worker
+`f30746ab-96dc-4f78-b42e-fd395f52e16c`, bundle `index-BlkSg5xn.js`, sha256
+`def2d36e499caa2181da5bf0a332ec63fff05f3be6fbb2e6f43fd9bb27db914d`
+(1,592,458 B) served byte-exact live (cache-busted read at +50 s, MISS,
+`cf-cache-status` as recorded twice before). **Two gate catches disclosed
+and corrected in the open**: the first two deploys shipped a finish pass
+that refused its link on production — the boot probe caught the console's
+dimension mismatch (a vec4 where the sheet's plan wanted the point,
+`world*vec4` without its `.xyz`, fixed in `46362f6`) and then an
+`int * float` (the sheets' seed walked as `i*17.31`, fixed as an explicit
+float per layer in `6f74786`); each catch's picture fell back to the raw
+frame (5.3% lit) and each redeploy was verified before the record stood.
+The final boot: canvas 720×480, **13,197 frame pixels in 3 s, zero page
+errors, 98.7% lit** — the finish pass painting whole. A live Print-page
+drive (scripts/print_drive.mjs, the session's own probe, committed here
+with the scope widening recorded in the registry): the menu opens, the
+page lists all twenty-four rows in order with `hour` and `rain` beside the
+suit grades, both default Off, both flips keep to `swing-print` (24 keys),
+both restored, zero errors through the drive. Registry `lastDeploy` moved
+to this record; tagged `release/sky-weather-2026-12-28`. The standing
+obligation is unchanged: the owner's tokens remain due for rotation.
