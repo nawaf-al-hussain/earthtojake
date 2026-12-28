@@ -17,11 +17,24 @@ test('the legs open only while climbing out in front', () => {
   assert.equal(at({ahead:-.5}).open, 0)
 })
 
-test('the plumb, the swan and a held catch keep their own shapes', () => {
-  for (const over of [{style:7}, {style:8}, {style:9}, {style:10}, {style:42}, {hold:0}]) {
+test('every listed family speaks; an unlisted one and a held catch do not', () => {
+  for (let style=7; style<14; style++) {
+    assert(at({style}).whip > 0)
+    assert(at({style, ahead:.9}).open > 0)
+  }
+  for (const over of [{style:42}, {hold:0}]) {
     assert.equal(at({...over}).whip, 0)
     assert.equal(at({...over, ahead:.9}).open, 0)
   }
+})
+
+test('the held lines keep softer voices, the pose takes open freer', () => {
+  // The kite loads at about a third of the reach's voice; the helix opens
+  // softer than the kite, the sail freer than both.
+  assert(at({style:13}).whip > .2)
+  assert(at({style:13}).whip < at({style:0}).whip*.5)
+  assert(at({style:10, ahead:.9}).open < at({style:13, ahead:.9}).open)
+  assert(at({style:11, ahead:.9}).open > at({style:13, ahead:.9}).open)
 })
 
 test('the opening leaves the arms and torso alone', () => {

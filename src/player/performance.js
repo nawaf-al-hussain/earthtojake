@@ -14,6 +14,11 @@ export function chainBuild(links) {
 // and nine takes only a cast can offer: the speed line, the lazy hang, the
 // plumb, the swan, the swallow, the helix, the sail, the compass, and the
 // kite. Prefer economical shapes at rest and longer lines at a full sprint.
+// The swing row is the pendulum's cast list, and it is re-tuned when the
+// cast grows: the five originals and the speed line carry it — 23 of 31 —
+// and the nine cast-only takes stay reachable as spices, one to three.
+// (It was last tuned at seven takes and mechanically appended until the
+// originals drew 45% and the accent-less lines 42%; round 15's rebalance.)
 const emphasis = {
   stand: [6,1,3,2,6,0,0,0,0,0,0,0,0,0],
   stride:[4,7,3,3,4,0,0,0,0,0,0,0,0,0],
@@ -21,7 +26,7 @@ const emphasis = {
   bound: [4,8,6,5,2,0,0,0,0,0,0,0,0,0],
   edge:  [1,2,2,4,8,0,0,0,0,0,0,0,0,0],
   wall:  [3,5,3,4,2,0,0,0,0,0,0,0,0,0],
-  swing: [3,3,3,3,3,2,2,2,2,2,2,2,2,2]
+  swing: [4,4,4,4,4,3,2,1,1,1,1,1,1,1]
 }
 
 // In the offline capture and test builds, ?take=N pins a pose family so
