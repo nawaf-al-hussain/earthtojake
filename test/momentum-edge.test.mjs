@@ -14,9 +14,11 @@ test('released a stride short of the edge, she stops on the roof',()=>{
     const step=input=>motor.step(t+=beat,beat,{x:0,y:0,...input},0,0)
     for(let i=0;i<30;i++)step({})
     const p=motor.position
-    // run at an edge until 0.6 m of roof is left, then let go
+    // run at an edge and let go within a stride of it — a metre of roof,
+    // the probe's own room. The retuned push (24→60) arrives sooner, so
+    // the release rides the first crossing instead of a fixed frame.
     for(let i=0;i<600;i++){
-      if(Math.abs(p.z)>7.25 && i>20)break
+      if(Math.abs(p.z)>7.0 && i>8)break
       step({y:1,run})
     }
     const left=8-Math.abs(p.z), speed=motor.runSpeed

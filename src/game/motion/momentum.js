@@ -6,7 +6,9 @@ const clamp = (x,a,b) => Math.max(a,Math.min(b,x))
 // edge: the ground ends within her stopping room, so a stop bites at once.
 export function momentum(vx,vz,tx,tz,dt,{walk,run}={},edge=false) {
   const speed = Math.hypot(vx,vz), goal = Math.hypot(tx,tz)
-  const push = walk ? 14 : run ? 24 : 18
+  // The owner's word: the run drives off the mark — the sprint push
+  // nearly triples, so the build-up takes a stride, not a street.
+  const push = walk ? 14 : run ? 60 : 18
   const brake = edge ? 146 : clamp(3.8*speed,30,80)
   // Near standstill she steps off in any direction.
   if (speed < .5) {

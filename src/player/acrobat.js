@@ -1066,7 +1066,14 @@ export function acrobat({rig,root,uniforms}) {
       const risen=1-v.y/max(12,beat.vy)
       const open=top.weight(beat,v,action)*(1-brake)*(1-dive)*(1-.85*carry*smooth(.4,.1,risen))*(1-freefall)
       overlay(open,crest,beat,v)
-      if(trick && !flips[trick]) overlay(sin(PI*smooth(0,1,trickTime/trickSpan))**.6*(1-brake),drawIn,beat,v)
+      // The twist snaps: like the burst, the recorded shape lands at full
+      // strength inside the first beat, holds it through the turn and
+      // lets go over the last of the span, so the pose reads at once —
+      // the same clear picture on every skin. The rest of the vocabulary
+      // keeps its own swell.
+      if(trick && !flips[trick]) overlay(trick==='twist'
+        ? smooth(0,.07,trickTime)*(1-smooth(trickSpan-.14,trickSpan,trickTime))*(1-brake)
+        : sin(PI*smooth(0,1,trickTime/trickSpan))**.6*(1-brake),drawIn,beat,v)
     }
     if(beat.origin==='release' && !flips[trick] && beat.age<.46)
       overlay(.92*smooth(0,.08,beat.age)*(1-smooth(.22,.46,beat.age))*(1-brake)*(1-dive),burst,beat,v)
@@ -1819,13 +1826,16 @@ export function acrobat({rig,root,uniforms}) {
         // A whole somersault comes at most once every few seconds.
         const full=clear && (choice||armed) && t>=nextTurn
         const turns=[]
-        if(full && room>8 && rise>22 && beat.speed>=18) turns.push('flip')
+        // The owner's word: the vocabulary earns its turns sooner — a
+        // lower rise and a slower release still carry a flip, a barrel
+        // and a front, so every arc has its shape.
+        if(full && room>8 && rise>18 && beat.speed>=14) turns.push('flip')
         // Thrown hard upward she tucks and goes over backwards. Let go fast
         // and flat, or already falling, she tucks and goes over the front.
         if(full && rise>26 && beat.speed>=18 && roomFor(action,flips.back.span)) turns.push('back')
-        if(full && beat.speed>=30 && lift<9 && roomFor(action,flips.front.span)) turns.push('front')
+        if(full && beat.speed>=24 && lift<9 && roomFor(action,flips.front.span)) turns.push('front')
         if(clear && room>6 && lift>9 && lift<34) turns.push('twist')
-        if(clear && room>8 && beat.speed>=27 && lift>-3 && lift<14) turns.push('barrel')
+        if(clear && room>8 && beat.speed>=22 && lift>-3 && lift<14) turns.push('barrel')
         // The corkscrew: a fast release off a big rise, drilled round the
         // line of travel instead of going over the shoulder.
         if(full && rise>24 && beat.speed>=26 && room>7 && roomFor(action,flips.cork.span)) turns.push('cork')

@@ -14,7 +14,11 @@ function run(from, to, frames, input={run:true}) {
 }
 
 test('she builds up to a run over a few steps, not at once', () => {
-  assert(run([0,0],[0,7.6],6).speed < 3)
+  // The owner's retune: the sprint push 24→60. Off the mark inside a
+  // stride — six frames carry her past a walk's pace — yet never a jump
+  // to full pace, and the stop and the arc keep their own room.
+  const six = run([0,0],[0,7.6],6).speed
+  assert(six > 4 && six < 7.6, `six frames of build-up: ${six}`)
   assert(run([0,0],[0,7.6],40).speed > 7.5)
 })
 
