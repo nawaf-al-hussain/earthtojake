@@ -1088,3 +1088,58 @@ height with the whole choreography riding the base exactly (the
 same-clock hip delta against the default table is the full .072 at every
 tick past the dance's own fade-in), an unmeasured table keeps .923 to the
 byte. Rook-class and the crowd wire rigs stand where they always stood.
+
+## 17. The import-vs-native diagnostics: the served packs predate the skin fixes (2026-12-29, task/import-diagnostics)
+
+The external review's answer to the stiffness brief disagreed with our
+ranking and named two cheap discriminating tests first: the per-joint
+matrix (dominant weight × driven motion) and the reach histogram. Both now
+exist as `scripts/import-diagnostics.mjs` — it loads any pack through the
+runtime's own `person()`/`model()` path, rebuilds the shipped load-time
+table (skeleton bones, IBM bind through `normalizeBind`, the pack's own
+pelvisY/bulk), replays the shipped `movement()`/`dance()` states, and
+measures the matrix, the reach, the blend bands and the density. Findings,
+measured on the SERVED bytes (the thirty-eighth's packs, recovered
+103/103 through the real handshake) against the current builder's output:
+
+- **The motion replay is pack-independent.** Per-joint RMS angular speed
+  and the reach distributions are near-identical across spider, gwen,
+  agent-venom and spidervenom (lowerleg_r 11.06/10.9/10.9/11.1 rad/s;
+  idle leg reach .92/.92/.92/.92) — the review's inference holds: with
+  one canonical rig and one procedural motion source, the native-vs-import
+  gap cannot live in the motion code; it lives in the skin/mesh response.
+- **The served SU packs predate BOTH skin mappings.** The served
+  agent-venom carries literally zero weight on every finger joint and
+  every twist joint (measured totals, not just dominance: index_01 0.0,
+  upperarm_twist 0.0), 22/88 weighted joints, 59.5% single-influence —
+  the shipped fold. Rebuilt from the current builder: 54/88 weighted,
+  twists and all ten finger chains carrying skin, 43.9%
+  single-influence. §13's and §15's fixes have therefore never been seen
+  by a player: **the packs are deploy-time artifacts and the deploy recipe
+  (`npm run edge`) runs only the native-line builders — `su-native` is not
+  in the chain.** Commit ancestry (which the twenty-fifth-record analysis
+  used) does not apply to artifacts; the served bytes are the truth. The
+  thirty-ninth deploy, staged over packs verified byte-equal to
+  production, would not carry them either — the next deploy must run the
+  SU 97 rebuild first.
+- **No locked-straight pathology.** The reach histogram shows 0% frames
+  ≥.98 on legs in every ground state and .93 p95 worst (the fall's
+  overhead arm reaches expected) — the review's metre-target hypothesis
+  is not confirmed on these states.
+- **The blend bands.** Imports carry comparable-or-wider axial bands but
+  far fewer mixing vertices than gwen (elbow mix: gwen 210, served
+  agent-venom 91, spidervenom 30) — crisper transition zones on sparser
+  fields. The twist mapping TIGHTENS the elbow band further (agent-venom
+  .735 → .154) by moving the mid-arm skin onto the twist child; the
+  visual consequence rides on §15's stretch audit (which improved) and
+  the owner's eye.
+- **A latent gap shared with the native reference:** the procedural path
+  drives the finger `_02` joints (rms ~1.0–1.1 rad/s) while they carry no
+  dominant weight on ANY pack — spider included. The curl reads through
+  `_01`/`_03`; the mid-phalanx is rigid everywhere. Cheap to widen, low
+  priority until the owner asks.
+- **Reproduction caveat:** the probe's bulk copy reads undefined on gwen
+  where the shipped loader measures .152 (the reconstructed band's p90
+  half-width .5945 trips the <.4 guard). pelvisY reproduces exactly. The
+  bulk divergence is unresolved in the probe (the shipped number stands);
+  flagged for the stance line's next touch.
