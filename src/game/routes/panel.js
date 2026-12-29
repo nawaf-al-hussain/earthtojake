@@ -117,7 +117,15 @@ export function racePanel({host,board:own,view,device,outfits,raceGhost}) {
   // game arms it and takes the run back to its start.
   host.addEventListener('click',e => {
     const hit = e.target.closest('.pickghost,.raceghost')
-    if (hit) raceGhost?.(hit.classList.contains('raceghost') ? null : hit.dataset.who)
+    if (!hit) return
+    const armed = raceGhost?.(hit.classList.contains('raceghost') ? null : hit.dataset.who)
+    // A row whose run was set before the game kept ghosts has none to race:
+    // said where the board's own words go, not left as a button that does
+    // nothing.
+    if (armed && hit.classList.contains('pickghost')) Promise.resolve(armed).then(ok => {
+      if (ok) return
+      state.textContent = 'No ghost for '+hit.dataset.who+' yet — their best run was set before the game kept ghosts.'
+    })
   })
   let result, data, loading, tab = shown[0], origin = 'menu'
   // Names this browser has had on the board, for a list read before a change.

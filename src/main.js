@@ -447,8 +447,9 @@ function realtime(ctx,game,wardrobe,spider=null){
     async raceGhost(who){
       const mine=who?null:board.ownGhost
       const found=mine?{replay:mine.data,name:board.name||'my ghost'}:who?await board.replayFor(who):null
-      if(!found||!await race.ghost.arm(found.replay,found.name||who))return
+      if(!found||!await race.ghost.arm(found.replay,found.name||who))return false
       actions.reset()
+      return true
     }})
   ui.menu.raceKeys=panel.navigate
   // Back from the big map to the page it was opened from: the Map page, or
