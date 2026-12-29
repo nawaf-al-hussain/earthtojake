@@ -1352,9 +1352,30 @@ export function acrobat({rig,root,uniforms}) {
   }
 
   let cycle=0
+  // Sprinting up a face she runs it on her feet: the body stands out from
+  // the brick, leaned into the climb, soles driving down the wall.
+  let sprintUp=0, sprintStride=0
+  function scale(beat,v) {
+    const drive=sin(sprintStride)
+    const base=pitch(-56)
+    const hip=base.clone().multiply(yaw(9*drive))
+    const chest=base.clone().multiply(pitch(16)).multiply(yaw(-14*drive))
+    pelvis.set(0,.72,-.52)
+    spine(hip,chest,pitch(-34))
+    for(const side of [1,-1]) {
+      const s=side*drive, c=side*cos(sprintStride), up=max(0,c)
+      leg(side,base,4+30*s,7,6,34+62*up,22-16*s)
+    }
+    for(const side of [1,-1]) arm(side,6-52*side*drive,16,8,84+10*side*drive,.55,9,-9)
+    aimY=.3
+    furrow=-.42
+    jolt=.3*cos(2*sprintStride)
+  }
+
   // How hard she met the wall, and the pace she had on the way in.
   let struck=0, lastPace=0
 
+  let clinging=0
   function wall(age,dt,first,v,beat,lip) {
     // Spring back, trailing the feet until there is a wall to push on.
     const extend=lip ? smooth(0,.149,lip.time)*(lip.shelf ? 1 : smooth(.69,1.41,lip.above)) : 0
@@ -1417,7 +1438,13 @@ export function acrobat({rig,root,uniforms}) {
     const blow=struck*sin(PI*sat(age/.36))
     pelvis.y-=.3*blow
     pelvis.z+=.24*blow
-    spine(hip,back,roll(.45*tilt).multiply(pitch(-31+9*absorb-8*high+34*blow)).multiply(yaw(21*cross-6*drive)))
+    // She looks where she is crawling, and hanging still a while she glances
+    // back over one shoulder at the street, then the other.
+    clinging=first || Math.hypot(v.x,v.y)>.35 ? 0 : clinging+dt
+    const turn=(clinging+2)%11, over=Math.floor((clinging+2)/11)%2 ? -1 : 1
+    const look=over*smooth(4,4.7,turn)*(1-smooth(7,7.8,turn))
+    spine(hip,back.clone().multiply(yaw(24*look)),
+      roll(.45*tilt).multiply(pitch(-31+9*absorb-8*high+34*blow+16*Math.abs(look))).multiply(yaw(21*cross-6*drive+26*cross+66*look)))
     for(const {side,solve,socket,reach} of legs) {
       const push=side*press
       const arc=Math.asin(side*drive)
@@ -1643,6 +1670,7 @@ export function acrobat({rig,root,uniforms}) {
   // Along a wall on her shoes. The body leans out from the brick over the
   // feet, the near hand trails on it and the far elbow drives the stride.
   let wallStride=0, wallSide=1, kickSide=0
+  let wallAge=0
   function wallrun(dt,first,v,action) {
     // The wall's hand is the run's own: the normal crossed with the travel
     // signs which side of her the brick is on — the same answer at the
@@ -1655,13 +1683,16 @@ export function acrobat({rig,root,uniforms}) {
     const quick=smooth(6,30,speed)
     wallStride=first ? 0 : wallStride+dt*TAU*(2.1+1.4*quick)
     const drive=sin(wallStride), swing=cos(wallStride)
-    const out=31+11*quick
+    // At pace she is up on the wall itself, standing out from the brick.
+    wallAge=first ? 0 : wallAge+dt
+    const proud=smooth(8.5,13.5,speed)*smooth(.04,.3,wallAge)
+    const out=mix(31+11*quick,78,proud)
     const base=roll(w*out).multiply(pitch(13+11*quick))
     const hip=base.clone().multiply(roll(-w*5*swing)).multiply(yaw(15*drive))
     const back=base.clone().multiply(pitch(7)).multiply(yaw(-19*drive))
     const head=roll(.45*w*out).multiply(pitch(4+6*quick)).multiply(yaw(-w*7))
     // Far enough from the wall for the shoes to land on it under the lean.
-    pelvis.set(-w*max(0,.86*sin(out*D)-.38),.74+.08*Math.abs(drive),-.04)
+    pelvis.set(-w*(max(0,.86*sin(out*D)-.38)+.18*proud),.74+.08*Math.abs(drive),-.04)
     spine(hip,back,head)
     // From behind, a stride is depth. What reads is one leg long to the
     // brick while the other knee comes up high and out from the wall.
@@ -2111,6 +2142,10 @@ export function acrobat({rig,root,uniforms}) {
       if(reset) struck=0
       else if(change) struck=smooth(9,26,lastPace)
       wall(age,dt,reset||change,v,beat,action.lip)
+      const quickly=action.lip ? 0 : smooth(4.5,6.8,v.y)
+      sprintUp=reset||change ? quickly : mix(sprintUp,quickly,1-Math.exp(-dt*11))
+      sprintStride+=dt*TAU*2.3
+      overlay(sprintUp,scale,beat,v)
     }
     else if(mode==='vault') vault(age,action,beat)
     else {
