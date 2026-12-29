@@ -1,3 +1,4 @@
+import { fidget } from './fidget.js'
 import * as T from 'three'
 import { cuttingTable } from './atelier.js'
 import { movement } from './movement.js'
@@ -89,6 +90,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
   const table = {bones,bind}
   const animate = movement({table,root,uniforms,feet,eyes})
   const groove = dance(table.rig)
+  const restless = fidget(table.rig)
   const follow = hairSpring(table,root)
   const hold = poseHold(bones)
   const direct = director()
@@ -153,6 +155,8 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     // G: dance in place. Any step, jump or swing hands the figure back.
     const dancing=groove(dt,!action || action.mode==='ground',speed,reset)
     if(dancing) root.updateMatrixWorld(true)
+    const fidgeting=restless(dt,action,speed,dancing || groove.active,reset)
+    if(fidgeting) root.updateMatrixWorld(true)
     follow(dt,reset,uniforms.curlLag.value)
     // A dance holds the whole figure between drawings: the hips move on every
     // beat, and a body held above live hips would shake against them. Only
@@ -160,7 +164,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     // the dance hands the motor its half turn is a new drawing: a held pose
     // would face the old way for a frame.
     const still=dancing && !groove.travel
-    if(hold.apply(t,dt,reset,action,feet.stunt || (groove.turned ? 'turn' : still ? 'dance' : null),!!feet.turn)) root.updateMatrixWorld(true)
+    if(hold.apply(t,dt,reset,action,feet.stunt || (groove.turned ? 'turn' : still || fidgeting ? 'dance' : null),!!feet.turn)) root.updateMatrixWorld(true)
     // Last, so whatever pose was drawn or held, it stays out of the walls.
     if(player.limits) bounds.apply(dt,reset,action,player.limits)
     // The web wings: deploy on the weight the air solver eased, after the
