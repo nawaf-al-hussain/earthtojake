@@ -332,7 +332,7 @@ export async function crowd({ctx,game,city,bots=null,look=()=>({}),paused=()=>fa
       line:false,hold:0,phase:0,clip:-1,from:0,to:0,blend:1,mirror:1,frame:0,d2:0,fade:0,seen:false,
       full:false,actor:null,lweb:null,lbody:null,pace:0,rise:0,caught:-Infinity,catchSpeed:0,flip:0,
       anchors:[new Vector3(),new Vector3()],runWall:new Vector3(),facing:new Vector3(),
-      action:{mode:'ground',age:0,velocity:new Vector3(),speed:0,hand:0,anchor:null,tension:0,catchAge:Infinity,catchSpeed:0,
+      action:{shared:true,mode:'ground',age:0,velocity:new Vector3(),speed:0,hand:0,anchor:null,tension:0,catchAge:Infinity,catchSpeed:0,
         impact:0,touchdown:Infinity,clearance:0,dive:false,windup:false,wetTouch:false,move:null,moveAge:0,hoist:null,
         holdDist:0,runWall:null,wall:null,releaseQuality:0,releaseRise:0,sample:null,grade:null,support:null,beam:null,water:null}})
     free.push(slots[i])

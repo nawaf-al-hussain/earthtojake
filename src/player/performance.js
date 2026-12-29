@@ -49,12 +49,40 @@ const pinnedVary = (() => {
   return vary>=0 && vary<=1 ? vary : null
 })()
 
+// Every viewer keeps its own random sequence, so a cast draws from the one
+// thing they all share instead: where the line is stuck. The anchor crosses
+// the wire a few centimetres loose, so it is read on a coarse grid.
+const GRID=4
+export function fromAnchor(anchor) {
+  const [x,y,z]=[anchor.x,anchor.y,anchor.z].map(v=>Math.round(v/GRID))
+  let seed=Math.imul(x,73856093)^Math.imul(y,19349663)^Math.imul(z,83492791)
+  // stirred, so neighbouring anchors do not give neighbouring sequences
+  seed=Math.imul(seed^(seed>>>16),0x45d9f3b)
+  seed=Math.imul(seed^(seed>>>16),0x45d9f3b)
+  return rng((seed^(seed>>>16))>>>0 || 1)
+}
+
 // Record the impulse once, while the grounded stride and its support foot
 // are still known. A jump, its apex and its landing share the same choices.
 export function repertoire() {
   let draw, previous, mode, since, count, grounded, pace, repeat, style, last
   const beat = {}
-  function choose(weights) {
+  function choose(weights,shared) {
+    // From a shared sequence the draw is over every family, and a repeat is
+    // redrawn: two viewers with different histories still land together.
+    if(shared) {
+      const before=style, older=last, sum=weights.reduce((a,w)=>a+w,0)
+      let pick=0
+      for(let tries=0;tries<12;tries++) {
+        let n=shared()*sum
+        pick=0
+        while(pick<weights.length-1 && (n-=weights[pick])>=0) pick++
+        if(pick!==before && pick!==older && weights[pick]>0) break
+      }
+      last=before
+      style=pinned!=null ? pinned : pick
+      return style
+    }
     let total=0
     const chances=weights.map((w,i)=>{
       const share=i===style || i===last ? 0 : w
@@ -112,11 +140,12 @@ export function repertoire() {
       repeat=foot===previous ? repeat+1 : 0
       previous=foot
       since=t-age
-      const shape=choose(emphasis[hurdle?'wall':origin])
+      const shared=cast && action?.shared && action.anchor ? fromAnchor(action.anchor) : null
+      const shape=choose(emphasis[hurdle?'wall':origin],shared)
       if(cast && (beat.origin==='release'||mode==='swing')) beat.links++
       Object.assign(beat,{
         origin,count:++count,chain,foot,touch:-foot,hand:hand||foot,
-        speed:horizontal,vy:v?.y??11,style:shape,variation:draw(),
+        speed:horizontal,vy:v?.y??11,style:shape,variation:shared ? (draw(),shared()) : draw(),
         rush:smooth(0,15.5,running),fromWall:mode==='wall',fromWater:mode==='swim'
       })
     } else if(next==='air' && mode==='swing') {
