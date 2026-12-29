@@ -1332,6 +1332,9 @@ export function acrobat({rig,root,uniforms}) {
   }
 
   let cycle=0
+  // How hard she met the wall, and the pace she had on the way in.
+  let struck=0, lastPace=0
+
   function wall(age,dt,first,v,beat,lip) {
     // Spring back, trailing the feet until there is a wall to push on.
     const extend=lip ? smooth(0,.149,lip.time)*(lip.shelf ? 1 : smooth(.69,1.41,lip.above)) : 0
@@ -1389,7 +1392,12 @@ export function acrobat({rig,root,uniforms}) {
       pelvis.z+=.111*catchUp
       back.multiply(pitch(12*catchUp))
     }
-    spine(hip,back,roll(.45*tilt).multiply(pitch(-31+9*absorb-8*high)).multiply(yaw(21*cross-6*drive)))
+    // Met at speed she folds into the brick and pushes back off it, the
+    // hands and feet taking the blow.
+    const blow=struck*sin(PI*sat(age/.36))
+    pelvis.y-=.3*blow
+    pelvis.z+=.24*blow
+    spine(hip,back,roll(.45*tilt).multiply(pitch(-31+9*absorb-8*high+34*blow)).multiply(yaw(21*cross-6*drive)))
     for(const {side,solve,socket,reach} of legs) {
       const push=side*press
       const arc=Math.asin(side*drive)
@@ -2060,6 +2068,7 @@ export function acrobat({rig,root,uniforms}) {
     const turnFold=somersault ? 1-smooth(.86,1.42,(beat.age??0)/somersault)
       : trick ? 1-sin(PI*smooth(0,1,trickTime/trickSpan))**.6 : 1
     fly.wing=wing*(1-min(1,diving*1.9))*(1-entry)*turnFold
+    if(mode!=='wall') lastPace=v.length()
     if(mode==='swim') {
       const expression=swim(t,dt,reset||change,v,bank,action)
       ;({aimX,aimY,furrow,drag,jolt}=expression)
@@ -2078,7 +2087,11 @@ export function acrobat({rig,root,uniforms}) {
       wrapGaze=reset ? side : mix(wrapGaze,side,1-Math.exp(-dt*13))
       if(Math.abs(wrap)<.004) wrap=0
       swing(age,v,action,beat,righting,dt)
-    } else if(mode==='wall') wall(age,dt,reset||change,v,beat,action.lip)
+    } else if(mode==='wall') {
+      if(reset) struck=0
+      else if(change) struck=smooth(9,26,lastPace)
+      wall(age,dt,reset||change,v,beat,action.lip)
+    }
     else if(mode==='vault') vault(age,action,beat)
     else {
       // A tap of dive can take several metres per second out of a rising
