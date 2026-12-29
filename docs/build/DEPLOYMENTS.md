@@ -3197,3 +3197,102 @@ the first finished run with a replay improves an all-time row; from that
 moment the board rows carry their Ghost buttons and the ghosts race.
 The standing obligation is unchanged: the owner's tokens remain due for
 rotation.
+
+## The forty-first record — the SU fold-audit packs ride out
+
+2026-12-29. The owner's token arrived with the word again — check the
+latest state, then rebase on top of it — and the check changed the
+picture in the line's favour: the native line's sandbox held
+`task/native-variants` at `52a7922` (the Claude-recommended probe + the
+fold-audit fix, one commit on the `9b3e7ae` base, undeployed and waiting
+on the token), while `origin/main` had moved **120 commits** past that
+base — the ghost-replays race line's landing and the fortieth deploy
+(`63fdcb9..3b11e3d`), then the anim line's five-part style-polish series
+(`86df441..b3e4c49`, suite-green and recorded). The rebase was
+file-disjoint by construction — the anim rounds touch `src/player`,
+`src/game/motion/parkour.js` and the two ledgers; the probe commit
+touches `scripts/su-native.mjs` (+60) and six new probe/restore scripts —
+and landed clean: `52a7922` → `5fb68b1` on `b3e4c49`, and the tree diff
+against `main` is exactly the line's seven files, 948 insertions, nothing
+else. Every other agent's landed work rides whole; nothing rebased over,
+nothing reverted.
+
+The merged builder is the deploy's real payload: the SU packs now build
+with **all three skin mappings at once for the first time** — main's
+digit chains and twist chains (§13/§15, landed on main while this line
+worked) plus the probe's fold audit, which re-homes the 57→88 fold's
+mis-parked weights at build time (SU-collarbone mass off the never-driven
+shoulder_l/r slots — nearer the upper-arm rides the swing, nearer the
+ribcage rides the chest — and the lower spine off spine_01, split hip /
+spine_02 by geometry). §17's finding — the served packs predate both skin
+mappings, and the deploy recipe never rebuilds them — is finally answered
+on production: this deploy runs the 97-character SU rebuild explicitly
+before the edge build, exactly as that record required. Rebuild: **97 of
+97 built, 0 failed**; the roster re-scan on the full standing set —
+**0 pathological / 0 borderline / 0 spine_01-heavy** (was 8/6/4); the
+stiffness probe re-run on the fresh packs, native-equal everywhere (walk
+reach-lock 59.4 % on agent-venom vs native 55.2–59.4 %, per-pack pelvisY
+tracked; the twist joints now carry their skin — agent-venom
+upperarm_twist 72 dominant vertices riding 10.8 °/s world motion, zero
+before).
+
+The roster reconciliation came first, and it is the record's safety
+story. This sandbox's recycle had thinned `out/people` to 103 packs while
+production serves 106: `miles-fn`, `nia` and `tam` were missing outright
+and `alexross`/`miles` stood at the twenty-fifth record's stale bytes.
+Deploying that set would have purged three named packs from the Worker —
+the eighteenth record's incident — so the served bytes were treated as
+the truth and **all five restored through the real handshake by their
+production slugs, hash-verified before anything was rebuilt**
+(`abda2da9…`, `11152ebb…`, `12642b1b…`, `9534c316…`, `68eed7a6…`). The
+rebuilt edge then passed the roster guard at **106 packs / 106 mapped /
+107 blocks**, and the bundle map against the served map proved the exact
+intended delta: **97 hashes changed (the SU packs — the fix), 9 identical
+(spider, gwen, ghost, iron, alexross, miles, miles-fn, nia, tam), zero
+slugs added or removed** — no purge, no drift, no other line's artifact
+touched. (The alexross/miles retirement question stands exactly as the
+fortieth's own bundle left it; this deploy changes nothing about it.)
+
+Gates on the rebased tree, in order: full node suite **1387/1387**
+(127 s, 0 fail — the anim line's eight new contracts in),
+`agent:preflight --pre-land` PASSED after the line's registry check-in
+(`f698033`), the rebuild and probes above, `deploy:check` PASSED
+(production byte-exact at the fortieth's `index-4ytfSjLP.js`,
+`614fcd84…`), the local boot zero errors (81,281 frame pixels in 3 s,
+the HUD naming Manhattan). **Landed**: `task/native-variants` pushed
+(`9b3e7ae..f698033`, a fast-forward), then landed on `main` by the same
+fast-forward (`b3e4c49..f698033`); the stale `wt-main` worktree holding
+local `main` 476 commits behind was synced `--ff-only` to the landed tip
+— its prototype-era tree is fully reachable at `6993a8a`, nothing
+untracked existed there, no other session's workspace.
+
+**Deployed in the records' own order** (no D1 step — the line ships no
+schema change and the race shelf is already live): `vite build --mode
+edge` over the standing packs (no `pack.mjs`/`native` beyond the SU
+rebuild this line owns — the runbook's constraint), then `wrangler
+deploy` on the owner's token: worker version
+**`e7056faf-95bc-477b-8b09-ffb9639c4afd`**, **112 assets uploaded, 991
+already uploaded** (every non-SU pack byte-identical, as the map parity
+proved), bindings `CROWD_ROOM`/`PLAY`/`ASSETS`/`CROWD` as the config
+holds them.
+
+Verified live on production, byte-first. The served root is byte-exact
+with the local build's `index.html` (19,676 B) after the recorded
+propagation window (one re-fetch inside it still named the fortieth's
+bundle — the thirty-ninth's own pattern, gone on the re-run); the served
+bundle **`index-B8O9Hz-o.js`**, sha256
+**`644c3918853d3c6a06aa0ec6eea499474170d78a907fc3a16a49ff7cf1f1ab19`**
+(1,603,280 B), **byte-exact** against the local build, its `__PEOPLE__`
+map identical to the built map — 106 packs, every one of the 106
+standing packs named. The race shelf untouched and answering in shape:
+`/race/board` 200, `GET /race/replay` 404 on a valid unknown browser.
+The boot: canvas 720×480, **zero page errors, 81,925 frame pixels in
+3 s**, the HUD naming Manhattan.
+
+Registry `lastDeploy` moved to this bundle; tagged
+`release/su-fold-audit-2026-12-29`. This session committed the deploy
+record alone — no game code touched. The stiff-imports line's own next
+round (Claude's fix 2, the proportion-aware table) stays a wanted
+feature, recorded in the probe commit. The standing obligation grows:
+the owner's Cloudflare token has now been pasted into chat a second
+time (the GitHub tokens thrice before it) — everything due for rotation.
