@@ -547,6 +547,66 @@ async function build(c){
     if(Math.abs(s2-1)>.01)lost++
   }
   if(lost)throw Error(lost+' vertices lost weight in the rebind')
+
+  // --- Fold audit: no vertex rides a joint the rig never articulates.
+  // The 57-joint fold maps the SU collarbone onto shoulder_l/r and the SU
+  // lower spine onto spine_01, and movement() never rotates either
+  // (probe-stiffness.mjs: shoulder local <0.5°/s, spine_01 1.4°/s — the
+  // same numbers on the native rook, so the slots are dormant by design).
+  // Native packs carry 0.5-4.5% of their vertices there; the rips that
+  // park 6-21% read welded shut through the shoulders and mid-torso. Each
+  // affected corner's weight re-homes by geometry: nearer the upper-arm
+  // joint rides the arm swing, nearer the ribcage rides the chest;
+  // spine_01 splits between hip and spine_02 the same way. Weights re-merge,
+  // re-top4 and re-normalize exactly like the position pass above.
+  {
+    const jIdx=Object.fromEntries(order.map((n,i)=>[n,i]))
+    const CLAV=[jIdx.shoulder_l,jIdx.shoulder_r],SP1=jIdx.spine_01
+    const domShare=idx=>{
+      let d=0
+      for(let v=0;v<count;v++){
+        let best=0,bj=0
+        for(let k=0;k<4;k++)if(newWt[v*4+k]>best){best=newWt[v*4+k];bj=newIdx[v*4+k]}
+        if(idx.includes(bj))d++
+      }
+      return (d/count*100).toFixed(1)
+    }
+    const beforeClav=domShare(CLAV),beforeS1=domShare([SP1])
+    let remapped=0
+    for(let v=0;v<count;v++){
+      let touches=false
+      for(let k=0;k<4;k++){
+        const j=newIdx[v*4+k]
+        if(j===CLAV[0]||j===CLAV[1]||j===SP1){touches=true;break}
+      }
+      if(!touches)continue
+      const p=new T.Vector3(Q[v*3],Q[v*3+1],Q[v*3+2])
+      const wmap=new Map()
+      for(let k=0;k<4;k++){
+        const j=newIdx[v*4+k],w=newWt[v*4+k]
+        if(w<=0)continue
+        if(j===CLAV[0]||j===CLAV[1]){
+          const side=j===CLAV[0]?'l':'r'
+          const to=p.distanceTo(W['upperarm_'+side])<p.distanceTo(W.spine_03)
+            ?jIdx['upperarm_'+side]:jIdx.spine_03
+          wmap.set(to,(wmap.get(to)??0)+w)
+        }else if(j===SP1){
+          const to=p.distanceTo(W.spine_02)<p.distanceTo(W.hip)?jIdx.spine_02:jIdx.hip
+          wmap.set(to,(wmap.get(to)??0)+w)
+        }else wmap.set(j,(wmap.get(j)??0)+w)
+      }
+      const top=[...wmap.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4)
+      const sum=top.reduce((a,[,w])=>a+w,0)
+      for(let k=0;k<4;k++){
+        newIdx[v*4+k]=k<top.length?top[k][0]:0
+        newWt[v*4+k]=k<top.length?top[k][1]/sum:0
+      }
+      remapped++
+    }
+    if(remapped)console.log(c.id+': fold audit re-homed '+remapped+'/'+count
+      +' corners — clavicle dom '+beforeClav+'% -> '+domShare(CLAV)+'%, spine_01 dom '
+      +beforeS1+'% -> '+domShare([SP1])+'%')
+  }
   const slotsSet=new Set(newIdx)
   if(Math.max(...newIdx)>=order.length)throw Error('A slot index is out of range')
 
