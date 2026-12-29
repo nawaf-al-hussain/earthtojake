@@ -30,6 +30,27 @@ const pinnedShape = ((typeof __CAPTURE__!=='undefined' && __CAPTURE__) ||
     })()
   : null
 
+// The A/B pin's catch half, in the same builds: ?ab=catch (or ?ab=original)
+// hands the catch back its original envelope. The original applied one
+// arrest-and-release curve (.19-.61 s) to every limb at once — one punch. The
+// fork splits it three ways so the shoulders spring back first and the legs
+// trail (the whip). The pin collapses the three to the one; the shipped game
+// never reads the URL and keeps the whip.
+const abCatch = ((typeof __CAPTURE__!=='undefined' && __CAPTURE__) ||
+  (typeof __TEST__!=='undefined' && __TEST__))
+  && /^(catch|original)$/.test(new URLSearchParams(globalThis.location?.search ?? '').get('ab') ?? '')
+
+// The catch's envelopes from the arrest weight and the catch's age: the torso's
+// stretch the original had, the shoulders' faster spring and the legs' slower
+// trail the fork added — or all three the original's one when asked.
+export function catchEnvelopes(arrest,catchTime,original=false) {
+  const stretch=arrest*(1-smooth(.19,.61,catchTime))
+  if(original) return {stretch,shoulder:stretch,trail:stretch}
+  return {stretch,
+    shoulder:arrest*(1-smooth(.085,.34,catchTime)),
+    trail:arrest*(1-smooth(.34,.98,catchTime))}
+}
+
 // Pose angles in degrees. Side +1 is the left arm or leg.
 const D = PI / 180
 const Q = () => new T.Quaternion()
@@ -184,10 +205,9 @@ export function acrobat({rig,root,uniforms}) {
     // The catch unwinds in three envelopes: the shoulders load fast and
     // spring back first, the torso follows, the legs trail both — the
     // toes keep falling after the shoulders have sprung back, one whip,
-    // not one freeze. The pelvis rides the torso's envelope with it.
-    const stretch=arrest*(1-smooth(.19,.61,catchTime))
-    const shoulder=arrest*(1-smooth(.085,.34,catchTime))
-    const trail=arrest*(1-smooth(.34,.98,catchTime))
+    // not one freeze. The pelvis rides the torso's envelope with it. The
+    // ?ab=catch pin collapses the three to the original's one.
+    const {stretch,shoulder,trail}=catchEnvelopes(arrest,catchTime,abCatch)
     const up=smooth(-4-57*stretch,22+18*stretch,v.y)
     const speed=smooth(7,43,v.length())
     const snap=sin(PI*sat(age/.49))

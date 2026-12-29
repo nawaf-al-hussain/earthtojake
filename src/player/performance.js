@@ -49,6 +49,15 @@ const pinnedVary = (() => {
   return vary>=0 && vary<=1 ? vary : null
 })()
 
+// The A/B pin for the original feel, in the same debug builds: ?ab=takes (or
+// ?ab=original) draws the swing from the original game's row — the five
+// original takes at even weight and nothing else — so the owner can play the
+// fork's mix and the original's side by side and name which one reads right.
+// Without the pin the shipped row stands exactly as round 15 set it.
+export const ORIGINAL_SWING=[4,4,4,4,4]
+const abTakes=debug && /^(takes|original)$/.test(new URLSearchParams(globalThis.location?.search ?? '').get('ab') ?? '')
+export function swingRow(){ return abTakes ? ORIGINAL_SWING : emphasis.swing }
+
 // Every viewer keeps its own random sequence, so a cast draws from the one
 // thing they all share instead: where the line is stuck. The anchor crosses
 // the wire a few centimetres loose, so it is read on a coarse grid.
@@ -141,7 +150,10 @@ export function repertoire() {
       previous=foot
       since=t-age
       const shared=cast && action?.shared && action.anchor ? fromAnchor(action.anchor) : null
-      const shape=choose(emphasis[hurdle?'wall':origin],shared)
+      // The swing draws from the shipped row, or the original's five when the
+      // ?ab pin asks; every other origin keeps its own row.
+      const row=origin==='swing' && !hurdle ? swingRow() : emphasis[hurdle?'wall':origin]
+      const shape=choose(row,shared)
       if(cast && (beat.origin==='release'||mode==='swing')) beat.links++
       Object.assign(beat,{
         origin,count:++count,chain,foot,touch:-foot,hand:hand||foot,
