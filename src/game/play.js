@@ -96,6 +96,22 @@ export function play(ctx,asset,first){
   if (typeof __TEST__!=='undefined' && __TEST__) {
     const probe=(globalThis.qa??={})
     probe.viewYaw=()=>lens.yaw
+    // One sample of the airborne state, for the feel probes: what the
+    // motor holds right now, and the pace the picture's marks would draw.
+    probe.sample=()=>{
+      const st=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
+      const a=motor.action,v=a.velocity
+      const speed=v.length()
+      const aloft=a.mode==='air'||a.mode==='jump'
+      const diving=a.dive&&aloft&&v.y<-24
+      const flying=aloft||a.mode==='swing'
+      const pace=diving?st(speed,34,70):flying?.55*st(speed,50,76):0
+      return {mode:a.mode,speed:+speed.toFixed(1),vy:+v.y.toFixed(1),
+        dive:!!a.dive,aloft,flying,pace:+pace.toFixed(3),
+        clearance:+(a.clearance??0).toFixed(1),tension:+(a.tension??0).toFixed(2),
+        flow:+(a.flow??0).toFixed(2),age:+a.age.toFixed(2),
+        releaseRise:+(a.releaseRise??0).toFixed(1),releaseQuality:+(a.releaseQuality??0).toFixed(2)}
+    }
     probe.dumpShapes=(range=80)=>{
       const p=motor.position
       const geo=motor.geo
