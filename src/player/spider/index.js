@@ -21,6 +21,7 @@ import {bounded} from '../bounded.js'
 import {dance} from '../dance.js'
 import {depth} from '../layers.js'
 import {aerial} from '../../render/aerial.js'
+import {spiderAnimator} from './animator.js'
 
 const u=value=>({value})
 const V=()=>new T.Vector3()
@@ -162,6 +163,41 @@ export function makeSpiderPlayer(asset,shared={},look={}){
   const draft=V()
   const up=V().set(0,1,0)
   let spray
+  // The clip layer: when the pack carries the full baked bank (scripts/
+  // spider-native.mjs bakes the same list), the game's own state machine —
+  // spiderAnimator over the controller with pose:false — picks his own
+  // original clip in EVERY state: the swing's catch, loop and release, the
+  // wall family, the vault, the takeoff and landing, the stop and the
+  // perch, and the ground gait too. The mixer writes onto the same bones
+  // the procedural rig drives, and the blend below eases that pose over
+  // the procedural one — the physics, the camera and the sound never see
+  // a clip, only the visible body does.
+  const bank=asset.animations??[]
+  const byName=n=>bank.find(a=>a.name===n)
+  const FULLBANK=['idle','walk','run','run_stop','crouch_basic','jump_from_idle',
+    'jump_from_idle_start','jump_from_run_start','jump_from_idle_high',
+    'parkour_land_small','parkour_land_big','jump_over_obstacle1',
+    'idle_to_wall_idle','wall_idle','wall_run','wall_move_to_ground',
+    'swing_start_basic','swing_basic_idle','swing_basic_headdown','swing_dive',
+    'swing_quit','grapple_to_run','grapple_flying_idle_loop']
+  const full=FULLBANK.every(n=>byName('asm2-'+n))
+  let anim=null,clipState=null,clipWeight=0
+  const driven=[]
+  if(full){
+    const mixer=new T.AnimationMixer(asset.scene)
+    const actions=new Map(FULLBANK.map(n=>[n,mixer.clipAction(byName('asm2-'+n))]))
+    // The zip flies for seconds at a time: the flight loop plays for it,
+    // not the launch transition the controller's chain names first.
+    actions.set('grapple_to_run',actions.get('grapple_flying_idle_loop'))
+    anim=spiderAnimator({mixer,actions,pose:false})
+    const clipBones=new Set()
+    for(const n of FULLBANK)
+      for(const tr of byName('asm2-'+n).tracks)clipBones.add(tr.name.replace(/\..*$/,''))
+    for(const n of clipBones){
+      const b=bones.find(x=>x.name===n)
+      if(b)driven.push({bone:b,pos:n==='hip'})
+    }
+  }
   const player={root,update,wear,feet,eyes,wrists,action:null,limits:null,
     wallContacts:wallContacts(table),cadence,pace:hold.pace,
     get outfit(){return null},
@@ -180,9 +216,34 @@ export function makeSpiderPlayer(asset,shared={},look={}){
     animate(t,dt,speed,reset,action)
     const dancing=groove(dt,!action||action.mode==='ground',speed,reset)
     if(dancing)root.updateMatrixWorld(true)
+    // The full-bank clip layer: the machine's own decision in his original
+    // clips. The dance poses the bones procedurally, so the blend weight
+    // eases out while it runs and back in after — at weight zero the
+    // procedural pose survives untouched. The mixer advances inside
+    // anim.update; this pass only saves the procedural pose ahead of it and
+    // eases the driven bones between the two.
+    if(anim){
+      // The procedural pose is saved every frame the layer lives: the
+      // mixer advances inside anim.update, so the save must precede it or
+      // the first blended frame would read nothing.
+      for(const dr of driven)
+        if(dr.pos)dr.restP=dr.bone.position.clone()
+        else dr.restQ=dr.bone.quaternion.clone()
+      const d=anim.update(dt,action,speed,reset)
+      if(reset)clipWeight=0
+      clipWeight+=((d.clip&&!dancing?1:0)-clipWeight)*(1-Math.exp(-dt*9))
+      if(clipWeight>.01&&d.clip){
+        for(const dr of driven){
+          if(dr.pos)dr.bone.position.copy(dr.restP).lerp(dr.bone.position,clipWeight)
+          else{dr.restQ.slerp(dr.bone.quaternion,clipWeight);dr.bone.quaternion.copy(dr.restQ)}
+        }
+        root.updateMatrixWorld(true)
+      }
+      clipState=d.clip
+    }
     follow(dt,reset,uniforms.curlLag.value)
     const still=dancing&&!groove.travel
-    if(hold.apply(t,dt,reset,action,feet.stunt||(groove.turned?'turn':still?'dance':null)))
+    if(clipWeight<.5&&hold.apply(t,dt,reset,action,feet.stunt||(groove.turned?'turn':still?'dance':null)))
       root.updateMatrixWorld(true)
     if(player.limits)bounds.apply(dt,reset,action,player.limits)
     const velocity=action?.velocity||where.set(0,0,speed).applyAxisAngle(up,root.rotation.y)
@@ -244,6 +305,7 @@ export function makeSpiderPlayer(asset,shared={},look={}){
       root,
       info:()=>{root.updateMatrixWorld(true)
         return {engine:'movement',bones:bones.length,
+          anim:anim?{state:anim.state,clip:anim.clip,playing:clipState,weight:+clipWeight.toFixed(3)}:null,
           hip:q(by('hip')),thighL:q(by('upperleg_l')),
           armR:q(by('upperarm_r')),
           hipP:[+by('hip').position.x.toFixed(3),

@@ -19,7 +19,12 @@ export function context(path,iv){
 
 export async function loadPack(parts,progress){
   const file=new ArrayBuffer(parts.reduce((sum,p)=>sum+p.length,0))
-  const tab=__EDGE__?await identity():null
+  // The static Pages mirror serves the blocks at rest: no worker answers
+  // the handshake there, so the pages build fetches plainly. The define is
+  // false in every other mode — this line no-ops unless the pages build
+  // sets it.
+  const tab=__EDGE__&&typeof __PLAIN__!=='undefined'&&__PLAIN__
+    ?null:__EDGE__?await identity():null
   let read=0,next=0
   async function load(){
     while(next<parts.length){

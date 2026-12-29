@@ -207,7 +207,10 @@ const outputs={
   production:'build',
   test:'test',
   capture:'capture',
-  edge:'edge'
+  edge:'edge',
+  // The static Pages mirror: the same edge build, fetching the scene
+  // blocks plainly (src/delivery.js __PLAIN__).
+  pages:'pages'
 }
 
 export default defineConfig(({command,mode})=>{
@@ -245,6 +248,7 @@ export default defineConfig(({command,mode})=>{
     publicDir:false,
     define:{
       __SCENE_PARTS__:JSON.stringify(parts),__PEOPLE__:JSON.stringify(people),__CAPTURE__:capture,__EDGE__:!capture,
+      __PLAIN__:target==='pages',
       // Where the game lives and what it is called, for the race's share card.
       __SITE__:JSON.stringify({origin:site.origin,title:site.title}),
       // Origin allowed to report play counts, e.g. https://example.com. Empty disables it.

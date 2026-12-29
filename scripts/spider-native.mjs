@@ -12,8 +12,11 @@
 // Biped's real joint positions (identity turns), the suit mesh reweighted
 // onto the mapped joints — fingers collapsed into the hand, both forearm
 // twists collapsed into the forearm, exactly the mitten hands every other
-// character has — and no clips at all. The engine then animates him like
-// anyone else.
+// character has. The archive's own takes ride along: every clip the
+// controller can play is retargeted onto the layout bones (world turns
+// relative to each joint's bind, so the two rigs' frame difference
+// cancels), and named asm2-<state> — the player's clip layer plays them
+// over the procedural pose.
 //
 // Reads  out/scans/spiderman/spiderman-animations.gltf (+ .bin, .png)
 // Writes out/people/spider.bin (person-pack container)
@@ -190,6 +193,157 @@ prim.setAttribute('WEIGHTS_0',wtNew)
 console.log('reweighted',count,'vertices; slots now',
   new Set(newIdx).size,'of',order.length,'bones')
 
+// Bake the archive's own clips onto the layout skeleton — every state the
+// controller (src/player/spider/clips.js) can play, so the player plays his
+// own originals in every state: the ground gait, the stop and the perch, the
+// takeoff and landing family, the vault, the wall family, the whole swing
+// family, the rise/fall/dive air, and the zip. One clip per controller
+// state, with grapple_flying_idle_loop riding along as the zip flight loop
+// (the controller's chain names grapple_to_run there — a launch transition,
+// not a loop; the player's layer maps it). The archive has no swimming —
+// the controller's swim chain walks down to idle, as documented.
+const CLIPS=['idle','walk','run','run_stop','crouch_basic','jump_from_idle',
+  'jump_from_idle_start','jump_from_run_start','jump_from_idle_high',
+  'parkour_land_small','parkour_land_big','jump_over_obstacle1',
+  'idle_to_wall_idle','wall_idle','wall_run','wall_move_to_ground',
+  'swing_start_basic','swing_basic_idle','swing_basic_headdown','swing_dive',
+  'swing_quit','grapple_to_run','grapple_flying_idle_loop']
+const BAKE_HZ=30
+
+// The Biped tree and rest locals, read before any node goes away. The
+// archive's scene frame (the Spider-Man node: turned -90° about X, scaled
+// .01) differs from the mesh frame the layout bones and their inverse binds
+// live in, so the pelvis's positions come out through that matrix; the
+// rotations ride on world turns relative to each joint's own bind, which
+// the frame cancels.
+const animByName=new Map(root.listAnimations().map(a=>[a.getName(),a]))
+{
+  const missing=CLIPS.filter(n=>!animByName.has(n))
+  if(missing.length)throw Error('Archive misses clips: '+missing.join(', '))
+}
+const allNodes=root.listNodes()
+const nodeByName=n=>allNodes.find(x=>x.getName()===n)
+const chainCache=new Map()
+const chainOfBiped=n=>{
+  if(!chainCache.has(n)){
+    const ch=[];let cur=nodeByName(n)
+    while(cur){ch.unshift(cur);cur=cur.getParentNode()}
+    chainCache.set(n,ch)
+  }
+  return chainCache.get(n)
+}
+// Everything above the Biped root: the archive's frame, the mesh frame the
+// layout bones live in.
+const frameMatrix=(()=>{
+  let m=new T.Matrix4()
+  for(const n of chainOfBiped('Bip001').slice(0,-1))
+    m.multiply(new T.Matrix4().compose(
+      new T.Vector3(...n.getTranslation()),
+      new T.Quaternion(...n.getRotation()),
+      new T.Vector3(...n.getScale())))
+  return m
+})()
+const restRot=n=>new T.Quaternion(...n.getRotation())
+const samplerRot=(anim,name)=>{
+  const c=anim.listChannels().find(c=>c.getTargetNode()?.getName()===name&&c.getTargetPath()==='rotation')
+  if(!c)return null
+  const s=c.getSampler()
+  return {times:s.getInput().getArray(),out:s.getOutput().getArray(),
+    interp:s.getInterpolation()??'LINEAR'}
+}
+const samplerPos=(anim,name)=>{
+  const c=anim.listChannels().find(c=>c.getTargetNode()?.getName()===name&&c.getTargetPath()==='translation')
+  if(!c)return null
+  const s=c.getSampler()
+  return {times:s.getInput().getArray(),out:s.getOutput().getArray()}
+}
+const sampleQ=(s,t)=>{
+  const at=i=>new T.Quaternion(s.out[i*4],s.out[i*4+1],s.out[i*4+2],s.out[i*4+3])
+  if(s.times.length===1||t<=s.times[0])return at(0)
+  const last=s.times.length-1
+  if(t>=s.times[last])return at(last)
+  let i=0;while(i<last&&s.times[i+1]<t)i++
+  return new T.Quaternion().slerpQuaternions(at(i),at(i+1),
+    s.interp==='STEP'?0:(t-s.times[i])/(s.times[i+1]-s.times[i]||1))
+}
+const sampleV=(s,t)=>{
+  const at=i=>new T.Vector3(s.out[i*3],s.out[i*3+1],s.out[i*3+2])
+  if(s.times.length===1||t<=s.times[0])return at(0)
+  const last=s.times.length-1
+  if(t>=s.times[last])return at(last)
+  let i=0;while(i<last&&s.times[i+1]<t)i++
+  return at(i).lerp(at(i+1),(t-s.times[i])/(s.times[i+1]-s.times[i]||1))
+}
+const worldRot=(anim,n,t)=>{
+  let acc=new T.Quaternion(0,0,0,1)
+  for(const nd of chainOfBiped(n)){
+    const s=samplerRot(anim,nd.getName())
+    acc.multiply(s?sampleQ(s,t):restRot(nd))
+  }
+  return acc
+}
+const bindRot=n=>{
+  let acc=new T.Quaternion(0,0,0,1)
+  for(const nd of chainOfBiped(n))acc.multiply(restRot(nd))
+  return acc
+}
+const worldPos=(anim,n,t)=>{
+  const m=new T.Matrix4()
+  for(const nd of chainOfBiped(n)){
+    const rs=samplerRot(anim,nd.getName()),ps=samplerPos(anim,nd.getName())
+    m.multiply(new T.Matrix4().compose(
+      ps?sampleV(ps,t):new T.Vector3(...nd.getTranslation()),
+      rs?sampleQ(rs,t):restRot(nd),
+      new T.Vector3(...nd.getScale())))
+  }
+  return new T.Vector3().setFromMatrixPosition(m)
+}
+const mappedBones=[...new Set(Object.values(MAP))]
+const identity=new T.Quaternion(0,0,0,1)
+const bake={}
+for(const clipName of CLIPS){
+  const anim=animByName.get(clipName)
+  const duration=Math.max(...anim.listSamplers().map(s=>{
+    const a=s.getInput().getArray();return a.length?a[a.length-1]:0}))
+  const steps=Math.max(1,Math.round(duration*BAKE_HZ))
+  const times=new Float32Array(steps+1)
+  for(let i=0;i<=steps;i++)times[i]=Math.min(duration,i/BAKE_HZ)
+  const curves=new Map()
+  for(const bone of mappedBones)curves.set(bone,new Float32Array((steps+1)*4))
+  const hipPos=new Float32Array((steps+1)*3)
+  for(let i=0;i<=steps;i++){
+    const t=times[i]
+    // Each mapped bone's world turn follows its Biped joint's animated
+    // world rotation relative to that joint's own bind; the layout parent's
+    // world obeys the same rule (its parent, inductively, down to the root,
+    // which never turns), so the local quaternion solves from the parent's
+    // relative world.
+    const rel=new Map()
+    for(const bone of mappedBones){
+      const bip=Object.keys(MAP).find(k=>MAP[k]===bone)
+      rel.set(bone,new T.Quaternion().multiplyQuaternions(
+        worldRot(anim,bip,t),bindRot(bip).clone().invert()))
+    }
+    for(const bone of mappedBones){
+      const pw=rel.get(tree[bone][0])??identity
+      const local=pw.clone().invert().multiply(rel.get(bone))
+      curves.get(bone).set([local.x,local.y,local.z,local.w],i*4)
+    }
+    const p=worldPos(anim,'Bip001_Pelvis',t).applyMatrix4(frameMatrix)
+    hipPos.set([p.x,p.y,p.z],i*3)
+  }
+  bake[clipName]={times,curves,hipPos}
+  console.log('baked',clipName,(steps+1),'keys over',duration.toFixed(3)+'s')
+}
+// The source's own channels and samplers go now — the retarget above read
+// what it needed; leaving them would pin tens of thousands of accessor
+// edges into the pack.
+for(const a of root.listAnimations()){
+  for(const c of a.listChannels())c.dispose()
+  for(const sm of a.listSamplers())sm.dispose()
+  a.dispose()
+}
+
 // Rebuild the document: nodes, skin, mesh binding.
 for(const s of root.listSkins())s.dispose()
 for(const n of root.listNodes().filter(n=>n.getName()==='Bip001'||/^Bip001_/.test(n.getName())))n.dispose()
@@ -224,6 +378,36 @@ for(const name of order)skinNew.addJoint(nodes[name])
 const meshNode=doc.createNode('Spider-Man')
 meshNode.setMesh(mesh).setSkin(skinNew)
 scene.addChild(meshNode)
+
+// The baked originals join the pack: one animation per clip, channels on
+// the layout bones — every mapped bone's rotation plus the hip's position
+// (the root motion the clip layer carries). The meshopt pass below
+// quantizes them, as it does the skin.
+{
+  const buffer=root.listBuffers()[0]
+  for(const [clipName,{times,curves,hipPos}] of Object.entries(bake)){
+    const anim=doc.createAnimation('asm2-'+clipName)
+    const timeAcc=doc.createAccessor(clipName+'-times').setType('SCALAR')
+      .setArray(times).setBuffer(buffer)
+    for(const bone of mappedBones){
+      const acc=doc.createAccessor(clipName+'-'+bone).setType('VEC4')
+        .setArray(curves.get(bone)).setBuffer(buffer)
+      const sampler=doc.createAnimationSampler()
+        .setInput(timeAcc).setOutput(acc)
+      anim.addSampler(sampler)
+      anim.addChannel(doc.createAnimationChannel()
+        .setTargetNode(nodes[bone]).setTargetPath('rotation').setSampler(sampler))
+    }
+    const posAcc=doc.createAccessor(clipName+'-hip').setType('VEC3')
+      .setArray(hipPos).setBuffer(buffer)
+    const posSampler=doc.createAnimationSampler()
+      .setInput(timeAcc).setOutput(posAcc)
+    anim.addSampler(posSampler)
+    anim.addChannel(doc.createAnimationChannel()
+      .setTargetNode(nodes.hip).setTargetPath('translation').setSampler(posSampler))
+  }
+}
+
 // The suit texture: resized and embedded, as the old pack had it.
 const material=root.listMaterials()[0]
 const color=material.getBaseColorTexture()
@@ -231,15 +415,6 @@ if(!color)throw Error('Unexpected spider material: no base color texture')
 const jpeg=await sharp(color.getImage()).resize(1024,1024)
   .jpeg({quality:92,mozjpeg:true,chromaSubsampling:'4:4:4'}).toBuffer()
 color.setImage(jpeg).setMimeType('image/jpeg')
-
-// No clips: the engine's own procedural animation drives him. The
-// channels and samplers go first — an animation alone leaves them
-// orphaned, still pinning tens of thousands of accessor edges.
-for(const a of root.listAnimations()){
-  for(const c of a.listChannels())c.dispose()
-  for(const sm of a.listSamplers())sm.dispose()
-  a.dispose()
-}
 
 // Weights sanity: every vertex must still carry ~1.0 of total weight.
 let bad=0
@@ -261,7 +436,9 @@ const descriptor=JSON.parse(bytes.subarray(20,end).toString())
 const bin=bytes.subarray(end+8)
 
 if(descriptor.meshes.length!==1||descriptor.skins?.length!==1||
-  descriptor.animations?.length)throw Error('Unexpected native pack')
+  descriptor.animations?.length!==CLIPS.length)throw Error('Unexpected native pack')
+if(!CLIPS.every(n=>descriptor.animations.some(a=>a.name==='asm2-'+n)))
+  throw Error('Baked clips missing from the pack')
 if(!descriptor.nodes.some(n=>n.name==='spider-native'))throw Error('No marker node')
 const jn=descriptor.skins[0].joints.map(i=>descriptor.nodes[i].name)
 if(jn.length!==order.length||!jn.includes('hip')||jn.includes('Bip001_Pelvis'))
@@ -274,4 +451,4 @@ const pack=Buffer.concat([header,index,bin])
 await mkdir('out/people',{recursive:true})
 await writeFile('out/people/spider.bin',pack)
 console.log('Native spider pack',Math.round(pack.length/1024)+' KiB,',
-  jn.length,'joints, no clips, marker node set')
+  jn.length,'joints,',CLIPS.length,'baked originals, marker node set')
