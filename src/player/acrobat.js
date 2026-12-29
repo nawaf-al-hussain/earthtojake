@@ -1374,6 +1374,9 @@ export function acrobat({rig,root,uniforms}) {
 
   // How hard she met the wall, and the pace she had on the way in.
   let struck=0, lastPace=0
+  // Coming up off a face she is already clear of its lip; only a vault from
+  // the ground holds the hips back from the near edge.
+  let offWall=false
 
   let clinging=0
   function wall(age,dt,first,v,beat,lip) {
@@ -1504,6 +1507,7 @@ export function acrobat({rig,root,uniforms}) {
   // palms. Low lips can be cleared in stride. A high one takes more weight
   // through the hands and folds the legs tight under the hips.
   function vault(age,action,beat) {
+    const held=offWall ? 0 : .5
     const h=beat.hand
     const climb=smooth(0,.17,age), over=smooth(.17,.345,age)
     const fold=smooth(.003,.164,age), out=smooth(.208,.38,age)
@@ -1525,13 +1529,13 @@ export function acrobat({rig,root,uniforms}) {
     const back=roll(tilt).multiply(pitch(lean)).multiply(yaw(h*(hurdle?-22:tuck?4:-12-9*turn)))
     const offset=hurdle?.053:tuck?.021:.137
     const sink=hurdle?.048:tuck?.156:.247
-    pelvis.set(-h*offset*press,.724-(sink+.22)*press+.179*out,-.211+.164*fold-.5*(1-smooth(.05,.2,age)))
+    pelvis.set(-h*offset*press,.724-(sink+.22)*press+.179*out,-.211+.164*fold-held*(1-smooth(.05,.2,age)))
     spine(hip,back,roll(.61*tilt).multiply(pitch(-8+(hurdle?19:39)*press+17*out)))
     // Taken out of a run it is a speed vault: one hand on the top, the hips
     // rolled over it and both legs swept long to the free side.
     if(action.rushed && (!hurdle || action.over)) {
       const swing=roll(-h*44*press).multiply(hip)
-      pelvis.set(-h*.16*press,.74-.32*press+.17*out,-.19+.14*fold-.5*(1-smooth(.05,.2,age)))
+      pelvis.set(-h*.16*press,.74-.32*press+.17*out,-.19+.14*fold-held*(1-smooth(.05,.2,age)))
       spine(swing,back,roll(.4*tilt).multiply(pitch(-6+22*press+15*out)))
       leg(h,swing,16+58*press-24*out,6,4,70-44*press+20*out,20,-6)
       leg(-h,swing,30+62*press-20*out,8+10*press,4,96-52*press+12*out,14,-6)
@@ -2120,6 +2124,7 @@ export function acrobat({rig,root,uniforms}) {
       : trick ? 1-sin(PI*smooth(0,1,trickTime/trickSpan))**.6 : 1
     fly.wing=wing*(1-min(1,diving*1.9))*(1-entry)*turnFold
     if(mode!=='wall') lastPace=v.length()
+    if(mode!=='wall' && mode!=='vault') offWall=false
     if(mode==='swim') {
       const expression=swim(t,dt,reset||change,v,bank,action)
       ;({aimX,aimY,furrow,drag,jolt}=expression)
@@ -2139,6 +2144,7 @@ export function acrobat({rig,root,uniforms}) {
       if(Math.abs(wrap)<.004) wrap=0
       swing(age,v,action,beat,righting,dt)
     } else if(mode==='wall') {
+      offWall=true
       if(reset) struck=0
       else if(change) struck=smooth(9,26,lastPace)
       wall(age,dt,reset||change,v,beat,action.lip)
