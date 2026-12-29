@@ -3130,3 +3130,70 @@ row found, the figure animating **81,082 frame pixels in 3 s, zero
 errors**. Registry `lastDeploy` moved to this record; tagged
 `release/dive-signature-2026-12-29`. The standing obligation is
 unchanged: the owner's tokens remain due for rotation.
+
+## The fortieth record — the ghost replays race, and the rain is out
+
+2026-12-29. The owner's token arrived with the word again — check the
+latest state, then deploy — and the check again changed the picture: the
+sandbox's checkout sat at the twenty-second record (`1d1d059`, a stale
+fetch's "ahead by 1"), and the fetch showed **0 ahead / 126 behind**.
+Everything the ghost task asked for had already been landed by the race
+line's own session, whole and gated on `main` as `c21c082..a89620f`: the
+rain out (`1a8e44c` — the Print page's Rain row, the finish pass's
+falling strokes, the weather uniform and the roadGlaze's slick coupling;
+the hour, the three suit grades and Noir keep their switches), SWGR1
+(`f7192bd` — the replay format in one file with no imports, the same
+bytes on the page and the Worker), and the replays race (`a89620f` — the
+recorder riding the motor at ten samples a second, the gzip → base64
+blob on the result and on a strict all-time PB into D1 `race_replays`,
+the Race-my-ghost button and every board row's Ghost button, the ghost
+drawn by `game/ghost.js` on the run's own clock, the chip by the clock,
+the verdict on the card). The sandbox fast-forwarded `1d1d059..63fdcb9`
+`--ff-only` — nothing re-implemented, nothing reverted, zero agent work
+removed — and re-ran the gates on the synced tip: the full node suite
+**1379/1379** (127 s, 0 fail), `deploy:check` PASSED pre-deploy
+(production byte-exact at the thirty-ninth's `index-1F0vytGI.js`,
+`08545668…`), the standing packs intact (roster guard PASS
+**106/106/107**).
+
+Deployed in the exact order the race session's check-out named. **The
+D1 shelf first**: `wrangler d1 execute swing-play --remote --file
+worker/race.sql` — every statement IF NOT EXISTS / idempotent;
+`race_replays` and `race_replays_who` read back live by `sqlite_master`
+and `PRAGMA table_info` (route, player_id, who, name, time_cs, set_at,
+data). **The Worker second**: `vite build --mode edge` over the standing
+packs (no `pack.mjs`/`native` — the runbook's constraint; bundle
+`index-4ytfSjLP.js`, the `race/replay` path and the ghost strings
+verified in the built bytes), then `wrangler deploy` on the owner's
+token: worker version `0133841a-ee4b-4492-88f3-51b5c7b538f8`, 16 assets
+uploaded, 1,087 already uploaded (every pack byte-identical, the roster
+untouched), bindings `CROWD_ROOM`/`PLAY`/`ASSETS`/`CROWD` as the config
+holds them.
+
+Verified live on production, the records' own recipe. The served bundle
+`index-4ytfSjLP.js`, sha256
+`614fcd84515d4e0f57ea4f28c3491d622af896c8bae2d4392fe06503e8dea605`
+(1,601,425 B), **byte-exact** against the local build. The ghost shelf's
+three answers, each the shape the code commits to: `/race/board`
+200 with the boards as before; **`GET /race/replay` 404 on the empty
+shelf** — the check-out's own expectation, no replayed PB standing yet;
+`POST /race/replay` **400 `{error:'run'}`** on a malformed id and
+**404** on a valid unknown browser, the own-replay branch live and
+shape-correct. The boot: canvas 720×480, zero page errors, **4,574
+frame pixels in 3 s**, 98.4 % lit, the HUD naming Manhattan. The pause
+card full — Account, Multiplayer, Leaderboard, Map, Controls, Print (the
+Rain row gone; the hour, the suit grades and Noir in their switches),
+Sound, Sky, Graphics, Trick gate — zero errors. One environmental
+disclosure, the recorded pattern: the heavy `menu_drive` probe lost its
+browser twice mid-wait (the software-GL single-process page closed under
+its 240 s wait — the same sandbox failure the suite's `--keys` half and
+the thirty-ninth's records carry); the lighter boot and card probes
+clean, twice each.
+
+Registry `lastDeploy` moved to this bundle; tagged
+`release/ghost-replays-2026-12-29`. This session committed the deploy
+record alone — no game code touched. The shelf is empty by design until
+the first finished run with a replay improves an all-time row; from that
+moment the board rows carry their Ghost buttons and the ghosts race.
+The standing obligation is unchanged: the owner's tokens remain due for
+rotation.
