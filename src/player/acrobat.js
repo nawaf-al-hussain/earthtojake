@@ -1470,13 +1470,13 @@ export function acrobat({rig,root,uniforms}) {
     const back=roll(tilt).multiply(pitch(lean)).multiply(yaw(h*(hurdle?-22:tuck?4:-12-9*turn)))
     const offset=hurdle?.053:tuck?.021:.137
     const sink=hurdle?.048:tuck?.156:.247
-    pelvis.set(-h*offset*press,.724-sink*press+.179*out,-.211+.164*fold)
+    pelvis.set(-h*offset*press,.724-(sink+.22)*press+.179*out,-.211+.164*fold-.5*(1-smooth(.05,.2,age)))
     spine(hip,back,roll(.61*tilt).multiply(pitch(-8+(hurdle?19:39)*press+17*out)))
     // Taken out of a run it is a speed vault: one hand on the top, the hips
     // rolled over it and both legs swept long to the free side.
     if(action.rushed && (!hurdle || action.over)) {
       const swing=roll(-h*44*press).multiply(hip)
-      pelvis.set(-h*.16*press,.74-.32*press+.17*out,-.19+.14*fold)
+      pelvis.set(-h*.16*press,.74-.32*press+.17*out,-.19+.14*fold-.5*(1-smooth(.05,.2,age)))
       spine(swing,back,roll(.4*tilt).multiply(pitch(-6+22*press+15*out)))
       leg(h,swing,16+58*press-24*out,6,4,70-44*press+20*out,20,-6)
       leg(-h,swing,30+62*press-20*out,8+10*press,4,96-52*press+12*out,14,-6)
@@ -1493,7 +1493,7 @@ export function acrobat({rig,root,uniforms}) {
       leg(-h,base,85+26*press-44*out,tuck?1:15+(14-15*hurdleKick)*press,tuck?1:13,111+(20-56*split)*press-49*out,-7,-7)
       const handSpace=(tuck?.485:.343)+.168*sweep
       const palm=action.rail ? .016 : -(action.rimDrop||0)
-      plant(h,V(h*handSpace,lip+.031+palm+.62*sweep,.363-.85*over),true,sweep)
+      plant(h,V(h*handSpace,lip+.031+palm+.62*sweep,.363-.85*over),true,sweep,true)
       if(action.rimDrop) {
         // Swing the free hand from the near band to the brick behind it.
         const reach=smooth(.05,.32,age), arc=sin(PI*reach)
