@@ -18,6 +18,10 @@
 //   fade     the crossfade into this state, in seconds; a landing snaps
 //   alt      a second clip of the same state, chosen by speed (the jump from
 //            a run plants differently from one from standing)
+//   lead     a one-shot that plays before the state's own clip: the zip
+//            launches (grapple_to_run), then the flight loop takes over
+//            when the launch finishes — the lead is not the flight, and it
+//            must never loop
 //
 // Fallbacks are separate: when a clip is missing from the pack, the
 // controller walks down `chains` until it finds one that exists.
@@ -59,7 +63,11 @@ export const states = {
   swing:       {clip:'swing_basic_idle', loop:true, pose:true, fade:.2},
   swingHead:   {clip:'swing_basic_headdown', loop:true, pose:true, fade:.3},
   swingQuit:   {clip:'swing_quit', pose:true, span:.34, fade:.16},
-  zip:         {clip:'grapple_to_run', loop:true, pose:true, fade:.12},
+  // The zip launches on the line, then flies: grapple_to_run is the launch
+  // one-shot (it plays once, exactly as authored), and the flight loops on
+  // grapple_flying_idle_loop until the state leaves. The launch finishing is
+  // what hands the bones over — see the controller's lead handling.
+  zip:         {clip:'grapple_flying_idle_loop', lead:'grapple_to_run', loop:true, pose:true, fade:.12},
   swim:        {clip:'idle', loop:true, pose:true, fade:.3},
 }
 
@@ -82,12 +90,14 @@ export const chains = {
   wallRun:['wall_run','wall_idle','run','idle'],
   wallOut:['wall_move_to_ground','crouch_basic','idle'],
   // The bridge's absence (a pack-only build) walks these: the original
-  // swing clips, exactly as the release-era machine played them.
+  // swing clips, exactly as the release-era machine played them. The zip
+  // chain leads with the flight loop; the launch plays through the state's
+  // own `lead`, not the chain.
   swingStart:['swing_start_basic','swing_basic_idle','idle'],
   swing:['swing_basic_idle','swing_basic_headdown','idle'],
   swingHead:['swing_basic_headdown','swing_basic_idle','idle'],
   swingQuit:['swing_quit','fall','idle'],
-  zip:['grapple_to_run','jump_from_run_start','idle'],
+  zip:['grapple_flying_idle_loop','jump_from_run_start','idle'],
   swim:['idle'],
 }
 

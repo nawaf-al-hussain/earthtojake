@@ -184,17 +184,31 @@ export function makeSpiderPlayer(asset,shared={},look={}){
   let anim=null,clipState=null,clipWeight=0
   const driven=[]
   if(full){
+    // The machine-checked manifest rides the pack (scripts/spider-native.mjs
+    // embeds it): the bank is reconciled against what was actually baked —
+    // names and measured durations — before the mixer is built. An old pack
+    // without a manifest skips the check; a mismatched one fails loudly.
+    const manifest=asset.manifest
+    if(manifest){
+      const baked=new Map(manifest.clips.map(c=>[c.name,c]))
+      for(const n of FULLBANK){
+        const c=baked.get(n)
+        if(!c)throw Error('The pack manifest lacks the baked clip '+n)
+        if(!(c.duration>0))throw Error('The pack manifest times '+n+' at '+c.duration+'s')
+      }
+      if(manifest.count!==FULLBANK.length)
+        throw Error('The pack manifest carries '+manifest.count+' clips, the player wants '+FULLBANK.length)
+    }
     const mixer=new T.AnimationMixer(asset.scene)
     const actions=new Map(FULLBANK.map(n=>[n,mixer.clipAction(byName('asm2-'+n))]))
-    // The zip flies for seconds at a time: the flight loop plays for it,
-    // not the launch transition the controller's chain names first.
-    actions.set('grapple_to_run',actions.get('grapple_flying_idle_loop'))
     anim=spiderAnimator({mixer,actions,pose:false})
     const clipBones=new Set()
     for(const n of FULLBANK)
       for(const tr of byName('asm2-'+n).tracks)clipBones.add(tr.name.replace(/\..*$/,''))
     for(const n of clipBones){
       const b=bones.find(x=>x.name===n)
+      // The hip is driven on both channels: its position carries the
+      // root-relative pelvis track, its turn the pelvis's own rotation.
       if(b)driven.push({bone:b,pos:n==='hip'})
     }
   }
@@ -218,27 +232,34 @@ export function makeSpiderPlayer(asset,shared={},look={}){
     if(dancing)root.updateMatrixWorld(true)
     // The full-bank clip layer: the machine's own decision in his original
     // clips. The dance poses the bones procedurally, so the blend weight
-    // eases out while it runs and back in after — at weight zero the
-    // procedural pose survives untouched. The mixer advances inside
-    // anim.update; this pass only saves the procedural pose ahead of it and
-    // eases the driven bones between the two.
+    // eases out while it runs and back in after.
     if(anim){
-      // The procedural pose is saved every frame the layer lives: the
-      // mixer advances inside anim.update, so the save must precede it or
-      // the first blended frame would read nothing.
-      for(const dr of driven)
-        if(dr.pos)dr.restP=dr.bone.position.clone()
-        else dr.restQ=dr.bone.quaternion.clone()
+      // Two independent captures, one blend. Before the mixer advances, the
+      // procedural pose is saved off the bones (position and turn, hip
+      // included); anim.update then lets the mixer write its own pose onto
+      // the same bones; the interpolation below walks each driven bone
+      // between those two values by the eased weight.
+      for(const dr of driven){
+        dr.restP=dr.bone.position.clone()
+        dr.restQ=dr.bone.quaternion.clone()
+      }
       const d=anim.update(dt,action,speed,reset)
       if(reset)clipWeight=0
       clipWeight+=((d.clip&&!dancing?1:0)-clipWeight)*(1-Math.exp(-dt*9))
-      if(clipWeight>.01&&d.clip){
-        for(const dr of driven){
-          if(dr.pos)dr.bone.position.copy(dr.restP).lerp(dr.bone.position,clipWeight)
-          else{dr.restQ.slerp(dr.bone.quaternion,clipWeight);dr.bone.quaternion.copy(dr.restQ)}
+      // The blend is unconditional. At weight zero it writes the procedural
+      // pose back verbatim — including through dance windows, where the
+      // weight's target is zero and the pelvis must come back exactly — so
+      // nothing the mixer wrote on a previous frame survives where the
+      // rig should stand alone.
+      for(const dr of driven){
+        dr.restQ.slerp(dr.bone.quaternion,clipWeight)
+        dr.bone.quaternion.copy(dr.restQ)
+        if(dr.pos){
+          dr.restP.lerp(dr.bone.position,clipWeight)
+          dr.bone.position.copy(dr.restP)
         }
-        root.updateMatrixWorld(true)
       }
+      if(d.clip)root.updateMatrixWorld(true)
       clipState=d.clip
     }
     follow(dt,reset,uniforms.curlLag.value)

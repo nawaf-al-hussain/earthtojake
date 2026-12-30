@@ -34,9 +34,13 @@ export function spiderAnimator({mixer,actions,available=null,pose=true}){
       const next=actions.get(d.clip)
       if(next){
         next.enabled=true
-        next.setLoop(d.loop?LoopRepeat:LoopOnce)
-        next.clampWhenFinished=!d.loop
-        next.timeScale=d.loop?d.timeScale:1
+        // The state's lead (the zip's launch) is a one-shot by role: it
+        // plays through once and clamps, whatever the state's own loop
+        // says — the loop is the clip the state resolves to afterwards.
+        const repeats=d.loop&&!d.lead
+        next.setLoop(repeats?LoopRepeat:LoopOnce)
+        next.clampWhenFinished=!repeats
+        next.timeScale=repeats?d.timeScale:1
         if(current&&current!==next){
           next.reset().play()
           next.crossFadeFrom(current,d.fade||.2,false)

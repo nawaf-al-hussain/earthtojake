@@ -19,3 +19,4 @@ dist/
 .vercel/
 .vercel
 core
+.vercel-deploy/

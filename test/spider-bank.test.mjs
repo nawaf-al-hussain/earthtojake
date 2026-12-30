@@ -114,3 +114,122 @@ test('the baked pack on disk carries the whole bank by name', () => {
   for(const n of CLIPS)
     assert(pack.includes(Buffer.from('asm2-'+n)), `pack lacks asm2-${n}`)
 })
+
+// --- Step 0 acceptance: the zip launches, then flies ------------------------
+
+// The controller hands the zip its launch one-shot first; the mixer's
+// finished event (simulated here by finish()) hands the decision to the
+// flight loop. The launch must never come back once it has played.
+test('the zip leads with the grapple launch, then loops the flight', () => {
+  const c = spiderController({available:new Set(CLIPS), pose:false})
+  const zip = {...aloft('air', 6), move:'zip'}
+  let seen = []
+  let finished = false
+  for(let i = 0; i < 120; i++){
+    const d = c.update(TICK, zip, 6)
+    if(d.lead){
+      seen.push(d.clip)
+      // the launch is a one-shot by role: the driver must not loop it
+      assert.equal(d.loop && !d.lead, false, 'the lead must not be marked repeating')
+      if(i > Math.round(1.1/TICK) && !finished){ c.finish(); finished = true }
+    }else if(seen.length && d.clip){
+      seen.push(d.clip)
+      assert.equal(d.clip, 'grapple_flying_idle_loop',
+        'after the launch the flight loop takes over, not '+d.clip)
+      assert.ok(d.loop, 'the flight loops')
+      break
+    }
+  }
+  assert.ok(seen.includes('grapple_to_run'), 'the launch one-shot plays first')
+  assert.ok(seen.includes('grapple_flying_idle_loop'), 'the flight loop follows')
+})
+
+// The launch one-shot keeps its own name in the driver's action table — the
+// old remap (grapple_to_run → the flight loop's action) is gone.
+test('the player no longer remaps the launch onto the flight loop', () => {
+  const src = readFileSync(new URL('../src/player/spider/index.js', import.meta.url), 'utf8')
+  assert(!/actions\.set\('grapple_to_run'/.test(src),
+    'the grapple_to_run remap hack must be gone — the controller leads with it')
+})
+
+// --- Step 0 acceptance: the blend is unconditional --------------------------
+
+// The blend must walk every driven bone between two independent captures —
+// the procedural pose saved before mixer.update and the mixer-written pose
+// after — every frame, with no weight gate that could leave mixer output on
+// the bones at zero weight (the dance window's exact failure).
+test('the player blends unconditionally and restores the pelvis at zero weight', () => {
+  const src = readFileSync(new URL('../src/player/spider/index.js', import.meta.url), 'utf8')
+  const block = src.match(/if\(anim\)\{[\s\S]*?clipState=d\.clip\n    \}/)
+  assert(block, 'the clip-layer blend block must exist')
+  const body = block[0]
+  assert(!/clipWeight>\.01/.test(body),
+    'the blend must not be gated by a weight threshold — at zero weight the mixer output must be replaced')
+  assert(/restQ\.slerp\(dr\.bone\.quaternion,clipWeight\)/.test(body) &&
+    /restP\.lerp\(dr\.bone\.position,clipWeight\)/.test(body),
+    'the blend must interpolate between the saved procedural pose and the mixer-written pose')
+  // Both captures happen before anim.update: the saves precede the call.
+  const savePos = body.indexOf('dr.restP=dr.bone.position.clone()')
+  const updatePos = body.indexOf('anim.update(')
+  assert(savePos >= 0 && updatePos > savePos,
+    'the procedural capture must precede mixer.update — two independent values')
+  // The hip is driven on both channels.
+  assert(/pos:n==='hip'/.test(src), 'the hip rides both position and rotation channels')
+})
+
+// --- Step 0 acceptance: the machine-checked manifest ------------------------
+
+// The bake writes a manifest beside the pack and embeds it in the pack
+// index; when present it must reconcile the bank: count, names, durations,
+// the root-motion policy flags.
+test('the baked manifest reconciles the bank (counts, durations, policy)', () => {
+  let manifest
+  try{
+    manifest = JSON.parse(readFileSync(
+      new URL('../out/people/spider-manifest.json', import.meta.url), 'utf8'))
+  }catch{
+    assert.fail('out/people/spider-manifest.json missing — run node scripts/spider-native.mjs')
+  }
+  assert.equal(manifest.count, CLIPS.length, 'manifest clip count')
+  const byName = new Map(manifest.clips.map(c=>[c.name,c]))
+  for(const n of CLIPS){
+    const c = byName.get(n)
+    assert(c, 'manifest lacks '+n)
+    assert(c.duration > 0, 'manifest times '+n+' at '+c.duration+'s')
+    assert(c.keys > 1, 'manifest baked '+n+' with '+c.keys+' keys')
+  }
+  // The root-motion policy, as measured: loops close, air one-shots hold
+  // the standing reference, the grapple launch is a one-shot.
+  const grapple = byName.get('grapple_to_run')
+  const flight = byName.get('grapple_flying_idle_loop')
+  assert.equal(grapple.loop, false, 'grapple_to_run is a one-shot')
+  assert.equal(flight.loop, true, 'grapple_flying_idle_loop is the flight loop')
+  assert(grapple.air && flight.air, 'the zip family bakes root-relative')
+  for(const c of manifest.clips){
+    if(c.loop) assert(c.driftAfter <= .005,
+      c.name+' loop drifts '+c.driftAfter+'m — the motor owns the travel')
+    if(c.air && !c.loop) assert(c.driftAfter <= .005,
+      c.name+' air one-shot replays '+c.driftAfter+'m of flight the motor already drives')
+  }
+  // The standing reference is the hip bind, not the collapsed near-origin
+  // values the double frame transformation produced.
+  const hipBind = manifest.hipBind
+  assert(hipBind[1] > .85 && hipBind[1] < 1.0,
+    'the hip bind height '+hipBind[1]+'m is a standing pelvis, not a collapsed track')
+  for(const c of manifest.clips){
+    if(c.air && !c.loop)
+      assert(Math.abs(c.hip.first[1] - hipBind[1]) <= .02,
+        c.name+' air one-shot starts '+c.hip.first[1]+'m from the standing reference')
+  }
+})
+
+// The loader hands the embedded manifest to the player, and the player
+// reconciles it at boot (the pack and the build cannot drift apart).
+test('the loader exposes the pack manifest and the player checks it at boot', () => {
+  const src = readFileSync(new URL('../src/load.js', import.meta.url), 'utf8')
+  assert(/manifest/.test(src), 'load.js must parse the pack manifest')
+  const player = readFileSync(new URL('../src/player/spider/index.js', import.meta.url), 'utf8')
+  assert(/asset\.manifest/.test(player), 'the player must read the manifest')
+  assert(/The pack manifest lacks the baked clip/.test(player),
+    'a manifest missing a clip must fail loudly at boot')
+})

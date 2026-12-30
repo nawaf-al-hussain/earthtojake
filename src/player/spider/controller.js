@@ -29,8 +29,9 @@ const airStates = new Set(['jump','rise','fall','dive','zip',
 // The decision, one object reused every call: the driver reads it, nothing
 // else keeps it. `changed` says a new clip must start; `hold` says the state
 // wants the current pose kept (a rise whose clip ran out) and the driver
-// should leave the mixer alone.
-function decision(){return {state:null,clip:null,loop:false,fade:0,timeScale:1,changed:false,hold:false,pose:false}}
+// should leave the mixer alone; `lead` says the clip is the state's launch
+// one-shot and must play through once, never looped.
+function decision(){return {state:null,clip:null,loop:false,fade:0,timeScale:1,changed:false,hold:false,pose:false,lead:false}}
 
 // The controller. `available` lists the clip names the pack actually has
 // (null: they all do). The driver calls `finish()` when the playing one-shot
@@ -44,6 +45,12 @@ export function spiderController({available=null,pose=true}={}){
   // to the original clips, exactly as any missing clip would.
   const resolve = state => {
     if(pose&&states[state]?.pose)return null
+    // A state's lead plays before its own clip: the launch one-shot runs
+    // through once (the mixer's finished event flips `done`), and only then
+    // does the state resolve to its chain — the flight loop after the zip's
+    // launch, never the launch looped.
+    const entry=states[state]
+    if(entry?.lead&&!done&&has(entry.lead))return entry.lead
     for(const candidate of chains[state] ?? [state])if(has(candidate))return candidate
     return null
   }
@@ -186,6 +193,7 @@ export function spiderController({available=null,pose=true}={}){
     out.state=state
     out.clip=wanted
     out.loop=!!entry?.loop
+    out.lead=!!entry?.lead&&wanted===entry.lead
     out.fade=entry?.fade??.2
     out.timeScale=timeScale
     out.changed=changed

@@ -29,6 +29,7 @@ import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer'
 import sharp from 'sharp'
 import * as T from 'three'
 import {tree,names} from '../src/crowd/rig-layout.js'
+import {states} from '../src/player/spider/clips.js'
 
 const SOURCE='out/scans/spiderman/spiderman-animations.gltf'
 
@@ -210,12 +211,42 @@ const CLIPS=['idle','walk','run','run_stop','crouch_basic','jump_from_idle',
   'swing_quit','grapple_to_run','grapple_flying_idle_loop']
 const BAKE_HZ=30
 
+// Which takes loop: any state entry that plays the clip in a looping state
+// (clips.js is pure data, so the bake and the runtime share one source of
+// truth). Everything else is a one-shot. grapple_to_run matches no state
+// clip — the zip state plays grapple_flying_idle_loop and rides
+// grapple_to_run only as its one-shot lead — so it lands one-shot, as it
+// should.
+const isLoop=name=>Object.values(states).some(e=>e.clip===name&&e.loop)
+
+// Air takes: the states whose motion the physics motor already drives — the
+// swing family, the jumps and the fall, the vault, the zip and the wall
+// dismount. Their archive takes author the character's whole flight INTO
+// the skeleton chain (measured: the swing hang holds its pelvis at 1.945m
+// above a static origin, the catch rises 1.33m, the dismount drops 0.66m),
+// because the archive kept its own origin on the ground. The runtime root
+// follows the pendulum and the ballistic arcs, so replaying those tracks
+// would move the body twice — once by the motor, once by the clip. Air
+// takes therefore bake root-relative: one-shots hold the standing hip
+// reference (all expression rides the rotation channels); loops keep only
+// the take's internal body motion around that reference. Every authored
+// displacement is measured into the manifest, so the later stage that
+// reconciles root motion with the motor compares numbers, not guesses.
+const AIR=new Set(['jump_from_idle','jump_from_idle_start','jump_from_run_start',
+  'jump_from_idle_high','jump_over_obstacle1','swing_start_basic',
+  'swing_basic_idle','swing_basic_headdown','swing_dive','swing_quit',
+  'grapple_to_run','grapple_flying_idle_loop','wall_move_to_ground'])
+
 // The Biped tree and rest locals, read before any node goes away. The
 // archive's scene frame (the Spider-Man node: turned -90° about X, scaled
-// .01) differs from the mesh frame the layout bones and their inverse binds
-// live in, so the pelvis's positions come out through that matrix; the
-// rotations ride on world turns relative to each joint's own bind, which
-// the frame cancels.
+// .01) is part of every Biped joint's own parent chain, so the pelvis's
+// world position comes out already in the mesh frame the layout bones and
+// their inverse binds live in — one pass through the chain, no extra
+// matrix. (An earlier bake applied that frame matrix a second time here:
+// rotation -90° twice, scale .01 squared, and every hip track landed near
+// the origin — the feet-under-ground regression. The chain is the whole
+// transform; nothing may apply it again.) The rotations ride on world turns
+// relative to each joint's own bind, which the frame cancels.
 const animByName=new Map(root.listAnimations().map(a=>[a.getName(),a]))
 {
   const missing=CLIPS.filter(n=>!animByName.has(n))
@@ -232,17 +263,9 @@ const chainOfBiped=n=>{
   }
   return chainCache.get(n)
 }
-// Everything above the Biped root: the archive's frame, the mesh frame the
-// layout bones live in.
-const frameMatrix=(()=>{
-  let m=new T.Matrix4()
-  for(const n of chainOfBiped('Bip001').slice(0,-1))
-    m.multiply(new T.Matrix4().compose(
-      new T.Vector3(...n.getTranslation()),
-      new T.Quaternion(...n.getRotation()),
-      new T.Vector3(...n.getScale())))
-  return m
-})()
+// The archive's scene frame lives inside every Biped chain (it is the
+// ancestors' own transforms), so no separate frame matrix is kept — see the
+// hip bake below, whose one chain pass is the whole transform.
 const restRot=n=>new T.Quaternion(...n.getRotation())
 const samplerRot=(anim,name)=>{
   const c=anim.listChannels().find(c=>c.getTargetNode()?.getName()===name&&c.getTargetPath()==='rotation')
@@ -311,6 +334,15 @@ for(const clipName of CLIPS){
   const curves=new Map()
   for(const bone of mappedBones)curves.set(bone,new Float32Array((steps+1)*4))
   const hipPos=new Float32Array((steps+1)*3)
+  // The pelvis's world trajectory, one chain pass (the archive's scene frame
+  // is part of the chain — see the note above; nothing may apply it twice).
+  // Bip001's own animated translation is audited alongside: it is where the
+  // archive authors both body English (a run's 8cm bounce) and, on air
+  // takes, the whole flight the runtime motor drives.
+  const bip0=worldPos(anim,'Bip001',0).clone()
+  const bipMax=new T.Vector3()    // |bip(t) - bip(0)| max over the take
+  const bipRotates=!!samplerRot(anim,'Bip001')
+  const pelvis=new Array(steps+1)
   for(let i=0;i<=steps;i++){
     const t=times[i]
     // Each mapped bone's world turn follows its Biped joint's animated
@@ -320,20 +352,73 @@ for(const clipName of CLIPS){
     // relative world.
     const rel=new Map()
     for(const bone of mappedBones){
-      const bip=Object.keys(MAP).find(k=>MAP[k]===bone)
+      const bp=Object.keys(MAP).find(k=>MAP[k]===bone)
       rel.set(bone,new T.Quaternion().multiplyQuaternions(
-        worldRot(anim,bip,t),bindRot(bip).clone().invert()))
+        worldRot(anim,bp,t),bindRot(bp).clone().invert()))
     }
     for(const bone of mappedBones){
       const pw=rel.get(tree[bone][0])??identity
       const local=pw.clone().invert().multiply(rel.get(bone))
       curves.get(bone).set([local.x,local.y,local.z,local.w],i*4)
     }
-    const p=worldPos(anim,'Bip001_Pelvis',t).applyMatrix4(frameMatrix)
-    hipPos.set([p.x,p.y,p.z],i*3)
+    const b=worldPos(anim,'Bip001',t)
+    bipMax.max(new T.Vector3().subVectors(b,bip0))
+    pelvis[i]=worldPos(anim,'Bip001_Pelvis',t)
   }
-  bake[clipName]={times,curves,hipPos}
-  console.log('baked',clipName,(steps+1),'keys over',duration.toFixed(3)+'s')
+  const drift0=new T.Vector3().subVectors(pelvis[steps],pelvis[0])
+  // The hip track, by the root-motion policy:
+  //   ground takes   the measured pelvis trajectory — the body's own motion
+  //                  around a planted root (the gait bob, the crouch dip,
+  //                  the landing squat, the skid lean); a loop's residual
+  //                  net drift walks back out along a linear ramp, so the
+  //                  cycle closes where it opened and the motor owns every
+  //                  metre of travel.
+  //   air one-shots  the standing hip reference, held: the authored flight
+  //                  is the motor's, never the clip's.
+  //   air loops      the standing reference plus the take's internal body
+  //                  motion, its own net drift walked back out the same way.
+  const rest=local.hip
+  if(AIR.has(clipName)){
+    const d0=new T.Vector3().subVectors(pelvis[steps],pelvis[0])
+    for(let i=0;i<=steps;i++){
+      const k=isLoop(clipName)?times[i]/(duration||1):0
+      const dx=d0.x*k,dy=d0.y*k,dz=d0.z*k
+      const px=isLoop(clipName)
+        ?rest.x+pelvis[i].x-pelvis[0].x-dx
+        :rest.x
+      const py=isLoop(clipName)
+        ?rest.y+pelvis[i].y-pelvis[0].y-dy
+        :rest.y
+      const pz=isLoop(clipName)
+        ?rest.z+pelvis[i].z-pelvis[0].z-dz
+        :rest.z
+      hipPos.set([px,py,pz],i*3)
+    }
+  }else{
+    pelvis.forEach((p,i)=>hipPos.set([p.x,p.y,p.z],i*3))
+  }
+  // The residual ramp is the ground loop's closure only: air loops closed
+  // inside their own branch above (the raw drift is not their quantity).
+  if(!AIR.has(clipName)&&isLoop(clipName)&&drift0.length()>0){
+    for(let i=0;i<=steps;i++){
+      const k=times[i]/(duration||1)
+      hipPos[i*3]-=drift0.x*k;hipPos[i*3+1]-=drift0.y*k;hipPos[i*3+2]-=drift0.z*k
+    }
+  }
+  const driftAfter=(()=>{
+    const last=(steps)*3
+    return Math.hypot(hipPos[last]-hipPos[0],hipPos[last+1]-hipPos[1],hipPos[last+2]-hipPos[2])
+  })()
+  bake[clipName]={times,curves,hipPos,audit:{
+    loop:isLoop(clipName),air:AIR.has(clipName),bipRotates,
+    bipTravel:+bipMax.length().toFixed(4),
+    driftRaw:+drift0.length().toFixed(4),driftAfter:+driftAfter.toFixed(4),
+    pelvisStart:[+pelvis[0].x.toFixed(4),+pelvis[0].y.toFixed(4),+pelvis[0].z.toFixed(4)],
+    pelvisEnd:[+pelvis[steps].x.toFixed(4),+pelvis[steps].y.toFixed(4),+pelvis[steps].z.toFixed(4)]}}
+  console.log('baked',clipName,(steps+1),'keys over',duration.toFixed(3)+'s',
+    isLoop(clipName)?'[loop]':'[one-shot]',AIR.has(clipName)?'[air]':'[ground]',
+    'root travel',bipMax.length().toFixed(3)+'m',
+    'drift',drift0.length().toFixed(3)+'m ->',driftAfter.toFixed(3)+'m')
 }
 // The source's own channels and samplers go now — the retarget above read
 // what it needed; leaving them would pin tens of thousands of accessor
@@ -444,11 +529,41 @@ const jn=descriptor.skins[0].joints.map(i=>descriptor.nodes[i].name)
 if(jn.length!==order.length||!jn.includes('hip')||jn.includes('Bip001_Pelvis'))
   throw Error('Unexpected native joints: '+jn.length)
 
-const index=Buffer.from(JSON.stringify({paintings:[],descriptor}))
+// The machine-checked manifest: clip counts, measured durations and the
+// root-motion audit, one entry per baked take. It rides inside the pack
+// (the loader hands it to the player, which checks the bank against it at
+// boot) and is written beside the pack for the acceptance tests. Every
+// number here is measured from what was actually baked — not asserted.
+const manifest={
+  generated:new Date().toISOString(),
+  source:SOURCE,bakeHz:BAKE_HZ,count:CLIPS.length,
+  hipBind:[+local.hip.x.toFixed(4),+local.hip.y.toFixed(4),+local.hip.z.toFixed(4)],
+  clips:CLIPS.map(name=>{
+    const {times,hipPos,audit}=bake[name]
+    let yMin=1e9,yMax=-1e9
+    for(let i=0;i<times.length;i++){
+      const y=hipPos[i*3+1];if(y<yMin)yMin=y;if(y>yMax)yMax=y
+    }
+    const last=(times.length-1)*3
+    return {name,duration:+times[times.length-1].toFixed(3),keys:times.length,
+      ...audit,hip:{first:[+hipPos[0].toFixed(4),+hipPos[1].toFixed(4),+hipPos[2].toFixed(4)],
+        last:[+hipPos[last].toFixed(4),+hipPos[last+1].toFixed(4),+hipPos[last+2].toFixed(4)],
+        yMin:+yMin.toFixed(4),yMax:+yMax.toFixed(4)}}
+  }),
+}
+{
+  const n=manifest.clips.length
+  if(n!==CLIPS.length)throw Error('Manifest clip count drift: '+n)
+  for(const c of manifest.clips)
+    if(!(c.duration>0))throw Error('Manifest clip '+c.name+' has no duration')
+}
+
+const index=Buffer.from(JSON.stringify({paintings:[],descriptor,manifest}))
 const header=Buffer.alloc(4)
 header.writeUInt32LE(index.length)
 const pack=Buffer.concat([header,index,bin])
 await mkdir('out/people',{recursive:true})
 await writeFile('out/people/spider.bin',pack)
+await writeFile('out/people/spider-manifest.json',JSON.stringify(manifest,null,1))
 console.log('Native spider pack',Math.round(pack.length/1024)+' KiB,',
-  jn.length,'joints,',CLIPS.length,'baked originals, marker node set')
+  jn.length,'joints,',CLIPS.length,'baked originals, marker node set, manifest set')

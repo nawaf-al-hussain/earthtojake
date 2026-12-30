@@ -54,14 +54,18 @@ async function model(descriptor,block,low,sheets){
   return asset
 }
 
-// A person other than Rook: a pack of their own, with no paintings.
+// A person other than Rook: a pack of their own, with no paintings. The
+// pack's index may carry a manifest (the spider bake embeds one): it rides
+// the loaded asset so the player can reconcile the bank at boot.
 export async function person(id,progress=()=>{}){
   const parts=__PEOPLE__[id]
   if(!parts)throw new Error('Unknown person')
   const file=await loadPack(parts,progress)
   const size=new DataView(file).getUint32(0,true)
-  const {descriptor}=JSON.parse(new TextDecoder().decode(new Uint8Array(file,4,size)))
-  return model(descriptor,file.slice(4+size),false)
+  const {descriptor,manifest}=JSON.parse(new TextDecoder().decode(new Uint8Array(file,4,size)))
+  const asset=await model(descriptor,file.slice(4+size),false)
+  if(manifest)asset.manifest=manifest
+  return asset
 }
 
 // sheets: the painted sheets' shares on this page (render/budget.js).
