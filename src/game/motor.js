@@ -62,7 +62,8 @@ export function createMotor(ctx) {
   const grade = new Vector3(), toeGrade = new Vector3()
   const nearby = [], contact = {y:0,grade:null,stairs:false}
   const beam = new Vector3(), along = new Vector3()
-  const action = {mode:'ground', age:0, velocity:v, hand:0, anchor:null,
+  const leant = new Vector3()
+  const action = {brace:null, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
@@ -489,6 +490,10 @@ export function createMotor(ctx) {
       const stopped = action.mode === 'ground' && support && flat(v) < .18+.27*pressure
       braced = stopped ? braced+dt : 0
       pushing = facing ? pushing+dt : 0
+      // Leaning on a face taller than her chest is drawn as hands on it.
+      if (stopped && braced >= .1 && !grip && hit.nx*intent.x+hit.nz*intent.z < -.8 &&
+          geo.top(hit.s,p.x,p.z)-p.y > 1.45)
+        (action.brace = leant).set(hit.nx,0,hit.nz)
       const planted = braced >= .17
       const pressing = !input.dive && pushing >= .1
       // Keep the stride from hood to windscreen without bracing twice.
@@ -1160,6 +1165,7 @@ export function createMotor(ctx) {
       action.splashAge += dt
       action.wetTouch = false
     }
+    action.brace = null
     action.catchAge += dt
     action.releaseAge += dt
     advance(t,dt,input,viewYaw,viewPitch)
