@@ -281,6 +281,29 @@ function stretch(u) {
   return s
 }
 
+// Checking the shooter: the left forearm comes up level, the right hand taps
+// the wrist twice, then the left arm snaps out long to try a line, and drops.
+const WRIST={up:-.41,out:.83,cross:1.33,elbow:1.88,twist:-.8,wrist:0}
+const TAP={up:.18,out:.41,cross:.95,elbow:1.77,twist:-.32,wrist:-.05}
+const AIM={up:1.45,out:.3,cross:.2,elbow:.08,twist:0,wrist:-.35}
+function webcheck(u) {
+  const s=stand(), raise=smooth(.05,.5,u)-smooth(1.7,1.95,u)
+  const shot=smooth(1.72,1.92,u)-smooth(2.55,3,u)
+  const tap=max(0,sin(TAU*(u-.75)/.34))*(u>.75 && u<1.43 ? 1 : 0)
+  const hands=sat(raise), out=sat(shot)
+  s.cx=-.025*hands+.02*out
+  s.legs=[leg(1,{x:.14+.03*out,z:.1*out,yaw:.2}),leg(-1,{x:-.13,z:-.06*out})]
+  s.hip=[.03,-.1*out,.05*hands]
+  s.chest=[.05+.05*hands-.04*out,.08*hands-.22*out,0]
+  s.neck=[.06+.16*hands-.04*out,.12*hands,0]
+  s.head=[.02+.3*hands-.05*out,.2*hands+.1*out,.06*hands]
+  const left=into(blend(WRIST,AIM,out/max(.001,hands+out)),sat(hands+out),{fist:mix(.25,.1,out)})
+  const right=into(TAP,hands,{fist:mix(.25,.55,hands),point:hands})
+  right.elbow-=.16*tap
+  s.arms=[left,right]
+  return s
+}
+
 // A peace sign to whoever is looking: hip popped, head tipped, one heel up.
 const PEACE={up:.31,out:.88,cross:.4,elbow:1.98,wrist:.59,twist:-1.71}
 function peace(u) {
@@ -350,7 +373,8 @@ export const DANCES=[
   {id:'box', label:'Boxing', steps:[[box,3.2]]},
   {id:'stretch', label:'Big stretch', steps:[[stretch,3.6]]},
   {id:'peace', label:'Peace sign', steps:[[peace,2.6]]},
-  {id:'bow', label:'Take a bow', steps:[[bow,3]]}
+  {id:'bow', label:'Take a bow', steps:[[bow,3]]},
+  {id:'webcheck', label:'Web check', steps:[[webcheck,3.1]]}
 ].map(d=>({...d, length:d.steps.reduce((a,[,t])=>a+t,0)}))
 const FADE=.22
 
