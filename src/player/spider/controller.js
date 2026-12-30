@@ -26,6 +26,18 @@ const wallFamily = new Set(['wallIn','wall','wallRun','wallOut'])
 const airStates = new Set(['jump','rise','fall','dive','zip',
   'swingStart','swing','swingHead','swingQuit'])
 
+// The swing loop's fold, read off the arc the motor actually flies. The
+// motor carries no phase field — the arc's shape reaches the animation
+// through velocity.y (the descent into and the rise out of the bottom of
+// the pendulum), the dive flag the motor sets while the button is held, and
+// the smoothed tension the strand reports. The head-down fold belongs to
+// the steep descents: it is taken below ENTER m/s of fall, given back above
+// EXIT m/s — a 4.5 m/s band a swinging velocity crosses once per arc, not
+// once per tick — and either way it is held for DWELL seconds before the
+// decision can flip again, so noise at the thresholds cannot oscillate the
+// clip. An explicit dive flag always folds at once.
+const HEAD = {enter:-8.5, exit:-4, dwell:.45}
+
 // The decision, one object reused every call: the driver reads it, nothing
 // else keeps it. `changed` says a new clip must start; `hold` says the state
 // wants the current pose kept (a rise whose clip ran out) and the driver
@@ -59,6 +71,9 @@ export function spiderController({available=null,pose=true}={}){
   let clip = null       // the clip actually playing
   let done = false      // the playing one-shot has finished
   let lastMode = null   // the mode before this one, for arrivals on the ground
+  // The head-down fold's hysteresis bookkeeping: which way the band is
+  // decided, and how long the decision has stood (the dwell).
+  let headDown = false, headHeld = 0
   const out = decision()
 
   function pick(action,horizontal){
@@ -75,14 +90,16 @@ export function spiderController({available=null,pose=true}={}){
     // A wall run is filed in the air by the motor (and the wire), whichever
     // way the snapshot carries it.
     if(move==='wallrun')return 'wallRun'
-    // Swinging: the bridge carries him (pose states — no clip), the start
-    // holds while the catch lands, then the loop; a dive flag folds into
-    // the swing's own headdown (the game rig dives with him — the bridge
-    // reads the same flag). Releases are applied by `update`.
+    // Swinging: the start holds while the catch lands, then the loop — or
+    // the head-down fold, on a steep descent (see HEAD) or a held dive. A
+    // fresh catch always re-opens from the start, even out of a release
+    // one-shot still on screen: a hand that just grabbed a line walks the
+    // catch, whatever the last swing left playing.
     if(mode==='swing'){
-      if(!swingFamily.has(state))return 'swingStart'
-      if((state==='swingStart'||state==='swingQuit')&&!done)return null
-      return action.dive?'swingHead':'swing'
+      if(state!=='swingStart'&&state!=='swing'&&state!=='swingHead')
+        return 'swingStart'
+      if(state==='swingStart'&&!done)return null
+      return action.dive||headDown?'swingHead':'swing'
     }
     // On a wall: hanging to it. Entering plays the reach.
     if(mode==='wall'){
@@ -153,6 +170,20 @@ export function spiderController({available=null,pose=true}={}){
   function update(dt,action,horizontal){
     age+=dt
     out.changed=false
+    // The head-down fold's band, updated where the seconds live. Outside
+    // the swing the fold is simply up; inside it, the dwell must run out
+    // before velocity alone may flip the decision (an explicit dive folds
+    // at once, both ways).
+    headHeld+=dt
+    if(action&&action.mode==='swing'){
+      const vy=action.velocity?.y??0
+      const canFlip=headHeld>=HEAD.dwell
+      if(!headDown&&canFlip&&(action.dive||vy<HEAD.enter)){headDown=true;headHeld=0}
+      else if(headDown&&canFlip&&!action.dive&&vy>HEAD.exit){headDown=false;headHeld=0}
+    }else{
+      if(headDown){headDown=false;headHeld=0}
+      else headHeld=0
+    }
     // A pose state has no clip to finish: it ages out on its own span (a
     // release holds while the bridge hands the body back to the air clips).
     if(!done&&states[state]?.span&&age>=states[state].span)done=true
@@ -207,6 +238,7 @@ export function spiderController({available=null,pose=true}={}){
   function finish(){done=true}
   function reset(){
     state=null;age=0;clip=null;done=false;lastMode=null
+    headDown=false;headHeld=0
     out.state=null;out.clip=null;out.changed=false;out.hold=false
   }
   return {update,finish,reset,

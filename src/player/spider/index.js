@@ -22,6 +22,7 @@ import {dance} from '../dance.js'
 import {depth} from '../layers.js'
 import {aerial} from '../../render/aerial.js'
 import {spiderAnimator} from './animator.js'
+import {makeSwingIK} from './ik.js'
 
 const u=value=>({value})
 const V=()=>new T.Vector3()
@@ -183,6 +184,21 @@ export function makeSpiderPlayer(asset,shared={},look={}){
   const full=FULLBANK.every(n=>byName('asm2-'+n))
   let anim=null,clipState=null,clipWeight=0
   const driven=[]
+  // The swing reach layer (ik.js): the motor's hand, held on the line it
+  // cast, by a two-bone solve on the game-layout arm bones — both sides,
+  // the side the motor names in action.hand. It rides only with the clip
+  // bank (the procedural rig reaches by itself when it stands alone), and
+  // it is built only when the pack's arm bones are all there.
+  const swingIK=(()=>{
+    if(!full)return null
+    const armOf=side=>{
+      const upper=bones.find(b=>b.name==='upperarm_'+side)
+      const fore=bones.find(b=>b.name==='lowerarm_'+side)
+      const hand=bones.find(b=>b.name==='hand_'+side)
+      return upper&&fore&&hand?{upper,fore,hand}:null}
+    const spines=['spine_02','spine_03'].map(n=>bones.find(b=>b.name===n))
+    return makeSwingIK({left:{...armOf('l'),spines},right:{...armOf('r'),spines}},root)
+  })()
   if(full){
     // The machine-checked manifest rides the pack (scripts/spider-native.mjs
     // embeds it): the bank is reconciled against what was actually baked —
@@ -259,7 +275,12 @@ export function makeSpiderPlayer(asset,shared={},look={}){
           dr.bone.position.copy(dr.restP)
         }
       }
-      if(d.clip)root.updateMatrixWorld(true)
+      // The swing reach layer, on the blended pose (update order and the
+      // frames it reads are documented in ik.js: after the blend, before
+      // the sockets read the fists — the strand must leave the hand that
+      // holds it). It writes nothing at zero weight, dance windows included.
+      const reach=swingIK?.step({dt,action,clipWeight,dancing:!!dancing,reset})
+      if(reach?.wrote||d.clip)root.updateMatrixWorld(true)
       clipState=d.clip
     }
     follow(dt,reset,uniforms.curlLag.value)
@@ -325,8 +346,18 @@ export function makeSpiderPlayer(asset,shared={},look={}){
     window.__spider={
       root,
       info:()=>{root.updateMatrixWorld(true)
+        const action=player.action
         return {engine:'movement',bones:bones.length,
           anim:anim?{state:anim.state,clip:anim.clip,playing:clipState,weight:+clipWeight.toFixed(3)}:null,
+          mode:action?.mode,age:+(action?.age??0).toFixed(2),
+          pos:[+root.position.x.toFixed(1),+root.position.y.toFixed(1),+root.position.z.toFixed(1)],
+          vy:+(action?.velocity?.y??0).toFixed(1),
+          reach:swingIK?{weight:+swingIK.weight.toFixed(3),
+            side:action?.hand||0,
+            attached:!!(action?.anchor&&(action?.hand===1||action?.hand===-1)),
+            tension:+(action?.tension??0).toFixed(3),
+            err:swingIK.diag.err?+swingIK.diag.err.toFixed(4):0,
+            gap:swingIK.diag.gap?+swingIK.diag.gap.toFixed(3):0}:null,
           hip:q(by('hip')),thighL:q(by('upperleg_l')),
           armR:q(by('upperarm_r')),
           hipP:[+by('hip').position.x.toFixed(3),
