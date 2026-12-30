@@ -10,6 +10,15 @@ const turn=(axis,a)=>new Quaternion().setFromAxisAngle(axis,a)
 // picked by the seeded variation the arrival drew: the gargoyle leans on
 // its hands, the rest sits back on its heels and watches the street.
 const DOWN=.46
+// Left on a perch she keeps watch: a long look to one side, across to the
+// other, back, then down at the street, and round again.
+const WAIT=2.6, ROUND=11
+function watch(age) {
+  if(age<WAIT) return {side:0,under:0}
+  const u=(age-WAIT)%ROUND
+  return {side:smooth(0,.8,u)-2*smooth(2.8,4.1,u)+smooth(6.1,7,u),
+    under:smooth(7.3,8,u)*(1-smooth(9.3,10.2,u))}
+}
 export function windup() {
   let age=0, release=0, lead, take=0
   const pose={}
@@ -38,13 +47,15 @@ export function windup() {
     const press=weight*(dip-(down ? .026+.009*pulse : settle*(.117-.036*pulse)))
     const fold=weight*(smooth(.139,.487,age)-(down ? 0 : settle*(.094-.04*pulse)))
     const focus=weight*smooth(.004,.217,age)
-    Object.assign(pose,{age,weight,lead,lift:lift*weight,press,fold,focus,pulse,down,take})
+    const {side,under}=down ? watch(age) : {side:0,under:0}
+    Object.assign(pose,{age,weight,lead,lift:lift*weight,press,fold,focus,pulse,down,take,
+      scan:side*lead*focus,under:under*focus})
     if(release===1)age=0
     return pose
   }
 }
 
-export function setWeight({lead,lift,press,fold,focus,pulse,down,take=0},center,hip,sight) {
+export function setWeight({lead,lift,press,fold,focus,pulse,down,take=0,scan=0,under=0},center,hip,sight) {
   center.x=mix(center.x,lead*(.012+.012*pulse),press)
   // On a perch the gargoyle folds: the hips sink low over the heels, the
   // torso rolls forward until the shoulders ride above the hands, and the
@@ -57,6 +68,9 @@ export function setWeight({lead,lift,press,fold,focus,pulse,down,take=0},center,
   hip.slerp(turn(X,.449+(down ? 0.38 : 0)).multiply(turn(Y,down ? 0 : -lead*.154)).multiply(turn(Z,down ? 0 : -lead*.069)),press)
   sight.pitch=mix(sight.pitch,(down ? (take ? .2 : .1) : .156)+.014*pulse+.086*lift,focus)
   sight.yaw=mix(sight.yaw,lead*(.047-.021*pulse)+(down&&take ? .19 : 0),focus)
+  // Only the head and eyes keep watch: turning the hips drops a knee.
+  sight.yaw+=.78*scan
+  sight.pitch-=.34*under
   sight.eyes[0]=mix(sight.eyes[0],-.043*lead,focus)
   sight.eyes[1]=mix(sight.eyes[1],.257+.163*lift,focus)
   sight.eyes[3]=mix(sight.eyes[3],-.71+.38*lift,focus)
