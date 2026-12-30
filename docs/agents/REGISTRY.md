@@ -74,11 +74,11 @@ date, record pointer.
   "mainline": "main",
   "sessions": [],
   "lastDeploy": {
-    "when": "2026-12-29",
-    "bundle": "index-B8O9Hz-o.js",
-    "sha256": "644c3918853d3c6a06aa0ec6eea499474170d78a907fc3a16a49ff7cf1f1ab19",
-    "worker": "e7056faf-95bc-477b-8b09-ffb9639c4afd",
-    "record": "docs/build/DEPLOYMENTS.md — forty-first record (the SU fold-audit packs ride out on the owner's token: the probe + fold-audit fix rebased onto main's tip with zero conflicts — the anim line's five rounds ride whole — suite 1387/1387 on the rebased tree, the 97 SU packs rebuilt on the merged builder (digits + twist + the fold audit together for the first time), roster reconciled against production's served bytes first (miles-fn/nia/tam missing, alexross/miles stale — all five restored through the handshake, hash-verified) so the map parity is exact: 97 SU hashes changed, 9 packs identical, zero slugs added or removed, nothing purged; worker e7056faf, bundle index-B8O9Hz-o.js byte-exact live, /race/board 200 + GET /race/replay 404 as shaped, boot zero errors 81,925 frame pixels)"
+    "when": "2026-12-31",
+    "bundle": "index-Bie5cKWc.js",
+    "sha256": "997095290591b726d7c2d2d9d6bb3ffc48bca00d459acf4b7e37b745d9d300f7",
+    "worker": "b80029bf-0711-44fd-bfb0-c29fc549ef48",
+    "record": "docs/build/DEPLOYMENTS.md — forty-second record (everything main held rides out on the owner's account-owned token: the wall-stand redraw, the posebook, the off-the-face vault, the A/B ?ab= pin (0 pin reads in the served bytes — debug-only as recorded), the ghost no-replay message and the rooftop leap; the recycle had cut out/people to 103 and a naive deploy would have purged the three retired-but-served packs — restored through the handshake first, every pack sha256-16-verified against its slug in the live map (106=106, zero purged); suite 1395/1395 twice around the recorded free.test flake, pack.mjs skipped (out/scans still wiped — the runbook constraint), edge build over the standing packs, roster_check PASS 106/106/107, deploy:check PASSED at the forty-first; worker b80029bf, 15 uploaded / 1,088 already, bundle index-Bie5cKWc.js sha256 99709529… byte-exact live, map set identical to the forty-first's with zero scene-hash diffs, /race/board 200 + GET /race/replay 404 as shaped, boot zero errors twice; the round's trap recorded: cfat_ tokens verify at /accounts/{account_id}/tokens/verify — /user/tokens/verify answers Invalid for them, two dead-token verdicts this round were that lie; rotation still due)"
   }
 }
 ```

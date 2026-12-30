@@ -3296,3 +3296,79 @@ round (Claude's fix 2, the proportion-aware table) stays a wanted
 feature, recorded in the probe commit. The standing obligation grows:
 the owner's Cloudflare token has now been pasted into chat a second
 time (the GitHub tokens thrice before it) — everything due for rotation.
+
+## 2026-12-31 (forty-second record) — everything main held rides out: the wall-stand, the posebook, the vault, the A/B pin, the ghost message and the leap, on the owner's account-owned token
+
+The owner's round opened on a worry: swing-orig is an older build — were the
+patches lost? Measured, no: `main` sits **431 commits past the fork point
+`1b191e9`** (2026-12-19, the exact tree swing-orig serves), and every landed
+round verified in the tip by ancestry — wall-run's five parts, the wall-stand
+redraw `2d8ee66`, the posebook `a400943`, the off-the-face vault `675b3cf`,
+the A/B pin `c9d64e7`, the ghost message `f1de3e5`, the rooftop leap
+`c9d12ea`. swing-orig is not a rollback of anything: it is one of **seven
+preview workers**, each pinned at its own commit for the feel bisect, all
+seven live-probed this session, each serving its own bundle (orig `index-C8N43Pwo.js`,
+r16 `index-DxOmaanJ.js`, r37 `index-BMgokUiS.js`, t1–t3
+`index-DwIhf4DS.js`/`index-CcJyFlzI.js`/`index-CDaXMMBv.js`,
+ab-preview `index-gUlWArMm.js`), none with a D1 binding. Production went
+into this round serving the forty-first's `index-B8O9Hz-o.js` and came out
+one deploy ahead — the tree it gained is exactly what the gates below ran on.
+
+**The token trap, finally written down where it bites.** Two pastes verified
+"Invalid API Token" this round — against `GET /user/tokens/verify`, which is
+the wrong endpoint for the owner's `cfat_`-prefixed **account-owned** tokens
+(the third record of 2026-12-22 already held the note: they verify at
+`/accounts/{account_id}/tokens/verify`, and wrangler wants
+`CLOUDFLARE_ACCOUNT_ID` alongside `CLOUDFLARE_API_TOKEN`). On the right
+endpoint the fresh paste verified **active** (`success: true, status:
+active`; account `f432cd3b…`). Whether the first pasted string was live is
+unknowable. Everything below rode the second paste.
+
+**The roster almost got purged again.** The recycle had cut `out/people` to
+**103 packs** while production serves **106** — and `restore-spider.mjs
+--force` recovered exactly 103/103 byte-verified, because its
+roster-registry filter deliberately drops the three retired ids
+(`alexross`, `miles`, `miles-fn` — retired from the pickable roster on
+2026-12-26, still served as map entries and assets, the forty-first's
+"nothing purged" parity). A naive deploy would have synced the loss and
+deleted three packs from the Worker — the eighteenth record's failure mode
+one more time. The three were recovered through the same loadPack handshake
+by a session-side script (repo untouched), each pack sha256-16-verified
+against its slug in the live map before writing (`9534c31687244066`,
+`68eed7a6247fffe5`, `abda2da99b25da62`). Parity: **106 = 106, missing none,
+extra none.**
+
+Gates, in order: suite **1395/1395** on the tip (first run tripped the
+recorded `free.test` flake, second clean — the landing record's own
+pattern); `vite build --mode edge` over the standing packs — `pack.mjs`
+skipped, `out/scans` still wiped with the recycle (the runbook's standing
+constraint); `roster_check` **PASS — 106 packs, 106 mapped, 107 blocks**;
+`deploy:check` **PASSED** (production byte-exact at the forty-first,
+sha256 `644c3918…`, 1,603,280 B). Deployed with
+`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` on `npx wrangler@4.173.1
+deploy`: worker version **`b80029bf-0711-44fd-bfb0-c29fc549ef48`**,
+**15 assets uploaded, 1,088 already uploaded**, bindings unchanged
+(`CROWD_ROOM` DO, `PLAY` D1, `ASSETS`, `CROWD` "on").
+
+Verified live, byte-first. The served root is byte-exact with the built
+`index.html` (19,676 B); the served bundle **`index-Bie5cKWc.js`**, sha256
+**`997095290591b726d7c2d2d9d6bb3ffc48bca00d459acf4b7e37b745d9d300f7`**
+(1,605,321 B), **byte-exact** against the local build. The map carries all
+**106 slugs**, the set identical to the forty-first's, **zero scene-hash
+diffs** — the packs did not move, as intended. The ghost message is in the
+served bytes and the A/B pin is not: **0 `?ab` pin reads** in the production
+bundle, debug-only as recorded. The race shelf untouched and answering in
+shape: `/race/board?route=loop-15-p2.5` **200** (a bare `/race/board` 400 is
+the route param's own refusal), `GET /race/replay` on an unknown **404**.
+The boot ran twice at **zero page errors**, canvas 720×480, the city lit
+(98.4% non-black), the menu animating between screenshots (4,033 changed
+frame pixels — the count rides the menu's animation phase; the
+eighty-one-thousand range of the forty-first caught a busier one).
+
+Tagged `release/wall-stand-leap-2026-12-31`. This session committed the
+deploy record alone — no game code touched. The standing obligation grows
+once more: the owner's Cloudflare token pasted twice more in one round (and
+the GitHub tokens thrice before it) — everything still due for rotation;
+and the verify-endpoint note now lives in the forty-second record, the
+registry's `lastDeploy` pointer and the 2026-12-22 third record, so the
+next session cannot re-learn it the expensive way.
