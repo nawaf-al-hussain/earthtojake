@@ -103,3 +103,9 @@ test('the stick names the trick: the one called is the one drawn',()=>{
     assert.deepEqual(drawn,[name],`called ${name}: ${JSON.stringify(drawn)}`)
   }
 })
+
+test('a launch timed to the beat turns over, a late one does not',()=>{
+  const flips=quality=>[...fall(own(),.5,air({move:'launch',releaseQuality:quality}))].filter(n=>TRICKS.has(n))
+  assert.deepEqual(flips(.95),['front'])
+  assert.deepEqual(flips(.5),[])
+})

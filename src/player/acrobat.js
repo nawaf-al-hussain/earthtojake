@@ -918,7 +918,7 @@ export function acrobat({rig,root,uniforms}) {
   // Between two lines: one clear shape at the top of each arc, and now and
   // then a full turn about the spine on the way up to it.
   const top=hang({spine,pelvis,leg,arm,pitch,yaw,roll})
-  let lastAim=null, calledTrick=null, figure=0, trick=null, lastTrick=null, trickTime=0, trickSpan=1, trickSide=1, flipUntil=-1
+  let wasLaunched=false, lastAim=null, calledTrick=null, figure=0, trick=null, lastTrick=null, trickTime=0, trickSpan=1, trickSide=1, flipUntil=-1
   const trickAxis=V(), trickTurn=Q()
   function crest(beat,v) {
     const line=top.draw(beat,v,bank,figure)
@@ -1981,6 +1981,10 @@ export function acrobat({rig,root,uniforms}) {
     // flourishes answer it here, drawn and heard only: the motor never
     // moves for it, so flight, clock and race run the same without.
     const armed=!!action.trickGate
+    // A launch taken on the beat turns over once: the reward for the timing.
+    const launched=action.move==='launch' && (action.releaseQuality??0)>.85
+    if(launched && !wasLaunched) calledTrick='front'
+    wasLaunched=launched
     // A trick called by direction waits until there is room for it, and is
     // done once per press.
     const aim=armed ? action.trickAim||null : null
@@ -2128,7 +2132,7 @@ export function acrobat({rig,root,uniforms}) {
     // the trick button with the tucked vocabulary when the fall has room
     // for it, one drawing at a time on the same cadence a release earns.
     // Drawn and heard only, like every flourish.
-    if(armed && !reset && mode==='air' && !action.anchor && !action.gliding &&
+    if((armed || calledTrick) && !reset && mode==='air' && !action.anchor && !action.gliding &&
       !action.dive && !trick && !somersault && (action.touchdown??Infinity)>.43 && (t>=nextTurn || fits(calledTrick))) {
       const airTurns=[]
       if(roomFor(action,flips.back.span)) airTurns.push('back','front')

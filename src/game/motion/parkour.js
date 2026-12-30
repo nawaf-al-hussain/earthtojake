@@ -812,5 +812,11 @@ export function parkour(geo,body,p,v,action,wind) {
     v.copy(normal).multiplyScalar(10+5*out).addScaledVector(across,heading.dot(across)*9+side*.6)
     v.y = 12.4
   }
-  return {normal,low:(s,at)=>(lowObstacle(s) || thin(s)) && s.maxY-at.y <= 1.2,face:()=>wall,reset,canvas,covering,shelter,cornerStep,approach,launch,mount,catchWall,canVault,ascend,cross,rebound,vault,short:()=>short,curved:()=>wall?.tag === 'bay'}
+  // A facing wall within a kick's reach: looked for from well up the arc.
+  function opposite() {
+    for (let d=.9; d<=7; d+=.35)
+      if (!body.clear(p.x+normal.x*d,p.y+3,p.z+normal.z*d)) return new Vector3(normal.x,0,normal.z)
+    return null
+  }
+  return {opposite,normal,low:(s,at)=>(lowObstacle(s) || thin(s)) && s.maxY-at.y <= 1.2,face:()=>wall,reset,canvas,covering,shelter,cornerStep,approach,launch,mount,catchWall,canVault,ascend,cross,rebound,vault,short:()=>short,curved:()=>wall?.tag === 'bay'}
 }

@@ -150,6 +150,8 @@ export function createMotor(ctx) {
     v.set(0,0,0)
     motor.yaw = yaw
     motor.runSpeed = grace = buffer = wallWait = pushing = recast = 0
+    alley = null
+    wound = 0
     braced = 0
     heldDive = dropping = toe = false
     leapTime = 100
@@ -272,6 +274,24 @@ export function createMotor(ctx) {
       lift = LEAP_LIFT
     }
     takeOff(lift+(support?.s?.vy || 0))
+  }
+
+  // Wall to wall: a kick with a wall facing it carries straight across.
+  let alley = null, crossing = 0
+  // The slingshot: how long she has been wound up on a roof.
+  let wound = 0
+  function sling(charge) {
+    const x = support?.vx || 0, z = support?.vz || 0
+    const hx = Math.sin(motor.yaw), hz = Math.cos(motor.yaw)
+    v.x = x+hx*(24+22*charge)
+    v.z = z+hz*(24+22*charge)
+    takeOff(23+10*charge)
+    move('launch')
+    action.releaseQuality = .75+.25*charge
+    action.releaseAge = 0
+    action.releaseRise = v.y
+    action.flow = Math.min(1,action.flow+.25*charge)
+    wound = 0
   }
 
   function catchWall(contact,walking=false,planted=false,press=intent,flow=false) {
@@ -520,7 +540,8 @@ export function createMotor(ctx) {
     // blow. The other wall may be the one the player is pressing into.
     const other = corner?.s.tag === 'building' && (hit.s.tag === 'building' || hit.s.tag === 'prop') &&
       corner.nx*intent.x+corner.nz*intent.z < -.42
-    if (hit && (facing || other || ledge === hit || ledge?.s.tag === 'freight') && !grip && !dropping) {
+    if (alley && hit && hit.nx*alley.x+hit.nz*alley.z < -.5 && catchWall(hit,false,false,alley)) alley = null
+    else if (hit && (facing || other || ledge === hit || ledge?.s.tag === 'freight') && !grip && !dropping) {
       // A normal wall responds in .1 s. Wait for the landing to finish
       // and the feet to stay planted for .17 s before climbing a corner
       // or carrying forward input through the end of a dive.
@@ -1156,8 +1177,10 @@ export function createMotor(ctx) {
       wallWait = .33
     } else if (buffer > 0) {
       walls.rebound(heading)
+      alley = walls.opposite()
+      crossing = .9
       takeOff(18.5)
-      wallWait = .33
+      wallWait = alley ? .08 : .33
     } else if (input.dive && !heldDive) {
       // A fresh dive lets go. Finish the fall before reaching again,
       // keeping the separate lockout for a deliberate kick or head hit.
@@ -1265,6 +1288,7 @@ export function createMotor(ctx) {
     action.windup = !!input.run && !input.x && !input.y && !input.walk && !input.dive && !input.grip &&
       action.mode === 'ground' && !motor.runSpeed && support?.s?.tag === 'building' &&
       support.s.roof && !action.support && !action.sample
+    wound = action.windup ? wound+dt : 0
     action.drop = apex-p.y
     river?.observe()
   }
@@ -1290,6 +1314,15 @@ export function createMotor(ctx) {
     action.touchdown = Infinity
     action.dive = false
     wallWait -= dt
+    if (alley) {
+      crossing -= dt
+      if (crossing <= 0 || line || input.dive || action.mode === 'ground' || action.mode === 'land' ||
+        action.mode === 'wall' && wallWait <= 0) alley = null
+      else if (action.mode !== 'wall') {
+        v.x = alley.x*15
+        v.z = alley.z*15
+      }
+    }
     recast -= dt
     leapTime += dt
     buffer -= dt
@@ -1427,7 +1460,8 @@ export function createMotor(ctx) {
         (ready && (cast || action.mode !== 'land' || action.age >= .10))) {
       const lip = support && (grip || intent.lengthSq() > .1) && canopy.start(heading)
       if (grip && support?.s?.tag === 'prop') passPier(input,true)
-      jump(grip,input.run)
+      if (wound >= .8 && !grip && flat(intent) < .05) sling(Math.min(1,(wound-.8)/.8))
+      else jump(grip,input.run)
       if (lip) v.y = Math.max(v.y,canopy.speed)
     } else if (support && ctx.movers && (p.y < 0 || support.s?.tag === 'bridge' || support.s?.portal)) {
       const s = support.s
