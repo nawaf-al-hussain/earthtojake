@@ -913,6 +913,32 @@ export function acrobat({rig,root,uniforms}) {
     jolt=mix(rise,jolt,strength)
   }
 
+  // Going off something high gets its own moment, one of two, drawn by the
+  // takeoff: a long flying stride with the front knee driving and the
+  // trailing leg drawn right out, or a swan with the chest open and arms wide.
+  let drop=0, swan=false, seen=0
+  function stride(beat,v) {
+    const h=beat.hand, sway=sin(beat.age*5)
+    const base=pitch(52)
+    pelvis.set(0,.93,-.07)
+    spine(base,base.clone().multiply(pitch(-18)),pitch(2))
+    leg(h,base,112+3*sway,6,5,74,18)
+    leg(-h,base,-38-3*sway,8,8,22,44)
+    arm(-h,66,30,8,18,.25,10,-8)
+    arm(h,-58,48,10,12,.06,8,-8)
+    aimY=-.1
+  }
+  function soar(beat,v) {
+    const h=beat.hand, sway=sin(beat.age*4)
+    const base=pitch(72)
+    pelvis.set(0,.95,-.08)
+    spine(base,base.clone().multiply(pitch(-28)),pitch(14))
+    leg(h,base,-16+2*sway,4,4,10,42)
+    leg(-h,base,-6-2*sway,6,6,46,36)
+    for(const side of [1,-1]) arm(side,-14+2*sway*side,102,10,10,.04,10,-6)
+    aimY=-.2
+  }
+
   // Off a good line the body snaps long for a beat before it does anything
   // else: chest thrown forward and arched, both arms swept back, legs
   // trailing with one knee soft.
@@ -1131,6 +1157,17 @@ export function acrobat({rig,root,uniforms}) {
     }
     if(beat.origin==='release' && !flips[trick] && beat.age<.46)
       overlay(.92*smooth(0,.08,beat.age)*(1-smooth(.22,.46,beat.age))*(1-brake)*(1-dive),burst,beat,v)
+    // How far down it is, read as she leaves, chooses whether it is a leap.
+    const takeoff=beat.origin!=='release' && beat.origin!=='swing' && beat.origin!=='vault' && beat.origin!=='wall'
+    if(beat.age<seen) drop=0
+    seen=beat.age
+    if(takeoff && beat.age<.75) {
+      drop=max(drop,Number.isFinite(action.clearance) ? action.clearance : 0)
+      swan=(beat.variation??0)>.5
+    }
+    if(takeoff && !trick && beat.age<1.5)
+      overlay(smooth(.05,.3,beat.age)*(1-smooth(1,1.5,beat.age))*smooth(9,16,drop)*(1-dive)*(1-brake),
+        swan ? soar : stride,beat,v)
     overlay(dive,plunge,beat,v)
     overlay(freefall*(1-brake),highDive,beat,v)
     // Held long enough and falling fast enough, the dive becomes a spear.
