@@ -3722,3 +3722,72 @@ death on every tree; the byte-exactness, the roster check, the probes and
 the 1444/1444 suite carry it). Tagged `release/three-moves-2027-01-01`;
 no game code in this commit — the record alone. The token was used for
 this deploy and scrubbed after per rule 7; rotation still due.
+
+## 2027-01-01 (forty-ninth record) — the wall family answers three verdicts: the strafed climb turns, the horizontal stand struck, the soles settled, on the owner's token
+
+The owner's verdicts on the wall run/crawl family after playing the
+forty-eighth: pressing sideways while climbing left the pose facing
+straight up the wall (it moved to the direction but never turned); the
+horizontal run's sprint stand (wallPride's near-square lean, the
+forty-third's answer to an earlier verdict) was no longer wanted — the
+normal horizontal wall run in both modes, keeping the sprint's increased
+speed; and the vertical sprint's soles run read goofy and awkward. The
+answer, drawn only (the motor, the camera and the physics never moved;
+`wallPace`'s 12.5 and `climbBoost`'s +3.7 stand untouched where the
+physics holds them):
+
+- **The strafed crawl turns.** The motor never yaws on a face — the
+  wall's yaw is set once at entry (`motor.yaw = atan2(-normal)`) and the
+  facade press carries her at its own 6 m/s while the climb still rises —
+  so the pose now swings round the hips toward the travel:
+  `wallTurn(lip,vx,vy,dt,first,current)` exported beside `wallRise`,
+  eager `atan2(-vx, max(1.2,vy))` — the diagonal the two paces make, the
+  faster rise flattening the swing, a near-still drift capped at the
+  crawl's own floor, a cresting lip keeping her square for the mantle —
+  eased both ways at 8/s, a fresh catch starting where the travel already
+  points. The turn rides the hip/back/head frames and the IK targets
+  alike: hands and feet rotated rigid about the pelvis so the palms keep
+  the brick, every reach stays in reach, the soles stay flat on the wall
+  (the rotation is about the wall's own normal), and the head's old 47°
+  glance gives back the 26° the torso turn now carries. At zero turn the
+  straight climb and the cling draw unchanged (identity premultiply, the
+  target rotations skipped).
+- **The horizontal stand struck whole.** `wallPride` and the `wallAge`
+  ramp it rode are gone from acrobat.js; the along-wall run draws the
+  original crawl at every pace (`out = 31+11*quick`), the sprint keeping
+  its increased speed in `wallPace` (`sprintKeep: 12.5` in motion/wallrun.js).
+- **The soles run settled.** The vertical sprint sheds the recline that
+  read goofy: pitch 56→44 off the brick, the hips .52→.34 from the wall,
+  the arms pumping along the body (lift 52→44, bend 84→66), knees
+  tighter, eyes up the face — and it shares the crawl's turn on the same
+  closure variable.
+
+Gates: suite **1447/1447** twice around the recorded `free.test` flake
+(1444 − wall-pride's six + the nine new wall-turn contracts in
+`test/wall-turn.test.mjs`), browser `--minimal` green locally, three
+vite builds clean over the standing roster, roster_check PASS
+**106/106/107** (`out/people` 106 packs, 106 mapped, 107 blocks), the
+posebook sheet `out/posebook/wall_rebased.png` showing the turn and the
+settled soles, pre-land preflight PASSED on the pushed branch,
+`deploy:check` PASSED at the forty-eighth before firing (the check's
+drift read resolved as the forty-eighth itself — this clone fetched and
+rebased over it before anything fired). Landed `c952044..8ac4e6c`
+(fast-forward; the rebased work commit `d029987` carries the wall family,
+the check-in rows `980d1dc`+`8ac4e6c`).
+
+Deployed as worker `c87ed612-e527-44c8-92dc-3ef5565c5b71` (5.66 s upload,
+bindings unchanged: CROWD_ROOM DO, PLAY D1, ASSETS, CROWD on). Verified
+live byte-first with no-store: the served root **byte-exact** (sha256
+`6fd72dbf…`, 19,676 B), the served bundle **index-CS_Vgpkb.js** sha256
+`25b3afce…` (1,617,619 B, +116 B over the forty-eighth — the pride gate
+and stand out, the turn and the settled soles in) **byte-exact live**
+against the local edge build, the served bytes carrying the turn's floor
+`atan2(-e,et(1.2,` and the wall run's own `31+11*` with the pride
+`mix(…,78,` gone, beside every protected feel marker: wall-rise's
+`9.5,13.5` band with the old band absent, the held sprint's `12.5`, the
+climb boost's `3.7`, the restored rows `3,3,3,3,3,2,2` /
+`1,1,1.5,1,1,1,.8`. The race shelf answering in shape:
+`/race/board?route=loop-15-p2.5` **200**, a bare `/race/board` **400**,
+`GET /race/replay` **404** as shaped. Live boot zero errors twice
+(98.4 % then 98.8 % lit). Tagged `release/wall-direction-2027-01-01`.
+The token was pasted once more this round: rotation still due.
