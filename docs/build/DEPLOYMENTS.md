@@ -3441,3 +3441,72 @@ record alone — no game code beyond the landed round. What the owner gets:
 a wall run beside a plain pace reads as the crawl again; hold sprint and
 she stands up on the brick; come in hot off a swing or a dive and she
 stands up on the pace alone; let go and she settles back down.
+
+
+## 2026-12-31 (forty-fourth record) — the feel restoration rides out: swing-t2's swing, fall and dive are production's defaults again, every feature kept
+
+The owner's verdict closed the ladder: **swing-fix is finally feeling the best with
+all the new features** — and it was to become the main version. The landing
+contract recorded at `67cdd92` fired the same hour.
+
+The branch landed as `9befe6b..275585e` (the rebase `5cc37c6`→`61b41d3` plus the
+two registry records; fast-forward; the pre-rebase swing-fix source pinned at
+`archive/swing-fix-preview-2026-12-31`, both task branches deleted after the
+push). The rebase onto the forty-third's tip auto-merged `acrobat.js` exactly as
+the wall-along-speed check-in had predicted — the export block beside the
+catch-envelope ground — and carried wall-pride along: byte-level verified, the
+restoration's `performance.js` empty-diff against what the owner approved, and
+`acrobat.js` holding only wall-pride's three hunks (`wallPride` exported beside
+`catchEnvelopes`, the wallrun re-key, the sprint read) on top of the restored
+surfaces. The suite on the landed tree: **1407/1407** (1395 + the six
+wall-pride contracts + the restoration's dive-commit contracts, both lines'
+tests green together, the recorded `free.test` flake not tripped);
+`agent:preflight --agent anim --pre-land` **PASSED** on the pushed branch;
+`deploy:check` **PASSED** at the forty-third before anything fired.
+
+**The roster recovery ran first — the deepest wipe yet.** The recycle had cut
+`out/people` to **9 packs** (the recorded failure mode's floor), `out/scans`
+gone with it. `restore-spider.mjs --force` rebuilt **106/106** from the live
+deployment's own bundle through the game's loadPack handshake, every pack
+sha256-16-verified against its slug in the live map, spider matching its
+production pack (`3b45a4be59bab7d6`, 746,249 B) — nothing purged, production
+parity. Fresh `vite build --mode edge` over the recovered packs: roster_check
+**PASS 106/106/107**.
+
+The built bytes probed before deploy: **zero `ab` param reads** (production
+never reads the URL — the restored feel is unconditional), the restored swing
+row `3,3,3,3,3,2,2` and dive chooser `1,1,1.5,1,1,1,.8` present, wall-pride's
+`13.5,17.4` band present beside them; local boot **zero errors** (HUD naming
+Manhattan, canvas 720×480, 11,266 frame pixels in 3 s, 98.4 % lit).
+
+Deployed with the owner's account-owned token (verified **active** via
+`wrangler whoami` before firing) + `CLOUDFLARE_ACCOUNT_ID` on
+`npx wrangler@4.173.1 deploy`: **15 assets uploaded, 1,088 already uploaded**,
+bindings unchanged (`CROWD_ROOM` DO, `PLAY` D1, `ASSETS`, `CROWD` "on"),
+worker version **`732df177-345a-4702-9302-0c2eccef08a5`**.
+
+Verified live, byte-first. The served root is byte-exact with the built
+`index.html` (19,676 B, sha256 `84c78dcb…`); the served bundle
+**`index-CQUo9avR.js`**, sha256
+**`22cd8b8474876c30110a8e2e549b2a4a6b9a09fd6c9254b56674e85d18a962f0`**
+(1,604,540 B), **byte-exact** against the local build — so the restored rows,
+the zero-`ab` convention and the pride band carry into the served bytes by
+identity, and the pack map is the landed build's own 106-slug set (the packs
+themselves were recovered from this deployment's live map one hour before, so
+nothing moved). The race shelf answering in shape:
+`/race/board?route=loop-15-p2.5` **200**, a bare `/race/board` **400** (the
+route param's own refusal), `GET /race/replay` on an unknown **404**. The boot
+twice at **zero page errors**, canvas 720×480, the city lit (98.4 %), animating
+both passes (4,992 then 10,952 frame pixels in 3 s — the count rides the menu's
+animation phase).
+
+Tagged `release/feel-restore-2026-12-31`. What production serves now: the
+fourteen kept families behind the restored defaults — t2's swing row and dive
+chooser, the catch's single arrest-and-release curve, the four crest shapes,
+the accents/burst/spear/round-17-commit stood down — with every later feature
+riding (the wall-pride crawl, the rooftop leap, the ghost message, the
+posebook, the trick cadence, the hour and the weather, the wall-stand redraw,
+the off-the-face vault). The debug-only `?ab=damaged` pin draws the fork's old
+read again in test builds; the families return to the draw one at a time on
+the owner's word. The owner's Cloudflare token was pasted once more this round
+— rotation still due.

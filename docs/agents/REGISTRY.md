@@ -75,10 +75,10 @@ date, record pointer.
   "sessions": [],
   "lastDeploy": {
     "when": "2026-12-31",
-    "bundle": "index-BFEVLj2B.js",
-    "sha256": "33f337d40f412b370417085433b196282f5b26710e1833d36bfbaaa7d5c5f0f5",
-    "worker": "a44b6d3c-227b-4d75-a6d2-c80e1d4bf9b8",
-    "record": "docs/build/DEPLOYMENTS.md — forty-third record (the wall run's pride answers the owner's verdict: the sprint held or a very fast arrival stands her near square to the brick, a plain run draws the original crawl again — the sprint read straight onto the action, the gate wallPride exported beside catchEnvelopes with the 13.5-17.4 band for no-sprint arrivals and the ease both ways; landed 67cdd92..4f014cc on the six new contracts, suite 1401/1401, three builds, browser minimal green, the posebook sheet showing the split; the roster recovered to production parity first — the recycle had cut out/people to 103 again and the three retired-but-served packs came back through the handshake hash-verified, 106=106, nothing purged; worker a44b6d3c, bundle index-BFEVLj2B.js sha256 33f337d4… byte-exact live, map set identical with zero scene-hash diffs, /race/board 200 + GET /race/replay 404 as shaped, boot zero errors twice, the pride band constants in the served bytes)"
+    "bundle": "index-CQUo9avR.js",
+    "sha256": "22cd8b8474876c30110a8e2e549b2a4a6b9a09fd6c9254b56674e85d18a962f0",
+    "worker": "732df177-345a-4702-9302-0c2eccef08a5",
+    "record": "docs/build/DEPLOYMENTS.md — forty-fourth record (the feel restoration rides out on the owner's token: the owner's verdict — swing-fix finally feeling the best with all the new features — landed 9befe6b..275585e through the full discipline, the rebase reconciling wall-pride byte-level, suite 1407/1407, pre-land preflight PASSED; the roster rebuilt 106/106 through the loadPack handshake after the deepest wipe yet, out/people cut to 9 packs; the built bytes carry the restored rows and zero ab param reads; worker 732df177, 15 uploaded / 1,088 already, bundle index-CQUo9avR.js sha256 22cd8b84… byte-exact live, /race/board 200 + GET /race/replay 404 as shaped, boot zero errors twice at 98.4 % lit; tagged release/feel-restore-2026-12-31)"
   }
 }
 ```
