@@ -51,6 +51,8 @@ const SLIDE_FROM = 10, SLIDE_OUT = 6, SLIDE_TIME = .75, SLIDE_DRAG = 11
 // the climb to top out; if the face carries on instead, it is the kick.
 const VAULT_TOP = .17, EARLY_REACH = 2.5, EARLY_WAIT = .3
 const LEAP_PUSH = 5, LEAP_LIFT = 20
+// Jumping out of a brace kicks off the face instead of into it.
+const KICK_PUSH = 15, KICK_LIFT = 23
 const AIR_HOP = 9, AIR_CARRY = 17, AIR_LEAN = 13, AIR_TURN = .8
 // Gliding: hold the glide key in free flight, on the way down. `lift` is the
 // share of gravity the wing cancels and `fall` the sink rate it settles at.
@@ -81,7 +83,7 @@ export function createMotor(ctx) {
   const beam = new Vector3(), along = new Vector3()
   const leant = new Vector3()
   const chest = new Vector3(), probe = new Vector3()
-  const action = {brace:null, room:9, slant:0, left:9, right:9, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
+  const action = {brace:null, room:9, slant:0, left:9, right:9, back:9, kick:null, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
@@ -105,6 +107,7 @@ export function createMotor(ctx) {
   let pushOff, shoulder, lastYaw, lastPitch, aiming, stepDown
   let blocked, apex, braced, heldDive, dropping, faceTime, lastFace
   let support, grace, buffer, leapTime, wallWait, lastJump, lastGrip, pushing, recast, toe
+  let leaning = null
   let kong = 0, early = 0, topped = false, clean, tuck, tuckWait, ducked, lastDive, line, tapped, eta, slide, landed, flicked, level, stalled
   // The trick command's presentation gate: pressed once it opens, pressed
   // again it closes, a landing closes it. The poses read it to answer the
@@ -180,6 +183,8 @@ export function createMotor(ctx) {
     lastJump = lastGrip = blocked = tapped = landed = flicked = coast = ducked = lastDive = false
     clean = false
     tuck = tuckWait = 0
+    leaning = null
+    action.kick = null
     caught = spent = holding = false
     hidden = 0
     hiddenInDive = lostInDive = false
@@ -626,6 +631,17 @@ export function createMotor(ctx) {
           : mid < 9 && port < 9 ? [mid,port,.28] : mid < 9 && starboard < 9 ? [starboard,mid,.28] : [0,0,1]
         action.slant = clamp((far-near)/span,-2.5,2.5)
         action.room = mid < 9 ? mid : port < 9 ? port : starboard
+      }
+      // Standing still, how close a wall is at her back.
+      if (motor.runSpeed < .3 && intent.lengthSq() < .01) {
+        const fx = Math.sin(motor.yaw), fz = Math.cos(motor.yaw)
+        let far = 0
+        for (const y of [.5,1.35]) {
+          chest.set(p.x,p.y+y,p.z)
+          probe.set(p.x-fx,p.y+y,p.z-fz)
+          far = Math.max(far,geo.cast(chest,probe,.02,false))
+        }
+        action.back = far < .99 ? far : 9
       }
       if (action.mode === 'land' && remaining <= 0 && !action.move) mode('ground')
     }
@@ -1348,7 +1364,12 @@ export function createMotor(ctx) {
       action.splashAge += dt
       action.wetTouch = false
     }
+    leaning = action.brace
     action.brace = null
+    action.back = 9
+    // Seconds since a kick off a wall, while she is still in its flight.
+    if (action.kick !== null)
+      action.kick = action.mode === 'jump' || action.mode === 'air' ? action.kick+dt : null
     action.room = 9
     action.slant = 0
     action.left = action.right = 9
@@ -1599,9 +1620,22 @@ export function createMotor(ctx) {
         (ready && (cast || action.mode !== 'land' || action.age >= .10))) {
       const lip = support && (grip || intent.lengthSq() > .1) && canopy.start(heading)
       if (grip && support?.s?.tag === 'prop') passPier(input,true)
-      if (wound >= .8 && !grip && flat(intent) < .05) sling(Math.min(1,(wound-.8)/.8))
-      else jump(grip,input.run)
-      if (lip) v.y = Math.max(v.y,canopy.speed)
+      if (leaning && support && !grip) {
+        v.x = support.vx+leaning.x*KICK_PUSH
+        v.z = support.vz+leaning.z*KICK_PUSH
+        motor.yaw = Math.atan2(leaning.x,leaning.z)
+        heading.set(leaning.x,0,leaning.z)
+        takeOff(KICK_LIFT)
+        action.kick = 0
+        // The stick she was pushing with does not steer her back into it.
+        runner.normal.copy(leaning)
+        runner.along.set(-leaning.z,0,leaning.x)
+        shove = .5
+      } else {
+        if (wound >= .8 && !grip && flat(intent) < .05) sling(Math.min(1,(wound-.8)/.8))
+        else jump(grip,input.run)
+        if (lip) v.y = Math.max(v.y,canopy.speed)
+      }
     } else if (support && ctx.movers && (p.y < 0 || support.s?.tag === 'bridge' || support.s?.portal)) {
       const s = support.s
       const pressing = action.mode === 'ground' && !input.dive && !grip && intent.lengthSq() > .36 ? heading : null

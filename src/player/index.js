@@ -1,6 +1,7 @@
 import { brace } from './brace.js'
 import { slide } from './slide.js'
 import { clear } from './clear.js'
+import { wallMoves } from './wallmoves.js'
 import { fidget } from './fidget.js'
 import * as T from 'three'
 import { cuttingTable } from './atelier.js'
@@ -98,6 +99,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
   const lean = brace(root,bones)
   const low = slide(root,bones)
   const stopShort = clear(root,bones)
+  const walled = wallMoves(root,bones)
   const hold = poseHold(bones)
   const direct = director()
   const bounds = bounded({table,root,feet,eyes})
@@ -161,11 +163,12 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     // G: dance in place. Any step, jump or swing hands the figure back.
     const dancing=groove(dt,!action || action.mode==='ground',speed,reset)
     if(dancing) root.updateMatrixWorld(true)
-    const fidgeting=restless(dt,action,speed,dancing || groove.active || !!action?.brace,reset)
+    const fidgeting=restless(dt,action,speed,dancing || groove.active || !!action?.brace || action?.back < .99,reset)
     if(fidgeting) root.updateMatrixWorld(true)
     const bracing=lean(dt,dancing || groove.active ? null : action,reset)
     const sliding=low(dt,dancing || groove.active ? null : action,reset)
     const short=!dancing && !groove.active && stopShort(action)
+    const propped=walled(dt,dancing || groove.active ? null : action,reset)
     follow(dt,reset,uniforms.curlLag.value)
     // A dance holds the whole figure between drawings: the hips move on every
     // beat, and a body held above live hips would shake against them. Only
@@ -173,7 +176,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     // the dance hands the motor its half turn is a new drawing: a held pose
     // would face the old way for a frame.
     const still=dancing && !groove.travel
-    if(hold.apply(t,dt,reset,action,feet.stunt || (groove.turned ? 'turn' : still || fidgeting || bracing || sliding || short ? 'dance' : null),!!feet.turn)) root.updateMatrixWorld(true)
+    if(hold.apply(t,dt,reset,action,feet.stunt || (groove.turned ? 'turn' : still || fidgeting || bracing || sliding || short || propped ? 'dance' : null),!!feet.turn)) root.updateMatrixWorld(true)
     // Last, so whatever pose was drawn or held, it stays out of the walls.
     if(player.limits) bounds.apply(dt,reset,action,player.limits)
     // The web wings: deploy on the weight the air solver eased, after the
