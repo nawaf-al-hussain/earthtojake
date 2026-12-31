@@ -30,16 +30,22 @@ const pinnedShape = ((typeof __CAPTURE__!=='undefined' && __CAPTURE__) ||
     })()
   : null
 
-// The A/B pin's catch half, in the same builds: ?ab=catch (or ?ab=original)
-// hands the catch back its original envelope. The original applied one
-// arrest-and-release curve (.19-.61 s) to every limb at once — one punch. The
-// fork splits it three ways so the shoulders spring back first and the legs
-// trail (the whip). The pin collapses the three to the one; the shipped game
-// never reads the URL and keeps the whip.
-const abCatch = ((typeof __CAPTURE__!=='undefined' && __CAPTURE__) ||
+// The feel restoration (the owner's ladder verdict: swing-t2 is the last
+// build whose swing, fall and dive read like the original game's): the
+// catch draws the original's single arrest-and-release curve (.19-.61 s on
+// catchAge) for every limb at once — the punch the owner remembers — the
+// crest walks the four shapes that build held, the swingstyle accents, the
+// release burst and the fast-dive spear stand down, and the dive's commit
+// sweep keeps its hand off the body. The fork's whip, accents, burst, spear
+// and commit stay in the code; the debug builds may read ?ab=damaged to
+// draw them again, every gate at once. Production never reads the URL.
+const abDamaged = ((typeof __CAPTURE__!=='undefined' && __CAPTURE__) ||
   (typeof __TEST__!=='undefined' && __TEST__))
-  && /^(catch|original)$/.test(new URLSearchParams(globalThis.location?.search ?? '').get('ab') ?? '')
-
+  && new URLSearchParams(globalThis.location?.search ?? '').get('ab')==='damaged'
+// The crest set the verdict's build held — its first four shapes, walked as
+// the original walked them. The fork's seven more stay in hang.js, pinned
+// on demand through ?shape=N in the test builds.
+const RESTORED_SHAPES=4
 // The catch's envelopes from the arrest weight and the catch's age: the torso's
 // stretch the original had, the shoulders' faster spring and the legs' slower
 // trail the fork added — or all three the original's one when asked.
@@ -202,12 +208,11 @@ export function acrobat({rig,root,uniforms}) {
     const catchUp=smooth(.04,.31,age)
     const load=action.tension ?? 1
     const catchTime=action.catchAge??Infinity
-    // The catch unwinds in three envelopes: the shoulders load fast and
-    // spring back first, the torso follows, the legs trail both — the
-    // toes keep falling after the shoulders have sprung back, one whip,
-    // not one freeze. The pelvis rides the torso's envelope with it. The
-    // ?ab=catch pin collapses the three to the original's one.
-    const {stretch,shoulder,trail}=catchEnvelopes(arrest,catchTime,abCatch)
+    // The catch unwinds in one envelope, the original's arrest-and-release
+    // curve on every limb at once — the restoration's default. The fork's
+    // three-way whip (the shoulders' fast load, the torso following, the
+    // legs trailing) stays in the code behind the ?ab=damaged pin.
+    const {stretch,shoulder,trail}=catchEnvelopes(arrest,catchTime,!abDamaged)
     const up=smooth(-4-57*stretch,22+18*stretch,v.y)
     const speed=smooth(7,43,v.length())
     const snap=sin(PI*sat(age/.49))
@@ -773,8 +778,10 @@ export function acrobat({rig,root,uniforms}) {
       fold=mix(fold,-6,drawn)
     }
     // The arc's two accents: the whip under the anchor, the legs opening out
-    // in front. The catch and the lazy dangle keep their own pictures.
-    ;({lean,fold,bend,longLift,longKnee,longOpen,longToe,shortLift,shortKnee,shortOpen,shortToe,reach,spread,elbow}=styleSwing(
+    // in front. The catch and the lazy dangle keep their own pictures. The
+    // restoration stands them down — they were born after the verdict's
+    // build — and the ?ab=damaged pin draws them again.
+    if(abDamaged) ;({lean,fold,bend,longLift,longKnee,longOpen,longToe,shortLift,shortKnee,shortOpen,shortToe,reach,spread,elbow}=styleSwing(
       {lean,fold,bend,longLift,longKnee,longOpen,longToe,shortLift,shortKnee,shortOpen,shortToe,reach,spread,elbow},
       {ahead:clamp(-line.z/.75,-1,1),speed:v.length(),climb:v.y,hold:catchUp*(1-stretch)*(1-trail)*(1-idle),style:beat.style}))
     // Wrapped round the corner of a building, the whole figure lies in
@@ -1046,6 +1053,8 @@ export function acrobat({rig,root,uniforms}) {
     const compass=beat.style===12 ? 1 : 0
     const kite=beat.style===13 ? 1 : 0
     // The commit — the dive's signature. A fresh press belongs to the fall
+    // before it belongs to a flavor. The restoration keeps its hand off the
+    // body (it was born after the verdict's build); ?ab=damaged draws it.
     // before it belongs to a flavor: the chest crosses the line ahead of the
     // hips, both arms sweep into the dive's own lead line (the fist-forward
     // shape the spear flavor carries) and the eyes take the ground — eased
@@ -1058,7 +1067,7 @@ export function acrobat({rig,root,uniforms}) {
     // the blend-in itself — the body goes straight into the line, never
     // sampling the flavor first — and the settle hands the body back before
     // the descent arc takes it.
-    const commit=beat.dive ? smooth(.02,.1,diveAge)*(1-smooth(.2,.34,diveAge)) : 0
+    const commit=abDamaged&&beat.dive ? smooth(.02,.1,diveAge)*(1-smooth(.2,.34,diveAge)) : 0
     const lean=clamp(88+angle-14*(1-high)+11*tuck+2*breathe-6*arrow+4*cradle+plumb*(9+3*breathe)-9*swan-6*compass+kite*(7+2*breathe),87,166)
     const tilt=h*(9+14*beat.variation+31*spiral-13*split+8*sweep+6*breathe-5*arrow+7*cradle+plumb*3-6*compass-kite*5)-29*bank
     const base=roll(tilt).multiply(pitch(lean))
@@ -1155,7 +1164,9 @@ export function acrobat({rig,root,uniforms}) {
         ? smooth(0,.07,trickTime)*(1-smooth(trickSpan-.14,trickSpan,trickTime))*(1-brake)
         : sin(PI*smooth(0,1,trickTime/trickSpan))**.6*(1-brake),drawIn,beat,v)
     }
-    if(beat.origin==='release' && !flips[trick] && beat.age<.46)
+    // The release burst stands down under the restoration (born after the
+    // verdict's build); ?ab=damaged draws it again.
+    if(abDamaged && beat.origin==='release' && !flips[trick] && beat.age<.46)
       overlay(.92*smooth(0,.08,beat.age)*(1-smooth(.22,.46,beat.age))*(1-brake)*(1-dive),burst,beat,v)
     // How far down it is, read as she leaves, chooses whether it is a leap.
     const takeoff=beat.origin!=='release' && beat.origin!=='swing' && beat.origin!=='vault' && beat.origin!=='wall'
@@ -1171,7 +1182,9 @@ export function acrobat({rig,root,uniforms}) {
     overlay(dive,plunge,beat,v)
     overlay(freefall*(1-brake),highDive,beat,v)
     // Held long enough and falling fast enough, the dive becomes a spear.
-    overlay(dive*smooth(26,42,-v.y)*(1-entry),spear,beat,v)
+    // The restoration keeps the plunge flavors' own read; ?ab=damaged hands
+    // fast dives back to the spear.
+    if(abDamaged) overlay(dive*smooth(26,42,-v.y)*(1-entry),spear,beat,v)
     // A tucked flip keeps its ball over a fast fall too.
     if(flips[trick]) overlay(sin(PI*smooth(0,1,trickTime/trickSpan))**.6*(1-brake),drawIn,beat,v)
     if(fly.wing>.001) overlay(fly.wing,glideHold,beat,v)
@@ -1953,8 +1966,11 @@ export function acrobat({rig,root,uniforms}) {
       somersault=0
       if(release) {
         // A different shape at the top of every arc. A high or fast release
-        // earns a turn as well, never the same one twice running.
-        figure=(figure+1+Math.floor(beat.variation*(hangShapes-1)*.999))%hangShapes
+        // earns a turn as well, never the same one twice running. The
+        // restoration walks the verdict build's own four; ?ab=damaged walks
+        // all eleven.
+        const hangCount=abDamaged?hangShapes:RESTORED_SHAPES
+        figure=(figure+1+Math.floor(beat.variation*(hangCount-1)*.999))%hangCount
         if(pinnedShape!=null) figure=pinnedShape
         const lift=max(rise,beat.vy), room=action.clearance
         const clear=!action.dive && (action.touchdown??Infinity)>.43

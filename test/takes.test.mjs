@@ -16,7 +16,7 @@ const flying = (extra={}) => ({mode:'air', dive:false, touchdown:Infinity, clear
 const cast = (extra={}) => ({mode:'swing', age:.2, hand:1, anchor:{x:0,y:40,z:10},
   tension:.8, velocity:{x:0,y:-4,z:16}, ...extra})
 
-test('every cast offers one of the fourteen families, never the one just drawn',()=>{
+test('every cast offers the verdict build\'s seven families, never the one just drawn',()=>{
   const beat=repertoire()
   let t=0, previous=-1
   const seen=new Set()
@@ -24,12 +24,35 @@ test('every cast offers one of the fourteen families, never the one just drawn',
     t+=.3
     // A new cast each time: the hand alternates, so the take is redrawn.
     const b=beat(t,.016,8,false,cast({hand:i%2 ? 1 : -1}))
-    assert.ok(Number.isInteger(b.style)&&b.style>=0&&b.style<=13,'style in range')
+    assert.ok(Number.isInteger(b.style)&&b.style>=0&&b.style<=6,'the restored row\'s range, drew '+b.style)
     assert.notEqual(b.style,previous,'no immediate repeat')
     previous=b.style
     seen.add(b.style)
   }
-  for(const family of [0,1,2,3,4,5,6,7,8,9,10,11,12,13])assert.ok(seen.has(family),`family ${family} offered`)
+  for(const family of [0,1,2,3,4,5,6])assert.ok(seen.has(family),`family ${family} offered`)
+})
+
+test('?ab=damaged still offers all fourteen families, never the one just drawn',async()=>{
+  globalThis.__TEST__=true
+  globalThis.location={search:'?ab=damaged'}
+  try {
+    const {repertoire:damaged}=await import('../src/player/performance.js?takes-damaged')
+    const beat=damaged()
+    let t=0, previous=-1
+    const seen=new Set()
+    for(let i=0;i<400;i++){
+      t+=.3
+      const b=beat(t,.016,8,false,cast({hand:i%2 ? 1 : -1}))
+      assert.ok(Number.isInteger(b.style)&&b.style>=0&&b.style<=13,'style in range')
+      assert.notEqual(b.style,previous,'no immediate repeat')
+      previous=b.style
+      seen.add(b.style)
+    }
+    for(const family of [0,1,2,3,4,5,6,7,8,9,10,11,12,13])assert.ok(seen.has(family),`family ${family} offered`)
+  } finally {
+    delete globalThis.__TEST__
+    delete globalThis.location
+  }
 })
 
 test('a run on the ground never offers the cast-only families',()=>{

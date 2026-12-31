@@ -1,15 +1,18 @@
-// The A/B switch for the original feel: a debug-build-only ?ab= pin so the
-// owner can play the fork's catch and draw mix against the original's and
-// name which one reads right. Two halves — the catch's envelopes and the
-// swing's draw row — each restored to the original's when asked, and the
-// shipped game untouched when not asked and in every production build.
+// The A/B switch and the feel restoration: the owner's ladder verdict —
+// swing-t2 is the last build whose swing, fall and dive read like the
+// original game's — makes the restored feel the default, so the pin flips
+// the other way now: ?ab=damaged (debug builds only) draws the fork's
+// fourteen-slot rows, three-envelope whip and round 17's dive row again;
+// production never reads the URL. The older ?ab=catch/takes/original pins
+// stay parsed and now agree with the default.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { smooth } from '../src/player/atelier.js'
 import { catchEnvelopes } from '../src/player/acrobat.js'
-import { repertoire, swingRow, ORIGINAL_SWING } from '../src/player/performance.js'
+import { repertoire, swingRow, diveRow, ORIGINAL_SWING, RESTORED_SWING, RESTORED_DIVE } from '../src/player/performance.js'
 
 const SHIPPED_ROW=[4,4,4,4,4,3,2,1,1,1,1,1,1,1]   // round 15's row, as shipped
+const SHIPPED_DIVE=[1.4,.8,1,1,.9,1.2,.7,1.3,.9,.4,.4,.4,1.2,1.2] // round 17's
 const close=(a,b)=>Math.abs(a-b)<1e-9
 
 // A swing cast: the hand takes a line out of the air (as test/takes.test.mjs drives it).
@@ -55,8 +58,16 @@ test('?ab=catch hands the catch the original\'s one envelope: every limb shares 
   assert.ok(close(catchEnvelopes(arrest,Infinity,true).trail,0),'released by the end')
 })
 
-test('without the pin the swing row is round 15\'s, exactly',()=>{
-  assert.deepEqual(swingRow(),SHIPPED_ROW)
+test('without a pin the swing row is the verdict build\'s, exactly',()=>{
+  assert.deepEqual(swingRow(),RESTORED_SWING)
+  assert.deepEqual(RESTORED_SWING,[3,3,3,3,3,2,2])
+  assert.equal(RESTORED_SWING.reduce((a,w)=>a+w,0),19)
+})
+
+test('without a pin the dive row is the verdict build\'s, exactly',()=>{
+  assert.deepEqual(diveRow(),RESTORED_DIVE)
+  assert.deepEqual(RESTORED_DIVE,[1,1,1.5,1,1,1,.8])
+  assert.equal(RESTORED_DIVE.reduce((a,w)=>a+w,0),7.3)
 })
 
 test('the original\'s row is the five takes at even weight, and nothing else',()=>{
@@ -83,28 +94,38 @@ test('?ab=takes and ?ab=original draw only the five original families, all of th
   }
 })
 
-test('an unrelated ?ab value leaves the shipped row alone',async()=>{
+test('an unrelated ?ab value leaves the restored row alone',async()=>{
   const {swingRow: other}=await instance('?ab=whatever')
-  assert.deepEqual(other(),SHIPPED_ROW)
+  assert.deepEqual(other(),RESTORED_SWING)
 })
 
-test('production never reads the URL: without the debug flag the pin is ignored',async()=>{
-  globalThis.location={search:'?ab=original'}
+test('?ab=damaged draws the shipped rows again, in the debug builds',async()=>{
+  const {swingRow: damaged,diveRow: damagedDive}=await instance('?ab=damaged')
+  assert.deepEqual(damaged(),SHIPPED_ROW,'round 15\'s row behind the pin')
+  assert.deepEqual(damagedDive(),SHIPPED_DIVE,'round 17\'s row behind the pin')
+})
+
+test('production never reads the URL: without the debug flag ?ab=damaged is ignored',async()=>{
+  globalThis.location={search:'?ab=damaged'}
   try {
-    const {swingRow: prod}=await import(`../src/player/performance.js?ab=prod`)
-    assert.deepEqual(prod(),SHIPPED_ROW,'the shipped row in a production build')
+    const {swingRow: prod,diveRow: prodDive}=await import(`../src/player/performance.js?ab=prod`)
+    assert.deepEqual(prod(),RESTORED_SWING,'the restored row in a production build')
+    assert.deepEqual(prodDive(),RESTORED_DIVE,'the restored dive row in a production build')
   } finally {
     delete globalThis.location
   }
 })
 
-test('the shipped mix still offers all fourteen families when the pin is off',()=>{
+test('the restored mix offers the verdict build\'s seven families, all of them, no repeat',()=>{
   const beat=repertoire()
   let t=0
-  const seen=new Set()
+  const seen=new Set(),styles=[]
   for(let i=0;i<240;i++){
     t+=.3
-    seen.add(beat(t,.016,8,false,cast({hand:i%2 ? 1 : -1})).style)
+    const b=beat(t,.016,8,false,cast({hand:i%2 ? 1 : -1}))
+    styles.push(b.style)
+    seen.add(b.style)
   }
-  for(const family of SHIPPED_ROW.keys())assert.ok(seen.has(family),`family ${family} offered`)
+  for(const family of RESTORED_SWING.keys())assert.ok(seen.has(family),`family ${family} offered`)
+  assert.ok(styles.every((s,i)=>!i||s!==styles[i-1]),'no immediate repeat')
 })
