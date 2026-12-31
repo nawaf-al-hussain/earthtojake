@@ -1338,13 +1338,11 @@ export function acrobat({rig,root,uniforms}) {
   // the new stride takes over. Test the blended pose, including either foot
   // that may still be high in front of the body from the incoming swing.
   const contactPoint=V()
+  function depth(name,radius,under=Infinity) {
+    locate(name,contactPoint)
+    return contactPoint.y<under ? contactPoint.z+radius : -Infinity
+  }
   function clearWall(distance) {
-    const depth=(name,radius)=>{
-      contactPoint.set(0,0,0)
-      for(let joint=joints[name];joint.parent;joint=joint.parent)
-        contactPoint.applyQuaternion(joint.b.quaternion).add(joint.b.position)
-      return contactPoint.z+radius
-    }
     let front=depth('head',.133)
     for(const k of ['_l','_r']) {
       front=max(front,depth('lowerleg'+k,.071),depth('ball'+k,.041),
@@ -1601,7 +1599,9 @@ export function acrobat({rig,root,uniforms}) {
       const swing=roll(-h*44*press).multiply(hip)
       pelvis.set(-h*.16*press,.74-.32*press+.17*out,-.19+.14*fold-held*(1-smooth(.05,.2,age)))
       spine(swing,back,roll(.4*tilt).multiply(pitch(-6+22*press+15*out)))
-      leg(h,swing,16+58*press-24*out,6,4,70-44*press+20*out,20,-6)
+      // The inner leg stays tucked until it is past the top, then reaches.
+      const trail=fold*(1-smooth(.28,.4,age)), drop=smooth(.28,.4,age)
+      leg(h,swing,16+58*trail-24*drop,6,4,70-44*trail+20*drop,20,-6)
       leg(-h,swing,30+62*press-20*out,8+10*press,4,96-52*press+12*out,14,-6)
       const palm=action.rail ? .016 : -(action.rimDrop||0)
       plant(h,V(h*(.28+.17*sweep),lip+.02+palm+.62*sweep,.30-.85*over),true,sweep,true)
@@ -2307,6 +2307,19 @@ export function acrobat({rig,root,uniforms}) {
   }
   fly.turn=null
   fly.wing=0
+  // A run meets the face with the leading leg still reaching, and the
+  // handover from the stride keeps it there for a few frames. Called on the
+  // blended pose: hold the hips back until everything under the top edge is
+  // behind the face. She has not started across until .17 s.
+  fly.clearFace=action=>{
+    if(offWall || action.mode!=='vault' || action.age>=.17) return
+    const under=action.rise??1.2
+    let front=.349
+    for(const k of ['_l','_r'])
+      front=max(front,depth('lowerleg'+k,.071,under),depth('foot'+k,.075,under),depth('ball'+k,.13,under),
+        depth('hand'+k,.043,under),depth('middle_end'+k,.015,under))
+    pelvis.z-=(front-.349)*(1-smooth(.1,.17,action.age))
+  }
   function expression() {
     look.set(aimX,aimY,look.z,furrow)
     motion.set(drag,jolt,motion.z,motion.w)

@@ -1443,6 +1443,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
     feet.wing=inAir ? fly.wing : 0
     feet.turn=inAir ? fly.turn : null
     if(blend && !blend(t)) blend=null
+    if(inAir) fly.clearFace(action)
     if(hop && (!inAir || !hop(root,joints.hip.b.position,dt,next)))hop=null
     airborne=inAir
     root.updateMatrixWorld(true)
