@@ -72,7 +72,16 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [],
+  "sessions": [
+    {
+      "agent": "anim",
+      "branch": "task/wall-direction",
+      "worktree": "/home/z/my-project/scripts/animwork/push-repo",
+      "scope": ["src/player/acrobat.js", "test/wall-turn.test.mjs", "test/wall-pride.test.mjs", "scripts/posebook/wall_probe.mjs", "docs/agents/REGISTRY.md"],
+      "since": "2027-01-01T04:20:00Z",
+      "task": "the wall family's three verdicts: the strafed crawl turns its pose toward the travel, the horizontal sprint stand struck whole (wallPride gone), the vertical soles run shed of the recline"
+    }
+  ],
   "lastDeploy": {
     "when": "2027-01-01 (~03:10)",
     "bundle": "index-D_gvMyN4.js",
@@ -228,3 +237,13 @@ ledger rows back to 2026-12-18) is preserved at
 | 2027-01-01 ~02:55 | owner | Checked in on `task/three-moves` (cut from main's tip `9662ee9`): the owner's word — proceed with the two exclusions the contact batch deferred — **`three-mechanics#2`'s motor half re-based onto the slide's motor.js with physics riding 3.4** (the assessment's double-3.3 bump dropped: the slide's and the sprint's bumps stand, none of its own — the owner's word names 3.4 as the base) and **`slingshot#2`'s anim half re-exported** against the evolved tree (the sling's two lines out ahead, the reels riding them, `slingArm` straight along each line, the body drawn back, the pitch lean; the alley catch refined per the anim patch so a kick stops pushing into a far wall it cannot catch). The three moves: a wall-to-wall kick carry (`opposite()` probe in parkour.js, the alley state + carry + far-catch in motor.js), a roof wind-up held .8 s that slings her on the jump (`wound`/`sling(charge)`), and a launch timed to the beat that turns over (`front` off `releaseQuality>.85` in acrobat.js). `three-mechanics#1` (the high-leap stride/soar) is verified already landed/evolved in acrobat.js (`stride`/`soar`/`clearance` standing) — nothing to do there. Scope: `src/game/motor.js`, `src/game/motion/parkour.js`, `src/game/fiber.js`, `src/player/movement.js`, `src/player/acrobat.js`, `test/mechanics.test.mjs` (new), `test/air-trick.test.mjs`, this ledger. Tests: full node suite, `vite build --mode test`, edge build over the standing roster, `roster_check`, `agent:preflight --agent owner --pre-land`. Deploys planned: yes — the forty-eighth from main's tip on the owner's token. ETA: this session. |
 | 2027-01-01 ~03:00 | owner | **Checked out — LANDED.** `task/three-moves` on the branch as `9662ee9..f0540f7` (the check-in `e31459b`, the motor half `51fc106` with the owner's date 2026-12-30, the anim half `f0540f7` with the owner's date 2026-12-31): the two exclusions the contact batch deferred ride in whole — the alley kick (parkour's `opposite()` probe, the motor's alley state, the .08 wallWait, the crossing carry, the far catch with the anim half's give-up refinement), the slingshot (wind-up accumulation, the .8 s arm, `sling(charge)` 24+22/23+10, the releaseQuality read, the reel anchors, `slingArm`, the drawn-back hips and the pitch lean, the sling lines' emission past .25 s), and the beat-timed `front` off a `.85` releaseQuality. Physics rides 3.4 as the owner's word named — no re-bump; `PHYSICS_VERSION`, both course pins and the island pin stand untouched at 3.4, so the boards carry. Gates on the landed tree: suite **1444/1444** (1440 + the four new: kick-climbing, the wind-up slings far, the sling lines' hold and drop, the beat-timed flip), builds test/edge/capture clean over the standing roster, roster_check PASS **106/106/107**, pre-land preflight PASSED on the pushed branch; the edge bundle's bytes carry `sling`, `opposite`, `"launch"`, `24+22*`, `23+10*`, `.75+.25*`. Scope released, sessions emptied. Deploys planned: yes — the forty-eighth from main's tip on the owner's token. |
 | 2027-01-01 ~04:40 | anim | Checked in on `task/wall-direction` (cut from main's tip `9662ee9`, rebased over the forty-eighth): the owner's three verdicts on the wall family answer in one drawn pass — **the strafed climb turns its pose toward the travel** (the motor never yaws on a face, so the pose swings round the hips toward the diagonal the facade's 6 m/s press makes against the rise — `wallTurn` beside `wallRise`, eased 8/s both ways, a fresh catch starting where the travel already points, a cresting lip keeping her square for the mantle; the turn rides the hip/back/head frames and the IK targets alike, hands and feet rotated rigid about the pelvis so the palms keep the brick, and the head's old 47° glance gives back the 26° the torso turn now carries), **the horizontal run's sprint stand struck whole** (`wallPride` and its `wallAge` ramp gone; the along-wall run draws the original crawl at every pace, the sprint keeping its 12.5 m/s in `wallPace` where the physics holds it), and **the vertical sprint's soles run sheds the recline** (pitch 56→44 off the brick, hips .52→.34 from the wall, arms pumping along the body — lift 52→44, bend 84→66 — knees tighter, eyes up the face; shares the crawl's turn). Gates: suite **1447/1447** twice around the recorded `free.test` flake (1444 − wall-pride's six + the nine new wall-turn contracts), browser `--minimal` green, three builds over the standing roster, roster_check PASS **106/106/107**, the posebook sheet `out/posebook/wall_rebased.png` showing the turn and the settled soles read (the straight climb and the cling draw unchanged). Scope: `src/player/acrobat.js`, `test/wall-turn.test.mjs` (new), `test/wall-pride.test.mjs` (retired with the behavior it pinned), `scripts/posebook/wall_probe.mjs` (the probe tool), this ledger. Work commit `d029987`. Deploys planned: yes — the forty-ninth from main's tip on the owner's token. |
+
+```
+Agent:  anim
+Branch: task/wall-direction @ 980d1dc
+Scope:  src/player/acrobat.js, test/wall-turn.test.mjs, test/wall-pride.test.mjs, scripts/posebook/wall_probe.mjs, docs/agents/REGISTRY.md
+Tests:  node --test test/*.test.mjs (the full suite), node test/browser.mjs --local --minimal, three vite builds, roster_check, deploy:check
+Deploys planned: yes — the forty-ninth from main's tip on the owner's token
+ETA:    this session
+```
+
