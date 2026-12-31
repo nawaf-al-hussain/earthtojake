@@ -71,6 +71,21 @@ export function wallPride(sprint,speed,held,dt,first,current) {
   return {proud:state*smooth(.04,.3,held), state}
 }
 
+// How hard the climb runs a face: the sprint held runs it on the soles at
+// any pace the climb itself allows, and only a very fast arrival stands
+// her out from the brick without the sprint held — the steady climb
+// carries 7.8 m/s and the catch's carry tops at 14, so the band sits
+// wholly above the crawl and a plain traversal keeps it (the pace she is
+// brought rides the climb's own decay and runs out on the brick). The
+// sprint's own read wants her moving: hanging still keeps the crawl even
+// under the sprint. Eased both ways so letting go of the sprint settles
+// her back onto the wall instead of dropping her.
+export function wallRise(sprint,speed,dt,first,current) {
+  const eager=sprint ? smooth(1.5,3,speed) : smooth(9.5,13.5,speed)
+  const state=first ? eager : mix(current,eager,1-Math.exp(-dt*9))
+  return state
+}
+
 // Pose angles in degrees. Side +1 is the left arm or leg.
 const D = PI / 180
 const Q = () => new T.Quaternion()
@@ -2218,8 +2233,7 @@ export function acrobat({rig,root,uniforms}) {
       if(reset) struck=0
       else if(change) struck=smooth(9,26,lastPace)
       wall(age,dt,reset||change,v,beat,action.lip)
-      const quickly=action.lip ? 0 : smooth(4.5,6.8,v.y)
-      sprintUp=reset||change ? quickly : mix(sprintUp,quickly,1-Math.exp(-dt*11))
+      sprintUp=action.lip ? 0 : wallRise(action.sprint,v.y,dt,reset||change,sprintUp)
       sprintStride+=dt*TAU*2.3
       overlay(sprintUp,scale,beat,v)
     }
