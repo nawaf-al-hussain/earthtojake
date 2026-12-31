@@ -75,10 +75,10 @@ date, record pointer.
   "sessions": [],
   "lastDeploy": {
     "when": "2026-12-31",
-    "bundle": "index-CQUo9avR.js",
-    "sha256": "22cd8b8474876c30110a8e2e549b2a4a6b9a09fd6c9254b56674e85d18a962f0",
-    "worker": "732df177-345a-4702-9302-0c2eccef08a5",
-    "record": "docs/build/DEPLOYMENTS.md — forty-fourth record (the feel restoration rides out on the owner's token: the owner's verdict — swing-fix finally feeling the best with all the new features — landed 9befe6b..275585e through the full discipline, the rebase reconciling wall-pride byte-level, suite 1407/1407, pre-land preflight PASSED; the roster rebuilt 106/106 through the loadPack handshake after the deepest wipe yet, out/people cut to 9 packs; the built bytes carry the restored rows and zero ab param reads; worker 732df177, 15 uploaded / 1,088 already, bundle index-CQUo9avR.js sha256 22cd8b84… byte-exact live, /race/board 200 + GET /race/replay 404 as shaped, boot zero errors twice at 98.4 % lit; tagged release/feel-restore-2026-12-31)"
+    "bundle": "index-_B5UDVtq.js",
+    "sha256": "167a335b8761c82fa1cc881e89f4e9672c4b70834bc6fd81e6652124692bc781",
+    "worker": "5e1f498e-611e-409f-848e-c207d2cc666f",
+    "record": "docs/build/DEPLOYMENTS.md — forty-fifth record (the climb keeps the crawl: the owner's verdict on the vertical wall — the soles-run's old gate smooth(4.5,6.8,v.y) sat wholly below the climb's steady 7.8 m/s and never shut — wallRise beside wallPride's shape landed a6aea73..07a48cf, the sprint read straight onto the action, the no-sprint band 9.5-13.5 opened only by the catch's carried pace; suite 1413/1413, roster 106/106/107, pre-land preflight PASSED; deployed from the standing pack.bin/people/sound with out/scans still cleared, worker 5e1f498e, root cabce943… byte-exact, bundle index-_B5UDVtq.js sha256 167a335b… (1,604,601 B) byte-exact live, the gate and call site in the served bytes, /race/board 200 + bare 400 + GET /race/replay 404 as shaped, boot zero errors twice; tagged release/wall-rise-2026-12-31)"
   }
 }
 ```

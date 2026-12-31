@@ -3510,3 +3510,55 @@ the off-the-face vault). The debug-only `?ab=damaged` pin draws the fork's old
 read again in test builds; the families return to the draw one at a time on
 the owner's word. The owner's Cloudflare token was pasted once more this round
 — rotation still due.
+
+## The forty-fifth record — the climb keeps the crawl (2026-12-31 ~08:25 UTC)
+
+The owner's word on the vertical wall: the forty-third's sprint gate had answered the
+sideways run, but the perpendicular soles-run he never asked for still played on every
+climb of a face — "I want this animation to be played while sprint vertically upwards
+and during high speed swing to wall, and the old wall crawling animation during normal
+vertical wall traversal." The root cause sat in the physics, found before anything
+moved: the climb's own steady pace is **7.8 m/s** (`parkour.js ascend` —
+`rise = 7.8+(climb-7.8)*exp(-age*1.18)`, the catch's carry
+`clamp(6.5+.31*speed+.23*v.y, 7, 14)` decaying to it on the .85 s constant), and the
+soles-run's gate `smooth(4.5,6.8,v.y)` sat wholly **below** that steady pace, so it
+never shut — the run was on every traversal by construction. The band had been tuned
+against a climb the game does not run.
+
+The fix (`task/wall-rise-speed`, landed `a6aea73..07a48cf` as `d31f625` + the two
+registry rows): `wallRise(sprint, speed, dt, first, current)` in `acrobat.js`, beside
+`wallPride`'s shape — the sprint read straight onto the action (`motor.js` already sets
+`action.sprint` every tick) carries the run at any pace the climb allows; a still cling
+keeps the crawl (the sprint's own band `smooth(1.5,3,speed)` — the run wants her
+moving); and the no-sprint band `smooth(9.5,13.5,v.y)` sits wholly above the steady
+7.8, opened only by the carried pace of a very fast arrival and running out as the
+climb settles — the swing's burst spends itself on the brick. The lip keeps its zero;
+ironwork, brace and cross verified to only ever slow the rise; the horizontal
+`wallPride` untouched byte-for-byte (the owner's "ok it works" honored). One dispatch
+line swapped: `sprintUp = action.lip ? 0 : wallRise(action.sprint, v.y, dt,
+reset||change, sprintUp)`. Drawn only — the movement, the motor and the wall() crawl
+untouched. Contracts: `test/wall-rise.test.mjs`, six tests pinning the crawl's band
+(6.4/7.0/7.8/8.9 all shut), the fast-arrival band edges (9.5 shut, 13.5 and the carry's
+cap 14 filled), the sprint at pace, the moving floor, the decay run-out on the
+physics' own schedule and the settle. Suite 1413/1413, builds edge/test/capture clean,
+roster_check PASS 106/106/107, pre-land preflight PASSED on the pushed branch.
+
+Mid-session the sandbox recycle rolled the clone's refs back again — the branch, the
+edits and the test file re-cut from the session's own record, and `out/people` held at
+106 (the recovery script from the same hour, 100 packs re-fetched hash-verified, stood
+behind the rebuild).
+
+The deploy rode the standing fallback (`out/scans` still cleared — `pack.mjs` skipped,
+the standing `pack.bin`/`people`/`sound` carried; `deploy:check` PASSED first:
+production byte-exact at the forty-fourth's `index-CQUo9avR.js`, sha256 `22cd8b84…`).
+The owner's account-owned token verified at `/accounts/{id}/tokens/verify` — active —
+and deployed as worker `5e1f498e-611e-409f-848e-c207d2cc666f` (bindings unchanged:
+CROWD_ROOM DO, PLAY D1, ASSETS, CROWD on). Verified live: the served root byte-exact
+(sha256 `cabce943…`), the served bundle `index-_B5UDVtq.js` sha256 `167a335b…`
+(1,604,601 B) byte-exact against the local edge build, the people map intact (213
+scene refs), the minified gate `bL` and its call site
+`bL(ve.sprint,ft.y,Ce,ke||xt,et)` in the served bytes, the old `4.5,6.8` band gone;
+`/race/board?route=loop-15-p2.5` 200, bare 400, `GET /race/replay` 404 as shaped; boot
+zero errors twice (98.7 % then 98.4 % lit, 19,138 frame pixels changed in 3 s).
+Tagged `release/wall-rise-2026-12-31`. The token was pasted once more this round:
+rotation still due.
