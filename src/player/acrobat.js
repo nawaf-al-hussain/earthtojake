@@ -57,18 +57,17 @@ export function catchEnvelopes(arrest,catchTime,original=false) {
     trail:arrest*(1-smooth(.34,.98,catchTime))}
 }
 
-// How far she stands out from the brick on a run along a wall: a sprint
-// held keeps her up near square to it, a plain run keeps the original
-// crawl, and only a very fast arrival stands her up without the sprint
-// held — the run's own pace (the sprint's 17.4 m/s against a run's 7.6,
-// the wall run carrying what it is brought) decides that one. Eased both
-// ways so letting go of the sprint settles her back onto the brick
-// instead of dropping her, and the run's first ticks bring her up over
-// the wallAge ramp the draw already holds.
-export function wallPride(sprint,speed,held,dt,first,current) {
-  const eager=sprint ? 1 : smooth(13.5,17.4,speed)
-  const state=first ? eager : mix(current,eager,1-Math.exp(-dt*9))
-  return {proud:state*smooth(.04,.3,held), state}
+// The crawl turns on the wall toward the travel: a press along the
+// facade swings the body round the hips so the climb reads where it is
+// going, the hands leading over the feet and the palms keeping the
+// brick. The climb itself always rises, so the turn rides the diagonal
+// the two paces make — the faster the rise, the shallower the swing —
+// and a cresting lip keeps her square for the mantle. Eased both ways;
+// a fresh catch starts where the travel already points.
+export function wallTurn(lip,vx,vy,dt,first,current) {
+  const eager=lip ? 0 : Math.atan2(-vx,max(1.2,vy))
+  const state=first ? eager : mix(current,eager,1-Math.exp(-dt*8))
+  return state
 }
 
 // How hard the climb runs a face: the sprint held runs it on the soles at
@@ -1437,22 +1436,28 @@ export function acrobat({rig,root,uniforms}) {
   }
 
   let cycle=0
+  // The crawl's turn on the wall, shared by the soles' run it rides under.
+  let crawlTurn=0
   // Sprinting up a face she runs it on her feet: the body stands out from
-  // the brick, leaned into the climb, soles driving down the wall.
+  // the brick, leaned into the climb, soles driving down the wall. Close
+  // to the brick over a driving stride — the reclined moonwalk read the
+  // owner struck down — with the arms pumping along the body and the
+  // eyes up the face.
   let sprintUp=0, sprintStride=0
   function scale(beat,v) {
     const drive=sin(sprintStride)
-    const base=pitch(-56)
+    const turned=roll(crawlTurn)
+    const base=turned.clone().multiply(pitch(-44))
     const hip=base.clone().multiply(yaw(9*drive))
-    const chest=base.clone().multiply(pitch(16)).multiply(yaw(-14*drive))
-    pelvis.set(0,.72,-.52)
-    spine(hip,chest,pitch(-34))
+    const chest=base.clone().multiply(pitch(12)).multiply(yaw(-14*drive))
+    pelvis.set(0,.74,-.34)
+    spine(hip,chest,turned.clone().multiply(pitch(-38)))
     for(const side of [1,-1]) {
       const s=side*drive, c=side*cos(sprintStride), up=max(0,c)
-      leg(side,base,4+30*s,7,6,34+62*up,22-16*s)
+      leg(side,base,8+34*s,7,6,40+58*up,26-14*s)
     }
-    for(const side of [1,-1]) arm(side,6-52*side*drive,16,8,84+10*side*drive,.55,9,-9)
-    aimY=.3
+    for(const side of [1,-1]) arm(side,10-44*side*drive,13,9,66+9*side*drive,.55,9,-9)
+    aimY=.55
     furrow=-.42
     jolt=.3*cos(2*sprintStride)
   }
@@ -1493,8 +1498,9 @@ export function acrobat({rig,root,uniforms}) {
     const low=.084*absorb+.044*crouch
     const emphasis=sin(age*3.8+beat.variation*TAU)
     const tilt=-6*cross-6*beat.foot*absorb
-    const hip=roll(tilt+6*drive).multiply(pitch(11+4*dash)).multiply(yaw(-(14+8*cut)*drive))
-    const back=roll(tilt-(7+6*cut)*drive).multiply(pitch(22+6*absorb+4*crouch-2*stretch+2.7*accent))
+    const turned=roll(crawlTurn)
+    const hip=turned.clone().multiply(roll(tilt+6*drive)).multiply(pitch(11+4*dash)).multiply(yaw(-(14+8*cut)*drive))
+    const back=turned.clone().multiply(roll(tilt-(7+6*cut)*drive)).multiply(pitch(22+6*absorb+4*crouch-2*stretch+2.7*accent))
       .multiply(yaw((15+7*cut-4*wide)*drive))
     pelvis.set(.034*drive-.056*press,.874-low+.024*accent,-.134-.042*absorb-.012*crouch-.019*accent)
     if(lip) {
@@ -1532,7 +1538,7 @@ export function acrobat({rig,root,uniforms}) {
     const turn=(clinging+2)%11, over=Math.floor((clinging+2)/11)%2 ? -1 : 1
     const look=over*smooth(4,4.7,turn)*(1-smooth(7,7.8,turn))
     spine(hip,back.clone().multiply(yaw(24*look)),
-      roll(.45*tilt).multiply(pitch(-31+9*absorb-8*high+34*blow+16*Math.abs(look))).multiply(yaw(21*cross-6*drive+26*cross+66*look)))
+      turned.clone().multiply(roll(.45*tilt).multiply(pitch(-31+9*absorb-8*high+34*blow+16*Math.abs(look))).multiply(yaw(21*cross-6*drive+66*look))))
     for(const {side,solve,socket,reach} of legs) {
       const push=side*press
       const arc=Math.asin(side*drive)
@@ -1551,6 +1557,7 @@ export function acrobat({rig,root,uniforms}) {
       if(shop)rock=shopStep(shop,side===beat.foot,end,start,rock)
       end.sub(V(-side*.007,-.078,.218).applyAxisAngle(X,rock).applyAxisAngle(Y,angle))
       if(trail) end.lerp(V(side*.271,.52+.122*side,-.371+.14*side),trail*(1-brace))
+      if(crawlTurn)end.sub(pelvis).applyAxisAngle(Z,crawlTurn).add(pelvis)
       const a=end.x-start.x,b=end.z-start.z
       const down=Math.sqrt(max(.012,(reach-.014)**2-a*a-b*b))
       end.y=max(start.y-down,end.y)
@@ -1579,6 +1586,7 @@ export function acrobat({rig,root,uniforms}) {
           point.lerp(V(side*.214,min(mix(height,up,catchUp),1.888),clamp(lip.edge-grip,-.197,.317)),extend)
         } else point.lerp(V(side*.214,min(height,1.888),clamp(lip.edge-.056,-.197,.294)),extend)
       }
+      if(crawlTurn)point.sub(pelvis).applyAxisAngle(Z,crawlTurn).add(pelvis)
       plant(side,point,false,free*(1-extend)*(1-plantWeight),true)
     }
     aimX=.24*cross+.13*drive
@@ -1763,7 +1771,6 @@ export function acrobat({rig,root,uniforms}) {
   // Along a wall on her shoes. The body leans out from the brick over the
   // feet, the near hand trails on it and the far elbow drives the stride.
   let wallStride=0, wallSide=1, kickSide=0
-  let wallAge=0, wallProud=0
   function wallrun(dt,first,v,action) {
     // The wall's hand is the run's own: the normal crossed with the travel
     // signs which side of her the brick is on — the same answer at the
@@ -1776,19 +1783,13 @@ export function acrobat({rig,root,uniforms}) {
     const quick=smooth(6,30,speed)
     wallStride=first ? 0 : wallStride+dt*TAU*(2.1+1.4*quick)
     const drive=sin(wallStride), swing=cos(wallStride)
-    // At pace she is up on the wall itself, standing out from the brick —
-    // at a sprint or on a very fast arrival; a plain run keeps the crawl.
-    wallAge=first ? 0 : wallAge+dt
-    const pride=wallPride(action.sprint,speed,wallAge,dt,first,wallProud)
-    wallProud=pride.state
-    const proud=pride.proud
-    const out=mix(31+11*quick,78,proud)
+    const out=31+11*quick
     const base=roll(w*out).multiply(pitch(13+11*quick))
     const hip=base.clone().multiply(roll(-w*5*swing)).multiply(yaw(15*drive))
     const back=base.clone().multiply(pitch(7)).multiply(yaw(-19*drive))
     const head=roll(.45*w*out).multiply(pitch(4+6*quick)).multiply(yaw(-w*7))
     // Far enough from the wall for the shoes to land on it under the lean.
-    pelvis.set(-w*(max(0,.86*sin(out*D)-.38)+.18*proud),.74+.08*Math.abs(drive),-.04)
+    pelvis.set(-w*max(0,.86*sin(out*D)-.38),.74+.08*Math.abs(drive),-.04)
     spine(hip,back,head)
     // From behind, a stride is depth. What reads is one leg long to the
     // brick while the other knee comes up high and out from the wall.
@@ -2246,6 +2247,7 @@ export function acrobat({rig,root,uniforms}) {
       offWall=true
       if(reset) struck=0
       else if(change) struck=smooth(9,26,lastPace)
+      crawlTurn=wallTurn(action.lip,v.x,v.y,dt,reset||change,crawlTurn)
       wall(age,dt,reset||change,v,beat,action.lip)
       sprintUp=action.lip ? 0 : wallRise(action.sprint,v.y,dt,reset||change,sprintUp)
       sprintStride+=dt*TAU*sprintRate(v.y)
