@@ -1434,7 +1434,10 @@ export function movement({table,root,uniforms,feet,eyes}) {
       }
     }
     if(inAir) fly(t,dt,travelSpeed,begin||!airborne,action)
-    feet.act=stunt || (skid>.3 ? 'skid' : inAir ? fly.turn || action.move || null : null)
+    // A slide scrapes like a skid, and lands no footfalls while it does.
+    const scraping=!inAir && action?.move==='slide'
+    if(scraping)feet.contact=0
+    feet.act=stunt || (skid>.3 || scraping ? 'skid' : inAir ? fly.turn || action.move || null : null)
     // The web wings' deploy weight, eased and folded by the air solver —
     // the meshes (wings.js) read it here, on the same clock as the pose.
     feet.wing=inAir ? fly.wing : 0

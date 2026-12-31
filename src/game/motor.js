@@ -65,7 +65,8 @@ export function createMotor(ctx) {
   const nearby = [], contact = {y:0,grade:null,stairs:false}
   const beam = new Vector3(), along = new Vector3()
   const leant = new Vector3()
-  const action = {brace:null, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
+  const chest = new Vector3(), probe = new Vector3()
+  const action = {brace:null, room:9, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
@@ -531,6 +532,11 @@ export function createMotor(ctx) {
     else {
       if (!onLedge && support.s?.tag === 'parapet' && !input.run) v.multiplyScalar(.36)
       motor.runSpeed = Math.hypot(v.x-support.vx,v.z-support.vz)
+      // How far ahead the next face is, for the drawing to keep clear of.
+      chest.set(p.x,p.y+.45,p.z)
+      probe.set(p.x+Math.sin(motor.yaw)*1.4,p.y+.45,p.z+Math.cos(motor.yaw)*1.4)
+      const clear = geo.cast(chest,probe,.02,false)
+      action.room = clear < 1.39 ? clear : 9
       if (action.mode === 'land' && remaining <= 0 && !action.move) mode('ground')
     }
   }
@@ -1178,6 +1184,7 @@ export function createMotor(ctx) {
       action.wetTouch = false
     }
     action.brace = null
+    action.room = 9
     action.catchAge += dt
     action.releaseAge += dt
     advance(t,dt,input,viewYaw,viewPitch)
