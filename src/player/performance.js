@@ -77,9 +77,12 @@ export function diveRow(){ return abDamaged ? SHIPPED_DIVE : RESTORED_DIVE }
 // thing they all share instead: where the line is stuck. The anchor crosses
 // the wire a few centimetres loose, so it is read on a coarse grid.
 const GRID=4
-export function fromAnchor(anchor) {
+// What happens off that line (a jump, a fall, a dive) draws from the same
+// anchor, salted by its kind and how many of that kind have come since.
+export function fromAnchor(anchor,salt=0) {
   const [x,y,z]=[anchor.x,anchor.y,anchor.z].map(v=>Math.round(v/GRID))
   let seed=Math.imul(x,73856093)^Math.imul(y,19349663)^Math.imul(z,83492791)
+  seed^=Math.imul(salt,0x27d4eb2d)
   // stirred, so neighbouring anchors do not give neighbouring sequences
   seed=Math.imul(seed^(seed>>>16),0x45d9f3b)
   seed=Math.imul(seed^(seed>>>16),0x45d9f3b)
@@ -89,7 +92,9 @@ export function fromAnchor(anchor) {
 // Record the impulse once, while the grounded stride and its support foot
 // are still known. A jump, its apex and its landing share the same choices.
 export function repertoire() {
-  let draw, previous, mode, since, count, grounded, pace, repeat, style, last
+  let draw, previous, mode, since, count, grounded, pace, repeat, style, last, line
+  const offLine=[0,0,0,0,0]
+  const since_=kind=>line && fromAnchor(line,1+kind+offLine.length*offLine[kind]++)
   const beat = {}
   function choose(weights,shared) {
     // From a shared sequence the draw is over every family, and a repeat is
@@ -128,6 +133,7 @@ export function repertoire() {
       draw=rng(771831)
       previous=1
       count=repeat=pace=since=0
+      line=null
       grounded=-Infinity
       style=last=-1
       mode=null
@@ -156,6 +162,15 @@ export function repertoire() {
       // A deliberate push has a loaded foot. With both feet settled, shift
       // the weight naturally, sometimes using the same side twice.
       const wallFoot=mode==='wall' ? beat.plant : 0
+      // The line last cast is what every viewer saw; a new one starts the
+      // counts again.
+      const anchored=cast && action?.shared && action.anchor
+      if(anchored) { line=action.anchor.clone(); offLine.fill(0) }
+      const shared=anchored ? fromAnchor(line) :
+        !cast && action?.shared ? since_(jump?0:fall?1:climb?2:3) : null
+      // the variation is the first thing drawn off a line, so a history of
+      // styles that differs cannot shift it
+      const offered=shared && !cast ? shared() : null
       let foot=wallFoot || takeoff || (repeat || draw()<.63 ? -previous : previous)
       beat.plant=0
       if(!cast) beat.push=foot
@@ -164,7 +179,6 @@ export function repertoire() {
       repeat=foot===previous ? repeat+1 : 0
       previous=foot
       since=t-age
-      const shared=cast && action?.shared && action.anchor ? fromAnchor(action.anchor) : null
       // The swing draws from the shipped row, or the original's five when the
       // ?ab pin asks; every other origin keeps its own row.
       const row=origin==='swing' && !hurdle ? swingRow() : emphasis[hurdle?'wall':origin]
@@ -172,7 +186,7 @@ export function repertoire() {
       if(cast && (beat.origin==='release'||mode==='swing')) beat.links++
       Object.assign(beat,{
         origin,count:++count,chain,foot,touch:-foot,hand:hand||foot,
-        speed:horizontal,vy:v?.y??11,style:shape,variation:shared ? (draw(),shared()) : draw(),
+        speed:horizontal,vy:v?.y??11,style:shape,variation:shared ? (draw(),offered ?? shared()) : draw(),
         rush:smooth(0,15.5,running),fromWall:mode==='wall',fromWater:mode==='swim'
       })
     } else if(next==='air' && mode==='swing') {
@@ -198,8 +212,10 @@ export function repertoire() {
     // retuned row behind the ?ab=damaged pin until the owner asks it back.
     const diving=!!action?.dive && !action.anchor && !action.ascent
     if(diving && !beat.dive) {
-      style=choose(diveRow())
-      Object.assign(beat,{style,variation:draw(),dive:true})
+      const shared=action.shared ? since_(4) : null
+      const offered=shared && shared()
+      style=choose(diveRow(),shared)
+      Object.assign(beat,{style,variation:shared ? (draw(),offered) : draw(),dive:true})
     } else if(!diving && beat.dive) beat.dive=false
     beat.age=Math.max(0,t-since)
     mode=next

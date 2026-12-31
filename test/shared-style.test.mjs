@@ -43,3 +43,26 @@ test('the families still vary and do not repeat back to back', () => {
   assert(new Set(styles).size>=5, 'variety under the restored seven-slot row')
   assert(styles.every((s,i)=>!i || s!==styles[i-1]), 'no repeats')
 })
+
+test('jumps, falls and dives after a shared cast draw alike for both viewers',()=>{
+  const old=repertoire(), late=repertoire(); let t=0
+  const both=(over,reset)=>{ t+=1/60; return [old(t,1/60,8,reset,{...air,...over},0),late(t,1/60,8,reset,{...air,...over},0)].map(b=>({...b})) }
+  old(t,1/60,8,true,{...air},0); late(t,1/60,8,true,{...air},0)
+  // one of them has a long history the other never saw
+  for(let i=0;i<9;i++){
+    for(const mode of ['ground','jump','air','wall']){ t+=1/60; old(t,1/60,8,false,{...air,mode,velocity:new Vector3(0,4,8)},0) }
+  }
+  both({mode:'ground'})
+  const picks=[]
+  const see=([a,b])=>picks.push([[a.style,a.variation],[b.style,b.variation]])
+  for(let c=0;c<20;c++){
+    both({mode:'swing',hand:1,anchor:new Vector3(c*31.7,50,c*-23.3)})
+    both({mode:'ground'}); see(both({mode:'jump',velocity:new Vector3(0,10,8)}))
+    see(both({mode:'air',dive:true})); both({mode:'air'}); see(both({mode:'air',dive:true}))
+    both({mode:'ground'}); see(both({mode:'air',velocity:new Vector3(0,0,8)}))
+    both({mode:'ground'}); see(both({mode:'wall'}))
+  }
+  const apart=picks.filter(([a,b])=>a[0]!==b[0]||a[1]!==b[1]).length
+  assert.equal(apart,0,apart+' of '+picks.length+' drawn apart')
+  assert(new Set(picks.map(p=>p[0][1])).size>picks.length*.9,'still varied')
+})
