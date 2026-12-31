@@ -1691,6 +1691,11 @@ export function acrobat({rig,root,uniforms}) {
       }
     }
     if(settle>0) prepare(hip,0,1,settle)
+    // The motor holds her the crest's clearance above the landing until .32:
+    // reach down through it, so the feet meet the top and do not hang over it.
+    // A speed vault already lands on its swung legs, a hurdle lands below.
+    if(!action.rushed && !action.over)
+      pelvis.y-=max(0,crest-.02)*smooth(.22,.31,age)*(1-smooth(.32,.36,age))
     aimX=.12*h
     aimY=-.23
     furrow=-.31

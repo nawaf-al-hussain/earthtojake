@@ -63,3 +63,27 @@ test('a climb that vaults onto a roof keeps both feet above it',async()=>{
   }
   assert.equal(frames,23,'vaulted onto the roof')
 })
+
+test('topping out, a foot comes down onto the roof instead of hanging over it',async()=>{
+  const top=8
+  const street={tag:'building',x:0,y:-1,z:-200,w:600,h:2,d:800}
+  const tower={tag:'building',grip:true,x:0,y:top/2,z:-120,w:60,h:top,d:16}
+  for(const run of [false,true]){
+    const motor=createMotor({shapes:[street,tower]})
+    motor.reset([0,0,-100],Math.PI,0)
+    const m=await own(false)
+    let t=0, first=true, checked=0
+    for(let i=0;i<900;i++){
+      motor.step(t+=dt,dt,{y:1,run},0,0)
+      const p=motor.position, action=motor.action
+      m.frame({x:p.x,y:p.y,z:p.z,yaw:motor.yaw,pace:motor.runSpeed,action},t,dt,first)
+      first=false
+      if(action.mode!=='vault' || action.age<.27)continue
+      const low=Math.min(...['ball_l','ball_r','ball_end_l','ball_end_r','foot_end_l','foot_end_r']
+        .map(n=>m.bones.find(b=>b.name===n)).filter(Boolean).map(b=>W(m.bones,b.name).y))-top
+      assert(low<.07,(run?'sprint':'plain')+' age '+action.age.toFixed(2)+': '+low.toFixed(3)+' m up')
+      checked++
+    }
+    assert(checked>3,'topped out')
+  }
+})
