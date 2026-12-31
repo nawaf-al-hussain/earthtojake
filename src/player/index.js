@@ -1,6 +1,7 @@
 import { brace } from './brace.js'
 import { brink } from './brink.js'
 import { slam } from './slam.js'
+import { trail } from './trail.js'
 import { slide } from './slide.js'
 import { clear } from './clear.js'
 import { wallMoves } from './wallmoves.js'
@@ -102,6 +103,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
   const lean = brace(root,bones)
   const wary = brink(root,bones)
   const smack = slam(root,bones)
+  const along = trail(root,bones)
   const low = slide(root,bones)
   const stopShort = clear(root,bones)
   const walled = wallMoves(root,bones)
@@ -174,6 +176,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     const bracing=lean(dt,dancing || groove.active ? null : action,reset)
     const peering=wary(dt,dancing || groove.active ? null : action,speed,reset)
     const hit=smack(dt,dancing || groove.active ? null : action,speed,reset)
+    if(along(dt,dancing || groove.active || fidgeting ? null : action,speed,reset)) root.updateMatrixWorld(true)
     const sliding=low(dt,dancing || groove.active ? null : action,reset)
     const short=!dancing && !groove.active && stopShort(action)
     const propped=walled(dt,dancing || groove.active ? null : action,reset)
