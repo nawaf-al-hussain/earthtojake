@@ -83,7 +83,8 @@ const bow=landing(false),thrown=landing(true)
 const window=(rows,from,to)=>rows.filter(r=>r.f>=from&&r.f<=to)
 
 test('a hard stopped landing draws the three-point, feet and hip on the roof',()=>{
-  for(const [rows,from] of [[bow,4],[thrown,10]]){
+  // From the fourth frame after the touch: the landing blends in over 70 ms.
+  for(const [rows,from] of [[bow,7],[thrown,13]]){
     const held=window(rows,from,26)
     assert.ok(held.every(r=>r.finite),'finite throughout')
     assert.ok(held.every(r=>r.act==='three'),'the stunt holds')
@@ -95,7 +96,7 @@ test('a hard stopped landing draws the three-point, feet and hip on the roof',()
 test('the bow: the chest folds over the thigh and the forearm braces across',()=>{
   // The braced take folds the chest deeper and, once settled, pulls one
   // hand in across the front thigh.
-  const held=window(bow,4,14)
+  const held=window(bow,7,14)
   assert.ok(Math.min(...held.map(r=>r.chest))>=58,
     'the chest folds deep: '+Math.min(...held.map(r=>r.chest)).toFixed(1))
   const settled=window(bow,18,26)
@@ -106,7 +107,7 @@ test('the bow: the chest folds over the thigh and the forearm braces across',()=
 })
 
 test('the thrown-back arm: the chest stays higher and both hands stay out',()=>{
-  const held=window(thrown,10,18)
+  const held=window(thrown,13,18)
   assert.ok(Math.max(...held.map(r=>r.chest))<=55,
     'the chest reads higher: '+Math.max(...held.map(r=>r.chest)).toFixed(1))
   const settled=window(thrown,10,26)
@@ -117,8 +118,8 @@ test('the thrown-back arm: the chest stays higher and both hands stay out',()=>{
 })
 
 test('the two takes are distinct pictures, and each rig draws the same one every time',()=>{
-  const bowChest=Math.min(...window(bow,4,14).map(r=>r.chest))
-  const thrownChest=Math.max(...window(thrown,10,18).map(r=>r.chest))
+  const bowChest=Math.min(...window(bow,7,14).map(r=>r.chest))
+  const thrownChest=Math.max(...window(thrown,13,18).map(r=>r.chest))
   assert.ok(bowChest-thrownChest>=8,'the folds read apart: '+(bowChest-thrownChest).toFixed(1))
   const again=landing(false)
   assert.deepEqual(again.map(r=>[r.f,r.act,r.chest.toFixed(3)]),

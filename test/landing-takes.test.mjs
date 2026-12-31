@@ -92,7 +92,8 @@ test('the far palm rides the blow and lifts with the eyes',()=>{
   // tap palm is the lower hand at the impact and the higher one after.
   const rows=land(own(),1,[[.05,.08,'jump'],[-1,.16]])
   const at=t=>rows.find(r=>Math.abs(r.t-t)<.025)
-  const impact=at(.2),held=at(.7)
+  // .25: just past the 70 ms the landing takes to blend in from .16.
+  const impact=at(.25),held=at(.7)
   // At the impact the tap palm sits lowest of the two; by the time the
   // eyes come up it has crossed above the palm that stays planted.
   const gap=impact&&impact.L-impact.R

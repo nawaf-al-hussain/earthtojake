@@ -1050,9 +1050,9 @@ export function movement({table,root,uniforms,feet,eyes}) {
       // Carry the whole pose through contact if neither sole is in reach.
       const gap=touch && airborne && beat.origin==='release' ? min(feet[0].y,feet[1].y)-previousRoot.y : 0
       const catchUp=gap>.14
-      // A roll or a three-point landing is drawn whole on the tick of the
-      // impact: that is the frame the picture holds.
-      blend=transition(t-dt,inAir||catchUp||!!stunt,catchUp ? .096+.126*smooth(.2,1.6,gap) : stunt ? .012 : span,launch,coil)
+      // A roll or a three-point landing takes over in a few frames: fast
+      // enough to hit, without the hands crossing a metre in one tick.
+      blend=transition(t-dt,inAir||catchUp||!!stunt,catchUp ? .096+.126*smooth(.2,1.6,gap) : stunt ? .07 : span,launch,coil)
     }
     if(touch) {
       const along=V(sin(root.rotation.y),0,cos(root.rotation.y))
