@@ -5,6 +5,7 @@ import {cut} from '../../src/player/cut.js'
 import {movement} from '../../src/player/movement.js'
 import {hairSpring} from '../../src/player/hair.js'
 import {poseHold} from '../../src/player/cadence.js'
+import {ease} from '../../src/player/ease.js'
 import {director} from '../../src/player/phases.js'
 import {bounded} from '../../src/player/bounded.js'
 export const V=(x,y,z)=>new Vector3(x,y,z)
@@ -21,6 +22,7 @@ export async function own(mesh=true){
   const feet=[V(),V()],eyes=V(),t2={bones,bind:table.bind}
   const animate=movement({table:t2,root,uniforms,feet,eyes})
   const follow=hairSpring(t2,root),hold=poseHold(bones),direct=director()
+  const smooth=ease(root,bones)
   // The game's last pass keeps shoes and hands out of solids. Pass a motor's
   // limits as s.limits, or contact will look far worse than it is in play.
   const bounds=bounded({table:t2,root,feet,eyes})
@@ -29,9 +31,11 @@ export async function own(mesh=true){
     const action=direct(s.action,dt,reset)
     bounds.restore()
     hold.restore()
+    smooth.restore()
     animate(t,dt,s.pace,reset,action)
     s.after?.(t,dt,reset)
     follow(dt,reset,uniforms.curlLag.value)
+    smooth.apply(dt,reset,!!s.dancing || action?.mode==='vault',action && action.mode+' '+action.move)
     root.updateMatrixWorld(true)
     if(s.limits){s.limits.gather(root.position);bounds.apply(dt,reset,action,s.limits);root.updateMatrixWorld(true)}
     feet.stroke=0

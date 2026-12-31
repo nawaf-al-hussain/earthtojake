@@ -20,6 +20,7 @@ import { layers, depth } from './layers.js'
 import { droplets } from './wet.js'
 import { wallContacts } from './climb.js'
 import { cadence, poseHold } from './cadence.js'
+import { ease } from './ease.js'
 import { director } from './phases.js'
 import { webWings } from './wings.js'
 import { figureShadows } from './shade.js'
@@ -109,6 +110,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
   const walled = wallMoves(root,bones)
   const seat = ledgeSit(root,bones)
   const hold = poseHold(bones)
+  const smooth = ease(root,bones)
   const direct = director()
   const bounds = bounded({table,root,feet,eyes})
   const wrists = [new T.Vector3(), new T.Vector3()]
@@ -167,6 +169,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     action=direct(action,dt,reset)
     bounds.restore()
     hold.restore()
+    smooth.restore()
     animate(t,dt,speed,reset,action)
     // G: dance in place. Any step, jump or swing hands the figure back.
     const dancing=groove(dt,!action || action.mode==='ground',speed,reset)
@@ -182,6 +185,10 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     const propped=walled(dt,dancing || groove.active ? null : action,reset)
     const seated=seat(dt,dancing || groove.active ? null : action,reset)
     follow(dt,reset,uniforms.curlLag.value)
+    // A jump between two poses is closed over a few ticks. A dance turns her
+    // about on purpose, and a vault is drawn to fit the box it crosses, so
+    // both are left to themselves.
+    smooth.apply(dt,reset,dancing || groove.active || action?.mode==='vault',action && action.mode+' '+action.move)
     // A dance holds the whole figure between drawings: the hips move on every
     // beat, and a body held above live hips would shake against them. Only
     // a glide keeps its feet live, as they slide along the floor. The tick

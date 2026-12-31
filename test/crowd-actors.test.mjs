@@ -6,6 +6,7 @@ import {movement} from '../src/player/movement.js'
 import {hairSpring} from '../src/player/hair.js'
 import {poseHold} from '../src/player/cadence.js'
 import {director} from '../src/player/phases.js'
+import {ease} from '../src/player/ease.js'
 import {looks} from '../src/game/look.js'
 import {pattern} from './crowd-pattern.mjs'
 
@@ -217,13 +218,15 @@ function own(){
     damp:u(new Vector2(-1e4,0))}
   const feet=[new Vector3(),new Vector3()],eyes=new Vector3(),table={bones,bind:p.bind}
   const animate=movement({table,root,uniforms,feet,eyes})
-  const follow=hairSpring(table,root),hold=poseHold(bones),direct=director()
+  const follow=hairSpring(table,root),hold=poseHold(bones),direct=director(),smooth=ease(root,bones)
   return {root,bones,feet,frame(s,t,dt,reset){
     root.position.set(s.x,s.y,s.z);root.rotation.y=s.yaw
     const action=direct(s.action,dt,reset)
     hold.restore()
+    smooth.restore()
     animate(t,dt,s.pace,reset,action)
     follow(dt,reset,uniforms.curlLag.value)
+    smooth.apply(dt,reset,action.mode==='vault',action.mode+' '+action.move)
     hold.apply(t,dt,reset,action,feet.stunt,!!feet.turn);root.updateMatrixWorld(true)
     feet.stroke=0
   }}

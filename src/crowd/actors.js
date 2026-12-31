@@ -60,6 +60,7 @@ import {movement} from '../player/movement.js'
 import {hairSpring} from '../player/hair.js'
 import {poseHold} from '../player/cadence.js'
 import {director} from '../player/phases.js'
+import {ease} from '../player/ease.js'
 import {figures,lightest,worn} from './figure.js'
 
 // How much of a character is drawn by how tall it stands on screen, in
@@ -468,6 +469,7 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
       follow:spider?null:hairSpring(table,group),
       hold:spider?{pace:{peak:0},restore(){},apply(){return false}}:poseHold(bones),
       direct:spider?null:director(),
+      smooth:spider?null:ease(group,bones),
       feet,eyes,draft:new Vector3(),web:webs?.make()??null,
       // Since the last pose: the time owed to the animation, the ticks
       // the next waits beyond its pace, and what was being done.
@@ -600,8 +602,10 @@ export function actors({scene,cast,size=12,renderer=null,camera=null,webs=null,s
     }
     const action=a.direct(s.action,dt,reset)
     a.hold.restore()
+    a.smooth.restore()
     a.animate(t,dt,s.pace,reset,action)
     a.follow(dt,reset,uniforms.curlLag.value)
+    a.smooth.apply(dt,reset,action.mode==='vault',action.mode+' '+action.move)
     // The lines and the level of detail read the wrists after this, so the
     // matrices refresh every frame, as the spider path and the player's own
     // movement() already do — a turning body (drawn on ones) makes poseHold
