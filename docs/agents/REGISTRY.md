@@ -74,11 +74,11 @@ date, record pointer.
   "mainline": "main",
   "sessions": [],
   "lastDeploy": {
-    "when": "2027-01-01 (~02:45)",
-    "bundle": "index-Dzyi09td.js",
-    "sha256": "07bef540efd89b27a9f01e2aef2ab0b2310313dd1a26b5a98a57297e82e715f7",
-    "worker": "da83b364-18d3-43c3-8b7e-afa749ebc8aa",
-    "record": "docs/build/DEPLOYMENTS.md — forty-seventh record (the sprint's walls: the pace follows the pose at last — climbBoost's +3.7 on the crawl's 7.8, the sprint climb paces 11.5 under the catch's 14; the held sprint holds the wall run at 12.5, the plain bleed byte-equal; sprintRate paces the run-up's cycle; physics 3.4; work commit 23d6562 landed 4da1093..0efcc40, suite 1439/1439, roster 106/106/107, pre-land preflight PASSED, deploy:check PASSED at the forty-sixth; worker da83b364, root c3b17c2e… (19,676 B) and bundle index-Dzyi09td.js sha256 07bef540… (1,615,922 B) byte-exact live with the paces constants in the served bytes, /race/board 200 + bare 400 + GET /race/replay 404 as shaped, live boot zero errors twice (98.4 % lit); tagged release/sprint-pace-2027-01-01; token rotation still due)"
+    "when": "2027-01-01 (~03:10)",
+    "bundle": "index-D_gvMyN4.js",
+    "sha256": "03518beac1dbeef84c1af087ae9268d19570ca090e19b7c203e2426c10147111",
+    "worker": "a2520d4f-12bd-48f0-a41e-3ceafe15060d",
+    "record": "docs/build/DEPLOYMENTS.md — forty-eighth record (the three moves: the alley kick carries across and catches the far wall — opposite()'s probe, the .08 wallWait, the crossing carry, the give-up refinement; the roof wind-up held .8 s slings her by the charge 24+22/23+10 with two lines out ahead from .25 s, the reels on them, slingArm straight along each, the body drawn back; the beat-timed launch turns over — front off releaseQuality>.85; physics rides 3.4 with no re-bump, boards carry; work commits 51fc106+f0540f7 landed 9662ee9..9f39c59 with the owner's authorship and dates, suite 1444/1444, three builds, roster 106/106/107, pre-land preflight PASSED, deploy:check PASSED at the forty-seventh; worker a2520d4f, root ea43fe1b… (19,676 B) and bundle index-D_gvMyN4.js sha256 03518bea… (1,617,503 B) byte-exact live, /race/board 200 + bare 400 + GET /race/replay 404 as shaped; tagged release/three-moves-2027-01-01; token rotation still due)"
   }
 }
 ```

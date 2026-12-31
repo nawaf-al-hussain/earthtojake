@@ -3669,3 +3669,56 @@ deployment zero errors **twice** (4,611 then 4,162 frame pixels changed in
 3 s, 98.4 % lit, 93.4 % non-black both times). Tagged
 `release/sprint-pace-2027-01-01`; no game code in this commit — the record
 alone. The token was pasted once more this round: rotation still due.
+
+## 2027-01-01 (forty-eighth record) — the three moves ride out: the alley kick, the roof slingshot and the beat-timed flip, the two exclusions the contact batch deferred, on the owner's token
+
+The owner's word — proceed with `three-mechanics#2`'s rebase onto the
+slide's motor.js and `slingshot#2`'s re-export — landed on
+`task/three-moves` as `9662ee9..9f39c59` through the full discipline (the
+check-in `e31459b`, the motor half `51fc106` carrying the owner's
+2026-12-30 date, the anim half `f0540f7` carrying the owner's 2026-12-31
+date, the check-out `9f39c59`). The three moves: a kick with a wall facing
+it carries straight across and catches it (`opposite()` probes a facing
+wall from .9 to 7 m up the kick's arc, the rebound opens the alley with a
+.08 wallWait, the carry holds her to its line at 15 m/s, the far wall is
+caught when she reaches it — and, the anim half's refinement, a kick
+stops pushing into a far wall it cannot catch); a roof wind-up held .8 s
+slings her when she jumps (`wound` accumulates under the held run, the
+release slings by the charge — 24+22·charge across, 23+10·charge up,
+`releaseQuality` .75+.25·charge — with two lines out ahead from .25 s,
+the reels riding them, each arm laid straight along its own line and the
+body drawn back like the stone in its sling); a launch timed to the beat
+turns over once (the `front` flip called off a `releaseQuality` over
+.85). The high-leap stride/soar of `three-mechanics#1` was verified
+already landed and evolved in acrobat.js — nothing to do there.
+
+Physics rides **3.4** exactly as the owner's word named — the
+assessment's double-3.3 bump dropped, `PHYSICS_VERSION` and both course
+pins and the island pin stand untouched, so the boards carry. Gates on
+the landed tree: the full node suite **1444/1444** (1440 + the four new
+contracts: kick after kick climbs between two facing walls, a full
+wind-up slings far while a quick jump is just a jump, a wound-up
+slingshot holds two lines and drops them on release, a beat-timed launch
+turns over and a late one does not), builds test/edge/capture clean over
+the standing roster, roster_check PASS **106/106/107**, pre-land preflight
+PASSED on the pushed branch, deploy:check PASSED at the forty-seventh
+immediately before firing.
+
+Deployed as worker `a2520d4f-12bd-48f0-a41e-3ceafe15060d` (7.64 s upload,
+bindings unchanged: CROWD_ROOM DO, PLAY D1, ASSETS, CROWD on). Verified
+live byte-first with no-store: the served root **byte-exact** (sha256
+`ea43fe1b…`, 19,676 B), the served bundle **index-D_gvMyN4.js** sha256
+`03518bea…` (1,617,503 B) **byte-exact live** (`cmp` against the local
+build), the served bytes carrying the three moves' markers — `sling`,
+`opposite`, `"launch"`, `24+22*`, `23+10*`, `.75+.25*` — beside every
+protected feel marker: the restored rows `3,3,3,3,3,2,2` /
+`1,1,1.5,1,1,1,.8`, wall-pride `13.5,17.4`, wall-rise `9.5,13.5` with the
+old `4.5,6.8` band absent, the round-15 swing row `4,4,4,4,4,3,2`, the
+wall run's held sprint `12.5` and `Shake it out`. The race shelf
+answering in shape: `/race/board?route=loop-15-p2.5` **200**, a bare
+`/race/board` **400**, `GET /race/replay` on an unknown **404**. Boot:
+indeterminable in this recycled sandbox (no WebGL — the dawn overlay
+death on every tree; the byte-exactness, the roster check, the probes and
+the 1444/1444 suite carry it). Tagged `release/three-moves-2027-01-01`;
+no game code in this commit — the record alone. The token was used for
+this deploy and scrubbed after per rule 7; rotation still due.
