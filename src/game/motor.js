@@ -16,7 +16,7 @@ import { wallRun } from './motion/wallrun.js'
 
 // Bumped whenever a change to the movement would alter a timed run. Each
 // leaderboard row records the version it was set on; boards carry over.
-export const PHYSICS_VERSION = '3.2'
+export const PHYSICS_VERSION = '3.3'
 
 export const G = 23.5
 const { clamp } = MathUtils
@@ -34,6 +34,8 @@ const SWING_PACE = 35, SWING_FLOW = 25
 // lasts about a fixed time, a little longer for the fastest landings, so
 // its length grows with the speed.
 const SKID = 12.5, ROLL = 24, SKID_TIME = .38, ROLL_TIME = .66
+// A tap of dive at a run drops into a slide on the speed already there.
+const SLIDE_FROM = 10, SLIDE_OUT = 6, SLIDE_TIME = .75, SLIDE_DRAG = 11
 const AIR_HOP = 9, AIR_CARRY = 17, AIR_LEAN = 13, AIR_TURN = .8
 // Gliding: hold the glide key in free flight, on the way down. `lift` is the
 // share of gravity the wing cancels and `fall` the sink rate it settles at.
@@ -86,7 +88,7 @@ export function createMotor(ctx) {
   let pushOff, shoulder, lastYaw, lastPitch, aiming, stepDown
   let blocked, apex, braced, heldDive, dropping, faceTime, lastFace
   let support, grace, buffer, leapTime, wallWait, lastJump, lastGrip, pushing, recast, toe
-  let line, tapped, eta, slide, landed, flicked, level, stalled
+  let ducked, lastDive, line, tapped, eta, slide, landed, flicked, level, stalled
   // The trick command's presentation gate: pressed once it opens, pressed
   // again it closes, a landing closes it. The poses read it to answer the
   // player with the flourish vocabulary; the motor itself never moves for
@@ -151,7 +153,7 @@ export function createMotor(ctx) {
     lastYaw = lastPitch = null
     aiming = 0
     launch.set(0,0,0)
-    lastJump = lastGrip = blocked = tapped = landed = flicked = coast = false
+    lastJump = lastGrip = blocked = tapped = landed = flicked = coast = ducked = lastDive = false
     caught = spent = holding = false
     hidden = 0
     hiddenInDive = lostInDive = false
@@ -421,6 +423,16 @@ export function createMotor(ctx) {
       move('skid')
     }
     landed = false
+    if (ducked && input.run && action.mode === 'ground' && !action.move && !driver && !grip &&
+        !support.s?.dynamic && pace0 > SLIDE_FROM) move('slide')
+    if (action.move === 'slide') {
+      if (grip || pace0 < SLIDE_OUT || action.moveAge >= SLIDE_TIME) action.move = null
+      else {
+        const cut = SLIDE_DRAG*dt/pace0
+        v.x -= rx*cut
+        v.z -= rz*cut
+      }
+    }
     if (action.move === 'roll' || action.move === 'skid') {
       if (grip || pace0-wanted < .6 || pace0 < 1) action.move = null
       else skid(dt,rx,rz,pace0,wanted)
@@ -1304,6 +1316,9 @@ export function createMotor(ctx) {
     tapped = !!(input.jumpDown || (input.jump && !lastJump))
     if (tapped) buffer = .14
     lastJump = !!input.jump
+    ducked = !!input.dive && !lastDive
+    lastDive = !!input.dive
+    if (action.move === 'slide' && action.mode !== 'ground') action.move = null
     if (input.trickDown) trickGate = !trickGate
     action.trickGate = trickGate
     // With the gate open the stick also names the trick: back for a
