@@ -16,7 +16,7 @@ import { wallRun } from './motion/wallrun.js'
 
 // Bumped whenever a change to the movement would alter a timed run. Each
 // leaderboard row records the version it was set on; boards carry over.
-export const PHYSICS_VERSION = '3.4'
+export const PHYSICS_VERSION = '3.5'
 
 export const G = 23.5
 const { clamp } = MathUtils
@@ -34,6 +34,10 @@ const SWING_PACE = 35, SWING_FLOW = 25
 // lasts about a fixed time, a little longer for the fastest landings, so
 // its length grows with the speed.
 const SKID = 12.5, ROLL = 24, SKID_TIME = .38, ROLL_TIME = .66
+// A tap of dive within TUCK seconds of a hard touchdown, stick held, rolls
+// it clean: the roll bites at CLEAN_BITE of its usual brake and a jump out of
+// it leaps as from a slide. A second tap inside TUCK_WAIT earns nothing.
+const TUCK = .2, TUCK_WAIT = .5, HARD = 27, CLEAN_BITE = .35
 // A tap of dive at a run drops into a slide on the speed already there.
 const SLIDE_FROM = 10, SLIDE_OUT = 6, SLIDE_TIME = .75, SLIDE_DRAG = 11
 // Jumping out of one springs long and low.
@@ -91,7 +95,7 @@ export function createMotor(ctx) {
   let pushOff, shoulder, lastYaw, lastPitch, aiming, stepDown
   let blocked, apex, braced, heldDive, dropping, faceTime, lastFace
   let support, grace, buffer, leapTime, wallWait, lastJump, lastGrip, pushing, recast, toe
-  let ducked, lastDive, line, tapped, eta, slide, landed, flicked, level, stalled
+  let clean, tuck, tuckWait, ducked, lastDive, line, tapped, eta, slide, landed, flicked, level, stalled
   // The trick command's presentation gate: pressed once it opens, pressed
   // again it closes, a landing closes it. The poses read it to answer the
   // player with the flourish vocabulary; the motor itself never moves for
@@ -159,6 +163,8 @@ export function createMotor(ctx) {
     aiming = 0
     launch.set(0,0,0)
     lastJump = lastGrip = blocked = tapped = landed = flicked = coast = ducked = lastDive = false
+    clean = false
+    tuck = tuckWait = 0
     caught = spent = holding = false
     hidden = 0
     hiddenInDive = lostInDive = false
@@ -268,7 +274,7 @@ export function createMotor(ctx) {
       }
     }
     let lift = grip ? (run ? 22 : 18) : go ? (run ? 24.5 : 21) : 18.5
-    if (!grip && action.move === 'slide' && go) {
+    if (!grip && go && (action.move === 'slide' || clean && action.move === 'roll')) {
       v.x = x+heading.x*(Math.max(speed,kick)+LEAP_PUSH)
       v.z = z+heading.z*(Math.max(speed,kick)+LEAP_PUSH)
       lift = LEAP_LIFT
@@ -461,7 +467,8 @@ export function createMotor(ctx) {
     const remaining = .35-action.age
     if (landed && !grip && !driver) {
       const spare = slide-wanted
-      if (slide > ROLL && spare > 6) move('roll')
+      clean &&= slide > SKID && flat(intent) > .05
+      if (clean || slide > ROLL && spare > 6) move('roll')
       else if (slide > SKID && spare > 5) move('skid')
     } else if (!action.move && action.mode === 'ground' && !driver && !grip && flat(intent) < .05 &&
         pace0 > SKID && !input.walk) {
@@ -480,7 +487,8 @@ export function createMotor(ctx) {
       }
     }
     if (action.move === 'roll' || action.move === 'skid') {
-      if (grip || pace0-wanted < .6 || pace0 < 1) action.move = null
+      const rolledOut = clean && action.move === 'roll' && action.moveAge >= ROLL_TIME
+      if (grip || rolledOut || pace0-wanted < .6 || pace0 < 1) action.move = null
       else skid(dt,rx,rz,pace0,wanted)
     }
     if (action.move) delta.set(0,0,0)
@@ -620,6 +628,8 @@ export function createMotor(ctx) {
         brake = Math.min(150,Math.max(brake,speed*speed/(2*Math.max(.3,edge-.5))))
       }
     }
+    // Letting go of the stick gives up the bonus, so the edge guard holds.
+    if (rolling && clean && wanted) brake *= CLEAN_BITE
     const next = Math.max(wanted,speed-brake*dt)
     let c = 1, q = 0
     if (wanted > 0) {
@@ -1000,6 +1010,7 @@ export function createMotor(ctx) {
     motor.runSpeed = slide = Math.hypot(v.x-support.vx,v.z-support.vz)
     action.landSpeed = slide
     action.impactSpeed = Math.hypot(slide,impact)
+    clean = tuck > 0 && impact >= HARD
     landed = true
     eta = Infinity
     zip.restore()
@@ -1406,6 +1417,12 @@ export function createMotor(ctx) {
     lastJump = !!input.jump
     ducked = !!input.dive && !lastDive
     lastDive = !!input.dive
+    tuck = Math.max(0,tuck-dt)
+    tuckWait = Math.max(0,tuckWait-dt)
+    if (ducked && (action.mode === 'air' || action.mode === 'jump' || action.mode === 'swing')) {
+      tuck = tuckWait > 0 ? 0 : TUCK
+      tuckWait = TUCK_WAIT
+    }
     if (action.move === 'slide' && action.mode !== 'ground') action.move = null
     if (input.trickDown) trickGate = !trickGate
     action.trickGate = trickGate

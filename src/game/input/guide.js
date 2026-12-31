@@ -16,6 +16,7 @@ export const GUIDE = {
     ['Jump', 'Space'],
     ['Dive', 'Q', 'Ctrl'],
     ['Slide (tap while sprinting)', 'Q'],
+    ['Timed roll (tap before a hard landing)', 'Q'],
     ['Look', 'Mouse', '← → ↑ ↓'],
     ['Zoom', 'Mouse wheel'],
     ['Face the checkpoint', 'F', 'T'],
@@ -39,6 +40,7 @@ export const GUIDE = {
     ['Jump', '~Jump button'],
     ['Dive', '~Dive button'],
     ['Slide', '~Tap Dive while running'],
+    ['Timed roll', '~Tap Dive just before landing'],
     ['Face the checkpoint', '~Tap the arrow'],
     ['Big map', '~Tap the map'],
     ['Pause', '~Pause, top right']
@@ -52,6 +54,7 @@ export const GUIDE = {
     ['Jump', 'A'],
     ['Dive', 'B'],
     ['Slide (tap while sprinting)', 'B'],
+    ['Timed roll (tap before a hard landing)', 'B'],
     ['Face the checkpoint', '~Click the right stick'],
     ['Big map', 'Y'],
     ['Restart', 'View'],
