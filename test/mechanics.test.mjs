@@ -40,3 +40,18 @@ test('a full wind-up slings her far; a quick jump is just a jump',()=>{
   assert(!quick.launched,'quick')
   assert(full.launched && full.rise>quick.rise+4 && full.far>quick.far+20,JSON.stringify({quick,full}))
 })
+
+test('a wound-up slingshot holds two lines, and drops them on release',()=>{
+  const roof={tag:'building',x:0,y:5,z:0,w:60,h:10,d:60,roof:true}
+  const m=createMotor({shapes:[ground,roof]}); m.reset([0,10,0],0,0)
+  let t=0
+  const step=input=>m.step(t+=1/60,1/60,{x:0,y:0,...input},0,0)
+  for(let i=0;i<30;i++)step({})
+  assert.equal(m.action.sling,null)
+  for(let i=0;i<90;i++)step({run:true})
+  const [left,right]=m.action.sling.at
+  assert(m.action.sling.pull>.8 && left.distanceTo(right)>8)
+  step({run:true,jump:true,jumpPressed:true,jumpDown:true})
+  for(let i=0;i<5;i++)step({run:true})
+  assert.equal(m.action.sling,null)
+})

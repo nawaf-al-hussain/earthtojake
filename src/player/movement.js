@@ -740,6 +740,18 @@ function perchArm(joints,side,key,{root,action,ready},hold,upper,fore,wrist) {
   wrist.slerp(turnOnto(along,face,fingers,palm),hold)
 }
 
+// Wound up in the slingshot, each arm lies straight along its own line.
+function slingArm(joints,side,key,{root,action},upper,fore,wrist) {
+  const b=joints['upperarm'+key].b
+  b.updateWorldMatrix(true,false)
+  const along=root.worldToLocal(action.sling.at[side>0 ? 0 : 1].clone())
+    .sub(root.worldToLocal(b.getWorldPosition(V()))).normalize()
+  const P=name=>joints[name+key].p, back=V(0,0,-1), weight=sat(action.sling.pull*3)
+  upper.slerp(turnOnto(P('lowerarm').clone().sub(P('upperarm')),back,along,back),weight)
+  fore.slerp(turnOnto(P('hand').clone().sub(P('lowerarm')),back,along,back),weight)
+  wrist.slerp(turnOnto(P('middle_01').clone().sub(P('hand')),back,along,back),weight)
+}
+
 function arm({joints,pose},leg,body) {
   const {t,phase,move,run,dash,chest,breath,steer,settle,catchArm:brace,lead}=body
   const {side,knee}=leg
@@ -807,6 +819,7 @@ function arm({joints,pose},leg,body) {
     body.ready ? sweep(body.ready,side,chest,clavicle,upper,fore,wrist) : 0
   pose('shoulder'+key,clavicle)
   if(hold>0) perchArm(joints,side,key,body,hold,upper,fore,wrist)
+  if(body.action?.sling) slingArm(joints,side,key,body,upper,fore,wrist)
   pose('upperarm'+key,upper)
   pose('lowerarm'+key,fore)
   pose('hand'+key,wrist)
@@ -1257,6 +1270,10 @@ export function movement({table,root,uniforms,feet,eyes}) {
       center.y-=(.284-.131*run+.066*slide+impact.depth)*sink
     } else if(skid) center.y-=.27*skid
     if(!landing) center.y-=heft.dip
+    // Drawn back on the lines like a stone in its sling.
+    const pulled=action?.sling?.pull ?? 0
+    center.z-=.24*pulled
+    center.y-=.08*pulled
     if(landing && touchPose) {
       const carry=1-smooth(0,.084,age)
       center.lerp(touchPose.position,carry)
@@ -1374,7 +1391,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
     let rollBody=.11*weight-.039*sway-(.147+.125*run+.137*dash)*steer*move+.01*sin(1.764*t)+
       (landing ? impact.tilt*lead*sink : 0)-.088*(slope?.bank||0)+(beam?.roll||0)
     if(!landing) {
-      pitch+=heft.pitch
+      pitch+=heft.pitch-.3*(action?.sling?.pull ?? 0)
       yawBody+=heft.twist
       rollBody+=heft.bank
     }

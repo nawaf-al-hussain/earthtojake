@@ -72,7 +72,7 @@ export function createMotor(ctx) {
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
-    cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1, trickGate:false, trickAim:null, sprint:false}
+    cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1, trickGate:false, trickAim:null, sprint:false, sling:null}
   // `geo` answers what stands where, for whatever asks without moving (courses/place.js).
   const motor = {position:p, velocity:v, yaw:Math.PI, runSpeed:0, action, reset, step, cast:geo.cast, geo, street:feet.street,
     limits:limits(geo)}
@@ -540,8 +540,11 @@ export function createMotor(ctx) {
     // blow. The other wall may be the one the player is pressing into.
     const other = corner?.s.tag === 'building' && (hit.s.tag === 'building' || hit.s.tag === 'prop') &&
       corner.nx*intent.x+corner.nz*intent.z < -.42
-    if (alley && hit && hit.nx*alley.x+hit.nz*alley.z < -.5 && catchWall(hit,false,false,alley)) alley = null
-    else if (hit && (facing || other || ledge === hit || ledge?.s.tag === 'freight') && !grip && !dropping) {
+    // At the far wall: catch it, or stop pushing into what cannot be caught.
+    if (alley && hit && wallWait <= 0 && hit.nx*alley.x+hit.nz*alley.z < -.5) {
+      catchWall(hit,false,false,alley)
+      alley = null
+    } else if (hit && (facing || other || ledge === hit || ledge?.s.tag === 'freight') && !grip && !dropping) {
       // A normal wall responds in .1 s. Wait for the landing to finish
       // and the feet to stay planted for .17 s before climbing a corner
       // or carrying forward input through the end of a dive.
@@ -1289,6 +1292,15 @@ export function createMotor(ctx) {
       action.mode === 'ground' && !motor.runSpeed && support?.s?.tag === 'building' &&
       support.s.roof && !action.support && !action.sample
     wound = action.windup ? wound+dt : 0
+    // Wound up a moment, she has a line out to each side ahead and leans on
+    // them: the drawing's cue for the slingshot.
+    if (wound > .25) {
+      const hx = Math.sin(motor.yaw), hz = Math.cos(motor.yaw)
+      action.sling = {
+        pull: Math.min(1,(wound-.25)/1.35),
+        at: [1,-1].map(side => new Vector3(p.x+hx*11+hz*side*4.5,p.y+3.6,p.z+hz*11-hx*side*4.5))
+      }
+    } else action.sling = null
     action.drop = apex-p.y
     river?.observe()
   }
