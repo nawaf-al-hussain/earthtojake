@@ -26,6 +26,12 @@ const wallFamily = new Set(['wallIn','wall','wallRun','wallOut'])
 const airStates = new Set(['jump','rise','fall','dive','zip',
   'swingStart','swing','swingHead','swingQuit'])
 
+// The body is swinging. Two sources report it: the classic motor (mode
+// 'swing', its own pendulum) and the SpiderFuser arc, whose swing rides the
+// action as `web` (the surface sync in motion/spidey/attach.js — the arc
+// owns the root, so the motor's own fields must stay untouched there).
+const swinging = action => !!action && (!!action.web || action.mode === 'swing')
+
 // The swing loop's fold, read off the arc the motor actually flies. The
 // motor carries no phase field — the arc's shape reaches the animation
 // through velocity.y (the descent into and the rise out of the bottom of
@@ -81,21 +87,23 @@ export function spiderController({available=null,pose=true}={}){
     const v=action.velocity, vy=v?v.y:0
     // A web zip and a line hoist, however they arrive: the local view draws
     // the zip as air, the wire carries the swing it was filed under, and a
-    // hoist is a wire-only move for being pulled up the line.
-    if(move==='zip'&&(mode==='air'||mode==='swing'||mode==='jump')){
+    // hoist is a wire-only move for being pulled up the line. Both outrank
+    // the swing they may have been filed under.
+    if(move==='zip'&&(mode==='air'||mode==='swing'||mode==='jump'||action.web)){
       if(state==='zip'&&!done)return null
       return 'zip'
     }
-    if(move==='hoist'&&(mode==='air'||mode==='swing'||mode==='jump'))return 'rise'
+    if(move==='hoist'&&(mode==='air'||mode==='swing'||mode==='jump'||action.web))return 'rise'
     // A wall run is filed in the air by the motor (and the wire), whichever
     // way the snapshot carries it.
     if(move==='wallrun')return 'wallRun'
-    // Swinging: the start holds while the catch lands, then the loop — or
-    // the head-down fold, on a steep descent (see HEAD) or a held dive. A
-    // fresh catch always re-opens from the start, even out of a release
-    // one-shot still on screen: a hand that just grabbed a line walks the
-    // catch, whatever the last swing left playing.
-    if(mode==='swing'){
+    // Swinging, from either source (see `swinging` above): the start holds
+    // while the catch lands, then the loop — or the head-down fold, on a
+    // steep descent (see HEAD) or a held dive. A fresh catch always re-opens
+    // from the start, even out of a release one-shot still on screen: a hand
+    // that just grabbed a line walks the catch, whatever the last swing left
+    // playing.
+    if(swinging(action)){
       if(state!=='swingStart'&&state!=='swing'&&state!=='swingHead')
         return 'swingStart'
       if(state==='swingStart'&&!done)return null
@@ -175,7 +183,7 @@ export function spiderController({available=null,pose=true}={}){
     // before velocity alone may flip the decision (an explicit dive folds
     // at once, both ways).
     headHeld+=dt
-    if(action&&action.mode==='swing'){
+    if(swinging(action)){
       const vy=action.velocity?.y??0
       const canFlip=headHeld>=HEAD.dwell
       if(!headDown&&canFlip&&(action.dive||vy<HEAD.enter)){headDown=true;headHeld=0}

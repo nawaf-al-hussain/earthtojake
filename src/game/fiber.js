@@ -205,13 +205,20 @@ export function createFiber(ctx) {
     const {action}=motor
     if(t===0) reset()
     if(dt<=0) return
+    // The line's source: the SpiderFuser arc reports its swing on
+    // `action.web` (motion/spidey/attach.js surface sync — the arc owns the
+    // root, so the motor's own anchor stays untouched there); the classic
+    // strand reports on the action itself. The web report wins when present.
+    const web=action.web
+    const anchor=web?.anchor??action.anchor
+    const hand=web?.hand??action.hand
     if(action.move==='zip' && action.anchor) dash=action.anchor
     const bare=!!action.anchor && action.anchor===dash
     for(let i=0;i<2;i++) {
-      const anchor=!bare && action.hand===(i?-1:1)?action.anchor:null
-      reels[i].step(t,dt,player.wrists[i],anchor,action,motor.yaw??0,ctx.u,player.pace?.peak??0)
+      const reeled=!bare && hand===(i?-1:1)?anchor:null
+      reels[i].step(t,dt,player.wrists[i],reeled,action,motor.yaw??0,ctx.u,player.pace?.peak??0)
     }
-    marks.step(t,dt,motor,player,bare ? 0 : action.hand)
+    marks.step(t,dt,motor,player,bare ? 0 : hand)
     nib.flush()
   }
   return {step,reset,dye(color){dye.tint=(color||plain).tint}}

@@ -149,7 +149,16 @@ export function play(ctx,asset,first){
 
   function listen(){
     const {x,y,z}=motor.position
-    const {mode,age,hand,tension,impact}=motor.action
+    const {age,impact}=motor.action
+    // The wire's swing view: the SpiderFuser arc reports itself on
+    // action.web (motion/spidey/attach.js surface sync), the classic strand
+    // on the action's own fields. Whichever holds, the wire carries a swing
+    // — hand and tension ride, so a remote player's machine sees the swing
+    // from the same action shape it plays locally.
+    const web=motor.action.web
+    const mode=web?'swing':motor.action.mode
+    const hand=web?.hand??motor.action.hand
+    const tension=web?.tension??motor.action.tension
     return {t,scoreTime:t+ctx.scoreOffset,x,y,z,yaw:lens.yaw,wind:u.wind.value,foot:actor.feet.contact,
       paused:state.paused,speed:mode==='ground'||mode==='land'||mode==='swim'?motor.runSpeed:motor.velocity.length(),
       mode,age,hand,tension,impact,vy:motor.velocity.y,act:actor.feet.act,peak:actor.pace.peak,

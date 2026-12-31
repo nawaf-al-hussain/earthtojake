@@ -60,12 +60,21 @@ export function chordFromAnchor(playerPos, anchor) {
 // input stripped always, everything neutral while the web holds the root.
 // `motor` is the shared motor object (position, street, yaw, action) — the
 // same one main.js reads for the root.
+//
+// Stage 1.5: the hook keeps the mode's last swing event on the mode
+// (`mode.lastEvent`: tension, phase and, on a release, the launch force
+// FinalForce computed — until now it was computed and dropped, so a release
+// fell dead), and answers the swing's side, so the post-step surface sync
+// (createSwingSync below) can report the swing to the game's shared action
+// surface. Without it the arc moves the root while the motor reports air —
+// the animator, the web spool and the reach layer never see a swing.
 export function createWebHook(mode, search = findWebAnchor) {
   let aim = null   // where the view points at the ask: the web goes there
   let chord = null // the tether plane's forward, set at the attach
   return function webTick(input, dt, time, camera, motor) {
     const position = motor.position
     let stepped = false
+    let event = null
     if (!mode.attached) {
       if (input.grip) {
         // The ask: aim once per hold, search the city each tick — the player
@@ -76,7 +85,7 @@ export function createWebHook(mode, search = findWebAnchor) {
         const found = search({
           geo: mode.geo, position, aim, street: motor.street,
         })
-        mode.fixedStep(dt, found ? {
+        event = mode.fixedStep(dt, found ? {
           time,
           webPoint: found.anchor,
           groundHeight: found.heightAbove,
@@ -94,7 +103,7 @@ export function createWebHook(mode, search = findWebAnchor) {
         aim = null
         // idle: the mode advances nothing, but the character still mirrors
         // the shared motor's state (Idle/Sprint/air) for the player it rides
-        mode.fixedStep(dt, {
+        event = mode.fixedStep(dt, {
           time,
           action: motor.action, speed: motor.runSpeed, yaw: motor.yaw,
           vy: motor.velocity?.y,
@@ -119,16 +128,90 @@ export function createWebHook(mode, search = findWebAnchor) {
       // real road height now). Over open water with nothing below the floor
       // reads -Infinity and the math's comparison simply never lifts.
       const g = groundAt(mode.geo, position, motor.street)
-      const r = mode.fixedStep(dt, {
+      event = mode.fixedStep(dt, {
         time, tetherFwd: chord, inputDir: dir, inputMag: mag,
         jumpCharge: 0, roadHeight: g.groundY, groundHeight: g.heightAbove,
         action: motor.action, speed: motor.runSpeed, yaw: motor.yaw,
         vy: motor.velocity?.y,
       })
-      if (r.event === 'release') chord = null
+      if (event && event.event === 'release') chord = null
     }
+    // The swing event rides the mode for the surface sync (and, on a
+    // release, the launch force that FinalForce paid for).
+    mode.lastEvent = event
     return spideyInputSplit(input, mode.attached).input
   }
 }
 
-export default { viewForward, chordFromAnchor, createWebHook }
+// ---------------------------------------------------------------------------
+// The swing surface sync (Stage 1.5). Runs once per fixed step, AFTER the
+// shared motor step, and reports the mode's swing on the motor's own action
+// — through `action.web`, a field the motor never reads. The classic motor
+// reports its swings with action.mode/anchor/hand/tension and drives its own
+// pendulum from those same fields; the SpiderFuser arc owns the root
+// instead, so the motor's own fields must stay untouched (an anchor written
+// on the action would wake the motor's rope code next tick and fight the
+// arc). Every consumer of the swing that is not the motor itself — the
+// Spider-Man animator and its controller, the reach layer, the web spool,
+// the listen() wire — reads `action.web` first and the classic fields when
+// it is absent. The one-tick delay (written after the step, read during the
+// next step's animate) is a single 1/60 s frame; the arc itself moves every
+// tick either way.
+//
+// The sync also keeps the motor's velocity honest: while the arc holds the
+// root it writes the measured per-tick travel back into motor.velocity, so
+// the neutral motor integrates the SAME motion the arc produces instead of
+// compounding its own stale velocity with gravity — the two drivers had been
+// fighting for the same position (the release then fell dead on the stale
+// vector, and the arc's launch was computed and discarded).
+//
+// `hand` answers which fist holds the line, by the classic strand's own
+// geometric rule (strand.attach signs it from which side of the course the
+// anchor falls on: cross(course, toAnchor).z > 0 → 1, the body's left).
+export function createSwingSync(mode) {
+  const last = { x: 0, y: 0, z: 0, has: false, attached: false }
+  return function sync(motor, dt) {
+    const pos = motor.position
+    const attached = !!mode.attached && !!mode.web.anchor
+    if (attached) {
+      // The arc's velocity: the whole tick's travel (the arc's move plus
+      // whatever the neutral motor added) over the step. Finite or nothing.
+      if (last.has && dt > 0) {
+        const vx = (pos.x - last.x) / dt, vy = (pos.y - last.y) / dt, vz = (pos.z - last.z) / dt
+        if (Number.isFinite(vx + vy + vz) && Math.hypot(vx, vy, vz) < 130) {
+          motor.velocity.set(vx, vy, vz)
+        }
+      }
+      const a = mode.web.anchor
+      const ev = mode.lastEvent
+      // The side: the classic rule (strand.attach) on the measured travel
+      // direction; before any travel is known, on the body's own facing.
+      const vx = motor.velocity.x, vz = motor.velocity.z
+      const sp = Math.hypot(vx, vz)
+      const fx = -Math.sin(motor.yaw ?? 0), fz = -Math.cos(motor.yaw ?? 0)
+      const cx = sp > .5 ? vx / sp : fx, cz = sp > .5 ? vz / sp : fz
+      const ax = a.x - pos.x, az = a.z - pos.z
+      const side = (cx * az - cz * ax) > 0 ? 1 : -1
+      motor.action.web = {
+        anchor: { x: a.x, y: a.y, z: a.z },
+        hand: side,
+        tension: Math.min(1, Math.max(0, ev?.tension ?? 0)),
+        phase: ev && ev.phase != null ? ev.phase : null,
+      }
+    } else {
+      // Off the arc: the report goes. A release hands the launch in — the
+      // motor takes the exit velocity the arc paid for, and the controller
+      // (seeing the report gone) plays the release clip on its own state.
+      if (last.attached && mode.lastEvent && mode.lastEvent.event === 'release' && mode.lastEvent.launch) {
+        const l = mode.lastEvent.launch
+        if (Number.isFinite(l.x + l.y + l.z)) motor.velocity.set(l.x, l.y, l.z)
+      }
+      motor.action.web = null
+    }
+    last.x = pos.x; last.y = pos.y; last.z = pos.z
+    last.has = true
+    last.attached = attached
+  }
+}
+
+export default { viewForward, chordFromAnchor, createWebHook, createSwingSync }

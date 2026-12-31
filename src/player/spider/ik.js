@@ -408,7 +408,13 @@ export function makeSwingIK(chains,rootRef){
     updateMatrixWorld=true}){
     diag.weight=0;diag.wrote=false;diag.side=0;diag.err=0;diag.gap=0
     diag.target=null;diag.reachable=false
-    const anchor=action?.anchor,hand=action?.hand|0
+    // The swing's source: the SpiderFuser arc reports itself on `action.web`
+    // (the surface sync in motion/spidey/attach.js — the arc owns the root,
+    // so the motor's own anchor field stays untouched there); the classic
+    // motor reports on the action itself. The web wins when it is present.
+    const web=action?.web
+    const anchor=web?.anchor??action?.anchor
+    const hand=(web?.hand??action?.hand)|0
     const attached=!!anchor&&(hand===1||hand===-1)&&!dancing&&clipWeight>.2
     if(reset)for(const side of ['left','right']){
       const arm=arms[side]
@@ -435,7 +441,7 @@ export function makeSwingIK(chains,rootRef){
     // the line whatever the body's yaw, and never rolls for a line that
     // hangs straight overhead.
     let biasWrote=false
-    const tension=Math.min(1,Math.max(0,action?.tension??0))
+    const tension=Math.min(1,Math.max(0,web?.tension??action?.tension??0))
     const biasArm=arms.left&&arms.right
       ?(arms.left.w>=arms.right.w?arms.left:arms.right)
       :(arms.left||arms.right)

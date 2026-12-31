@@ -175,6 +175,10 @@ export function makeSpiderPlayer(asset,shared={},look={}){
   // a clip, only the visible body does.
   const bank=asset.animations??[]
   const byName=n=>bank.find(a=>a.name===n)
+  // The probe may ask for the procedural rig alone (the ground-contact
+  // reference measurement): ?spiderpose leaves every state posed, so the
+  // mixer never writes and the sole the rig itself stands on is readable.
+  const poseOverride=typeof location!=='undefined'&&location.search.includes('spiderpose')
   const FULLBANK=['idle','walk','run','run_stop','crouch_basic','jump_from_idle',
     'jump_from_idle_start','jump_from_run_start','jump_from_idle_high',
     'parkour_land_small','parkour_land_big','jump_over_obstacle1',
@@ -184,6 +188,51 @@ export function makeSpiderPlayer(asset,shared={},look={}){
   const full=FULLBANK.every(n=>byName('asm2-'+n))
   let anim=null,clipState=null,clipWeight=0
   const driven=[]
+  // The ground contact: while the motor stands the root on a surface, the
+  // sole is clamped to the plane by riding the hip bone's local position —
+  // the one joint every pose writes — by the measured penetration of the
+  // actual skinned geometry. The clamp lifts by exactly how deep the sole
+  // is, so it never pops, and it owns the contact for the procedural rig
+  // and the clip bank alike; the air, wall and swing states keep their
+  // authored soles. The band is the shoes only — the foot-region vertices
+  // whose skinned bind pose hangs lowest — so hands near the ground in a
+  // crouch never read as contact.
+  const hipBone=bones.find(b=>b.name==='hip')
+  const soleVec=new T.Vector3()
+  let soleBand=null
+  const soleDepth=()=>{
+    const pos=mesh.geometry.getAttribute('position')
+    if(!soleBand){
+      const footSet=new Set(['foot_l','foot_r','foot_end_l','foot_end_r',
+        'ball_l','ball_r','toe_l','toe_r','foot_l_end','foot_r_end'])
+      const si=mesh.geometry.getAttribute('skinIndex').array
+      const sw=mesh.geometry.getAttribute('skinWeight').array
+      const foot=[]
+      for(let i=0;i<pos.count;i++){
+        let best=0,bi=0
+        for(let k=0;k<4;k++){
+          const w=sw[i*4+k]
+          if(w>best){best=w;bi=si[i*4+k]}
+        }
+        if(footSet.has(bones[bi]?.name))foot.push(i)
+      }
+      const bindY=new Map(foot.map(i=>[i,0]))
+      for(const i of foot){
+        soleVec.fromBufferAttribute(pos,i)
+        mesh.applyBoneTransform(i,soleVec)
+        bindY.set(i,soleVec.y)
+      }
+      foot.sort((a,b)=>bindY.get(a)-bindY.get(b))
+      soleBand=foot.slice(0,600)
+    }
+    let min=1e9
+    for(const i of soleBand){
+      soleVec.fromBufferAttribute(pos,i)
+      mesh.applyBoneTransform(i,soleVec)
+      if(soleVec.y<min)min=soleVec.y
+    }
+    return min
+  }
   // The swing reach layer (ik.js): the motor's hand, held on the line it
   // cast, by a two-bone solve on the game-layout arm bones — both sides,
   // the side the motor names in action.hand. It rides only with the clip
@@ -217,7 +266,7 @@ export function makeSpiderPlayer(asset,shared={},look={}){
     }
     const mixer=new T.AnimationMixer(asset.scene)
     const actions=new Map(FULLBANK.map(n=>[n,mixer.clipAction(byName('asm2-'+n))]))
-    anim=spiderAnimator({mixer,actions,pose:false})
+    anim=spiderAnimator({mixer,actions,pose:poseOverride?true:false})
     const clipBones=new Set()
     for(const n of FULLBANK)
       for(const tr of byName('asm2-'+n).tracks)clipBones.add(tr.name.replace(/\..*$/,''))
@@ -230,6 +279,7 @@ export function makeSpiderPlayer(asset,shared={},look={}){
   }
   const player={root,update,wear,feet,eyes,wrists,action:null,limits:null,
     wallContacts:wallContacts(table),cadence,pace:hold.pace,
+    get bones(){return bones},
     get outfit(){return null},
     toggleDance:groove.toggle,playDance:groove.play,
     get danceName(){return groove.current},
@@ -274,6 +324,16 @@ export function makeSpiderPlayer(asset,shared={},look={}){
           dr.restP.lerp(dr.bone.position,clipWeight)
           dr.bone.position.copy(dr.restP)
         }
+      }
+      // The ground clamp rides here, at the one joint every pose writes:
+      // the procedural center, the mixer's hip track and the blend above
+      // have all had their say, and everything below the hip — spine, arms,
+      // legs, the soles — inherits the lift. Measured each frame from the
+      // skinned shoes; zero when the soles are clear of the plane.
+      if(hipBone&&(action.mode==='ground'||action.mode==='land')&&!dancing){
+        root.updateMatrixWorld(true)
+        const depth=soleDepth()-root.position.y
+        if(depth<0)hipBone.position.y-=depth
       }
       // The swing reach layer, on the blended pose (update order and the
       // frames it reads are documented in ik.js: after the blend, before
@@ -323,6 +383,11 @@ export function makeSpiderPlayer(asset,shared={},look={}){
     const q=b=>{const t=b.quaternion
       return [+t.x.toFixed(3),+t.y.toFixed(3),+t.z.toFixed(3),+t.w.toFixed(3)]}
     const by=name=>bones.find(b=>b.name===name)
+    // World position of a bone, rounded for the wire.
+    const wpv=new T.Vector3()
+    const wp=b=>{if(!b)return null
+      b.getWorldPosition(wpv)
+      return [+wpv.x.toFixed(3),+wpv.y.toFixed(3),+wpv.z.toFixed(3)]}
     // Bind consistency: each bone's world times its inverse must be the
     // identity at rest; a mismatched inverse lifts that bone's vertices —
     // the stretched membranes. Also the skin slots actually used.
@@ -347,15 +412,28 @@ export function makeSpiderPlayer(asset,shared={},look={}){
       root,
       info:()=>{root.updateMatrixWorld(true)
         const action=player.action
+        const v=action?.velocity
+        const r=root.position
+        const hipW=wp(by('hip'))
+        const feetW=[wp(bones.find(b=>b.name==='foot_l')),wp(bones.find(b=>b.name==='foot_r'))]
+        const web=action?.web
         return {engine:'movement',bones:bones.length,
           anim:anim?{state:anim.state,clip:anim.clip,playing:clipState,weight:+clipWeight.toFixed(3)}:null,
           mode:action?.mode,age:+(action?.age??0).toFixed(2),
-          pos:[+root.position.x.toFixed(1),+root.position.y.toFixed(1),+root.position.z.toFixed(1)],
-          vy:+(action?.velocity?.y??0).toFixed(1),
+          pos:[+r.x.toFixed(2),+r.y.toFixed(2),+r.z.toFixed(2)],
+          yaw:+root.rotation.y.toFixed(3),
+          vel:v?[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)]:null,
+          anchor:web?.anchor?[+web.anchor.x.toFixed(2),+web.anchor.y.toFixed(2),+web.anchor.z.toFixed(2)]:(action?.anchor?[+action.anchor.x.toFixed(2),+action.anchor.y.toFixed(2),+action.anchor.z.toFixed(2)]:null),
+          hand:web?.hand??action?.hand??0,
+          tension:+(web?.tension??action?.tension??0).toFixed(3),
+          dive:!!action?.dive,move:action?.move??null,flow:+(action?.flow??0).toFixed(2),
+          hang:+(action?.hang??0).toFixed(2),
+          hipW,hipLocal:hipW.map((n,i)=>+(n-[r.x,r.y,r.z][i]).toFixed(3)),
+          feetW,footLowest:+Math.min(feetW[0][1],feetW[1][1]).toFixed(3),
+          sole:[+(soleDepth()-r.y).toFixed(3),+soleDepth().toFixed(3)],
           reach:swingIK?{weight:+swingIK.weight.toFixed(3),
-            side:action?.hand||0,
-            attached:!!(action?.anchor&&(action?.hand===1||action?.hand===-1)),
-            tension:+(action?.tension??0).toFixed(3),
+            side:(web?.hand??action?.hand)||0,
+            attached:!!(web?.anchor??action?.anchor),
             err:swingIK.diag.err?+swingIK.diag.err.toFixed(4):0,
             gap:swingIK.diag.gap?+swingIK.diag.gap.toFixed(3):0}:null,
           hip:q(by('hip')),thighL:q(by('upperleg_l')),

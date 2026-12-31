@@ -40,7 +40,7 @@ import {atlas} from './game/routes/atlas.js'
 import {door} from './game/routes/plot.js'
 import {free,ends,aim,landing,arrived,grounds} from './game/routes/travel.js'
 import {spideyRequested,createSpideyMode,spideyToggleSearch} from './game/motion/spidey/mode.js'
-import {createWebHook} from './game/motion/spidey/attach.js'
+import {createWebHook,createSwingSync} from './game/motion/spidey/attach.js'
 
 let canvas=document.getElementById('scene')
 const screen=document.getElementById('dawn')
@@ -227,6 +227,10 @@ function realtime(ctx,game,wardrobe,spider=null,spidey=null){
   // and the input the shared motor step sees — sits in motion/spidey/;
   // realtime only hands it the tick.
   const webTick=spidey?createWebHook(spidey):null
+  // Stage 1.5: the arc's swing reported on the shared action surface
+  // (action.web), and the motor's velocity kept honest while the arc holds
+  // the root. One call per fixed step, after the shared motor step.
+  const spideySync=spidey?createSwingSync(spidey):null
   // The skinned SpiderFuser (character.js) rides the root once its GLB has
   // landed; the shared actor stands down for the whole mode then.
   spidey?.character.ready.then(source=>{
@@ -698,6 +702,7 @@ function realtime(ctx,game,wardrobe,spider=null,spidey=null){
       // shared step, untouched.
       const driven=spidey?webTick(input,beat,game.t,ctx.camera,game.motor):input
       game.step(driven,look)
+      if(spideySync)spideySync(game.motor,beat)
       // A dance ended by a step, a jump or a swing takes its note with it.
       dancing.watch()
       ui.feel?.(game.motor.action)

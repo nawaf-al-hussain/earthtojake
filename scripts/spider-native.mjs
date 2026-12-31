@@ -194,6 +194,78 @@ prim.setAttribute('WEIGHTS_0',wtNew)
 console.log('reweighted',count,'vertices; slots now',
   new Set(newIdx).size,'of',order.length,'bones')
 
+// ---------------------------------------------------------------------------
+// Ground-contact measurement (Stage 1.5). The layout rig plants the foot
+// bone 9.6cm over the root plane and the game's own figures' soles land on
+// it; the rebound suit's sole hangs 13cm below the foot bone, so every pose
+// this pack plays — procedural and clip alike — read ~3.4cm into the ground
+// (measured in the running page through the read-only probe,
+// ?spiderprobe=1&spiderpose: the rest stance's lowest skinned vertex at
+// −0.034 relative the root plane). The contact is owned by the runtime:
+// the player clamps the skinned sole of the shoes to the plane while the
+// motor stands the root on a surface (player/spider/index.js) — measured
+// per frame from the actual geometry, so the procedural rig, the baked
+// takes and every blend between them share one coherent contact. This
+// block builds the same foot-region band the runtime clamps with, and
+// audits each baked take's own deepest contact beside it.
+// ---------------------------------------------------------------------------
+const posAcc=prim.getAttribute('POSITION')
+const posArr=posAcc.getArray()
+const vCount=posAcc.getCount()
+let soleBand
+{
+  // Bind skinning is pure translation here (the layout bind carries identity
+  // turns): skinned Y = bind Y + Σ w·boneY. The bind stance is its own pose
+  // (measured: soles ride ABOVE the plane there), so the raise does not come
+  // from it — it comes from the running page's rest-stance measurement, the
+  // only pose both animation layers must meet at the same contact:
+  //   ?spiderprobe=1&spiderpose (the procedural rig alone, 2026-12-31):
+  //   foot bone +0.096 over the root plane, lowest skinned vertex −0.034 —
+  // the rebound suit is 3.4cm too tall through the foot, and every pose it
+  // plays sinks that far into the ground. The band below still comes from
+  // the bind skinning (the lowest vertices are the soles in any stance).
+  // The raise itself rides the skeleton's root bone (see the node build
+  // below): three's attached-bind skinning cancels any mesh-node offset, so
+  // the bones are the only lever that moves the whole body.
+  const bindY=new Float32Array(vCount)
+  for(let i=0;i<vCount;i++){
+    let y=posArr[i*3+1]
+    for(let k=0;k<4;k++){
+      const w=newWt[i*4+k]
+      if(w>0)y+=w*newWorld[newIdx[i*4+k]].elements[13]
+    }
+    bindY[i]=y
+  }
+  // The band is generous (600 lowest) because the deepest contact at an
+  // ANIMATED pose is not the deepest at the bind: the foot rolls, the toe
+  // tips, and vertices well above the bind sole take the contact.
+  // Foot-region vertices only: the contact belongs to the shoes. A vertex
+  // rides the band when its heaviest weight is a foot, ball or toe bone —
+  // hands near the ground in a crouch must never read as contact.
+  const footSet=new Set(['foot_l','foot_r','foot_end_l','foot_end_r',
+    'ball_l','ball_r','toe_l','toe_r','foot_l_end','foot_r_end'])
+  const footRegion=i=>{
+    let best=0,bi=0
+    for(let k=0;k<4;k++){
+      const w=newWt[i*4+k]
+      if(w>best){best=w;bi=newIdx[i*4+k]}
+    }
+    return footSet.has(order[bi])
+  }
+  const order2=[...Array(vCount).keys()].filter(footRegion)
+    .sort((a,b)=>bindY[a]-bindY[b])
+  soleBand=order2.slice(0,600)
+  // The measured deepest bind contact, logged beside the runtime's own
+  // rest-stance reading (?spiderprobe=1&spiderpose measured the sole
+  // −0.034 under the root plane at rest): the bind stance is its own pose,
+  // so the numbers are documentation, not calibration — the contact itself
+  // is owned by the runtime (the player clamps the skinned sole to the
+  // plane while grounded; see player/spider/index.js).
+  const bindSole=bindY[soleBand[0]]
+  console.log('ground contact band:',soleBand.length,'foot vertices, deepest at bind',
+    bindSole.toFixed(4))
+}
+
 // Bake the archive's own clips onto the layout skeleton — every state the
 // controller (src/player/spider/clips.js) can play, so the player plays his
 // own originals in every state: the ground gait, the stop and the perch, the
@@ -405,6 +477,57 @@ for(const clipName of CLIPS){
       hipPos[i*3]-=drift0.x*k;hipPos[i*3+1]-=drift0.y*k;hipPos[i*3+2]-=drift0.z*k
     }
   }
+  // The ground-contact pass: skin the sole band with each frame's final
+  // baked locals (curves hold the turns, hipPos the pelvis track) and, for
+  // a ground take, walk the deepest contact onto the plane through the hip
+  // track — the same measured normalization the mesh raise carries out for
+  // the standing rig (see the calibration block above). The wall hangs and
+  // the air takes keep their authored tracks: their soles have no business
+  // touching the ground plane.
+  const invBind=order.map((_,b)=>newWorld[b].clone().invert())
+  const parentIdx=order.map(name=>{
+    const p=tree[name][0]
+    return p?order.indexOf(p):-1})
+  const skinSole=i=>{
+    // One frame's lowest skinned sole Y, in the root plane's frame. The
+    // bone's world is its parent's world carrying the bone's own local
+    // (rest position, or the pelvis track for the hip; the baked turn).
+    const worlds=[]
+    let minY=1e9
+    for(let b=0;b<order.length;b++){
+      const name=order[b],p=parentIdx[b]
+      const isHip=name==='hip'
+      const lx=isHip?hipPos[i*3]:local[name].x
+      const ly=isHip?hipPos[i*3+1]:local[name].y
+      const lz=isHip?hipPos[i*3+2]:local[name].z
+      const c=curves.get(name)
+      const q=c?[c[i*4],c[i*4+1],c[i*4+2],c[i*4+3]]:identity
+      const lm=new T.Matrix4().compose(new T.Vector3(lx,ly,lz),
+        new T.Quaternion(...q),new T.Vector3(1,1,1))
+      worlds.push(p>=0?worlds[p].clone().multiply(lm):lm)
+    }
+    const v=new T.Vector3(),acc=new T.Vector3()
+    for(const vi of soleBand){
+      acc.set(0,0,0)
+      for(let k=0;k<4;k++){
+        const w=newWt[vi*4+k]
+        if(w<=0)continue
+        v.set(posArr[vi*3],posArr[vi*3+1],posArr[vi*3+2])
+          .applyMatrix4(invBind[newIdx[vi*4+k]])
+          .applyMatrix4(worlds[newIdx[vi*4+k]])
+        acc.addScaledVector(v,w)
+      }
+      if(acc.y<minY)minY=acc.y
+    }
+    return minY
+  }
+  // Measured for the audit only: the runtime owns the contact (its rig
+  // places the ball bones procedurally under the clip, which no bake-time
+  // skinning can reproduce), and the player clamps the sole to the plane
+  // while grounded — the measured numbers here document each take's own
+  // deepest contact without reaching into the tracks.
+  let soleMin=1e9
+  for(let i=0;i<=steps;i++)soleMin=Math.min(soleMin,skinSole(i))
   const driftAfter=(()=>{
     const last=(steps)*3
     return Math.hypot(hipPos[last]-hipPos[0],hipPos[last+1]-hipPos[1],hipPos[last+2]-hipPos[2])
@@ -413,6 +536,7 @@ for(const clipName of CLIPS){
     loop:isLoop(clipName),air:AIR.has(clipName),bipRotates,
     bipTravel:+bipMax.length().toFixed(4),
     driftRaw:+drift0.length().toFixed(4),driftAfter:+driftAfter.toFixed(4),
+    soleMin:+soleMin.toFixed(4),
     pelvisStart:[+pelvis[0].x.toFixed(4),+pelvis[0].y.toFixed(4),+pelvis[0].z.toFixed(4)],
     pelvisEnd:[+pelvis[steps].x.toFixed(4),+pelvis[steps].y.toFixed(4),+pelvis[steps].z.toFixed(4)]}}
   console.log('baked',clipName,(steps+1),'keys over',duration.toFixed(3)+'s',
@@ -439,7 +563,11 @@ const nodes={}
 for(const name of order){
   const n=doc.createNode(name)
   // The translation is stored as-is and written verbatim: a plain array is
-  // what the glTF JSON wants.
+  // what the glTF JSON wants. (The ground calibration does NOT ride a node
+  // here: the runtime rig rebuilds every bone's rest local from the inverse
+  // binds and zeroes the root, so the constant travels in the manifest as
+  // groundCalibration and the player rides it on the hip's local position —
+  // the one joint whose position every pose writes.)
   n.setTranslation([local[name].x,local[name].y,local[name].z])
   nodes[name]=n
 }
@@ -538,6 +666,9 @@ const manifest={
   generated:new Date().toISOString(),
   source:SOURCE,bakeHz:BAKE_HZ,count:CLIPS.length,
   hipBind:[+local.hip.x.toFixed(4),+local.hip.y.toFixed(4),+local.hip.z.toFixed(4)],
+  // The ground-contact measurement rides the audit per take; the contact
+  // itself is owned by the runtime (the player clamps the sole to the plane
+  // while grounded — see player/spider/index.js).
   clips:CLIPS.map(name=>{
     const {times,hipPos,audit}=bake[name]
     let yMin=1e9,yMax=-1e9
