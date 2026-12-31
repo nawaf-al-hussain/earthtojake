@@ -83,7 +83,7 @@ export function createMotor(ctx) {
   const beam = new Vector3(), along = new Vector3()
   const leant = new Vector3()
   const chest = new Vector3(), probe = new Vector3()
-  const action = {brink:0, brace:null, room:9, slant:0, left:9, right:9, back:9, ledge:9, kick:null, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
+  const action = {met:9, brink:0, brace:null, room:9, slant:0, left:9, right:9, back:9, ledge:9, kick:null, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
@@ -589,6 +589,8 @@ export function createMotor(ctx) {
       const stopped = action.mode === 'ground' && support && flat(v) < .18+.27*pressure
       braced = stopped ? braced+dt : 0
       pushing = facing ? pushing+dt : 0
+      // How high the face she is up against stands over her feet, for drawing.
+      if (action.mode === 'ground') action.met = geo.top(hit.s,p.x,p.z)-p.y
       // Leaning on a face taller than her chest is drawn as hands on it.
       if (stopped && braced >= .1 && !grip && hit.nx*intent.x+hit.nz*intent.z < -.8 &&
           geo.top(hit.s,p.x,p.z)-p.y > 1.45)
@@ -1394,6 +1396,7 @@ export function createMotor(ctx) {
     // Seconds since a kick off a wall, while she is still in its flight.
     if (action.kick !== null)
       action.kick = action.mode === 'jump' || action.mode === 'air' ? action.kick+dt : null
+    action.met = 9
     action.room = 9
     action.slant = 0
     action.left = action.right = 9

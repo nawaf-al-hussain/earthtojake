@@ -1,7 +1,8 @@
 // A sprint that ends in a wall: both palms hit the face, the knees take the
 // weight and the chest rides in behind, then she springs off into whatever
-// comes next. Drawn only, over the finished pose. It reads nothing but her
-// pace, mode and facing: a stride that stops dead on the deck met something.
+// comes next. Against something lower than her shoulders (a car, a rail) the
+// palms come down on top of it instead. Drawn only, over the finished pose. A
+// stride that stops dead on the deck met something; the motor says how tall.
 import { Vector3, Quaternion } from 'three'
 import { limbs } from './limbs.js'
 
@@ -9,6 +10,7 @@ const up = new Vector3(0,1,0)
 const STAND = .35                 // her centre to the face she stopped at
 const FAST = 12, STOPPED = 3
 const HOLD = .1, LENGTH = .28
+const KERB = .7, SHOULDER = 1.35     // under these: nothing to hit, hands on top
 const smooth = (a,b,x) => { const k = Math.min(1,Math.max(0,(x-a)/(b-a))); return k*k*(3-2*k) }
 
 export function slam(root,bones) {
@@ -26,12 +28,14 @@ export function slam(root,bones) {
   const a = new Vector3(), aim = new Vector3(), bent = new Vector3(), have = new Vector3(), want = new Vector3()
   const spin = new Quaternion(), parent = new Quaternion()
   const {turn,reachTo} = limbs()
-  let age = Infinity, pace = 0, ran = false
+  let age = Infinity, pace = 0, ran = false, top = 9
 
   return function step(dt,action,speed,reset) {
     const mode = action?.mode
     if (reset) { age = Infinity; pace = 0; ran = false }
-    if (ran && pace > FAST && speed < STOPPED && (mode === 'ground' || mode === 'wall')) age = 0
+    if (ran && pace > FAST && speed < STOPPED && (mode === 'ground' || mode === 'wall') &&
+        (action.met ?? 9) > KERB) { age = 0; top = action.met ?? 9 }
+    const low = top < SHOULDER
     pace = speed
     ran = mode === 'ground' && !action.move
     // A vault or a jump out of it takes the figure at once.
@@ -67,13 +71,14 @@ export function slam(root,bones) {
     })
     for (const {side,upper,fore,hand,middle} of arms) {
       upper.getWorldPosition(aim).addScaledVector(across,side*.1)
-      aim.y += .08
-      aim.addScaledVector(into,STAND-.06-have.copy(aim).sub(root.position).dot(into))
+      aim.y = low ? root.position.y+top+.05 : aim.y+.08
+      // Short of a face; a little past the near edge of a top.
+      aim.addScaledVector(into,STAND+(low ? .08 : -.06)-have.copy(aim).sub(root.position).dot(into))
       bent.copy(across).multiplyScalar(side).addScaledVector(up,-.6)
       reachTo(upper,fore,hand,aim,bent)
       hand.getWorldPosition(a)
       middle.getWorldPosition(have).sub(a).normalize()
-      want.copy(up).addScaledVector(into,.05).normalize()
+      want.copy(low ? into : up).addScaledVector(low ? up : into,.05).normalize()
       turn(hand,spin.setFromUnitVectors(have,want))
     }
     for (let i = 0; i < touched.length; i++) touched[i].quaternion.slerp(was[i],1-weight)

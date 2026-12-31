@@ -39,3 +39,26 @@ test('a sprint into a wall lands both hands on it, feet short of the face',async
 test('walking into a wall is no slam',async()=>{
   assert.equal((await into({y:1})).length,0)
 })
+
+test('against a car or a rail the palms come down on top, not on the air over it',async()=>{
+  for(const top of [1,1.1]){
+    const low={tag:'building',x:0,y:top/2,z:-28,w:8,h:top,d:.4}
+    const motor=createMotor({shapes:[floor,low]}); motor.reset([0,0,0],Math.PI,0)
+    const m=await own(false)
+    let body=m.bones[0]; while(body.parent)body=body.parent
+    const smack=slam(body,m.bones)
+    let t=0, first=true, n=0
+    for(let i=0;i<200;i++){
+      motor.step(t+=beat,beat,{y:1,run:true},0,0)
+      const p=motor.position, action=motor.action
+      m.frame({x:p.x,y:p.y,z:p.z,yaw:motor.yaw,pace:motor.runSpeed,action},t,beat,first)
+      first=false
+      if(!smack(beat,action,motor.runSpeed,false) || ++n<3 || n>7)continue
+      for(const hand of ['hand_l','hand_r']){
+        const y=W(m.bones,hand).y
+        assert(y>top-.02 && y<top+.1,hand+' '+y.toFixed(2)+' on '+top)
+      }
+    }
+    assert(n>7,'hit it')
+  }
+})
