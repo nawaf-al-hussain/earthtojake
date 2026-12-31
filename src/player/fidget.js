@@ -1,11 +1,12 @@
 // Left standing long enough she stretches on her own, once, and settles; the
-// next long rest she checks her shooter instead, and so on by turns. It draws
+// next long rest she checks her shooter, the one after she shakes it out, and
+// so on by turns. It draws
 // through its own dance player, so none of emote mode comes with it:
 // no HUD, no hushed radio, no borrowed arrow keys.
 import { dance } from './dance.js'
 
 export const PATIENCE = 24, LENGTH = 3.6
-const REPERTOIRE = [['stretch',LENGTH],['webcheck',3.1]]
+const REPERTOIRE = [['stretch',LENGTH],['webcheck',3.1],['limber',3.4]]
 
 export function fidget(rig, player=dance(rig)) {
   let idle = 0, age = 0, on = false, turn = 0, length = LENGTH

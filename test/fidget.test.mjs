@@ -31,8 +31,8 @@ test('a perch, a step or a jump never starts it, and a step ends it', () => {
   run(PATIENCE+1); run(.1, rest, 3); assert.deepEqual(calls, ['stretch',''])
 })
 
-test('the next long rest is the shooter check, then the stretch again', () => {
+test('long rests take turns: stretch, shooter check, shake-out, and round', () => {
   const {calls, run} = make()
-  for (let i = 0; i < 3; i++) run(PATIENCE+LENGTH+1)
-  assert.deepEqual(calls.filter(Boolean), ['stretch','webcheck','stretch'])
+  for (let i = 0; i < 4; i++) run(PATIENCE+LENGTH+1)
+  assert.deepEqual(calls.filter(Boolean), ['stretch','webcheck','limber','stretch'])
 })

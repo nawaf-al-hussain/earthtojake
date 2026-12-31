@@ -304,6 +304,24 @@ function webcheck(u) {
   return s
 }
 
+// Shaking it out: two big arm circles, two bounces at the knees, and the head
+// rolled once round with the arms hanging loose.
+function limber(u) {
+  const s=stand(), env=sat(smooth(0,.3,u)-smooth(2.95,3.4,u))
+  const turning=smooth(.15,.45,u)*(1-smooth(1.35,1.6,u)), round=TAU*sat((u-.2)/1.3)*2
+  const spring=smooth(1.5,1.65,u)*(1-smooth(2.25,2.4,u)), beat=sin(PI*(u-1.55)/.38)
+  const hop=abs(beat)*spring
+  const roll=smooth(2.35,3.1,u), turn=sin(PI*roll), neck=TAU*roll
+  s.cy=-.11*hop
+  s.chest=[-.1*turning*sin(round),0,0]
+  s.neck=[.2*turn*cos(neck),0,.24*turn*sin(neck)]
+  s.head=[.02+.26*turn*cos(neck),0,.3*turn*sin(neck)]
+  s.arms=s.arms.map(()=>arm({up:-.15+turning*(1.35-1.25*cos(round))+.25*hop,
+    out:.33+turning*.75*(1-cos(round))*.5+.3*hop+.1*env,
+    elbow:.36+.25*env-.3*turning,wrist:.45*sin(TAU*u/.2)*spring,fist:.1}))
+  return s
+}
+
 // A peace sign to whoever is looking: hip popped, head tipped, one heel up.
 const PEACE={up:.31,out:.88,cross:.4,elbow:1.98,wrist:.59,twist:-1.71}
 function peace(u) {
@@ -374,7 +392,8 @@ export const DANCES=[
   {id:'stretch', label:'Big stretch', steps:[[stretch,3.6]]},
   {id:'peace', label:'Peace sign', steps:[[peace,2.6]]},
   {id:'bow', label:'Take a bow', steps:[[bow,3]]},
-  {id:'webcheck', label:'Web check', steps:[[webcheck,3.1]]}
+  {id:'webcheck', label:'Web check', steps:[[webcheck,3.1]]},
+  {id:'limber', label:'Shake it out', steps:[[limber,3.4]]}
 ].map(d=>({...d, length:d.steps.reduce((a,[,t])=>a+t,0)}))
 const FADE=.22
 
