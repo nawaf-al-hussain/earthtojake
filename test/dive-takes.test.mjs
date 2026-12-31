@@ -1,19 +1,11 @@
-// Round 17 — the dive as a signature, not a lottery. Two halves, both
-// measured on the real rig through the shipped pipeline.
-//
-// The commit: a fresh press of the dive belongs to the fall before it
-// belongs to a flavor. The chest crosses the line ahead of the hips, both
-// arms sweep into the dive's own lead line (the fist-forward shape the
-// spear flavor carries) and the eyes take the ground, eased over the first
-// act of every powered dive — the same committed read at every ledge, on
-// every flavor — and the body hands back to the flavor and the descent arc
-// before the kite's plunge window opens. The passive fold keeps round 16's
-// own read: no commit without a press.
-//
-// The row: the dive draw row's first retune since birth. The birth row was
-// near-flat and its three unlisted slots drew 19% of presses into the
-// flavor-less base pose — a dive that never committed to anything. The
-// line flavors carry the button now and the generics are spices.
+// The dive's default read under the feel restoration: the owner's ladder
+// verdict (swing-t2 is the last build whose dive reads like the original's)
+// gates the fork's dive layers behind the ?ab=damaged pin, so on the default
+// path a fresh press of the dive draws the flavor's own body — the commit
+// sweep keeps its hand off it — and the dive row is the verdict build's
+// birth row: seven slots, styles 0-6, every one reachable, never the one
+// just drawn. Round 17's own contract (the commit and the retuned row) is
+// pinned whole, behind its pin, in test/dive-commit.test.mjs.
 globalThis.__TEST__=true
 globalThis.location={search:'?take=12&vary=.75'}
 const {Bone,Group,Vector2,Vector3,Vector4}=await import('three')
@@ -54,7 +46,8 @@ const base={dive:false,touchdown:Infinity,clearance:150,impact:0,windup:false,
   support:null,beam:null,water:null,gliding:false,trickGate:false,wetTouch:false,move:null,moveAge:0}
 
 // Hold a swing, let go, press (or not press) the dive — the same scripted
-// fall both ways, so the commit and its gate measure against each other.
+// fall both ways, so the press and the passive fall measure against each
+// other. The swing phase is the identical script in both runs.
 function run(diveFlag,frames=130){
   const {animate,root,bones}=rig()
   const rows=[]
@@ -82,43 +75,28 @@ function run(diveFlag,frames=130){
 
 const powered=run(true), passive=run(false)
 
-test('the press commits: the lead arm takes the line inside the first act',()=>{
-  const peak=powered.filter(r=>r.f>=92&&r.f<=98)
-  assert.ok(peak.length>=5,'the commit was sampled')
-  assert.ok(Math.max(...peak.map(r=>r.lead))>=.19,
-    'the lead hand rides above the shoulder line at the commit: '+
-    Math.max(...peak.map(r=>r.lead)).toFixed(3))
-  assert.ok(Math.min(...peak.map(r=>r.spread))>1.05,
-    'the compass split survives the commit: '+Math.min(...peak.map(r=>r.spread)).toFixed(2))
+test('the press draws the flavor\'s own body: no commit sweep on the default path',()=>{
+  // The commit's own signature was the lead hand riding .19 above the
+  // shoulder line inside the first act; with the gate at its default the
+  // fresh press never sweeps the arm up the line — the compass flavor
+  // (pinned above) keeps its arms pressed low and long.
+  const window=powered.filter(r=>r.f>=92&&r.f<=98)
+  assert.ok(Math.max(...window.map(r=>r.lead))<=-.02,
+    'the press never takes the lead line: '+Math.max(...window.map(r=>r.lead)).toFixed(3))
+  assert.ok(Math.min(...window.map(r=>r.spread))>1.05,
+    'the compass split survives the press: '+Math.min(...window.map(r=>r.spread)).toFixed(2))
 })
 
-test('the commit hands the body back before the plunge window',()=>{
-  const after=powered.filter(r=>r.f>=102&&r.f<=104)
-  assert.ok(Math.max(...after.map(r=>r.lead))<=.12,
-    'the flavor and the arc own the body again by diveAge .3: '+
-    Math.max(...after.map(r=>r.lead)).toFixed(3))
-})
-
-test('no press, no commit: the passive fold keeps its own read',()=>{
-  const window=passive.filter(r=>r.f>=92&&r.f<=98)
-  assert.ok(Math.max(...window.map(r=>r.lead))<=-.05,
-    'the passive fall never sweeps the lead arm up the line: '+
-    Math.max(...window.map(r=>r.lead)).toFixed(3))
-  const poweredPeak=Math.max(...powered.filter(r=>r.f>=92&&r.f<=98).map(r=>r.lead))
-  assert.ok(poweredPeak-(-.139)>=.25,
-    'the commit is a press away, not part of the fall: '+(poweredPeak+0.139).toFixed(3))
-})
-
-test('every frame of the committed dive and the passive fold stays finite',()=>{
-  assert.ok(powered.every(r=>r.finite),'the committed dive is finite')
+test('every frame of the dive press and the passive fall stays finite',()=>{
+  assert.ok(powered.every(r=>r.finite),'the dive press is finite')
   assert.ok(passive.every(r=>r.finite),'the passive fold is finite')
 })
 
-test('the row carries the line flavors and the generics are spices',async()=>{
+test('the birth row: seven slots, all reachable, never the one just drawn',async()=>{
   // The chooser above is pinned to the compass (?take=12); the row is
   // judged unpinned, on its own seeded stream.
   globalThis.location={search:''}
-  const {repertoire:unpinned}=await import('../src/player/performance.js?row')
+  const {repertoire:unpinned}=await import('../src/player/performance.js?row-restored')
   const beat=unpinned()
   const counts={},order=[]
   let t=10,pressed=false
@@ -130,14 +108,10 @@ test('the row carries the line flavors and the generics are spices',async()=>{
   }
   const total=order.length
   assert.ok(total>=150,'the draws were sampled: '+total)
-  const unlisted=(counts[9]??0)+(counts[10]??0)+(counts[11]??0)
-  assert.ok(unlisted/total<=.12,
-    'the flavor-less generics stay spices: '+(unlisted/total*100).toFixed(1)+'%')
-  const line=(counts[0]??0)+(counts[5]??0)+(counts[7]??0)+(counts[12]??0)+(counts[13]??0)
-  assert.ok(line/total>=.4,
-    'the line flavors carry the button: '+(line/total*100).toFixed(1)+'%')
-  for(const s of [0,1,2,3,4,5,6,7,8,12,13])
-    assert.ok((counts[s]??0)>0,'flavor '+s+' stays reachable')
+  for(const s of [0,1,2,3,4,5,6])
+    assert.ok((counts[s]??0)>0,'the verdict build\'s flavor '+s+' stays reachable')
+  for(const s of [7,8,9,10,11,12,13])
+    assert.equal(counts[s]??0,0,'the fork\'s flavor '+s+' stays behind the pin')
   assert.equal(order.filter((s,i)=>i&&s===order[i-1]).length,0,
     'no immediate repeat across fresh presses')
 })

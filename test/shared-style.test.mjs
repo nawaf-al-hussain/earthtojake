@@ -40,6 +40,6 @@ test('a few centimetres of wire rounding rarely matter', () => {
 
 test('the families still vary and do not repeat back to back', () => {
   const styles=viewers(80).map(s=>s[0])
-  assert(new Set(styles).size>=8, 'variety')
+  assert(new Set(styles).size>=5, 'variety under the restored seven-slot row')
   assert(styles.every((s,i)=>!i || s!==styles[i-1]), 'no repeats')
 })

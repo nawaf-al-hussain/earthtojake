@@ -49,14 +49,29 @@ const pinnedVary = (() => {
   return vary>=0 && vary<=1 ? vary : null
 })()
 
+// The feel restoration (the owner's ladder verdict: swing-t2 is the last
+// build whose swing, fall and dive read like the original game's): the draw
+// rows default to that build's own — the five original takes at three and
+// the two original cast takes at two, the exact row swing-t2 swung with —
+// and the dive chooser to its seven-slot birth row. The fork's families
+// stay in the code (the test builds pin them through ?take=N) and return to
+// the draw one at a time on the owner's word. The debug builds may read
+// ?ab=damaged to draw the shipped fourteen-slot rows again; production
+// never reads the URL.
+export const RESTORED_SWING=[3,3,3,3,3,2,2]
+export const RESTORED_DIVE=[1,1,1.5,1,1,1,.8]
+const SHIPPED_DIVE=[1.4,.8,1,1,.9,1.2,.7,1.3,.9,.4,.4,.4,1.2,1.2]
+const abParams=()=>new URLSearchParams(globalThis.location?.search ?? '')
 // The A/B pin for the original feel, in the same debug builds: ?ab=takes (or
 // ?ab=original) draws the swing from the original game's row — the five
-// original takes at even weight and nothing else — so the owner can play the
-// fork's mix and the original's side by side and name which one reads right.
-// Without the pin the shipped row stands exactly as round 15 set it.
+// original takes at even weight and nothing else. Kept for the older links;
+// the restoration's row is the one the verdict asked for, so the pin now
+// agrees with the default.
 export const ORIGINAL_SWING=[4,4,4,4,4]
-const abTakes=debug && /^(takes|original)$/.test(new URLSearchParams(globalThis.location?.search ?? '').get('ab') ?? '')
-export function swingRow(){ return abTakes ? ORIGINAL_SWING : emphasis.swing }
+const abTakes=debug && /^(takes|original)$/.test(abParams().get('ab') ?? '')
+const abDamaged=debug && abParams().get('ab')==='damaged'
+export function swingRow(){ return abDamaged ? emphasis.swing : abTakes ? ORIGINAL_SWING : RESTORED_SWING }
+export function diveRow(){ return abDamaged ? SHIPPED_DIVE : RESTORED_DIVE }
 
 // Every viewer keeps its own random sequence, so a cast draws from the one
 // thing they all share instead: where the line is stuck. The anchor crosses
@@ -177,16 +192,13 @@ export function repertoire() {
     // redraws the plunge out of the families, never the one just drawn,
     // so working the button walks one fall through different dives. The
     // passively earned steep falls keep the shape their jump chose.
-    // The row is the dive's cast list, and round 17 is its first retune
-    // since birth: the birth row was near-flat, its three unlisted slots
-    // drawing 19% of presses into the flavor-less base pose — a dive that
-    // never committed to anything. The line flavors carry it now (the
-    // spear, the arrow, the plumb lead the row) with the compass and the
-    // kite at their cast share and the character shapes a touch under;
-    // the unlisted generics drop to spices, 9% of the button.
+    // The row is the dive's cast list. Round 17 was its first retune since
+    // birth (the line flavors leading, the generics at spices); the feel
+    // restoration draws the birth row the verdict's build dove with, the
+    // retuned row behind the ?ab=damaged pin until the owner asks it back.
     const diving=!!action?.dive && !action.anchor && !action.ascent
     if(diving && !beat.dive) {
-      style=choose([1.4,.8,1,1,.9,1.2,.7,1.3,.9,.4,.4,.4,1.2,1.2])
+      style=choose(diveRow())
       Object.assign(beat,{style,variation:draw(),dive:true})
     } else if(!diving && beat.dive) beat.dive=false
     beat.age=Math.max(0,t-since)

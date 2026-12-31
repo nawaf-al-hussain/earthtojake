@@ -1,7 +1,9 @@
-// The catch unwinds in three envelopes. The shoulders load fast and
-// spring back first; the torso recovers next (the window it always had);
-// the legs trail them all — the toes keep falling after the shoulders
-// have sprung back, one whip, not one freeze.
+// The catch unwinds in one envelope, the original's arrest-and-release
+// curve on every limb at once — the feel restoration's default (the owner's
+// ladder verdict: swing-t2 is the last build whose swing reads like the
+// original's). The fork's three-envelope whip stays in the code behind the
+// ?ab=damaged pin; this file owns the catch's drawn shape on the default
+// path, test/ab-original.test.mjs owns the envelope curves themselves.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -109,11 +111,17 @@ test('the shoulders load fast and spring back before the legs let go',()=>{
     +whip(.2).toFixed(3)+' → '+whip(.45).toFixed(3))
 })
 
-test('the toes keep falling after the shoulders have sprung back',()=>{
-  // The torso's envelope is spent by catchTime .61; the legs trail it.
-  assert.ok(at(.63).kneeR>=35,'the legs trail the torso: '+at(.63).kneeR.toFixed(1))
-  // And the release runs one way, no re-tuck: a whip, not a wobble.
-  assert.ok(at(.45).kneeR>at(.63).kneeR&&at(.63).kneeR>at(.9).kneeR,
+test('the whole catch releases on the original\'s one curve',()=>{
+  // The restoration's default: one arrest-and-release curve on every limb
+  // at once, so by the torso's own window the legs read the streaming
+  // swing again — no leg trail behind the torso (the fork's whip draws
+  // only behind the ?ab=damaged pin; its own shape stays pinned in
+  // test/ab-original.test.mjs through catchEnvelopes).
+  assert.ok(Math.abs(at(.63).kneeR-free(.63).kneeR)<4,
+    'the legs are out by the torso\'s window: '+at(.63).kneeR.toFixed(1)
+    +' against the swing\'s own '+free(.63).kneeR.toFixed(1))
+  // And the release runs one way, no re-tuck: one curve, not a wobble.
+  assert.ok(at(.45).kneeR>at(.63).kneeR&&at(.63).kneeR>=at(.9).kneeR-.5,
     'the release runs one way: '+at(.45).kneeR.toFixed(1)+' → '+at(.63).kneeR.toFixed(1)
     +' → '+at(.9).kneeR.toFixed(1))
 })
