@@ -696,7 +696,12 @@ export function createMotor(ctx) {
     const fx = Math.sin(motor.yaw), fz = Math.cos(motor.yaw)
     const floor = (ahead,side) => feet.below(p.x+fx*ahead-fz*side,p.y+.6,p.z+fz*ahead+fx*side,3.2,.02)
     if (!floor(-.45,0) || !floor(0,.35) || !floor(0,-.35)) return 0
-    for (const d of [.3,.5,.7,.9,1.1,1.3]) if (!floor(d,0)) return d
+    // Close steps, so a thin parapet is not stepped over between two of them.
+    for (let d=.15; d<1.36; d+=.15) {
+      // Anything standing above her shins is a lip she cannot see over.
+      if (!feet.clear(p.x+fx*d,p.y+.3,p.z+fz*d)) return 0
+      if (!floor(d,0)) return d
+    }
     return 0
   }
 

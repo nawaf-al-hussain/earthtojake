@@ -51,3 +51,9 @@ test('arriving at a run, her arms wheel and then settle with both feet down',asy
   }
   assert(high-low>.3,'wheeled: '+(high-low).toFixed(2))
 })
+
+test('a parapet at the lip is not a brink, a low curb still is',()=>{
+  const lip=h=>({tag:'building',x:0,y:h/2,z:-29.85,w:40,h,d:.3})
+  for(const h of [.8,1.1,2])assert.equal(walkTo(27.8,false,[roof,lip(h)]).action.brink,0,'h '+h)
+  assert(walkTo(27.8,false,[roof,lip(.2)]).action.brink>0)
+})
