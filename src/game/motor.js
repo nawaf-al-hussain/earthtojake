@@ -39,6 +39,8 @@ const SKID = 12.5, ROLL = 24, SKID_TIME = .38, ROLL_TIME = .66
 // it clean: the roll bites at CLEAN_BITE of its usual brake and a jump out of
 // it leaps as from a slide. A second tap inside TUCK_WAIT earns nothing.
 const TUCK = .2, TUCK_WAIT = .5, HARD = 27, CLEAN_BITE = .35
+// The pace a sprint takes over the lip of a climb.
+const CREST = 9
 // A tap of dive at a run drops into a slide on the speed already there.
 const SLIDE_FROM = 10, SLIDE_OUT = 6, SLIDE_TIME = .75, SLIDE_DRAG = 11
 // Jumping out of one springs long and low.
@@ -1285,8 +1287,9 @@ export function createMotor(ctx) {
       if (floor === null) return
       support = floor
       v.set(0,0,0)
-      if (floor && walls.short()) {
-        v.copy(intent).multiplyScalar(pace(input)*.82)
+      const carry = !floor ? 0 : walls.short() ? pace(input)*.82 : overTheLip(input)
+      if (carry) {
+        v.copy(intent).multiplyScalar(carry)
         motor.runSpeed = flat(v)
       }
       if (floor && walls.covering()) pushing = .1
@@ -1309,6 +1312,14 @@ export function createMotor(ctx) {
       mode('air')
       wallWait = .19
     }
+  }
+
+  // A sprint held up a face runs on over the top instead of stopping on the
+  // coping, but only with roof enough ahead to take the stride.
+  function overTheLip(input) {
+    if (!input.run || intent.dot(action.wall) > -.7) return 0
+    const roof = d => feet.below(p.x-action.wall.x*d,p.y+.6,p.z-action.wall.z*d,1.2)
+    return roof(1.5) && roof(3) ? CREST : 0
   }
 
   function swim(dt,input,grip,cast) {
