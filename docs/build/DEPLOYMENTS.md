@@ -3620,3 +3620,52 @@ sync extended to jumps/falls/dives, the posebook limit pass.
 Tagged `release/contact-batch-2026-12-31`. The owner's Cloudflare token was
 pasted once more this round — rotation still due; it was scrubbed from the
 sandbox after use per rule 7.
+
+## 2027-01-01 (forty-seventh record) — the sprint's walls: the pace follows the pose at last, on the owner's token
+
+The owner's verdict on the sprint's walls: "the wall running (sprint mode)
+and the wall crawl probably have the same speed" — they did, by
+construction: the sprint held changed only the draw while the climb kept
+the crawl's steady 7.8 m/s under the soles' run and the wall run bled to
+the plain run's keep of 8 whatever was held. The forty-seventh rides out
+from main's tip `0efcc40` (the work commit `23d6562` + the check-in row
+`0efcc40`, rebased over the forty-sixth's record `4da1093`), through the
+full discipline: pre-land preflight PASSED on the pushed branch (scope
+clear, on the mainline tip), suite **1439/1439** in node on the branch
+tree — 1430 at the forty-sixth's tip plus the ten new `climb-pace`
+contracts (the free.test flake green on its own re-run) — browser
+`--minimal` green, the three builds clean, roster **PASS 106/106/107**
+over the fresh edge build, `deploy:check` PASSED at the forty-sixth before
+firing (the drift this session opened with resolved as the forty-sixth
+itself: production's `index-B8LIRE_M.js` rebuilt byte-exact at `663f631`
+in this clone before the record was found). What moved: `climbBoost`
+beside the crawl's schedule in parkour.js — the sprint held adds **+3.7
+m/s** on the 7.8 (the climb paces **11.5**, still under the catch's own
+14), taken up on a 3.2/s stride, given back on the same .85 s constant
+the arrival's carry spends itself on, reset on every fresh climb (the
+catch, the pier mount, the lip); `wallPace` beside `RUN` in wallrun.js —
+the plain bleed byte-equal, the held sprint holds the run at **12.5**
+(`sprintKeep`, between the keep and the swing), taken up on the stride,
+never jumped; `sprintRate` beside the gate in acrobat.js — the run-up's
+cycle paces the climb, one stride length across the band, instead of the
+fixed 2.3 cycles/s that slid the soles at the sprint's new pace; physics
+**3.4** (motor, course, manhattan, the island's pin) — the boards record
+the retune. One tower climb in the contracts where the sprint's ~11.5
+passes the crawl's ~7.8 by more than 2.4 m/s. Noted: the full browser
+suite's Account-page right-edge check fails on the clean tip too
+(identical rect at `663f631` and at the branch tip) — pre-existing,
+another line's scope, flagged in the ledger.
+
+Deployed as worker `da83b364-18d3-43c3-8b7e-afa749ebc8aa` (7.47 s upload,
+bindings unchanged: CROWD_ROOM DO, PLAY D1, ASSETS, CROWD on). Verified
+live byte-first with no-store: the served root **byte-exact** (sha256
+`c3b17c2e…`, 19,676 B), the served bundle **index-Dzyi09td.js** sha256
+`07bef540…` (1,615,922 B) **byte-exact live**, the served bytes carrying
+`extra:3.7`, `up:3.2`, `settle:1.18`, `sprintKeep:12.5` and
+`physics:"3.4"`. The race shelf answering in shape: `/race/board?route=
+loop-15-p2.5` **200**, a bare `/race/board` **400**, `GET /race/replay` on
+an unknown **404**. Boot: the capture build zero errors locally; the live
+deployment zero errors **twice** (4,611 then 4,162 frame pixels changed in
+3 s, 98.4 % lit, 93.4 % non-black both times). Tagged
+`release/sprint-pace-2027-01-01`; no game code in this commit — the record
+alone. The token was pasted once more this round: rotation still due.
