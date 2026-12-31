@@ -40,7 +40,8 @@ export function clear(root,bones) {
     }
     for (const {pad,side,joints:[top,mid,tip,last]} of limb) {
       last.getWorldPosition(at); tip.getWorldPosition(mark)
-      const over = Math.max(past(at),past(mark))+pad
+      // The knee or elbow counts too: it can lead while the end trails.
+      const over = Math.max(past(at),past(mark),past(mid.getWorldPosition(end)))+pad
       if (over <= 0) continue
       // Keep the joint bending the way the pose had it.
       top.getWorldPosition(at)
@@ -50,25 +51,41 @@ export function clear(root,bones) {
       reachTo(top,mid,tip,mark,bend)
       // A folded knee or elbow must not go through in its place.
       if (past(mid.getWorldPosition(at))+.09 > 0)
-        // So it splays out to its own side instead, clear of the face.
-        reachTo(top,mid,tip,mark,
-          bend.crossVectors(UP,ahead).multiplyScalar(side*2).add(UP))
+        // Away from the nearer side of a slope, else out to its own side.
+        reachTo(top,mid,tip,mark,bend.crossVectors(UP,ahead)
+          .multiplyScalar(2*(Math.abs(slant) > .2 ? Math.sign(slant) : side)).add(UP))
       mid.getWorldQuaternion(parent)
       tip.quaternion.copy(parent.invert().multiply(held))
       tip.updateMatrixWorld(true)
       moved = true
     }
-    // A face at her shoulder: each arm is held inside it.
-    for (const {pad,side,joints:[top,mid,tip,last]} of limb.slice(2)) {
+    // A face alongside: hips, legs and arms are all held inside it.
+    for (const edge of [left,right]) {
+      if (edge >= .75) continue
+      const way = edge === left ? 1 : -1
+      let deep = 0
+      for (const joint of seat)
+        deep = Math.max(deep,rel.copy(joint.getWorldPosition(at)).sub(root.position).dot(across)*way+.16-edge)
+      if (deep <= 0) continue
+      hips.getWorldPosition(at).addScaledVector(across,-way*deep)
+      hips.position.copy(hips.parent.worldToLocal(at))
+      hips.updateMatrixWorld(true)
+      moved = true
+    }
+    for (const {pad,side,joints:[top,mid,tip,last]} of limb) {
       const edge = side > 0 ? left : right
       if (edge >= .75) continue
       const out = p => rel.copy(p).sub(root.position).dot(across)*side
-      const over = Math.max(out(last.getWorldPosition(at)),out(tip.getWorldPosition(mark)))+pad-edge
+      const over = Math.max(out(last.getWorldPosition(at)),out(tip.getWorldPosition(mark)),
+        out(mid.getWorldPosition(end)))+pad-edge
       if (over <= 0) continue
       tip.getWorldQuaternion(held)
       mark.addScaledVector(across,-side*over)
-      // The elbow drops in by her ribs.
-      reachTo(top,mid,tip,mark,bend.copy(UP).multiplyScalar(-1).addScaledVector(ahead,-.5))
+      // The elbow drops in by her ribs; a knee folds up and away from the face.
+      const leg = top.name.startsWith('upperleg')
+      reachTo(top,mid,tip,mark,leg
+        ? bend.copy(UP).addScaledVector(across,-side*.6).addScaledVector(ahead,.4)
+        : bend.copy(UP).multiplyScalar(-1).addScaledVector(ahead,-.5))
       mid.getWorldQuaternion(parent)
       tip.quaternion.copy(parent.invert().multiply(held))
       tip.updateMatrixWorld(true)
