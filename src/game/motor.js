@@ -83,7 +83,7 @@ export function createMotor(ctx) {
   const beam = new Vector3(), along = new Vector3()
   const leant = new Vector3()
   const chest = new Vector3(), probe = new Vector3()
-  const action = {brace:null, room:9, slant:0, left:9, right:9, back:9, ledge:9, kick:null, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
+  const action = {brink:0, brace:null, room:9, slant:0, left:9, right:9, back:9, ledge:9, kick:null, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
@@ -686,6 +686,18 @@ export function createMotor(ctx) {
     }
     v.x = support.vx+(ux*c+uz*q)*next
     v.z = support.vz+(uz*c-ux*q)*next
+  }
+
+  // Drawn only: how far ahead the deck ends, when she stands facing a drop
+  // on something broad enough to step back on. 0 when she does not.
+  function brinkAhead() {
+    if (action.mode !== 'ground' || action.move || !support || support.s?.dynamic ||
+        flat(intent) > .05 || Math.hypot(v.x-support.vx,v.z-support.vz) > .6) return 0
+    const fx = Math.sin(motor.yaw), fz = Math.cos(motor.yaw)
+    const floor = (ahead,side) => feet.below(p.x+fx*ahead-fz*side,p.y+.6,p.z+fz*ahead+fx*side,3.2,.02)
+    if (!floor(-.45,0) || !floor(0,.35) || !floor(0,-.35)) return 0
+    for (const d of [.3,.5,.7,.9,1.1,1.3]) if (!floor(d,0)) return d
+    return 0
   }
 
   // Steer by banking into a turn. Rotate the horizontal momentum, then
@@ -1383,6 +1395,7 @@ export function createMotor(ctx) {
     action.catchAge += dt
     action.releaseAge += dt
     advance(t,dt,input,viewYaw,viewPitch)
+    action.brink = brinkAhead()
     if (gliding) fuel = Math.max(0,fuel-dt)
     else if (support || action.anchor || action.wall || action.mode === 'swim')
       fuel = Math.min(GLIDE.fuel,fuel+dt*GLIDE.refill)
