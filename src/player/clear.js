@@ -12,32 +12,63 @@ const UP = new Vector3(0,1,0)
 export function clear(root,bones) {
   const bone = name => bones.find(b => b.name === name)
   const limb = LIMBS.map(({names,pad,side}) => ({pad,side,joints:names.map(n => bone(n))}))
+  const hips = bone('hip'), seat = ['hip','upperleg_l','upperleg_r'].map(bone)
   const {reachTo} = limbs()
   const ahead = new Vector3(), at = new Vector3(), mark = new Vector3(), bend = new Vector3()
-  const end = new Vector3(), held = new Quaternion(), parent = new Quaternion()
+  const end = new Vector3(), across = new Vector3(), rel = new Vector3(), held = new Quaternion(), parent = new Quaternion()
 
   return function step(action) {
-    const room = action?.mode === 'ground' ? action.room : undefined
-    if (!(room < 1.2)) return false
+    if (action?.mode !== 'ground') return false
+    const room = action.room ?? 9, left = action.left ?? 9, right = action.right ?? 9
+    if (!(room < 1.2 || left < .75 || right < .75)) return false
     root.updateMatrixWorld(true)
     ahead.set(0,0,1).applyQuaternion(root.quaternion)
+    across.crossVectors(UP,ahead)
+    const slant = action.slant || 0
+    // How far a point stands past the face, which may slope across her.
+    const past = p => { rel.copy(p).sub(root.position)
+      return rel.dot(ahead)-slant*rel.dot(across)-room }
     let moved = false
+    // Seated low against a slope, the pelvis itself can be in the brick.
+    let sunk = 0
+    for (const joint of seat) sunk = Math.max(sunk,past(joint.getWorldPosition(at))+.16)
+    if (sunk > 0) {
+      hips.getWorldPosition(at).addScaledVector(ahead,-sunk)
+      hips.position.copy(hips.parent.worldToLocal(at))
+      hips.updateMatrixWorld(true)
+      moved = true
+    }
     for (const {pad,side,joints:[top,mid,tip,last]} of limb) {
       last.getWorldPosition(at); tip.getWorldPosition(mark)
-      const reach = Math.max(at.sub(root.position).dot(ahead),
-        end.copy(mark).sub(root.position).dot(ahead))+pad
-      if (reach <= room) continue
+      const over = Math.max(past(at),past(mark))+pad
+      if (over <= 0) continue
       // Keep the joint bending the way the pose had it.
       top.getWorldPosition(at)
       mid.getWorldPosition(bend).sub(end.copy(at).add(mark).multiplyScalar(.5))
       tip.getWorldQuaternion(held)
-      mark.addScaledVector(ahead,room-reach)
+      mark.addScaledVector(ahead,-over)
       reachTo(top,mid,tip,mark,bend)
       // A folded knee or elbow must not go through in its place.
-      if (mid.getWorldPosition(at).sub(root.position).dot(ahead)+.09 > room)
+      if (past(mid.getWorldPosition(at))+.09 > 0)
         // So it splays out to its own side instead, clear of the face.
         reachTo(top,mid,tip,mark,
           bend.crossVectors(UP,ahead).multiplyScalar(side*2).add(UP))
+      mid.getWorldQuaternion(parent)
+      tip.quaternion.copy(parent.invert().multiply(held))
+      tip.updateMatrixWorld(true)
+      moved = true
+    }
+    // A face at her shoulder: each arm is held inside it.
+    for (const {pad,side,joints:[top,mid,tip,last]} of limb.slice(2)) {
+      const edge = side > 0 ? left : right
+      if (edge >= .75) continue
+      const out = p => rel.copy(p).sub(root.position).dot(across)*side
+      const over = Math.max(out(last.getWorldPosition(at)),out(tip.getWorldPosition(mark)))+pad-edge
+      if (over <= 0) continue
+      tip.getWorldQuaternion(held)
+      mark.addScaledVector(across,-side*over)
+      // The elbow drops in by her ribs.
+      reachTo(top,mid,tip,mark,bend.copy(UP).multiplyScalar(-1).addScaledVector(ahead,-.5))
       mid.getWorldQuaternion(parent)
       tip.quaternion.copy(parent.invert().multiply(held))
       tip.updateMatrixWorld(true)

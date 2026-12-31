@@ -36,6 +36,8 @@ const SWING_PACE = 35, SWING_FLOW = 25
 const SKID = 12.5, ROLL = 24, SKID_TIME = .38, ROLL_TIME = .66
 // A tap of dive at a run drops into a slide on the speed already there.
 const SLIDE_FROM = 10, SLIDE_OUT = 6, SLIDE_TIME = .75, SLIDE_DRAG = 11
+// Jumping out of one springs long and low.
+const LEAP_PUSH = 5, LEAP_LIFT = 20
 const AIR_HOP = 9, AIR_CARRY = 17, AIR_LEAN = 13, AIR_TURN = .8
 // Gliding: hold the glide key in free flight, on the way down. `lift` is the
 // share of gravity the wing cancels and `fall` the sink rate it settles at.
@@ -66,7 +68,7 @@ export function createMotor(ctx) {
   const beam = new Vector3(), along = new Vector3()
   const leant = new Vector3()
   const chest = new Vector3(), probe = new Vector3()
-  const action = {brace:null, room:9, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
+  const action = {brace:null, room:9, slant:0, left:9, right:9, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
@@ -213,6 +215,24 @@ export function createMotor(ctx) {
     action.touchdown = Infinity
   }
 
+  // Metres to the first face ahead, from a point `side` metres to her left.
+  function ahead(side) {
+    const fx = Math.sin(motor.yaw), fz = Math.cos(motor.yaw)
+    chest.set(p.x+fz*side,p.y+.45,p.z-fx*side)
+    probe.set(chest.x+fx*1.6,chest.y,chest.z+fz*1.6)
+    const d = geo.cast(chest,probe,.02,false)
+    return d < 1.59 ? d : 9
+  }
+
+  // Metres to a face at her shoulder, on the left (1) or the right (-1).
+  function beside(side) {
+    const sx = Math.cos(motor.yaw)*side, sz = -Math.sin(motor.yaw)*side
+    chest.set(p.x,p.y+1,p.z)
+    probe.set(p.x+sx*.8,p.y+1,p.z+sz*.8)
+    const d = geo.cast(chest,probe,.02,false)
+    return d < .79 ? d : 9
+  }
+
   function face(x,z,dt) {
     if (Math.abs(x)+Math.abs(z) < .02) return
     const turn = Math.atan2(x,z)-motor.yaw
@@ -245,7 +265,12 @@ export function createMotor(ctx) {
         v.z = z+heading.z*carry
       }
     }
-    const lift = grip ? (run ? 22 : 18) : go ? (run ? 24.5 : 21) : 18.5
+    let lift = grip ? (run ? 22 : 18) : go ? (run ? 24.5 : 21) : 18.5
+    if (!grip && action.move === 'slide' && go) {
+      v.x = x+heading.x*(Math.max(speed,kick)+LEAP_PUSH)
+      v.z = z+heading.z*(Math.max(speed,kick)+LEAP_PUSH)
+      lift = LEAP_LIFT
+    }
     takeOff(lift+(support?.s?.vy || 0))
   }
 
@@ -533,10 +558,19 @@ export function createMotor(ctx) {
       if (!onLedge && support.s?.tag === 'parapet' && !input.run) v.multiplyScalar(.36)
       motor.runSpeed = Math.hypot(v.x-support.vx,v.z-support.vz)
       // How far ahead the next face is, for the drawing to keep clear of.
-      chest.set(p.x,p.y+.45,p.z)
-      probe.set(p.x+Math.sin(motor.yaw)*1.4,p.y+.45,p.z+Math.cos(motor.yaw)*1.4)
-      const clear = geo.cast(chest,probe,.02,false)
-      action.room = clear < 1.39 ? clear : 9
+      // Probed down the middle and by each shoulder, so a face met at an
+      // angle reads as the slope it is.
+      const mid = ahead(0), port = ahead(.28), starboard = ahead(-.28)
+      action.left = beside(1)
+      action.right = beside(-1)
+      action.room = Math.min(mid,port,starboard)
+      action.slant = 0
+      if (action.room < 9) {
+        const [near,far,span] = mid < 9 && port < 9 && starboard < 9 ? [starboard,port,.56]
+          : mid < 9 && port < 9 ? [mid,port,.28] : mid < 9 && starboard < 9 ? [starboard,mid,.28] : [0,0,1]
+        action.slant = clamp((far-near)/span,-2.5,2.5)
+        action.room = mid < 9 ? mid : port < 9 ? port : starboard
+      }
       if (action.mode === 'land' && remaining <= 0 && !action.move) mode('ground')
     }
   }
@@ -1185,6 +1219,8 @@ export function createMotor(ctx) {
     }
     action.brace = null
     action.room = 9
+    action.slant = 0
+    action.left = action.right = 9
     action.catchAge += dt
     action.releaseAge += dt
     advance(t,dt,input,viewYaw,viewPitch)
