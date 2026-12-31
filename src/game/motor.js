@@ -320,7 +320,15 @@ export function createMotor(ctx) {
     support = null
     braced = pushing = grace = buffer = 0
     motor.yaw = Math.atan2(-action.wall.x,-action.wall.z)
-    if (walls.short() || walls.canVault()) mode('vault')
+    // Holding walk into an edge within arm's reach, she takes it by the hands
+    // instead of going over.
+    const reach = walls.top()-p.y
+    if (clutching && reach > .3 && reach < 2.3 && walls.along(p.x,p.z)) {
+      ledge = walls.top()
+      action.ledge = 0
+      v.set(0,0,0)
+      mode('wall')
+    } else if (walls.short() || walls.canVault()) mode('vault')
     else mode('wall')
     return true
   }
@@ -1186,7 +1194,7 @@ export function createMotor(ctx) {
 
   // Hanging from a lip by the hands, HANG below it: shimmy along, climb up
   // by letting go of walk, drop by pulling back.
-  let ledge = null
+  let ledge = null, clutching = false
   const HANG = 1.98
   function hang(dt,grip,input) {
     const wall = action.wall
@@ -1414,6 +1422,7 @@ export function createMotor(ctx) {
     action.touchdown = Infinity
     action.dive = false
     wallWait -= dt
+    clutching = !!input.walk && action.mode !== 'ground' && action.mode !== 'land'
     if (alley) {
       crossing -= dt
       if (crossing <= 0 || line || input.dive || action.mode === 'ground' || action.mode === 'land' ||

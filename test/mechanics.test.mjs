@@ -103,3 +103,23 @@ test('the slingshot fires where the camera looks',()=>{
     assert(off>.97,`yaw ${yaw}: ${off.toFixed(2)}`)
   }
 })
+
+test('falling past a lip with walk held she takes it by the hands',()=>{
+  const tower={tag:'building',grip:true,x:0,y:7,z:-12,w:30,h:14,d:8}
+  const drop=walk=>{
+    const m=createMotor({shapes:[ground,tower]}); m.reset([0,13.6,-7.2],Math.PI,0)
+    let t=0, lowest=99
+    for(let i=0;i<120;i++){ m.step(t+=1/60,1/60,{x:0,y:1,walk},0,0); lowest=Math.min(lowest,m.position.y) }
+    return {hung:m.action.ledge!=null,lowest,y:m.position.y}
+  }
+  const held=drop(true)
+  assert(held.hung && Math.abs(held.y-(14-1.98))<.15,JSON.stringify(held))
+  assert(!drop(false).hung,'without walk she does not')
+})
+
+test('a loop with no room for the full circle reels in tighter',()=>{
+  const anchor={x:0,y:58,z:0}
+  const tight={clear:(x,y)=>y<58+12}   // a ceiling the widest circle would hit
+  const v=new Vector3(0,0,45), ring=loop(tight,new Vector3(0,40,0),v,{})
+  assert(ring.begin(anchor),'took a smaller circle')
+})
