@@ -3,10 +3,24 @@ import { Vector3, MathUtils } from 'three'
 const { clamp, smoothstep } = MathUtils
 const VAULT = .38
 
+// The sprint's own pace on the wall. The crawl keeps the schedule it
+// always had — a steady 7.8 m/s whatever is held — and the sprint adds
+// its extra on top: taken up on a faster stride than the crawl's settle
+// and given back on the same .85 s constant the arrival's carry spends
+// itself on. The floors: the sprint climb paces 11.5 against the crawl's
+// 7.8, still under the catch's own 14.
+export const CLIMB = {steady:7.8, extra:3.7, up:3.2, settle:1.18}
+
+export function climbBoost(held,dt,current) {
+  const cap = held ? CLIMB.extra : 0
+  return current+(cap-current)*(1-Math.exp(-dt*(held ? CLIMB.up : CLIMB.settle)))
+}
+
 export function parkour(geo,body,p,v,action,wind) {
   const start = new Vector3(), end = new Vector3()
   const point = new Vector3(), normal = new Vector3(), across = new Vector3()
   let bypass, fireEscape, lowCanopy, ceiling, wall, crest, climb, side = 0, kicked, short, corner, bay, back
+  let sprintBoost = 0
   const facade = new Vector3()
   const kickNormal = new Vector3(), adjacent = []
 
@@ -205,6 +219,7 @@ export function parkour(geo,body,p,v,action,wind) {
     across.set(-nz,0,nx)
     side = clamp(v.dot(across),-6,6)
     climb = clamp(6.5+.31*speed+.23*v.y,7,14)
+    sprintBoost = 0 // a fresh climb takes the sprint's pace up from its own carry
     short = low || terrace || over
     action.over = false
     action.rushed = !!(rushing && (low || over))
@@ -272,6 +287,7 @@ export function parkour(geo,body,p,v,action,wind) {
     if (normal.dot(intent) > -.42) return false
     start.copy(p)
     climb = 6.4
+    sprintBoost = 0
     if (!landingAt(h,.61) && !landingAt(h,.84)) return false
     wall = contact.s
     action.wall = normal
@@ -403,6 +419,7 @@ export function parkour(geo,body,p,v,action,wind) {
       bay = rim
       side = 0
       climb = 7.8
+      sprintBoost = 0
       corner = short = false
       fireEscape = bypass = null
       action.ironwork = false
@@ -713,7 +730,11 @@ export function parkour(geo,body,p,v,action,wind) {
     const steady = (ladder && Math.abs(along) < .11) || (corner && Math.abs(along) < .82)
     const speed = steady || action.lip?.shelf ? 0 : along*6
     side += (speed-side)*(1-Math.exp(-dt*5))
-    let rise = 7.8+(climb-7.8)*Math.exp(-action.age*1.18)
+    // The crawl's own schedule never moves; the sprint held adds its
+    // extra pace on top, so the run-up climbs faster than the crawl
+    // instead of only looking different from it.
+    sprintBoost = climbBoost(!action.lip && action.sprint,dt,sprintBoost)
+    let rise = 7.8+(climb-7.8)*Math.exp(-action.age*1.18)+sprintBoost
     if (g && !action.lip && wall.tag === 'building' && !wall.slope && gap.depth > .49) {
       if (Math.abs(along) < .2 && normal.dot(intent) < -.94) brace(dt,along,rise)
       rise = ironwork(dt,gap,along,rise)

@@ -8,14 +8,26 @@ const { clamp } = MathUtils
 // slowly and levels off a stride above the street. It ends in a kick
 // away, a climb, the end of the wall or of its time.
 //
-// least   m/s along the wall needed to start
-// keep    m/s a run never falls below
-// swing   m/s over the ground above which nothing starts: a swing going
-//         past a building is left alone
-// time    seconds a run can last
-// sink    m/s a run comes down at, at most
-// clear   metres the feet stay above the street
-export const RUN = {least:4, keep:8, swing:30, time:3, sink:3, clear:1, reach:.62}
+// least      m/s along the wall needed to start
+// keep       m/s a run never falls below
+// sprintKeep m/s a run never falls below while the sprint is held: the
+//            held sprint runs the face faster than the plain run instead
+//            of only looking different from it
+// swing      m/s over the ground above which nothing starts: a swing going
+//            past a building is left alone
+// time       seconds a run can last
+// sink       m/s a run comes down at, at most
+// clear      metres the feet stay above the street
+export const RUN = {least:4, keep:8, sprintKeep:12.5, swing:30, time:3, sink:3, clear:1, reach:.62}
+
+// The pace a run holds. It bleeds toward the floor it is owed — the
+// plain run's keep, the sprint's own while it is held — and a floor the
+// run is under is taken up on the stride, never jumped to.
+export function wallPace(speed,sprint,dt) {
+  const keep = sprint ? RUN.sprintKeep : RUN.keep
+  if (speed < keep) return Math.min(keep,speed+(keep-speed)*Math.min(1,dt*6))
+  return Math.max(keep,speed-(1+.05*speed)*dt)
+}
 
 export function wallRun(geo,body,p,v,action,G) {
   const normal = new Vector3(), along = new Vector3(), near = []
@@ -94,7 +106,7 @@ export function wallRun(geo,body,p,v,action,G) {
   // stands in the way, true while it lasts.
   function run(dt) {
     age += dt
-    speed = Math.max(RUN.keep,speed-(1+.05*speed)*dt)
+    speed = wallPace(speed,action.sprint,dt)
     // Come down slowly, easing out a stride above whatever is below,
     // and step up to that height from the street.
     const floor = body.below(p.x,p.y,p.z,RUN.clear+1.5)

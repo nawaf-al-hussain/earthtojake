@@ -14,7 +14,7 @@ test('the loop is the course off the island, unchanged',()=>{
   assert.equal(course,loop)
   assert.equal(loop.version,'loop-15-p2.5')
   assert.equal(loop.rings.length,17)
-  assert.equal(loop.physics,'3.3')
+  assert.equal(loop.physics,'3.4')
 })
 
 test('the island course has the loop\'s shape and its own key',()=>{

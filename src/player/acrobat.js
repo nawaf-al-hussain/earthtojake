@@ -86,6 +86,14 @@ export function wallRise(sprint,speed,dt,first,current) {
   return state
 }
 
+// The run-up's cycle paces the climb itself: one stride length across
+// the speeds the gate runs at — the crawl's own 7.8 keeps the cycle it
+// shipped with, the sprint's floor and a fast arrival turn the stride
+// faster instead of sliding the soles down the brick.
+export function sprintRate(vy) {
+  return 2.3*clamp(vy/7.8,.6,1.75)
+}
+
 // Pose angles in degrees. Side +1 is the left arm or leg.
 const D = PI / 180
 const Q = () => new T.Quaternion()
@@ -2236,7 +2244,7 @@ export function acrobat({rig,root,uniforms}) {
       else if(change) struck=smooth(9,26,lastPace)
       wall(age,dt,reset||change,v,beat,action.lip)
       sprintUp=action.lip ? 0 : wallRise(action.sprint,v.y,dt,reset||change,sprintUp)
-      sprintStride+=dt*TAU*2.3
+      sprintStride+=dt*TAU*sprintRate(v.y)
       overlay(sprintUp,scale,beat,v)
     }
     else if(mode==='vault') vault(age,action,beat)
