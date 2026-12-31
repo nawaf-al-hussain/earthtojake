@@ -51,3 +51,12 @@ test('the drawn slide drops her hips and keeps feet and hand on the deck',async(
   assert(f.at('hip').y<tall-.4,'hips down: '+f.at('hip').y)
   for(const n of ['foot_l','foot_r','hand_r'])assert(f.at(n).y>0 && f.at(n).y<.25,n+' '+f.at(n).y)
 })
+
+test('a jump out of a slide leaps longer and lower than a running jump',()=>{
+  const leap=slid=>{
+    const {step}=run()
+    step(10,slid ? {dive:true} : {})
+    return step(1,{jump:true,jumpDown:true})[0]
+  }
+  assert(leap(true).pace>leap(false).pace+3,'carried further')
+})

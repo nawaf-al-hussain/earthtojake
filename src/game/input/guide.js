@@ -15,6 +15,7 @@ export const GUIDE = {
     ['Swing (hold)', 'E'],
     ['Jump', 'Space'],
     ['Dive', 'Q', 'Ctrl'],
+    ['Slide (tap while sprinting)', 'Q'],
     ['Look', 'Mouse', '← → ↑ ↓'],
     ['Zoom', 'Mouse wheel'],
     ['Face the checkpoint', 'F', 'T'],
@@ -37,6 +38,7 @@ export const GUIDE = {
     ['Take a corner', '~Throw Swing sideways'],
     ['Jump', '~Jump button'],
     ['Dive', '~Dive button'],
+    ['Slide', '~Tap Dive while running'],
     ['Face the checkpoint', '~Tap the arrow'],
     ['Big map', '~Tap the map'],
     ['Pause', '~Pause, top right']
@@ -49,6 +51,7 @@ export const GUIDE = {
     ['Swing (hold)', 'RT'],
     ['Jump', 'A'],
     ['Dive', 'B'],
+    ['Slide (tap while sprinting)', 'B'],
     ['Face the checkpoint', '~Click the right stick'],
     ['Big map', 'Y'],
     ['Restart', 'View'],
