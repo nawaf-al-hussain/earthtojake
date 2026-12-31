@@ -1,4 +1,5 @@
 import { Vector3, MathUtils } from 'three'
+import { loop } from './motion/loop.js'
 import { momentum } from './motion/momentum.js'
 import { geometry } from './motion/geometry.js'
 import { body } from './motion/body.js'
@@ -82,13 +83,14 @@ export function createMotor(ctx) {
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
-    cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1, trickGate:false, trickAim:null, sprint:false, sling:null}
+    cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1, trickGate:false, trickAim:null, sprint:false, sling:null, loop:null, ledge:null}
   // `geo` answers what stands where, for whatever asks without moving (courses/place.js).
   const motor = {position:p, velocity:v, yaw:Math.PI, runSpeed:0, action, reset, step, cast:geo.cast, geo, street:feet.street,
     limits:limits(geo)}
   const river = waterAt && water(waterAt,feet,p,v,action,ctx.pond)
   const canopy = awning(geo,p,v)
   const rope = strand(geo,feet,p,v,action)
+  const over = loop(feet,p,v,action)
   const ascent = wallRide(geo,feet,p,v,action,rope)
   const walls = parkour(geo,feet,p,v,action,wind)
   const zip = zipline(geo,feet,p,v,action)
@@ -165,6 +167,8 @@ export function createMotor(ctx) {
     motor.runSpeed = grace = buffer = wallWait = pushing = recast = 0
     alley = null
     wound = 0
+    over.end()
+    ledge = action.ledge = null
     braced = 0
     heldDive = dropping = toe = false
     leapTime = 100
@@ -297,7 +301,8 @@ export function createMotor(ctx) {
   let wound = 0
   function sling(charge) {
     const x = support?.vx || 0, z = support?.vz || 0
-    const hx = Math.sin(motor.yaw), hz = Math.cos(motor.yaw)
+    const hx = forward.x, hz = forward.z
+    motor.yaw = Math.atan2(hx,hz)
     v.x = x+hx*(24+22*charge)
     v.z = z+hz*(24+22*charge)
     takeOff(23+10*charge)
@@ -1179,7 +1184,36 @@ export function createMotor(ctx) {
     }
   }
 
+  // Hanging from a lip by the hands, HANG below it: shimmy along, climb up
+  // by letting go of walk, drop by pulling back.
+  let ledge = null
+  const HANG = 1.98
+  function hang(dt,grip,input) {
+    const wall = action.wall
+    if (!wall || grip || buffer > 0 || input.dive) { ledge = action.ledge = null; return false }
+    const out = intent.dot(wall)
+    if (out > .6) {
+      ledge = action.ledge = null
+      mode('air')
+      wallWait = .25
+      return true
+    }
+    if (!input.walk) {
+      p.y = ledge-1.1
+      ledge = action.ledge = null
+      return false
+    }
+    const tx = -wall.z, tz = wall.x, along = intent.x*tx+intent.z*tz
+    const x = p.x+tx*along*1.7*dt, z = p.z+tz*along*1.7*dt
+    if (walls.along(x,z)) { p.x = x; p.z = z }
+    p.y += (ledge-HANG-p.y)*(1-Math.exp(-dt*14))
+    v.set(tx*along*1.7,0,tz*along*1.7)
+    action.ledge = along
+    return true
+  }
+
   function climb(dt,grip,input) {
+    if (ledge != null && hang(dt,grip,input)) return
     // The line, a jump or a dive can interrupt even a mantle. Only a
     // deliberate jump kicks away. Releasing the wall simply lets go.
     if (action.mode === 'wall' && input.run && !grip && !walls.short() && !walls.covering() &&
@@ -1257,7 +1291,12 @@ export function createMotor(ctx) {
       v.y = Math.min(v.y,0)
       mode('air')
       wallWait = .12
-    } else if (walls.canVault()) mode('vault')
+    } else if (walls.canVault()) {
+      if (input.walk && walls.along(p.x,p.z)) {
+        ledge = walls.top()
+        action.ledge = 0
+      } else mode('vault')
+    }
     else if (!walls.ascend(dt,intent,input.dive ? 0 : G)) {
       mode('air')
       wallWait = .19
@@ -1342,7 +1381,9 @@ export function createMotor(ctx) {
     // Wound up a moment, she has a line out to each side ahead and leans on
     // them: the drawing's cue for the slingshot.
     if (wound > .25) {
-      const hx = Math.sin(motor.yaw), hz = Math.cos(motor.yaw)
+      // the camera aims it, and she turns with it
+      const hx = forward.x, hz = forward.z
+      motor.yaw = Math.atan2(hx,hz)
       action.sling = {
         pull: Math.min(1,(wound-.25)/1.35),
         at: [1,-1].map(side => new Vector3(p.x+hx*11+hz*side*4.5,p.y+3.6,p.z+hz*11-hx*side*4.5))
@@ -1496,6 +1537,19 @@ export function createMotor(ctx) {
       wallWait = .19
       dropping = !!input.dive
     }
+    if (over.on) {
+      // Flown round the anchor until it is done, let go of, or interrupted.
+      const held = grip && !input.dive && buffer <= 0 && action.anchor
+      if (held && over.step(dt)) {
+        action.tension = 1.2
+        motor.yaw = action.loopYaw
+        motor.runSpeed = v.length()
+        return
+      }
+      over.end()
+      rope.release(.13)
+      mode('air')
+    } else if (input.run && grip && !input.dive && action.mode === 'swing' && action.anchor) over.begin(action.anchor)
     if (action.wall) {
       climb(dt,grip,input)
       if (action.wall && walls.curved()) face(-action.wall.x,-action.wall.z,dt)

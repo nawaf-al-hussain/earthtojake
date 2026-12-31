@@ -2,6 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createMotor} from '../src/game/motor.js'
+import {loop} from '../src/game/motion/loop.js'
+import {Vector3} from 'three'
 
 const ground={tag:'building',x:0,y:-1,z:0,w:300,h:2,d:300}
 const face=z=>({tag:'building',grip:true,x:0,y:40,z,w:40,h:80,d:10})
@@ -54,4 +56,50 @@ test('a wound-up slingshot holds two lines, and drops them on release',()=>{
   step({run:true,jump:true,jumpPressed:true,jumpDown:true})
   for(let i=0;i<5;i++)step({run:true})
   assert.equal(m.action.sling,null)
+})
+
+test('walking to the lip hangs her there; she shimmies, and climbs on letting go',()=>{
+  const tower={tag:'building',grip:true,x:0,y:7,z:-12,w:30,h:14,d:8}
+  const m=createMotor({shapes:[ground,tower]}); m.reset([0,0,-2],Math.PI,0)
+  let t=0
+  const step=(n,input)=>{for(let i=0;i<n;i++)m.step(t+=1/60,1/60,{x:0,y:0,...input},0,0)}
+  step(200,{y:1,run:true,walk:false})
+  m.reset([0,0,-2],Math.PI,0)
+  for(let i=0;i<400 && m.action.ledge==null;i++)step(1,{y:1,run:m.position.y<8,walk:m.position.y>8})
+  assert.notEqual(m.action.ledge,null,'hanging')
+  step(30,{walk:true})
+  const x=m.position.x, y=m.position.y
+  assert(Math.abs(14-1.98-y)<.1,'below the lip '+y)
+  step(60,{walk:true,x:1})
+  assert(Math.abs(m.position.x-x)>1 && Math.abs(m.position.y-y)<.1,'shimmied')
+  for(let i=0;i<120 && m.action.mode!=='ground';i++)step(1,{y:1,run:true})
+  assert(m.position.y>13.8,'over the top '+m.position.y)
+})
+
+test('a fast held swing with room goes all the way round; a slow one does not',()=>{
+  const air={clear:()=>true}
+  const run=speed=>{
+    const p={x:0,y:40,z:0}, anchor={x:0,y:58,z:0}
+    const pos=new Vector3(p.x,p.y,p.z), v=new Vector3(0,0,speed), action={}
+    const ring=loop(air,pos,v,action)
+    if(!ring.begin(anchor))return null
+    let top=pos.y
+    for(let i=0;i<600 && ring.step(1/60);i++)top=Math.max(top,pos.y)
+    return {top,end:v.z}
+  }
+  assert.equal(run(20),null)
+  const out=run(45)
+  assert(out.top>58+10 && out.end>20,JSON.stringify(out))
+})
+
+test('the slingshot fires where the camera looks',()=>{
+  const roof={tag:'building',x:0,y:5,z:0,w:200,h:10,d:200,roof:true}
+  for(const yaw of [0,Math.PI/2,2.4]){
+    const m=createMotor({shapes:[ground,roof]}); m.reset([0,10,0],0,0)
+    let t=0
+    const step=(n,input)=>{for(let i=0;i<n;i++)m.step(t+=1/60,1/60,{x:0,y:0,...input},yaw,0)}
+    step(30,{}); step(100,{run:true}); step(1,{run:true,jump:true,jumpPressed:true,jumpDown:true}); step(30,{run:true})
+    const off=(m.position.x*-Math.sin(yaw)+m.position.z*-Math.cos(yaw))/Math.hypot(m.position.x,m.position.z)
+    assert(off>.97,`yaw ${yaw}: ${off.toFixed(2)}`)
+  }
 })

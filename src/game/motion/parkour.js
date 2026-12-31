@@ -818,5 +818,9 @@ export function parkour(geo,body,p,v,action,wind) {
       if (!body.clear(p.x+normal.x*d,p.y+3,p.z+normal.z*d)) return new Vector3(normal.x,0,normal.z)
     return null
   }
-  return {opposite,normal,low:(s,at)=>(lowObstacle(s) || thin(s)) && s.maxY-at.y <= 1.2,face:()=>wall,reset,canvas,covering,shelter,cornerStep,approach,launch,mount,catchWall,canVault,ascend,cross,rebound,vault,short:()=>short,curved:()=>wall?.tag === 'bay'}
+  const top = () => geo.top(wall,p.x,p.z)
+  // Is this spot still along the face, clear of its corners?
+  const along = (x,z) => Math.abs((x-wall.x)*-normal.z+(z-wall.z)*normal.x) <=
+    (Math.abs(normal.z)*wall.w+Math.abs(normal.x)*wall.d)/2-.35
+  return {top,along,opposite,normal,low:(s,at)=>(lowObstacle(s) || thin(s)) && s.maxY-at.y <= 1.2,face:()=>wall,reset,canvas,covering,shelter,cornerStep,approach,launch,mount,catchWall,canVault,ascend,cross,rebound,vault,short:()=>short,curved:()=>wall?.tag === 'bay'}
 }

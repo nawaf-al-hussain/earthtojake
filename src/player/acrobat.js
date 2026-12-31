@@ -917,6 +917,7 @@ export function acrobat({rig,root,uniforms}) {
   // Between two lines: one clear shape at the top of each arc, and now and
   // then a full turn about the spine on the way up to it.
   const top=hang({spine,pelvis,leg,arm,pitch,yaw,roll})
+  const loopAxis=V(1,0,0)
   let wasLaunched=false, lastAim=null, calledTrick=null, figure=0, trick=null, lastTrick=null, trickTime=0, trickSpan=1, trickSide=1, flipUntil=-1
   const trickAxis=V(), trickTurn=Q()
   function crest(beat,v) {
@@ -980,6 +981,19 @@ export function acrobat({rig,root,uniforms}) {
     leg(-h,base,-6-2*sway,6,6,46,36)
     for(const side of [1,-1]) arm(side,-14+2*sway*side,102,10,10,.04,10,-6)
     aimY=-.2
+  }
+
+  // Going round the loop: hung long from the line by one hand, the free arm
+  // thrown out and the legs trailing. The whole shape then turns with it.
+  function looping(beat,v) {
+    const h=beat.hand, base=pitch(8)
+    pelvis.set(0,.92,-.06)
+    spine(base,base.clone().multiply(pitch(-18)),pitch(-6))
+    leg(h,base,26,5,5,62,32)
+    leg(-h,base,-22,8,8,18,40)
+    arm(h,168,10,6,8,.6,4,0)
+    arm(-h,-20,86,10,10,.08,10,-6)
+    aimY=.1
   }
 
   // Off a good line the body snaps long for a beat before it does anything
@@ -1216,6 +1230,7 @@ export function acrobat({rig,root,uniforms}) {
       overlay(smooth(.05,.3,beat.age)*(1-smooth(1,1.5,beat.age))*smooth(9,16,drop)*(1-dive)*(1-brake),
         swan ? soar : stride,beat,v)
     overlay(dive,plunge,beat,v)
+    if(action.loop!=null) overlay(1,looping,beat,v)
     overlay(freefall*(1-brake),highDive,beat,v)
     // Held long enough and falling fast enough, the dive becomes a spear.
     // The restoration keeps the plunge flavors' own read; ?ab=damaged hands
@@ -1460,6 +1475,20 @@ export function acrobat({rig,root,uniforms}) {
     aimY=.55
     furrow=-.42
     jolt=.3*cos(2*sprintStride)
+  }
+
+  // Hanging from a lip: arms straight to it, the body long and loose below,
+  // swaying over with the shimmy.
+  let hanging=0, shimmy=0
+  function dangle(beat,v) {
+    const h=beat.hand, sway=sin(shimmy)*clamp(Math.abs(hanging),0,1)
+    const base=roll(9*sway).multiply(pitch(2))
+    pelvis.set(.04*sway,.9,-.04)
+    spine(base,base.clone().multiply(pitch(-10)),pitch(-14))
+    leg(h,base,16+14*sway,5,5,38+10*sway,26)
+    leg(-h,base,4-14*sway,7,7,16-8*sway,34)
+    for(const side of [1,-1]) arm(side,166+5*side*sway,13,6,10,.55,6,-4)
+    aimY=.25
   }
 
   // How hard she met the wall, and the pace she had on the way in.
@@ -2252,6 +2281,11 @@ export function acrobat({rig,root,uniforms}) {
       sprintUp=action.lip ? 0 : wallRise(action.sprint,v.y,dt,reset||change,sprintUp)
       sprintStride+=dt*TAU*sprintRate(v.y)
       overlay(sprintUp,scale,beat,v)
+      if(action.ledge!=null) {
+        hanging=action.ledge
+        shimmy+=dt*7*Math.abs(hanging)
+        overlay(1,dangle,beat,v)
+      }
     }
     else if(mode==='vault') vault(age,action,beat)
     else {
@@ -2332,8 +2366,17 @@ export function acrobat({rig,root,uniforms}) {
         joints.hip.b.quaternion.premultiply(trickTurn)
       }
     }
+    if(action.loop!=null && action.anchor) {
+      // Head to the line all the way round, measured rather than assumed.
+      const hip=joints.hip.b, neck=joints.neck.b
+      neck.updateWorldMatrix(true,false)
+      const up=hip.parent.worldToLocal(neck.getWorldPosition(V())).sub(hip.position)
+      const line=hip.parent.worldToLocal(action.anchor.clone()).sub(hip.position)
+      trickTurn.setFromAxisAngle(loopAxis,Math.atan2(line.z,line.y)-Math.atan2(up.z,up.y))
+      hip.quaternion.premultiply(trickTurn)
+    }
     // Named for the sound of the cloth going round.
-    fly.turn=trick || (mode==='air' && move!=='zip' && t<flipUntil ? 'flip' : null)
+    fly.turn=trick || (action.loop!=null || mode==='air' && move!=='zip' && t<flipUntil ? 'flip' : null)
   }
   fly.turn=null
   fly.wing=0
