@@ -3562,3 +3562,61 @@ scene refs), the minified gate `bL` and its call site
 zero errors twice (98.7 % then 98.4 % lit, 19,138 frame pixels changed in 3 s).
 Tagged `release/wall-rise-2026-12-31`. The token was pasted once more this round:
 rotation still due.
+
+## 2026-12-31 (forty-sixth record) — the contact batch rides out: the anim line's whole stack, wall-rise riding, on the owner's token
+
+The owner's word was "apply all of them … especially with the swing/fall/dive
+fix" — the stack the anim line landed as `a6aea73..a16d0bf` (verified
+independently before firing: the fourteen per-commit patch files reconstruct
+`a6aea73` onto a tree identical to `a16d0bf` on every code, test and script
+blob; suite 1424/1424 at the landing tip and **1430/1430** at the deploy tip
+`663f631`, vite test build clean).
+
+Deployed with the owner's account-owned token (verified active via
+`wrangler whoami` before firing — account `f432cd3b…`), from main's tip
+`663f631`, out/scans still wiped by the recycle so `pack.mjs` skipped as
+runbooked (standing `pack.bin` 3,226,451 B) and the standing native runtimes
+riding; the recycle struck twice more this round — the clone's refs were
+rolled back to `d30934b` mid-session (recovered by fast-forward to the
+fetched tip before anything fired) and `out/people` cut to 9 packs a third
+time (`restore-spider.mjs --force` rebuilt 103/103 from the live map, spider
+`3b45a4be59bab7d6` verified against the 2026-12-21 production pack, live 200;
+106 whole, `roster_check` **PASS 106/106/107** over the fresh build). A partial
+`npm run native` died on the wiped scans (spider step) — the standing native
+outputs verified untouched: `cut-worker`/`measure`/`net` and the sound and
+island files all byte-identical against the live deployment before firing.
+
+`deploy:check` **PASSED** at the forty-fifth's record immediately before
+building; deployed on `npx wrangler@4.173.1 deploy`: worker version
+**`9a20fd9f-caf0-4974-82e7-5b9be38ba601`**, bindings unchanged (`CROWD_ROOM`
+DO, `PLAY` D1, `ASSETS`, `CROWD` "on").
+
+Verified live, byte-first, all with `cache-control: no-store` (the first
+plain curl read the edge's cached forty-fifth root — the records' own
+no-store convention exists for exactly this): the served root byte-exact with
+the built `index.html` (19,676 B, sha256 `ce59d844…`), the served bundle
+**`index-B8LIRE_M.js`** sha256
+**`20f4c4cabefc512922c14a37e43f54e4b7dbe3683027186ea515f1ac49390bd3`**
+(1,615,568 B, +10,967 B over the forty-fifth — the contact batch's minified
+size), **byte-exact** against the local build. The built/served bytes carry:
+the restored swing row `3,3,3,3,3,2,2`, dive chooser `1,1,1.5,1,1,1,.8`,
+wall-pride's `13.5,17.4` beside wall-rise's `9.5,13.5`, the slide's controls
+entries (`Tap Dive while running`, `Slide (tap while sprinting)`, `lifting
+your thumb`) and the `slide` mode strings, `Shake it out`, and **zero `ab`
+param reads**. The race shelf answering in shape: `/race/board?route=
+loop-15-p2.5` **200**, a bare `/race/board` **400**, `GET /race/replay` on an
+unknown **404**. Boot twice attempted against the live deployment — the
+browser dies at the dawn overlay in this sandbox (no WebGL; the same death on
+clean main and on the test build), so the boot gate stays indeterminable
+here; the byte-exactness, the roster check, the race probes and the suite
+carry it. What production serves now: the forty-fifth's everything (the
+restored feel defaults, wall-pride, wall-rise, all fourteen kept families)
+plus the contact batch whole — the wall brace, the perch watch, the
+shoe-check and shake-it-out idles, the off-wall hands, the run-dive slide at
+physics 3.3 with its room probes, the met-at-angle shoulder probes, the jump
+out of a slide, the vault contact redraw in three rounds, the shared-cast
+sync extended to jumps/falls/dives, the posebook limit pass.
+
+Tagged `release/contact-batch-2026-12-31`. The owner's Cloudflare token was
+pasted once more this round — rotation still due; it was scrubbed from the
+sandbox after use per rule 7.
