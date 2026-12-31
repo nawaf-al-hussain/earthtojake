@@ -51,6 +51,20 @@ export function catchEnvelopes(arrest,catchTime,original=false) {
     trail:arrest*(1-smooth(.34,.98,catchTime))}
 }
 
+// How far she stands out from the brick on a run along a wall: a sprint
+// held keeps her up near square to it, a plain run keeps the original
+// crawl, and only a very fast arrival stands her up without the sprint
+// held — the run's own pace (the sprint's 17.4 m/s against a run's 7.6,
+// the wall run carrying what it is brought) decides that one. Eased both
+// ways so letting go of the sprint settles her back onto the brick
+// instead of dropping her, and the run's first ticks bring her up over
+// the wallAge ramp the draw already holds.
+export function wallPride(sprint,speed,held,dt,first,current) {
+  const eager=sprint ? 1 : smooth(13.5,17.4,speed)
+  const state=first ? eager : mix(current,eager,1-Math.exp(-dt*9))
+  return {proud:state*smooth(.04,.3,held), state}
+}
+
 // Pose angles in degrees. Side +1 is the left arm or leg.
 const D = PI / 180
 const Q = () => new T.Quaternion()
@@ -1711,7 +1725,7 @@ export function acrobat({rig,root,uniforms}) {
   // Along a wall on her shoes. The body leans out from the brick over the
   // feet, the near hand trails on it and the far elbow drives the stride.
   let wallStride=0, wallSide=1, kickSide=0
-  let wallAge=0
+  let wallAge=0, wallProud=0
   function wallrun(dt,first,v,action) {
     // The wall's hand is the run's own: the normal crossed with the travel
     // signs which side of her the brick is on — the same answer at the
@@ -1724,9 +1738,12 @@ export function acrobat({rig,root,uniforms}) {
     const quick=smooth(6,30,speed)
     wallStride=first ? 0 : wallStride+dt*TAU*(2.1+1.4*quick)
     const drive=sin(wallStride), swing=cos(wallStride)
-    // At pace she is up on the wall itself, standing out from the brick.
+    // At pace she is up on the wall itself, standing out from the brick —
+    // at a sprint or on a very fast arrival; a plain run keeps the crawl.
     wallAge=first ? 0 : wallAge+dt
-    const proud=smooth(8.5,13.5,speed)*smooth(.04,.3,wallAge)
+    const pride=wallPride(action.sprint,speed,wallAge,dt,first,wallProud)
+    wallProud=pride.state
+    const proud=pride.proud
     const out=mix(31+11*quick,78,proud)
     const base=roll(w*out).multiply(pitch(13+11*quick))
     const hip=base.clone().multiply(roll(-w*5*swing)).multiply(yaw(15*drive))

@@ -66,7 +66,7 @@ export function createMotor(ctx) {
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
-    cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1, trickGate:false, trickAim:null}
+    cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1, trickGate:false, trickAim:null, sprint:false}
   // `geo` answers what stands where, for whatever asks without moving (courses/place.js).
   const motor = {position:p, velocity:v, yaw:Math.PI, runSpeed:0, action, reset, step, cast:geo.cast, geo, street:feet.street,
     limits:limits(geo)}
@@ -1195,6 +1195,11 @@ export function createMotor(ctx) {
       const lead = v.y < 0 ? feet.below(p.x+v.x*.22,p.y+.03,p.z+v.z*.22,151) : null
       action.clearance = clamp(p.y-Math.max(near?.y ?? -22.2,lead?.y ?? -22.2),0,150)
     }
+    // The sprint input, read straight for the draws that pace with it —
+    // the wall run's pride holds her near square to the brick only while
+    // it is held (or on a very fast arrival). A read, not a change: the
+    // movement itself is untouched.
+    action.sprint = !!input.run
     // A visual cue only. Keep the jump and the first stride immediate.
     action.windup = !!input.run && !input.x && !input.y && !input.walk && !input.dive && !input.grip &&
       action.mode === 'ground' && !motor.runSpeed && support?.s?.tag === 'building' &&
