@@ -75,10 +75,10 @@ date, record pointer.
   "sessions": [],
   "lastDeploy": {
     "when": "2026-12-31",
-    "bundle": "index-Bie5cKWc.js",
-    "sha256": "997095290591b726d7c2d2d9d6bb3ffc48bca00d459acf4b7e37b745d9d300f7",
-    "worker": "b80029bf-0711-44fd-bfb0-c29fc549ef48",
-    "record": "docs/build/DEPLOYMENTS.md — forty-second record (everything main held rides out on the owner's account-owned token: the wall-stand redraw, the posebook, the off-the-face vault, the A/B ?ab= pin (0 pin reads in the served bytes — debug-only as recorded), the ghost no-replay message and the rooftop leap; the recycle had cut out/people to 103 and a naive deploy would have purged the three retired-but-served packs — restored through the handshake first, every pack sha256-16-verified against its slug in the live map (106=106, zero purged); suite 1395/1395 twice around the recorded free.test flake, pack.mjs skipped (out/scans still wiped — the runbook constraint), edge build over the standing packs, roster_check PASS 106/106/107, deploy:check PASSED at the forty-first; worker b80029bf, 15 uploaded / 1,088 already, bundle index-Bie5cKWc.js sha256 99709529… byte-exact live, map set identical to the forty-first's with zero scene-hash diffs, /race/board 200 + GET /race/replay 404 as shaped, boot zero errors twice; the round's trap recorded: cfat_ tokens verify at /accounts/{account_id}/tokens/verify — /user/tokens/verify answers Invalid for them, two dead-token verdicts this round were that lie; rotation still due)"
+    "bundle": "index-BFEVLj2B.js",
+    "sha256": "33f337d40f412b370417085433b196282f5b26710e1833d36bfbaaa7d5c5f0f5",
+    "worker": "a44b6d3c-227b-4d75-a6d2-c80e1d4bf9b8",
+    "record": "docs/build/DEPLOYMENTS.md — forty-third record (the wall run's pride answers the owner's verdict: the sprint held or a very fast arrival stands her near square to the brick, a plain run draws the original crawl again — the sprint read straight onto the action, the gate wallPride exported beside catchEnvelopes with the 13.5-17.4 band for no-sprint arrivals and the ease both ways; landed 67cdd92..4f014cc on the six new contracts, suite 1401/1401, three builds, browser minimal green, the posebook sheet showing the split; the roster recovered to production parity first — the recycle had cut out/people to 103 again and the three retired-but-served packs came back through the handshake hash-verified, 106=106, nothing purged; worker a44b6d3c, bundle index-BFEVLj2B.js sha256 33f337d4… byte-exact live, map set identical with zero scene-hash diffs, /race/board 200 + GET /race/replay 404 as shaped, boot zero errors twice, the pride band constants in the served bytes)"
   }
 }
 ```

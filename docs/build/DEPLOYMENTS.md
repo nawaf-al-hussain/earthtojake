@@ -3372,3 +3372,72 @@ the GitHub tokens thrice before it) — everything still due for rotation;
 and the verify-endpoint note now lives in the forty-second record, the
 registry's `lastDeploy` pointer and the 2026-12-22 third record, so the
 next session cannot re-learn it the expensive way.
+
+## 2026-12-31 (forty-third record) — the wall run's pride answers the owner's verdict: the crawl for the plain run, the near-square stand for the sprint and the fast arrivals
+
+The owner played the forty-second deploy and named the defect: the wall run
+along a face played the new near-square lean **even when not sprinting** —
+the original crawl was wanted for the plain run, the new stand for the
+sprint held or a very fast arrival. Measured, the gate deserved it: the
+pride factor was `smooth(8.5,13.5,speed)` while the wall run's own physics
+carries any run at `RUN.keep` = 8 m/s and a plain ground run paces at 7.6
+against the sprint's 17.4 (`pace(input)` in the motor) — a plain run's pace
+sat inside the band, so the stand fired on every wall run, sprint or not.
+
+The fix, drawn only: the sprint input read straight onto the action
+(`action.sprint = !!input.run` in the motor's step, beside the fields the
+draws already pace with — **a read, not a change**: no PHYSICS_VERSION
+bump, no movement touched), and the gate re-cut as `wallPride(sprint,
+speed, held, dt, first, current)`, exported beside `catchEnvelopes` so the
+contract can pin it: the sprint holds the pride at any pace the run
+carries, a no-sprint arrival stands only past 13.5 into the sprint's 17.4
+(the swing's releases and the dive-to-run carry that), and the ease both
+ways keeps the run's first .3 s bringing her up over the wallAge ramp and
+the sprint's release **settling her back onto the brick instead of
+dropping her**. At pride 0 the draw is the original crawl byte-for-byte —
+`out = 31+11*quick`, the pelvis proud shift gone — because the pride rides
+as a mix over that equation, nothing else moved.
+
+Gates: the suite **1401/1401** on the landed tree (main's 1395 + the six
+new contracts in `test/wall-pride.test.mjs`: the crawl at the run's pace,
+the band's edges, the sprint at any pace, the ramp, the settle-back, the
+fast arrival's ease-down), the three vite builds clean (production
+`index-Bm-l8P1J.js`, test, capture), the browser `--minimal` half green
+(exit 0), and the posebook's own sheet (`out/posebook/wall-pride.png`,
+rendered through the real rig) showing the split with eyes: the crawl at a
+plain run's 8 m/s, the near-square stand at the same 8 with the sprint
+held, the same stand at 17.4 without it. `agent:preflight --agent anim
+--pre-land` **PASSED** on the pushed branch; landed by fast-forward
+(`67cdd92..4f014cc`), branch deleted, the check-out recorded.
+
+**The roster recovery ran first again.** The recycle had cut `out/people`
+to **103** once more (the same three retired-but-served packs gone):
+`restore-spider.mjs --force` recovered its 103/103 byte-verified and the
+session-side handshake script brought `alexross`/`miles`/`miles-fn` back,
+each sha256-16-verified against its slug in the live map — **106 = 106,
+nothing purged**, `roster_check` PASS 106/106/107 over the fresh edge
+build. `deploy:check` PASSED (production byte-exact at the forty-second,
+sha256 `99709529…`).
+
+Deployed with the owner's account-owned token (verified **active** on
+`/accounts/{account_id}/tokens/verify` again before firing) +
+`CLOUDFLARE_ACCOUNT_ID`: worker version
+**`a44b6d3c-227b-4d75-a6d2-c80e1d4bf9b8`**, bindings unchanged
+(`CROWD_ROOM` DO, `PLAY` D1, `ASSETS`, `CROWD` "on"). Verified live,
+byte-first: the served root byte-exact with the built `index.html`
+(19,676 B); the served bundle **`index-BFEVLj2B.js`**, sha256
+**`33f337d40f412b370417085433b196282f5b26710e1833d36bfbaaa7d5c5f0f5`**
+(1,605,504 B), **byte-exact** against the local build; the map carries all
+**106 slugs**, the set identical to the forty-second's, **zero scene-hash
+diffs**; the ghost message still in the served bytes, **0 `?ab` pin
+reads**, and the pride band's own constants (13.5/17.4) present in the
+served bundle. The race shelf answering in shape:
+`/race/board?route=loop-15-p2.5` **200**, `GET /race/replay` on an unknown
+**404**. The boot twice at **zero page errors**, the HUD naming Manhattan
+on the warmed pass, 23,108 frame pixels changing in 3 s.
+
+Tagged `release/wall-pride-2026-12-31`. This session committed the deploy
+record alone — no game code beyond the landed round. What the owner gets:
+a wall run beside a plain pace reads as the crawl again; hold sprint and
+she stands up on the brick; come in hot off a swing or a dive and she
+stands up on the pace alone; let go and she settles back down.
