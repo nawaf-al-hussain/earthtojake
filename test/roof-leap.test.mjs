@@ -47,3 +47,34 @@ test('without the sprint it is still the kick off the face',()=>{
 test('with the stick let go it is still the kick off the face',()=>{
   assert.ok(climb(.1,{stick:0}).back)
 })
+
+// The same climb, with Jump pressed on the wall `short` metres under the lip.
+function early(short,h=8){
+  const tall=z=>({...tower(z),y:h/2,h})
+  const motor=createMotor({shapes:[floor,tall(14),tall(-14)]})
+  motor.reset([0,0,0],Math.PI,0)
+  let t=0,pressed=false
+  const out={over:false,back:false}
+  for(let i=0;i<500;i++){
+    const jump=!pressed && motor.action.mode==='wall' && h-motor.position.y<short
+    pressed ||= jump
+    motor.step(t+=dt,dt,{x:0,y:i<20?0:1,run:i>=20,jump},0,0)
+    const p=motor.position
+    if(pressed && Math.abs(p.z)<face-.5) out.back=true
+    if(pressed && Math.abs(p.z)>face+3 && p.y>h) out.over=true
+  }
+  assert.ok(pressed,'pressed on the wall')
+  return out
+}
+
+test('a jump pressed just under the lip still carries over it',()=>{
+  // The climb-over itself starts about 1.2 m under the lip.
+  for(const short of [1.5,2,2.4]){
+    const out=early(short)
+    assert.ok(out.over && !out.back,'from '+short+' m under')
+  }
+})
+
+test('pressed well below the lip it is the kick off the face',()=>{
+  assert.ok(early(5,12).back)
+})

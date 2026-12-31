@@ -44,7 +44,9 @@ const SLIDE_FROM = 10, SLIDE_OUT = 6, SLIDE_TIME = .75, SLIDE_DRAG = 11
 // Jump during a sprinting vault is held until VAULT_TOP seconds in, when
 // she is over the obstacle, and springs from there the same way. So is Jump
 // while sprinting up and over a roof edge, which otherwise kicks her off.
-const VAULT_TOP = .17
+// Pressed within EARLY_REACH metres below the edge it waits EARLY_WAIT for
+// the climb to top out; if the face carries on instead, it is the kick.
+const VAULT_TOP = .17, EARLY_REACH = 2.5, EARLY_WAIT = .3
 const LEAP_PUSH = 5, LEAP_LIFT = 20
 const AIR_HOP = 9, AIR_CARRY = 17, AIR_LEAN = 13, AIR_TURN = .8
 // Gliding: hold the glide key in free flight, on the way down. `lift` is the
@@ -99,7 +101,7 @@ export function createMotor(ctx) {
   let pushOff, shoulder, lastYaw, lastPitch, aiming, stepDown
   let blocked, apex, braced, heldDive, dropping, faceTime, lastFace
   let support, grace, buffer, leapTime, wallWait, lastJump, lastGrip, pushing, recast, toe
-  let kong = 0, topped = false, clean, tuck, tuckWait, ducked, lastDive, line, tapped, eta, slide, landed, flicked, level, stalled
+  let kong = 0, early = 0, topped = false, clean, tuck, tuckWait, ducked, lastDive, line, tapped, eta, slide, landed, flicked, level, stalled
   // The trick command's presentation gate: pressed once it opens, pressed
   // again it closes, a landing closes it. The poses read it to answer the
   // player with the flourish vocabulary; the motor itself never moves for
@@ -148,6 +150,7 @@ export function createMotor(ctx) {
     if (name !== 'wall' && name !== 'vault') action.wall = action.ironwork = null
     if (name !== 'land' && name !== 'swim') action.impact = 0
     if (name !== 'vault') action.rise = action.crest = kong = 0
+    if (name !== 'wall' && name !== 'vault') early = 0
     // Whether this vault is the top of a climb.
     else topped = action.mode === 'wall'
     action.mode = name
@@ -1179,6 +1182,21 @@ export function createMotor(ctx) {
   function climb(dt,grip,input) {
     // The line, a jump or a dive can interrupt even a mantle. Only a
     // deliberate jump kicks away. Releasing the wall simply lets go.
+    if (action.mode === 'wall' && input.run && !grip && !walls.short() && !walls.covering() &&
+        flat(intent) > .05 && intent.dot(action.wall) < -.7*intent.length()) {
+      // Above zero: a press is waiting. Below: its wait ran out.
+      if (buffer > 0 && early === 0 && geo.top(walls.face(),p.x,p.z)-p.y < EARLY_REACH) {
+        early = EARLY_WAIT
+        buffer = 0
+      } else if (early > 0 && (early -= dt) <= 0) {
+        early = -1
+        buffer = dt*2
+      }
+    }
+    if (action.mode === 'vault' && early > 0) {
+      kong = pace(input)
+      early = 0
+    }
     const running = action.mode === 'vault' && !grip && flat(intent) > .05 && (action.rushed ||
       topped && input.run && !walls.covering() && intent.dot(action.wall) < -.7*intent.length())
     if (running && buffer > 0) {
