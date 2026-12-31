@@ -17,6 +17,7 @@ export const GUIDE = {
     ['Dive', 'Q', 'Ctrl'],
     ['Slide (tap while sprinting)', 'Q'],
     ['Timed roll (tap before a hard landing)', 'Q'],
+    ['Vault leap (during a sprinting vault)', 'Space'],
     ['Look', 'Mouse', '← → ↑ ↓'],
     ['Zoom', 'Mouse wheel'],
     ['Face the checkpoint', 'F', 'T'],
@@ -41,6 +42,7 @@ export const GUIDE = {
     ['Dive', '~Dive button'],
     ['Slide', '~Tap Dive while running'],
     ['Timed roll', '~Tap Dive just before landing'],
+    ['Vault leap', '~Tap Jump during a vault'],
     ['Face the checkpoint', '~Tap the arrow'],
     ['Big map', '~Tap the map'],
     ['Pause', '~Pause, top right']
@@ -55,6 +57,7 @@ export const GUIDE = {
     ['Dive', 'B'],
     ['Slide (tap while sprinting)', 'B'],
     ['Timed roll (tap before a hard landing)', 'B'],
+    ['Vault leap (during a sprinting vault)', 'A'],
     ['Face the checkpoint', '~Click the right stick'],
     ['Big map', 'Y'],
     ['Restart', 'View'],

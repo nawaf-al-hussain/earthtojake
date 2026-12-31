@@ -41,6 +41,9 @@ const TUCK = .2, TUCK_WAIT = .5, HARD = 27, CLEAN_BITE = .35
 // A tap of dive at a run drops into a slide on the speed already there.
 const SLIDE_FROM = 10, SLIDE_OUT = 6, SLIDE_TIME = .75, SLIDE_DRAG = 11
 // Jumping out of one springs long and low.
+// Jump during a sprinting vault is held until VAULT_TOP seconds in, when
+// she is over the obstacle, and springs from there the same way.
+const VAULT_TOP = .17
 const LEAP_PUSH = 5, LEAP_LIFT = 20
 const AIR_HOP = 9, AIR_CARRY = 17, AIR_LEAN = 13, AIR_TURN = .8
 // Gliding: hold the glide key in free flight, on the way down. `lift` is the
@@ -95,7 +98,7 @@ export function createMotor(ctx) {
   let pushOff, shoulder, lastYaw, lastPitch, aiming, stepDown
   let blocked, apex, braced, heldDive, dropping, faceTime, lastFace
   let support, grace, buffer, leapTime, wallWait, lastJump, lastGrip, pushing, recast, toe
-  let clean, tuck, tuckWait, ducked, lastDive, line, tapped, eta, slide, landed, flicked, level, stalled
+  let kong = 0, clean, tuck, tuckWait, ducked, lastDive, line, tapped, eta, slide, landed, flicked, level, stalled
   // The trick command's presentation gate: pressed once it opens, pressed
   // again it closes, a landing closes it. The poses read it to answer the
   // player with the flourish vocabulary; the motor itself never moves for
@@ -143,7 +146,7 @@ export function createMotor(ctx) {
     if (name !== 'wall') action.lip = null
     if (name !== 'wall' && name !== 'vault') action.wall = action.ironwork = null
     if (name !== 'land' && name !== 'swim') action.impact = 0
-    if (name !== 'vault') action.rise = action.crest = 0
+    if (name !== 'vault') action.rise = action.crest = kong = 0
     action.mode = name
     action.age = 0
   }
@@ -1173,7 +1176,18 @@ export function createMotor(ctx) {
   function climb(dt,grip,input) {
     // The line, a jump or a dive can interrupt even a mantle. Only a
     // deliberate jump kicks away. Releasing the wall simply lets go.
-    if (walls.short() && (grip || buffer > 0)) {
+    const running = action.mode === 'vault' && action.rushed && !grip && flat(intent) > .05
+    if (running && buffer > 0) {
+      // The pace she came in with, read as the jump is taken.
+      kong = Math.max(motor.runSpeed,pace(input))
+      buffer = 0
+    }
+    if (running && kong && action.age >= VAULT_TOP) {
+      v.x = heading.x*(kong+LEAP_PUSH)
+      v.z = heading.z*(kong+LEAP_PUSH)
+      takeOff(LEAP_LIFT)
+      wallWait = .16
+    } else if (walls.short() && (grip || buffer > 0)) {
       // Over a low ledge, launch in the chosen direction as on foot.
       v.set(0,0,0)
       jump(grip,input.run)
