@@ -40,3 +40,26 @@ test('a running vault keeps her limbs out of the box, going on and coming off',a
 test('a vault without a sprint folds the inside leg over the top',async()=>{
   clear(await deepest(false,23),.02)
 })
+
+test('a climb that vaults onto a roof keeps both feet above it',async()=>{
+  const top=8
+  const street={tag:'building',x:0,y:-1,z:-200,w:600,h:2,d:800}
+  const tower={tag:'building',grip:true,x:0,y:top/2,z:-120,w:60,h:top,d:16}
+  const motor=createMotor({shapes:[street,tower]})
+  motor.reset([0,0,-100],Math.PI,0)
+  const m=await own(false)
+  let t=0, first=true, frames=0
+  for(let i=0;i<900 && frames<23;i++){
+    motor.step(t+=dt,dt,{y:1,run:true},0,0)
+    const p=motor.position, action=motor.action
+    m.frame({x:p.x,y:p.y,z:p.z,yaw:motor.yaw,pace:motor.runSpeed,action},t,dt,first)
+    first=false
+    if(action.mode!=='vault' && !frames)continue
+    frames++
+    for(const n of limbs){
+      const w=W(m.bones,n), deep=Math.min(-112-w.z,top-w.y)
+      assert(deep<.02,n+' frame '+(frames-1)+': '+deep.toFixed(3)+' m inside')
+    }
+  }
+  assert.equal(frames,23,'vaulted onto the roof')
+})

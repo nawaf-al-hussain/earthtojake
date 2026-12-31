@@ -1612,11 +1612,10 @@ export function acrobat({rig,root,uniforms}) {
       arm(h,46+21*fold-65*out,45,18,57-22*out,.39,16,-8)
       arm(-h,-54+74*out,46,13,43,.22,12,-12)
     } else {
-      // Whichever leg is on the inside folds harder while it crosses the top.
+      // The leg on the planting hand's side folds harder while it crosses the top.
       const over=smooth(.17,.2,age)*(1-smooth(.3,.36,age))
-      const near=h<0 ? over : 0, far=h<0 ? 0 : over
-      leg(h,base,25+(tuck?65:43-29*hurdleKick)*press-31*out+30*near,(tuck?3:9+11*press)+10*near,tuck?1:6,91+(34-21*hurdleKick)*press-13*out+35*near,2,-11)
-      leg(-h,base,85+26*press-44*out+30*far,(tuck?1:15+(14-15*hurdleKick)*press)+10*far,tuck?1:13,111+(20-56*split)*press-49*out+35*far,-7,-7)
+      leg(h,base,25+(tuck?65:43-29*hurdleKick)*press-31*out+30*over,(tuck?3:9+11*press)+10*over,tuck?1:6,91+(34-21*hurdleKick)*press-13*out+35*over,2,-11)
+      leg(-h,base,85+26*press-44*out,tuck?1:15+(14-15*hurdleKick)*press,tuck?1:13,111+(20-56*split)*press-49*out,-7,-7)
       const handSpace=(tuck?.485:.343)+.168*sweep
       const palm=action.rail ? .016 : -(action.rimDrop||0)
       plant(h,V(h*handSpace,lip+.031+palm+.62*sweep,.363-.85*over),true,sweep,true)
