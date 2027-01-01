@@ -74,11 +74,11 @@ date, record pointer.
   "mainline": "main",
   "sessions": [],
   "lastDeploy": {
-    "when": "2027-01-01 (~08:25)",
-    "bundle": "index-D7zwGjNI.js",
-    "sha256": "2acf9f7c8a5595ae5a68636f37ee894a1ea535c14a8d7250fa76b821fd32d366",
-    "worker": "4fe525c9-24c7-41d4-ac17-59dd8b896446",
-    "record": "docs/build/DEPLOYMENTS.md — fifty-third record (the sprint climb draws the soles-run we worked again: Claude's soles-solve — patch 3, 84154a2, the +10 pitch, the hips .1, the per-sole IK — struck at the owner's word; the worked drawing returns as the fiftieth rode it — the -44 pitch, the hips .34, the arms 44/66; the wallRise gate and climbBoost's 11.5 never moved; suite 1486/1486, roster_check PASS 106/106/107, deploy:check PASSED at the fifty-second; worker 4fe525c9, root bddeef7d… (19,676 B) and bundle index-D7zwGjNI.js sha256 2acf9f7c… (1,635,866 B) byte-exact live, the solve's markers absent and the worked pelvis present in the served bytes, /race/board 200 + bare 400 + GET /race/replay 404 as shaped; tagged release/soles-solve-removal-2027-01-01; token rotation still due)"
+    "when": "2027-01-01 (~09:05)",
+    "bundle": "index-DYoIyyhv.js",
+    "sha256": "7b762433e54dbdafeaf4080907e17174cd8d5bed4188e95dc3e8c2b1c3bee91f",
+    "worker": "cf9a3522-2d93-4fc7-9a43-90117a29ec5c",
+    "record": "docs/build/DEPLOYMENTS.md — fifty-fourth record (the wall run turns and the sprint climb runs on its soles — the owner's two verdicts answered in one pass: a face that bends is followed (the gate .9 for the run alone, the normal eased 10/s, the tangent rebuilt, the hug 1+1.8*pace*lag, the square corner still ending the run), the yaw at a runner's 12 with the lag the drawing banks on; the soles-run's fixed-angle legs struck for the crawl's own solve at the crawl's contact depth, near upright, the peel at the push, the swing well clear; suite 1489/1489, roster 106/106/107, browser --minimal green; worker cf9a3522, root c68e1a12… (19,676 B) and bundle index-DYoIyyhv.js sha256 7b762433… (1,636,614 B) byte-exact live, probes 200/400/404; tagged release/wall-run-turn-2027-01-01; token rotation still due)"
   }
 }
 ```
@@ -284,6 +284,15 @@ Branch: LANDED AND DEPLOYED — task/soles-solve-removal on main as 35a4f5e..c35
 Scope:  released
 Tests:  suite 1486/1486, test build clean, roster_check PASS 106/106/107, deploy:check PASSED at the fifty-second, deployed as the fifty-third and verified byte-exact live (the solve's markers absent, the worked pelvis present)
 Deploys planned: done — the fifty-third (worker 4fe525c9, bundle index-D7zwGjNI.js, tagged release/soles-solve-removal-2027-01-01)
+ETA:    scope released, sessions emptied
+```
+
+```
+Agent:  anim
+Branch: LANDED AND DEPLOYED — on main as 52d664b..2756374
+Scope:  released
+Tests:  suite 1489/1489 (1486 + the three wall-follow contracts), test build clean, browser --minimal green, roster_check PASS 106/106/107, deploy:check PASSED at the fifty-third, deployed as the fifty-fourth and verified byte-exact live
+Deploys planned: done — the fifty-fourth (worker cf9a3522, bundle index-DYoIyyhv.js, tagged release/wall-run-turn-2027-01-01)
 ETA:    scope released, sessions emptied
 ```
 

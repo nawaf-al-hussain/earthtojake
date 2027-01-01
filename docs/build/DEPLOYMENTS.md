@@ -3955,3 +3955,48 @@ byte-exact against the local build, with the solve's markers absent
 `release/soles-solve-removal-2027-01-01`. The tokens (GitHub push, the
 owner's Cloudflare deploy) were used for this landing only and scrubbed after
 per rule 7; rotation still due.
+
+## 2027-01-01 (fifty-fourth record) — the wall run turns and the sprint climb runs on its soles, physics 3.5
+
+The owner's verdicts: "improve your wall running — there is no turning, and
+the sprint vertical wall run animation looks very awkward compared to the
+others." Both answered in one pass.
+
+The turning: a face that bends is followed. The run's continuation took only
+flush coplanar sections, so the first bend of a bay ended every run — the
+gate eases to .9 for the run alone (starts unchanged at .99), the wall's own
+normal eases toward the surface's under her (10/s), the tangent is rebuilt
+from it with the pace's sign kept, and the wall is hugged harder the tighter
+it turns (the press 1+1.8·pace·lag) — a curved bay is ridden round instead of
+run straight off its edge. A square corner still ends the run: nothing wraps
+what will not bend. The yaw chases the travel at a runner's 12 during the run
+(`face`'s rate read off `runWall`, every other caller 23 as before) — the lag
+itself is the lean the drawing banks on: roll 11, pitch 6, the hips .05, the
+eyes leading 15.
+
+The sprint climb: the fixed-angle legs struck whole. Each sole is solved onto
+the face by the crawl's own solve, at the crawl's own contact depth (the ball
+4-6 cm clear of the plane, calibrated against the crawl on the same face):
+the body near upright and close over the stride (pitch −17, hips −.2 — the
+recline gone), the sole lands high (.58), drives down through the stance
+(.22), peels off the toe at the push and comes through well clear of the
+brick (the swing .3 off the face) — the limit pass has nothing to shove, and
+a cresting lip takes no sole with it over the edge (vault-contact's four
+stand). The arms pump against their own legs.
+
+Contracts: test/wall-follow.test.mjs (three — the bay ridden round past a rad
+of turn with the wall's normal bending with it; the straight face run
+byte-straight as ever; the square corner ending the run). Gates: suite
+1489/1489 (1486 + the three), test build clean, browser `--local --minimal`
+green (desktop SHA 3dd5c384…), roster_check PASS 106/106/107 over the
+standing roster, deploy:check PASSED at the fifty-third. Landed on main as
+`52d664b..2756374` and deployed from the tip as worker
+`cf9a3522-2d93-4fc7-9a43-90117a29ec5c` (bindings unchanged), verified live
+byte-first with no-store — served root byte-exact (c68e1a12…, 19,676 B),
+served bundle `index-DYoIyyhv.js` sha256 `7b762433…` (1,636,614 B)
+byte-exact against the local build with wall-rise's 9.5-13.5 band and
+wallPace's 12.5 in the served bytes; `/race/board?route=loop-15-p2.5` 200 +
+bare 400 + GET `/race/replay` 404 as shaped. Tagged
+`release/wall-run-turn-2027-01-01`. The tokens (GitHub push, the owner's
+Cloudflare deploy) were used for this landing only and scrubbed after per
+rule 7; rotation still due.
