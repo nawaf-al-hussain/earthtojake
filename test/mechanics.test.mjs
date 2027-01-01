@@ -45,6 +45,7 @@ test('a full wind-up slings her far; a quick jump is just a jump',()=>{
   const quick=leap(.3), full=leap(1.8)
   assert(!quick.launched,'quick')
   assert(full.launched && full.rise>quick.rise+4 && full.far>quick.far+20,JSON.stringify({quick,full}))
+  assert(full.far>50,'the owner asked the pull even stronger ('+full.far+')')
 })
 
 test('with nothing ahead to take the lines, a full wind-up is still just a jump',()=>{

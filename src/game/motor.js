@@ -329,9 +329,11 @@ export function createMotor(ctx) {
       if (d > 2) { dx = mx/d; dz = mz/d }
     }
     motor.yaw = Math.atan2(dx,dz)
-    v.x = x+dx*(24+22*charge)
-    v.z = z+dz*(24+22*charge)
-    takeOff(23+10*charge)
+    // The owner's word: the pull is even stronger — a full wind carries her
+    // at 60 across the roofs, and the arc climbs with it.
+    v.x = x+dx*(32+28*charge)
+    v.z = z+dz*(32+28*charge)
+    takeOff(26+12*charge)
     move('launch')
     action.releaseQuality = .75+.25*charge
     action.releaseAge = 0
