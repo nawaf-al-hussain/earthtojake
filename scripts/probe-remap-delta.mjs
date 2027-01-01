@@ -54,7 +54,9 @@ async function loadSkin(file){
     count:posAcc.getCount()}
 }
 
-const [oldS,newS]=await Promise.all([loadSkin('/tmp/agent-venom-old.bin'),loadSkin('out/people/agent-venom.bin')])
+const [oldS,newS]=await Promise.all([
+  loadSkin(process.argv[2]??'/tmp/agent-venom-old.bin'),
+  loadSkin(process.argv[3]??'out/people/agent-venom.bin')])
 if(oldS.count!==newS.count)throw Error('Vertex counts differ: '+oldS.count+' vs '+newS.count)
 {let mn=1e9,mx=-1e9
  for(let i=0;i<newS.pos.length;i++){if(newS.pos[i]<mn)mn=newS.pos[i];if(newS.pos[i]>mx)mx=newS.pos[i]}
@@ -62,7 +64,7 @@ if(oldS.count!==newS.count)throw Error('Vertex counts differ: '+oldS.count+' vs 
  if(Math.abs(mn)>2||Math.abs(mx)>2.5)throw Error('Position dequantization implausible')}
 
 // Rig build (the page's path) on the FIXED pack.
-const pack=await readFile('out/people/agent-venom.bin')
+const pack=await readFile(process.argv[3]??'out/people/agent-venom.bin')
 const doc=await io.readBinary(glb(pack).bytes)
 const root=doc.getRoot()
 const skin=root.listSkins()[0]
@@ -113,7 +115,8 @@ const refresh=()=>{
 // Region per vertex: nearest among the joints that matter, from bind position.
 const bindPos={}
 names.forEach((n,i)=>{const p=V(),q=Q(),s=V();bind[i].decompose(p,q,s);bindPos[n]=p})
-const regions=['shoulder_l','shoulder_r','upperarm_l','upperarm_r','spine_03','spine_02','spine_01','hip']
+const regions=['shoulder_l','shoulder_r','upperarm_l','upperarm_r','spine_03','spine_02','spine_01','hip',
+  'lowerarm_l','lowerarm_r','hand_l','hand_r','lowerarm_twist_l','lowerarm_twist_r']
 const regionOf=v=>{
   const p=new T.Vector3(newS.pos[v*3],newS.pos[v*3+1],newS.pos[v*3+2])
   let best='other',bd=1e9
@@ -126,7 +129,6 @@ const regionOf=v=>{
 const region=new Array(newS.count)
 for(let v=0;v<newS.count;v++)region[v]=regionOf(v)
 
-const PHASES=[['idle',120,0],['walk',180,2.55],['run',180,7.6],['dash',180,12]]
 const maxDisp=new Float32Array(newS.count)
 const out=new T.Vector3(),tmp=new T.Vector3()
 const skinOnce=(idx,wt,v)=>{       // one corner, one weight set
@@ -138,13 +140,16 @@ const skinOnce=(idx,wt,v)=>{       // one corner, one weight set
   }
   return out
 }
-let frame=0
-for(const [,steps,speed] of PHASES){
+const PHASES=[['idle',120,0,{},true],['walk',180,2.55,{},true],['run',180,7.6,{},true],
+  ['dash',180,12,{},true],['air',90,8,{mode:'air'},false],['swing',120,10,{mode:'swing'},false]]
+const WARM=15      // frames dropped at each state's head (transition blend)
+let frame=0,warmed=0
+for(const [,steps,speed,extra,ground] of PHASES){
   for(let i=0;i<steps;i++,frame++){
-    animate(frame/60,1/60,speed,frame===0,
-      {mode:'ground',move:speed>.5?'run':null,velocity:new T.Vector3(0,0,speed),
-        windup:false,dive:false,impact:0,paused:false})
-    if(frame%15)continue
+    const act={mode:ground?'ground':extra.mode||'ground',move:speed>.5?'run':null,
+      velocity:new T.Vector3(0,0,speed),windup:false,dive:false,impact:0,paused:false,...extra}
+    animate(frame/60,1/60,speed,frame===0,act)
+    if(i<WARM){warmed++;continue}
     refresh()
     for(let v=0;v<newS.count;v++){
       const a=skinOnce(oldS.idx,oldS.wtArr,v).clone()

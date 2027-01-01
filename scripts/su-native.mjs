@@ -398,8 +398,9 @@ async function build(c){
     if(!got){console.log(c.id+': '+S+' hand keeps the mitt — a digit chain is incomplete');continue}
     for(const [src,dst] of Object.entries(got.map))map[src]=dst
     console.log(c.id+': '+S+' digits -> '
-      +got.assign.map((g,i)=>FINGERS[i]+'='+g).join(' ')
-      +' (d1 '+got.d1.join('/')+', z '+got.z.join('/')+')')
+      +got.groups.map((g,i)=>FINGERS[i]+'='+g).join(' ')
+      +' (d1 '+got.d1.join('/')+', z '+got.z.join('/')+')'
+      +(got.partial?' — partial chains, distal slots ride their synthesized continuation':''))
   }
   // The twist chains, the digit fold's disease one bone earlier (§12): the
   // rips carry four REAL weighted twist bones (the probe — 34,485 vertices
@@ -449,7 +450,11 @@ async function build(c){
     const [parent,x,y,z]=tree[name]
     const base=name.endsWith('_l')||name.endsWith('_r')?name.slice(0,-2):name
     const mapped=Object.entries(map).find(([,v])=>v===name)
-    if(mapped)W[name]=bindP[mapped[0]].clone()
+    if(mapped){
+      if(!bindP[mapped[0]])throw Error('bindP has no position for '+mapped[0]
+        +' (mapped to '+name+')')
+      W[name]=bindP[mapped[0]].clone()
+    }
     else if(base==='root')W[name]=new T.Vector3(0,0,0)
     else{
       const key=SYNTH[base]??(fingerRe.test(base)?'hand':undefined)
@@ -606,6 +611,79 @@ async function build(c){
     if(remapped)console.log(c.id+': fold audit re-homed '+remapped+'/'+count
       +' corners — clavicle dom '+beforeClav+'% -> '+domShare(CLAV)+'%, spine_01 dom '
       +beforeS1+'% -> '+domShare([SP1])+'%')
+  }
+
+  // --- Rope sockets: the drawn web starts at the hand bone's origin. ---
+  // The player's exits (player/spider/index.js) and every crowd line read
+  // [{point:(0,0,0),bone:hand_l/r,weight:1}] — the drawn line tracks the
+  // hand bone while the VISUAL hand rides whatever its skin says. The
+  // shipped packs hold their wrist disc on the wrong frame: probe-
+  // terminal-follow measured 13 packs below 35% hand-follow inside the
+  // .16×forearm disc — mania parks 96% of the disc on lowerarm, mary-jane
+  // 76%, lasher 71%, and gwenom/agent-anti-venom park the disc on
+  // lowerarm_twist — a rigid child of the forearm, so the hand mesh does
+  // not track the wrist the rig articulates and the web visibly leaves
+  // the hand in every swing. The fold audit's own move, one joint later
+  // in the chain: a corner inside the wrist disc whose DOMINANT weight is
+  // the lowerarm or its twist hands that share to the hand slot. Healthy
+  // packs fire zero corners (their disc already reads hand-dominant), so
+  // their bytes stand; at rest the skinned pose is identical whichever
+  // bone of the rebuilt bind carries the corner (boneWorld×IBM = I), so
+  // the change only shows where it should — the wrist's own articulation.
+  {
+    const RJ=Object.fromEntries(order.map((n,i)=>[n,i]))
+    const discFollow=()=>{
+      const out=[]
+      for(const side of ['l','r']){
+        const h=W['hand_'+side],fa=W['lowerarm_'+side]
+        if(!h||!fa){out.push(null);continue}
+        const r=.16*h.distanceTo(fa)
+        let hand=0,n=0
+        for(let v=0;v<count;v++){
+          const dx=Q[v*3]-h.x,dy=Q[v*3+1]-h.y,dz=Q[v*3+2]-h.z
+          if(dx*dx+dy*dy+dz*dz>=r*r)continue
+          n++
+          let best=0,bj=-1
+          for(let k=0;k<4;k++)if(newWt[v*4+k]>best){best=newWt[v*4+k];bj=newIdx[v*4+k]}
+          if(bj===RJ['hand_'+side])hand++
+        }
+        out.push(n?+(100*hand/n).toFixed(1):null)
+      }
+      return out
+    }
+    const before=discFollow()
+    let ropeFixed=0
+    for(const side of ['l','r']){
+      const h=W['hand_'+side],fa=W['lowerarm_'+side]
+      if(!h||!fa)continue
+      const r=.16*h.distanceTo(fa),H=RJ['hand_'+side]
+      const L=new Set([RJ['lowerarm_'+side],RJ['lowerarm_twist_'+side]])
+      for(let v=0;v<count;v++){
+        const dx=Q[v*3]-h.x,dy=Q[v*3+1]-h.y,dz=Q[v*3+2]-h.z
+        if(dx*dx+dy*dy+dz*dz>=r*r)continue
+        let best=0,bj=-1
+        for(let k=0;k<4;k++)if(newWt[v*4+k]>best){best=newWt[v*4+k];bj=newIdx[v*4+k]}
+        if(!L.has(bj))continue
+        const wmap=new Map()
+        for(let k=0;k<4;k++){
+          const j=newIdx[v*4+k],w=newWt[v*4+k]
+          if(w<=0)continue
+          const to=L.has(j)?H:j
+          wmap.set(to,(wmap.get(to)??0)+w)
+        }
+        const top=[...wmap.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4)
+        const sum=top.reduce((a,[,w])=>a+w,0)
+        for(let k=0;k<4;k++){
+          newIdx[v*4+k]=k<top.length?top[k][0]:0
+          newWt[v*4+k]=k<top.length?top[k][1]/sum:0
+        }
+        ropeFixed++
+      }
+    }
+    const after=discFollow()
+    if(ropeFixed)console.log(c.id+': rope sockets re-homed '+ropeFixed+'/'+count
+      +' corners — hand follow in the wrist disc '
+      +before[0]+'%/'+before[1]+'% -> '+after[0]+'%/'+after[1]+'%')
   }
   const slotsSet=new Set(newIdx)
   if(Math.max(...newIdx)>=order.length)throw Error('A slot index is out of range')

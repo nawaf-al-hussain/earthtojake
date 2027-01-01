@@ -1,10 +1,13 @@
 // The digit chains map onto the finger chains: the SU rips' fifteen
 // weighted digit joints per hand stop folding into a rigid mitt, ordered
 // off their own bind positions (the exporter's numbering is not trusted),
-// so the procedural idle curl moves real mesh. Contract: the ordering
-// rule reproduces the measured family pattern, the r-side names carry
-// their own suffix, and a side missing any joint of any chain folds
-// entirely (the reduced rigs keep the shipped behavior).
+// so the procedural idle curl moves real mesh. Contract (the 2027-01-02
+// partial-chain round): the ordering rule reproduces the measured family
+// pattern, the r-side names carry their own suffix, a PARTIAL chain set
+// maps what exists depth-preservingly (spidervenom's four chains with the
+// distal phalanx absent used to throw the working fingers away with the
+// broken one — four rips rode whole-hand mitts for no gain), and only a
+// side that cannot order a thumb plus one long chain folds entirely.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -32,7 +35,8 @@ function bindP(entries,side='L'){
 test('the measured family pattern orders thumb nearest, the long chains palmar-most first',()=>{
   const got=digitFingerMap(bindP(PATTERN),'L')
   assert.ok(got,'the full chain set maps')
-  assert.deepEqual(got.assign,['01','21','31','41','51'])
+  assert.deepEqual(got.groups,['01','21','31','41','51'])
+  assert.equal(got.partial,false)
   assert.equal(got.map['Clown001LArmDigit01'],'thumb_01_l')
   assert.equal(got.map['Clown001LArmDigit02'],'thumb_02_l')
   assert.equal(got.map['Clown001LArmDigit03'],'thumb_03_l')
@@ -64,9 +68,30 @@ test('the exporter numbering is not trusted: shuffled group digits still order b
   assert.equal(got.map['Clown001LArmDigit01'],'pinky_01_l')
 })
 
-test('a side missing any joint of any chain folds entirely',()=>{
+test('a partial chain set maps what exists, depth-preservingly',()=>{
+  // The spidervenom shape: four chains, every distal phalanx absent.
   const entries=JSON.parse(JSON.stringify(PATTERN))
-  entries['31']=entries['31'].slice(0,2) // middle's third joint gone
+  delete entries['41']
+  for(const g of ['01','21','31','51'])entries[g]=entries[g].slice(0,2)
+  const got=digitFingerMap(bindP(entries),'L')
+  assert.ok(got,'three usable chains still map')
+  assert.equal(got.partial,true)
+  assert.deepEqual(got.groups,['01','21','31','51'])
+  assert.equal(got.map['Clown001LArmDigit01'],'thumb_01_l')
+  assert.equal(got.map['Clown001LArmDigit02'],'thumb_02_l')
+  assert.equal(got.map['Clown001LArmDigit21'],'index_01_l')
+  assert.equal(got.map['Clown001LArmDigit22'],'index_02_l')
+  assert.equal(got.map['Clown001LArmDigit31'],'middle_01_l')
+  assert.equal(got.map['Clown001LArmDigit51'],'ring_01_l')
+  // The fourth chain's mass rides the hand explicitly, never the head
+  // catch-all an unknown name would win.
+  assert.equal(got.map['Clown001LArmDigit41'],undefined,'the absent joint has no entry')
+})
+
+test('a lone chain cannot order a hand and folds entirely',()=>{
+  // The thumb alone: nothing to order the long chains against.
+  const entries=JSON.parse(JSON.stringify(PATTERN))
+  for(const g of ['21','31','41','51'])delete entries[g]
   const got=digitFingerMap(bindP(entries),'L')
   assert.equal(got,null)
 })
