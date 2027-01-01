@@ -4188,3 +4188,91 @@ shaped. Tagged `release/sling-solver-2027-01-01`. The owner's Cloudflare
 token was used for this deploy only and scrubbed after per rule 7 —
 rotation is overdue (it has now traveled through chat across three
 sessions).
+
+## The fifty-eighth — the sprint climb's legs: the knees in their own plane, the soles on the brick (2027-01-01)
+
+2027-01-01 (~21:05 +06). `main` `fd0194a` + this record's game commit. The
+owner's word: *vertical sprint wall running is still a buggy mess of an
+animation with crooked legs — identify the issue and fix it.* Claude's
+`run-upright` patch (the hips pitched 72 off the brick, taken in as the
+fifty-sixth's `7b9c5e0`) is in production and was assessed first: its body
+stands, its legs were the fault. Diagnosed with a bone probe
+(`scripts/probe_sprint_legs.mjs`, headless over the capture build — the knee's
+offset from the hip→ankle line per frame, the sole's world speed, the
+hip→ankle reach), not by eye; the stick-figure plot
+(`scripts/plot_sprint_legs.py`) drawn from the same dump.
+
+**What the probe measured on the production tree**, every frame of the
+sprint run at 11.5 m/s:
+
+- Each knee sat **27–36 cm sideways along the wall** from its hip→ankle line
+  (left to +z, right to −z), and only −8..+16 cm up the face: the frog
+  splay. The leg solver's knee hint is `(sin knee, rise, cos knee)` and the
+  run passed the crawl's `side*(.95+.3*lift)` — a hint of `(±.8, 0, .6)`,
+  mostly sideways. That is right for the crawl (body upright and face-on,
+  knees out like a spider's) and wrong under a body pitched 72° off the
+  brick: with the hip→ankle axis pointing into the wall, the hint's
+  perpendicular part is pure ±x. The run had inherited the crawl's knee
+  without inheriting its posture.
+- The planted sole was never still: it climbed the brick at **6–12 m/s in
+  world space** through its own stance, because the stance covered .65 m
+  of face while the body climbed ~1.5 m per stance at the run's cadence
+  (`sprintRate` 3.4 Hz, duty .44) — the sole skated up with her.
+- The hip→ankle distance never passed .53 of the .838 leg: no push. And a
+  generic pose ease (`src/player/ease.js`, which closes pose jumps) read
+  each fast fold of the knee as a jump and re-triggered frame after frame:
+  the shown thigh sat **1–90° behind the solved thigh** (the shin 80°), the
+  leg perpetually chasing its own drawing.
+
+**The fix, drawn only** (`src/player/acrobat.js`, the run's `scale`; one
+exemption in `src/player/index.js`):
+
+- The knee bends toward the body's own forward — up the face, a trace into
+  it — never sideways: the hint's rise carries it (`knee` 0, `rise` 3; the
+  hint `(0,3,1)` is never parallel to any axis the stride produces, where a
+  pure up would be degenerate at the vertical).
+- The stride is read off the climb: the brick one stance covers is the pace
+  times the stance's length (`travel = v.y·duty/rate`, duty .32, a sprint's
+  short contact), and the ankle descends the face by exactly that — the
+  sole is world-still while the body climbs past it. It lands .46 m ahead
+  of the hips with the leg reaching, folds to the knee drive at mid-stance,
+  drives down to the push at .63 m behind (95 % of the leg's reach), peels
+  off the toe, and swings through on a Hermite path that meets the brick at
+  the climb's own speed (a sprinter's paw) and trails off it slackly.
+- The foot pitches in the crawl's own family (planted −48→−62°, the toe
+  pressing the brick 4 cm clear; lifted −48→−62→−48), the body rides the
+  stride (farthest off the brick through the flight, settling toward it at
+  mid-stance, ±5 cm), and the arms pump as before.
+- The sprint's run is exempt from the generic ease, as dances and vaults
+  already are: its stride turns faster than any on the roof; the catch is
+  still closed by the air solver's own .115 s blend. The crawl and every
+  other state keep the ease.
+
+**Probe, after**: sideways knee ≤ **3 cm** (was 27–36); knee lift up the
+face **7–36 cm** every frame; the ankle world-still for **28 %** of
+leg-frames (the .32 duty; sole ≤ 1.6 m/s through the stance, was ≥ 6); the
+toe **4 cm** off the brick at the plant; hip→ankle to **.80** (95 % of
+reach, was .53); the knee never nearer the brick than 15 cm; the stride's
+stick figures show each leg reaching up to plant, folding with the knee
+driving up the face, extending to the push, tucking through.
+
+Gates: suite **1493/1493** (the recorded `free.test` flake surfaced once,
+green on rerun — the pattern the motor line A/B'd); test build clean;
+roster_check **PASS 106/106/107**; deploy:check **PASSED** at the
+fifty-seventh before firing. No contract touched: `wallRise`'s six stand,
+the crawl's depth contracts stand, the brace and wallmoves untouched; no
+motor, parkour, relay or api code changed.
+
+Deployed as worker **`a3eb232d-3d82-4bda-9c4e-135546f4eda2`** (bindings
+unchanged: CROWD_ROOM DO, PLAY D1, ASSETS, CROWD on), verified live
+byte-first with no-store — served root byte-exact (**353220ac…**, 19,676 B),
+served bundle **`index-B1fVKXpv.js`** sha256
+**`6bcdccc19b280ccc8ee545e2f42ad1e527ae3dffddce0a1bfc069561daad6a5f`**
+(1,636,896 B) byte-exact against the local build, with the stride in the
+served bytes (the pelvis ride `-.3+.05*` ×1, the sagittal knee hint
+`,0,0,0,3)` ×1), the old sideways hint `.95+.3*` absent, wall-rise's
+`9.5,13.5` band and wallPace's `12.5` standing, the physics version `"3.5"`
+(once, no `"3.4"`); `/race/board?route=loop-15-p2.5` 200 + bare 400 + GET
+`/race/replay` 404 as shaped. Tagged `release/sprint-climb-legs-2027-01-01`.
+The owner's Cloudflare token was used for this deploy only and scrubbed
+after per rule 7 — rotation overdue.
