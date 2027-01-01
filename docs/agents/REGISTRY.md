@@ -72,22 +72,13 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [
-    {
-      "agent": "sling",
-      "branch": "task/sling-solver",
-      "worktree": "/home/z/my-project/work/repo-earthtojake",
-      "scope": ["src/game/motor.js", "src/game/fiber.js", "src/game/input/guide.js", "test/mechanics.test.mjs", "docs/build/DEPLOYMENTS.md", "docs/agents/REGISTRY.md"],
-      "since": "2027-01-01T12:40:00Z",
-      "task": "the owner's slingshot round 3: a tiered anchor hunt (near cone, far cone, the ground a real step down), the windup armed anywhere she can stand, one line hauling to its anchor instead of pushing straight ahead, and the drawn line's tautness rising with the charge"
-    }
-  ],
+  "sessions": [],
   "lastDeploy": {
-    "when": "2027-01-01 (~17:54 +06)",
-    "bundle": "index-DFfEeoXG.js",
-    "sha256": "063604414516fab21e5ff5afb8c7b95f8c39654173c3dd595a1d6c610dc89af5",
-    "worker": "d2d0b428-335b-4e0b-9882-e4d9a004bfd1",
-    "record": "docs/build/DEPLOYMENTS.md — fifty-sixth record (the wall run's bounds and the climb's handoff: the owner's verdicts on the fifty-fourth — the wall reads worse, the sideways run sometimes bounces backwards, the sprint-to-crawl handoff is weird — and Claude's run-upright.patch assessed and taken whole under its own authorship, 0505d32/7b9c5e0/006e340; the bounce was the fifty-fourth's bend-following with no bound — the probe's bay ride ran 181 ticks to -12.4 m/s against her entry while the pre-54 tree ends it at the edge — fixed by the right-angle net bound against the run's starting normal, the easing's trail never counting as turn, the bay still ridden 117 ticks past a rad and the travel never backwards; the handoff's stride scissor phase-locked onto the crawl's clock and the let-go latch reads the crawl at once while a fast arrival never latches, wallRise's contract untouched 6/6; suite 1490/1490, browser --local --minimal green over the recovered scene pack e3816ec4da9bec41 matching the approved scene, roster_check PASS 106/106/107, deploy:check PASSED at the fifty-fifth; worker d2d0b428, root 3fc15cdd… (19,676 B) and bundle index-DFfEeoXG.js sha256 06360441… (1,636,006 B) byte-exact live with -72/1.05,.4/1.5707963/.99,!0/9.5,13.5 in the served bytes and the removed solve's .62,.06 absent, /race/board 200 + bare 400 + GET /race/replay 404 as shaped; tagged release/wall-bounds-2027-01-01; the owner's token scrubbed after, rotation still due)"
+    "when": "2027-01-01 (~19:10 +06)",
+    "bundle": "index-nlMIs-Vi.js",
+    "sha256": "155a677274fb3f49c18840d01d3598c513e20512b7fc1cf89c6862f112f6f4a6",
+    "worker": "4633f5e5-3fa0-4a21-8d5a-03e9591fe5d9",
+    "record": "docs/build/DEPLOYMENTS.md — fifty-seventh record (the slingshot's round 3: the anchor hunt tiered — near cone byte-for-byte, far cone ±28°/±40° out to 30 m, the ground a real step down and never her own footing; the windup armed anywhere she stands, the roof-only gate gone; a broken pair hauls to its single anchor 21+15*charge/17+9*charge instead of pushing the full wind straight ahead; the drawn line hums taut with the charge — rebased over the fifty-sixth mid-flight with zero file overlap; suite 1493/1493 on the merged tree, roster_check PASS 106/106/107 after restore-spider --force, pre-land preflight PASSED, deploy:check PASSED at the fifty-sixth; worker 4633f5e5, root 4d44d31c… (19,676 B) and bundle index-nlMIs-Vi.js sha256 155a6772… (1,636,603 B) byte-exact live, 21+15*/17+9* present and 32+28*/26+12* standing, Roof slingshot absent and Slingshot present, physics \"3.5\" once with no \"3.4\", /race/board 200 + bare 400 + GET /race/replay 404 as shaped; tagged release/sling-solver-2027-01-01; the owner's token scrubbed after — rotation overdue, it has traveled through chat across three sessions)"
   }
 }
 ```
@@ -341,3 +332,13 @@ Deploys planned: done — the fifty-fifth (worker 0dca6b1e, bundle index-HorhpP_
 ETA:    scope released, sessions emptied
 ```
 | 2027-01-01 ~12:40 | sling | Checked in on `task/sling-solver` (cut from main's tip `04f98d8`): the owner's slingshot round 3, three verdicts in one pass — (1) one web must not push straight ahead: a single line now hauls her at its own anchor, a shorter honest pull, two lines alone carry the full wind through their midpoint; (2) some surfaces would not even try: the windup's roof-only gate (`building` + `roof`) comes out — she winds up anywhere she can stand, and the anchor hunt itself decides whether a slingshot exists there; (3) the owner's Insomniac study adopted (tier 1 ignored, tier 2 + 3 taken): per side the hunt casts a near cone first (the landed 22° ray byte-for-byte), then a wider/farther cone (±28° and ±40° out to 30 m) against the static city, and when nothing vertical takes the line, a downward ray onto the ground a real step below — never her own deck, keeping the bare-roof contract honest. The drawn line gains the hold's tension: tautness rises with the charge (the fiber's tension eased toward .78·pull) and a high-frequency hum rides the line as the wind fills. Scope as in the machine block. Tests: test:activity, vite build, roster_check, pre-land preflight. Deploys planned: yes — the fifty-sixth from main's tip on the owner's token (the one already handed this round; rotation still owed). |
+
+```
+Agent:  sling
+Branch: LANDED AND DEPLOYED — main as 1f39285..3ee9e06 (the work 241136b, rebased over the fifty-sixth mid-session)
+Scope:  released
+Tests:  suite 1491/1491 on the branch tree (1488 + the street-arms, one-line-haul and ground-fallback contracts), 1493/1493 on the rebased merged tree over the fifty-sixth's wall contracts; the recorded flake surfaced twice across eight full runs and every rerun was green; vite build clean; roster_check PASS 106/106/107 over the edge build after restore-spider --force (103/103 recovered byte-exact, spider matching the 2026-12-21 production pack); pre-land preflight PASSED on the pushed rebased branch; deploy:check PASSED at the fifty-sixth; deployed as the fifty-seventh and verified byte-exact live (21+15*/17+9* present, 32+28*/26+12* standing, Roof slingshot absent and Slingshot present, physics "3.5" once)
+Deploys planned: done — the fifty-seventh (worker 4633f5e5, bundle index-nlMIs-Vi.js, tagged release/sling-solver-2027-01-01)
+ETA:    scope released, sessions emptied
+```
+| 2027-01-01 ~19:15 | sling | Checked out — LANDED AND DEPLOYED. `task/sling-solver` landed on `main` as `1f39285..3ee9e06` — rebased onto the fifty-sixth's tip mid-session after the anim line's wall-bounds round rode in while this session ran (zero file overlap; the branch force-with-lease pushed over its own pre-rebase self only; the work `241136b`, the merge `3ee9e06`), branch deleted. The owner's slingshot round 3 whole: the anchor hunt tiered (near cone byte-for-byte, far cone ±28°/±40° to 30 m, the ground a real step down and never her own footing — the bare-roof contract stands byte-identical), the windup armed anywhere she stands (the roof-only gate gone — street, walkways, decks, tanks and piers all try), a broken pair hauls to its single anchor (`21+15*charge`/`17+9*charge`, release base .6) instead of pushing the full wind straight ahead, and the drawn line hums taut (fiber tension eased toward `.78*pull`, the shiver `.021*pull*close`, gone when the line reads slack). Suite 1493/1493 on the merged tree, roster_check PASS 106/106/107 after the packs' recycle recovery, deployed from main's tip as the fifty-seventh (worker `4633f5e5`, bundle `index-nlMIs-Vi.js`, 1,636,603 B) and verified byte-exact live. The owner's token scrubbed after per rule 7 — rotation overdue, it has traveled through chat across three sessions. Scope released; sessions emptied. |

@@ -4124,3 +4124,67 @@ band) and the removed solve's marker (`.62,.06`) absent;
 shaped. Tagged `release/wall-bounds-2027-01-01`. The owner's Cloudflare
 token was used for this deploy only and scrubbed after per rule 7 —
 rotation is still due.
+
+## The fifty-seventh — the slingshot's round 3 (the tiered hunt, armed anywhere, the one-line haul)
+
+2027-01-01 (~19:10 +06). `main` `3ee9e06` (merge of `task/sling-solver`,
+rebased over the fifty-sixth mid-flight — the anim line's
+`wall-bounds`/`climb-handoff` round rode in while this session ran; zero
+file overlap, only the registry's append-only ledger and machine block
+touched, their `lastDeploy` row kept intact through the rebase). The owner's
+three verdicts, landed whole:
+
+- **The anchor hunt is tiered** (the owner's Insomniac study adopted, tier 1
+  ignored): each arm casts its near cone first — the landed 22° ray
+  byte-for-byte (eleven metres out, 4.5 to the side, a shade up) — then a
+  wider farther cone (28° and 40°, out to 30 m) against the static city,
+  and when nothing vertical takes a line, a downward ray onto the ground
+  ahead, cast past her own footing where the deck gets in the way first,
+  and only taken a real step below her feet (`SLING_DROP` 2.5). Her own
+  deck is never an anchor, so the bare-roof contract stands byte-identical;
+  nothing is fabricated — every anchor is the first solid its own ray
+  really met.
+- **The windup is armed anywhere she stands**: the roof-only gate
+  (`tag building` + `roof`) is gone — the street, walkways, decks, tanks
+  and piers all try now, and the hunt itself decides whether a slingshot
+  exists there.
+- **One line is no slingshot**: a broken pair fires as a haul toward the
+  single anchor — push `21+15*charge`, takeOff `17+9*charge`, release
+  reading softer (base .6) — where the pair still carries the full wind
+  `32+28*charge` through its midpoint. The floor test (`far>50`) and the
+  old numbers stand untouched.
+
+And the drawn line sells the hold: the fiber eases its tension toward
+`.78*pull` on sling lines (tautness climbing with the charge) and rides a
+high-frequency shiver along the whole line (amplitude `.021*pull*close`),
+gone the moment the line reads slack. Guide rows renamed (`Roof slingshot`
+→ `Slingshot (hold still, then Jump)`, keyboard and gamepad).
+
+Gates: suite **1491/1491** on the branch tree (1488 + the three new
+contracts: the street arms, the broken pair hauls under 46, the deck-edge
+lot takes both lines a step below), **1493/1493** on the rebased merged
+tree (over the fifty-sixth's wall contracts) — the recorded flake surfaced
+twice across the session's eight full runs (expected-true/actual-false,
+the pattern the motor line A/B'd clean) and every rerun was green; vite
+build clean; roster_check **PASS 106/106/107** over the edge build after
+`restore-spider.mjs --force` (the packs lost to the recycle again,
+103/103 recovered byte-exact, spider matching the 2026-12-21 production
+pack); pre-land preflight **PASSED** on the pushed rebased branch;
+deploy:check **PASSED** at the fifty-sixth before firing.
+
+Deployed as worker **`4633f5e5-3fa0-4a21-8d5a-03e9591fe5d9`** (bindings
+unchanged: CROWD_ROOM DO, PLAY D1, ASSETS, CROWD on), verified live
+byte-first with no-store — served root byte-exact (**4d44d31c…**, 19,676 B),
+served bundle **`index-nlMIs-Vi.js`** sha256
+**`155a677274fb3f49c18840d01d3598c513e20512b7fc1cf89c6862f112f6f4a6`**
+(1,636,603 B) byte-exact against the local build, with the tiered hunt in
+the served bytes (`21+15*` ×1, `17+9*` ×2, the pair's `32+28*` ×1 and
+`26+12*` ×2 standing), the renamed guide row (`Slingshot (hold still` ×1,
+`Roof slingshot` absent), wall-rise's `9.5,13.5` band, `Shake it out`, and
+the physics version `"3.5"` (once, no `"3.4"`) in the served bytes; the
+sit's identifiers absent;
+`/race/board?route=loop-15-p2.5` 200 + bare 400 + GET `/race/replay` 404 as
+shaped. Tagged `release/sling-solver-2027-01-01`. The owner's Cloudflare
+token was used for this deploy only and scrubbed after per rule 7 —
+rotation is overdue (it has now traveled through chat across three
+sessions).
