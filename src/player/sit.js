@@ -30,10 +30,10 @@ export function ledgeSit(root,bones) {
     if (reset) still = weight = age = 0
     // A wall to lean on wins; a held wind-up is its own crouch.
     const ready = action?.mode === 'ground' && !action.move && !action.windup &&
-      action.ledge < .9 && !(action.back < .99)
+      action.seat < .9 && !(action.back < .99)
     still = ready ? still+dt : 0
     const down = still > WAIT
-    if (down) edge = action.ledge
+    if (down) edge = action.seat
     weight += ((down ? 1 : 0)-weight)*(1-Math.exp(-(down ? 4 : 12)*dt))
     if (weight < .002) { weight = age = 0; return false }
     age += dt

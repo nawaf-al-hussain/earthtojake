@@ -174,7 +174,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     // G: dance in place. Any step, jump or swing hands the figure back.
     const dancing=groove(dt,!action || action.mode==='ground',speed,reset)
     if(dancing) root.updateMatrixWorld(true)
-    const fidgeting=restless(dt,action,speed,dancing || groove.active || !!action?.brace || action?.back < .99 || action?.ledge < .9 || !!action?.brink,reset)
+    const fidgeting=restless(dt,action,speed,dancing || groove.active || !!action?.brace || action?.back < .99 || action?.seat < .9 || !!action?.brink,reset)
     if(fidgeting) root.updateMatrixWorld(true)
     const bracing=lean(dt,dancing || groove.active ? null : action,reset)
     const peering=wary(dt,dancing || groove.active ? null : action,speed,reset)

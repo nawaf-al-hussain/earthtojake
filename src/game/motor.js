@@ -83,7 +83,7 @@ export function createMotor(ctx) {
   const beam = new Vector3(), along = new Vector3()
   const leant = new Vector3()
   const chest = new Vector3(), probe = new Vector3()
-  const action = {met:9, brink:0, brace:null, room:9, slant:0, left:9, right:9, back:9, ledge:9, kick:null, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
+  const action = {met:9, brink:0, brace:null, room:9, slant:0, left:9, right:9, back:9, seat:9, kick:null, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
@@ -648,7 +648,7 @@ export function createMotor(ctx) {
         for (let d = -.35; d < .9; d += .05) {
           chest.set(p.x+fx*d,p.y+.3,p.z+fz*d)
           probe.set(chest.x,p.y-2.5,chest.z)
-          if (geo.cast(chest,probe,.02,false) > 2.75) { action.ledge = d; break }
+          if (geo.cast(chest,probe,.02,false) > 2.75) { action.seat = d; break }
         }
       }
       if (action.mode === 'land' && remaining <= 0 && !action.move) mode('ground')
@@ -1392,7 +1392,7 @@ export function createMotor(ctx) {
     leaning = action.brace
     action.brace = null
     action.back = 9
-    action.ledge = 9
+    action.seat = 9
     // Seconds since a kick off a wall, while she is still in its flight.
     if (action.kick !== null)
       action.kick = action.mode === 'jump' || action.mode === 'air' ? action.kick+dt : null

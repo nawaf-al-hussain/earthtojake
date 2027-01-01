@@ -16,9 +16,9 @@ test('at a roof edge the drop is read, from where her centre stands',()=>{
   const motor=walk(60)
   assert.equal(motor.position.y,60)
   const real=6-Math.abs(motor.position.z)
-  assert(Math.abs(motor.action.ledge-real)<.1,'ledge '+motor.action.ledge+' edge '+real)
+  assert(Math.abs(motor.action.seat-real)<.1,'ledge '+motor.action.seat+' edge '+real)
 })
 
 test('in the middle of a roof there is no drop to sit at',()=>{
-  assert.equal(walk(10).action.ledge,9)
+  assert.equal(walk(10).action.seat,9)
 })
