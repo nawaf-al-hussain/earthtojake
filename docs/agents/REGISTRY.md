@@ -72,9 +72,7 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [
-    {"agent":"motor","branch":"task/sling-anchors","worktree":"repo-earthtojake","scope":["src/game/motor.js","src/player/movement.js","src/player/index.js","src/player/sit.js","src/game/input/guide.js","test/"],"since":"2027-01-01T10:22Z","task":"the owner's word: the ledge-sit comes out whole, and the roof slingshot anchors to real geometry only — each line cast to the city, the launch aimed through the anchors"}
-  ],
+  "sessions": [],
   "lastDeploy": {
     "when": "2027-01-01 (~08:25)",
     "bundle": "index-D7zwGjNI.js",
@@ -297,4 +295,13 @@ Scope:  src/game/motor.js, src/player/movement.js, src/player/index.js, src/play
 Tests:  npm run test:activity, vite build, agent:preflight --agent motor --pre-land
 Deploys planned: no — the owner's token, the removal and the yank ride the next owner rebuild + deploy
 ETA:    one session — the ledge-sit comes out whole at the owner's word, and the roof slingshot's two lines are cast to the city (real geometry or no line at all), the launch aimed through the anchors with the lines held through the yank
+```
+
+```
+Agent:  motor
+Branch: LANDED — task/sling-anchors on main as 52d664b..25a54ad (the work a24f97e)
+Scope:  released
+Tests:  suite 1485/1485 (the sit's two contracts gone, the bare-roof contract in, the recorded free.test flake A/B'd clean on both trees), vite build clean, roster_check PASS 106/106/107 over the edge build, pre-land preflight PASSED on the pushed branch, the sit's identifiers absent from the bundle and the sling parameters (24+22*, 23+10*) present
+Deploys planned: no — the owner's token, the removal and the yank ride the next owner rebuild + deploy
+ETA:    scope released, sessions emptied
 ```
