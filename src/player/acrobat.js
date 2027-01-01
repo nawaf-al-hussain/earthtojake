@@ -1457,7 +1457,7 @@ export function acrobat({rig,root,uniforms}) {
   // near upright over the brick, soles solved onto the face and driving
   // down it — no recline, no running on air — with the arms pumping along
   // the body and the eyes up the face.
-  let sprintUp=0, sprintStride=0
+  let sprintUp=0, sprintStride=0, letGo=false
   function scale(beat,v) {
     const drive=sin(sprintStride)
     const turned=roll(crawlTurn)
@@ -2305,8 +2305,26 @@ export function acrobat({rig,root,uniforms}) {
       else if(change) struck=smooth(9,26,lastPace)
       crawlTurn=wallTurn(action.lip,v.x,v.y,dt,reset||change,crawlTurn)
       wall(age,dt,reset||change,v,beat,action.lip)
-      sprintUp=action.lip ? 0 : wallRise(action.sprint,v.y,dt,reset||change,sprintUp)
+      // Letting go of the sprint is a handoff, not a ride: while the
+      // released pace decays through the arrival's own band, the gate
+      // reads the crawl at once, so the run settles instead of lingering
+      // half drawn. The latch clears when the sprint returns or the pace
+      // is back to the crawl's own — and a fresh catch never latches, so
+      // a fast arrival still rides its carry out on the brick.
+      if(reset||change) letGo=false
+      else {
+        if(!action.sprint && sprintUp>.9) letGo=true
+        if(action.sprint || v.y<9.5) letGo=false
+      }
+      sprintUp=action.lip ? 0 : wallRise(action.sprint,letGo?0:v.y,dt,reset||change,sprintUp)
       sprintStride+=dt*TAU*sprintRate(v.y)
+      // The handoff shares one stride: while the run is blending in or out
+      // of the crawl, its own stride walks onto the crawl's phase — the
+      // soles leaving the brick pass the crawl's stroke instead of
+      // scissoring against it mid-blend.
+      if(sprintUp>.02&&sprintUp<.98)
+        sprintStride+=Math.atan2(Math.sin(cycle+.22*TAU-sprintStride),
+          Math.cos(cycle+.22*TAU-sprintStride))*Math.min(1,dt*8)
       overlay(sprintUp,scale,beat,v)
       if(action.ledge!=null) {
         hanging=action.ledge
