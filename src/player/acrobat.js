@@ -1462,30 +1462,16 @@ export function acrobat({rig,root,uniforms}) {
   function scale(beat,v) {
     const drive=sin(sprintStride)
     const turned=roll(crawlTurn)
-    const base=turned.clone().multiply(pitch(10))
+    const base=turned.clone().multiply(pitch(-44))
     const hip=base.clone().multiply(yaw(9*drive))
     const chest=base.clone().multiply(pitch(12)).multiply(yaw(-14*drive))
-    pelvis.set(0,.82+.035*cos(2*sprintStride),-.1)
+    pelvis.set(0,.74,-.34)
     spine(hip,chest,turned.clone().multiply(pitch(-38)))
-    // Each sole lands high, is driven down the brick for a third of the
-    // cycle, then peels off and comes through for the next hold.
-    for(const {side,solve,socket,reach} of legs) {
-      const u=((sprintStride/TAU+(side>0 ? 0 : .5))%1+1)%1
-      const planted=u<.45
-      const k=planted ? u/.45 : smooth(0,1,(u-.45)/(1-.45))
-      const y=planted ? mix(.62,.06,k) : mix(.06,.62,k)
-      const lift=planted ? 0 : sin(PI*(u-.45)/(1-.45))
-      const rock=(-62+14*(planted ? k*k : 1-k)+24*lift)*D
-      const end=V(side*.125,y+.06*lift,.349-.2*lift)
-      end.sub(V(-side*.007,-.078,.218).applyAxisAngle(X,rock))
-      const start=socket.clone().applyQuaternion(hip).add(pelvis)
-      // Keep the whole stride turned with her on a diagonal.
-      end.sub(pelvis).applyQuaternion(turned).add(pelvis)
-      const span=end.clone().sub(start)
-      if(span.length()>reach-.014) end.copy(start).addScaledVector(span.normalize(),reach-.014)
-      solve(start,end,0,rock,0,side*.8)
+    for(const side of [1,-1]) {
+      const s=side*drive, c=side*cos(sprintStride), up=max(0,c)
+      leg(side,base,8+34*s,7,6,40+58*up,26-14*s)
     }
-    for(const side of [1,-1]) arm(side,18-72*side*drive,20,6,74+22*side*drive,.55,9,-9)
+    for(const side of [1,-1]) arm(side,10-44*side*drive,13,9,66+9*side*drive,.55,9,-9)
     aimY=.55
     furrow=-.42
     jolt=.3*cos(2*sprintStride)
