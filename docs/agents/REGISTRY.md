@@ -72,7 +72,16 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [],
+  "sessions": [
+    {
+      "agent": "anim",
+      "branch": "task/more-moves",
+      "worktree": "/home/z/my-project/work/repo-earthtojake",
+      "scope": ["src/game", "src/player", "src/crowd/actors.js", "scripts/posebook", "test", "docs/agents/REGISTRY.md"],
+      "since": "2027-01-01T05:46:00Z",
+      "task": "the agent haul — the series is landed on the branch (8b33fac..2f5b67c) and the claim is held through the pre-land gate; released on main at the landing"
+    }
+  ],
   "lastDeploy": {
     "when": "2027-01-01 (~05:20)",
     "bundle": "index-CS_Vgpkb.js",
