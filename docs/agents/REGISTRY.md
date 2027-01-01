@@ -72,7 +72,16 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [],
+  "sessions": [
+    {
+      "agent": "anim",
+      "branch": "task/sheer-crawl",
+      "worktree": "/home/z/my-project/scripts/animwork/push-repo",
+      "scope": ["src/game/motor.js", "src/game/motion/parkour.js", "src/game/routes/course.js", "src/game/routes/manhattan.js", "src/player/acrobat.js", "test/sheer-crawl.test.mjs", "test/wall-soles.test.mjs", "test/island-course.test.mjs", "docs/agents/REGISTRY.md"],
+      "since": "2027-01-01T07:50:00Z",
+      "task": "Claude's wallmoves-v2 ported onto the tip: the sheer face holds her (hang, traverse, descend, corners), the wall family redrawn, every hand and sole solved onto the brick; physics 3.6"
+    }
+  ],
   "lastDeploy": {
     "when": "2027-01-01 (~07:05)",
     "bundle": "index-BS6cM5j9.js",
@@ -248,6 +257,15 @@ Branch: task/more-moves @ ddb96f8
 Scope:  src/game/motor.js, src/game/motion/, src/game/input/guide.js, src/game/routes/, src/player/, src/crowd/actors.js, scripts/posebook/, test/, docs/agents/REGISTRY.md
 Tests:  node --test test/*.test.mjs (the full suite), three vite builds, roster_check, deploy:check
 Deploys planned: yes — the fiftieth from main's tip on the owner's token
+ETA:    this session
+```
+
+```
+Agent:  anim
+Branch: task/sheer-crawl @ 15e975a
+Scope:  src/game/motor.js, src/game/motion/parkour.js, src/game/routes/course.js, src/game/routes/manhattan.js, src/player/acrobat.js, test/sheer-crawl.test.mjs, test/wall-soles.test.mjs, test/island-course.test.mjs, docs/agents/REGISTRY.md
+Tests:  node --test test/*.test.mjs (the full suite), node test/browser.mjs --local --minimal, three vite builds, roster_check, deploy:check
+Deploys planned: yes — the fifty-first from main's tip on the owner's token
 ETA:    this session
 ```
 
