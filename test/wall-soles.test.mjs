@@ -31,3 +31,36 @@ for(const [name,x] of [['straight',0],['on the diagonal',.7]]){
     assert(planted>=.7*91,'planted '+planted+' of 91 ticks')
   })
 }
+
+// Crawling and hanging: nothing goes through the brick, and hanging still
+// every hand and sole rests on the face. The moving cases lift limbs by
+// design (the come-through of the stroke), so only the plane matters there.
+// The read carries a 3 cm skin: the rig's ease rounds the solved pose,
+// whose wrist plant holds 3 cm short of the brick — the same blend the
+// landing contracts read through.
+for(const [name,after] of [['climbing',{y:1}],['hanging',{}],['crossing',{x:1}],['climbing down',{y:-1}]]){
+  test(name+', her hands and feet stay on the wall',async()=>{
+    const street={tag:'building',x:0,y:-1,z:-200,w:900,h:2,d:800}
+    const tower={tag:'building',grip:true,roof:true,x:0,y:30,z:-120,w:80,h:60,d:16}
+    const motor=createMotor({shapes:[street,tower]})
+    motor.reset([0,0,-106],Math.PI,0)
+    const m=await own(false)
+    let t=0, first=true, on=0, far=0
+    let minGap=Infinity
+    for(let i=0;i<500 && on<140;i++){
+      motor.step(t+=dt,dt,on<80?{y:1}:after,0,0)
+      const p=motor.position, action=motor.action
+      m.frame({x:p.x,y:p.y,z:p.z,yaw:motor.yaw,pace:motor.runSpeed,action},t,dt,first)
+      first=false
+      if(action.mode!=='wall' || ++on<90)continue
+      for(const n of ['hand_l','hand_r','ball_l','ball_r']){
+        const gap=W(m.bones,n).z-FACE
+        minGap=Math.min(minGap,gap)
+        if(gap>.25)far++
+      }
+    }
+    assert.equal(on,140,'stayed on')
+    assert(minGap>-.03,'a limb through the brick: '+(minGap*100).toFixed(1)+' cm')
+    if(name==='hanging')assert.equal(far,0,'a still hang leaves the brick')
+  })
+}

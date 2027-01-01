@@ -17,7 +17,7 @@ import { wallRun } from './motion/wallrun.js'
 
 // Bumped whenever a change to the movement would alter a timed run. Each
 // leaderboard row records the version it was set on; boards carry over.
-export const PHYSICS_VERSION = '3.5'
+export const PHYSICS_VERSION = '3.6'
 
 export const G = 23.5
 const { clamp } = MathUtils
@@ -87,7 +87,7 @@ export function createMotor(ctx) {
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
-    cornerLeft:null, cornerRight:null, runWall:null, gliding:false, glide:1, trickGate:false, trickAim:null, sprint:false, sling:null, loop:null, ledge:null}
+    cornerLeft:null, cornerRight:null, runWall:null, turning:0, footing:Infinity, gliding:false, glide:1, trickGate:false, trickAim:null, sprint:false, sling:null, loop:null, ledge:null}
   // `geo` answers what stands where, for whatever asks without moving (courses/place.js).
   const motor = {position:p, velocity:v, yaw:Math.PI, runSpeed:0, action, reset, step, cast:geo.cast, geo, street:feet.street,
     limits:limits(geo)}
@@ -153,7 +153,11 @@ export function createMotor(ctx) {
     stepDown = false
     if (name === 'ground' || name === 'land') trickGate = false
     if (name !== 'jump') pushOff = shoulder = null
-    if (name !== 'wall') action.lip = null
+    if (name !== 'wall') {
+      action.lip = null
+      walls?.settle()
+      latch = null
+    }
     if (name !== 'wall' && name !== 'vault') action.wall = action.ironwork = null
     if (name !== 'land' && name !== 'swim') action.impact = 0
     if (name !== 'vault') action.rise = action.crest = kong = 0
@@ -1263,7 +1267,21 @@ export function createMotor(ctx) {
     return true
   }
 
+  // Round a corner with the stick held and it goes on meaning what it did.
+  let latch = null
+  const wish = new Vector3()
+  function wallStick(input) {
+    if (latch && (latch.x !== (input.x || 0) || latch.y !== (input.y || 0))) latch = null
+    const n = action.wall
+    const into = latch ? latch.into : -intent.dot(n)
+    const along = latch ? latch.along : intent.z*n.x-intent.x*n.z
+    wish.set(-n.x*into-n.z*along,0,-n.z*into+n.x*along)
+    return {into,along}
+  }
+
   function climb(dt,grip,input) {
+    const {into,along} = wallStick(input)
+    const sheer = action.mode === 'wall' && walls.sheer()
     if (ledge != null && hang(dt,grip,input)) return
     // The line, a jump or a dive can interrupt even a mantle. Only a
     // deliberate jump kicks away. Releasing the wall simply lets go.
@@ -1330,15 +1348,29 @@ export function createMotor(ctx) {
       v.set(0,0,0)
       const carry = !floor ? 0 : walls.short() ? pace(input)*.82 : overTheLip(input)
       if (carry) {
-        v.copy(intent).multiplyScalar(carry)
+        v.copy(walls.short() ? intent : wish).multiplyScalar(carry)
         motor.runSpeed = flat(v)
       }
       if (floor && walls.covering()) pushing = .1
       mode(floor ? 'ground' : 'air')
+    } else if (walls.turning()) {
+      walls.turn(dt)
+      face(-action.wall.x,-action.wall.z,dt)
+    } else if (sheer && into < .18) {
+      // A sheer face holds her: hang, go across, climb down.
+      const floor = walls.crawl(dt,into,along)
+      if (floor === false) {
+        mode('air')
+        wallWait = .19
+      } else if (floor !== true) {
+        support = floor
+        v.set(0,0,0)
+        mode('land')
+      } else if (walls.turning()) latch = {x:input.x || 0,y:input.y || 0,into,along}
     } else if (cling > 0 && action.mode === 'wall' && intent.lengthSq() < .01) {
       cling -= dt
       v.set(0,0,0)
-    } else if (intent.dot(action.wall) > -.18) {
+    } else if (into < .18) {
       if (walls.covering()) v.x = v.z = 0
       v.y = Math.min(v.y,0)
       mode('air')
@@ -1349,7 +1381,9 @@ export function createMotor(ctx) {
         action.ledge = 0
       } else mode('vault')
     }
-    else if (!walls.ascend(dt,intent,input.dive ? 0 : G)) {
+    else if (sheer && Math.abs(along) > .5 && walls.edge(Math.sign(along)))
+      latch = {x:input.x || 0,y:input.y || 0,into,along}
+    else if (!walls.ascend(dt,wish,input.dive ? 0 : G)) {
       mode('air')
       wallWait = .19
     }
@@ -1358,7 +1392,7 @@ export function createMotor(ctx) {
   // A sprint held up a face runs on over the top instead of stopping on the
   // coping, but only with roof enough ahead to take the stride.
   function overTheLip(input) {
-    if (!input.run || intent.dot(action.wall) > -.7) return 0
+    if (!input.run || wish.dot(action.wall) > -.7) return 0
     const roof = d => feet.below(p.x-action.wall.x*d,p.y+.6,p.z-action.wall.z*d,1.2)
     return roof(1.5) && roof(3) ? CREST : 0
   }

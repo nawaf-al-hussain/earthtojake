@@ -24,7 +24,112 @@ export function parkour(geo,body,p,v,action,wind) {
   const facade = new Vector3()
   const kickNormal = new Vector3(), adjacent = []
 
+  // Rounding a corner: the body swings about the edge onto the next face.
+  let turning = null
+  const TURN = .24
+
+  function settle() {
+    turning = null
+    action.turning = 0
+    action.footing = Infinity
+  }
+
+  // A square tower face, the only kind she hangs and rounds corners on.
+  const sheer = () => !!wall && !short && wall.tag === 'building' && !wall.r && !wall.slope && !action.lip
+
+  const aligned = (hit,n) => !!hit && hit.nx*n.x+hit.nz*n.z > .99
+
+  // Start round the outer edge if the face ends within a step toward `sign`.
+  function edge(sign) {
+    if (turning || !sheer() || corner) return false
+    const here = geo.overlap(wall,p.x,p.z,.86)
+    if (!aligned(here,normal)) return false
+    const tx = across.x*sign, tz = across.z*sign
+    const on = k => aligned(geo.overlap(wall,p.x+tx*k,p.z+tz*k,.86),normal)
+    if (on(.12)) return false
+    let lo = 0, hi = .12
+    for (let i=0; i<6; ++i) {
+      const mid = (lo+hi)/2
+      if (on(mid)) lo = mid
+      else hi = mid
+    }
+    const r = .86-here.depth
+    const c = new Vector3(p.x+tx*lo-normal.x*r,0,p.z+tz*lo-normal.z*r)
+    const n1 = new Vector3(tx,0,tz)
+    for (const a of [Math.PI/4,Math.PI/2]) {
+      const x = c.x+(normal.x*Math.cos(a)+tx*Math.sin(a))*(r+.01)
+      const z = c.z+(normal.z*Math.cos(a)+tz*Math.sin(a))*(r+.01)
+      if (!body.clear(x,p.y,z)) return false
+    }
+    turning = {s:wall,c,r,n0:normal.clone(),n1,u:0,sign}
+    return true
+  }
+
+  // One tick of a corner. False once the face is rounded.
+  function turn(dt) {
+    if (!turning || turning.s !== wall && !turning.inner) return false
+    turning.u = Math.min(1,turning.u+dt/TURN)
+    const {c,r,n0,n1,u} = turning
+    const a = smoothstep(u,0,1)*Math.PI/2
+    normal.set(n0.x*Math.cos(a)+n1.x*Math.sin(a),0,n0.z*Math.cos(a)+n1.z*Math.sin(a)).normalize()
+    across.set(-normal.z,0,normal.x)
+    if (r) {
+      // Come off the edge a few centimetres onto the new face.
+      const in0 = .08*smoothstep(u,.5,1)
+      p.x = c.x+normal.x*r-n0.x*in0
+      p.z = c.z+normal.z*r-n0.z*in0
+    }
+    v.set(0,0,0)
+    action.turning = turning.sign*Math.sin(Math.PI*u)
+    if (u === 1) {
+      normal.copy(n1)
+      across.set(-normal.z,0,normal.x)
+      settle()
+    }
+    return true
+  }
+
+  // Hang still, move across the face or climb down it. `into` is the
+  // stick toward the wall (negative asks for down), `along` across it.
+  // Returns the floor under her feet, false when the face is lost.
+  function crawl(dt,into,along) {
+    const still = Math.abs(along) < .2
+    side += ((still ? 0 : along*4.5)-side)*(1-Math.exp(-dt*10))
+    if (Math.abs(side) < .05) side = 0
+    if (!still && edge(Math.sign(along))) return true
+    const rise = into < -.35 ? into*5 : 0
+    action.footing = Infinity
+    const here = geo.overlap(wall,p.x,p.z,.86)
+    if (!here) return false
+    if (rise < 0) {
+      // Near the street the drawing reaches her legs down for it.
+      const under = body.below(p.x,p.y+.02,p.z,1,.08)
+      if (under) action.footing = p.y-under.y
+      const floor = body.below(p.x,p.y+.02,p.z,.2,.08)
+      if (floor && p.y-floor.y < .12) {
+        p.y = floor.y
+        return floor
+      }
+    }
+    v.copy(across).multiplyScalar(side).addScaledVector(normal,-Math.max(0,Math.min(2,(.51-here.depth)/dt)))
+    v.y = rise
+    const {support,side:touch} = body.move(p,v,dt,false)
+    if (support && rise < 0) return support
+    // A face standing across the way is taken onto, the inner corner.
+    const s = touch?.s
+    if (!still && s && s !== wall && s.tag === 'building' && s.grip && !s.r && !s.slope &&
+        geo.top(s,p.x,p.z) > p.y+1.7 &&
+        (touch.nx*across.x+touch.nz*across.z)*Math.sign(along) < -.9) {
+      turning = {s,inner:true,c:p.clone(),r:0,n0:normal.clone(),n1:new Vector3(touch.nx,0,touch.nz),u:0,sign:-Math.sign(along)}
+      wall = s
+      return true
+    }
+    if (p.y+.85 < geo.bottom(wall,p.x,p.z)) return false
+    return aligned(geo.overlap(wall,p.x,p.z,.86),normal)
+  }
+
   function reset() {
+    settle()
     wall = ceiling = kicked = bay = back = bypass = fireEscape = null
     short = false
   }
@@ -822,5 +927,5 @@ export function parkour(geo,body,p,v,action,wind) {
   // Is this spot still along the face, clear of its corners?
   const along = (x,z) => Math.abs((x-wall.x)*-normal.z+(z-wall.z)*normal.x) <=
     (Math.abs(normal.z)*wall.w+Math.abs(normal.x)*wall.d)/2-.35
-  return {top,along,opposite,normal,low:(s,at)=>(lowObstacle(s) || thin(s)) && s.maxY-at.y <= 1.2,face:()=>wall,reset,canvas,covering,shelter,cornerStep,approach,launch,mount,catchWall,canVault,ascend,cross,rebound,vault,short:()=>short,curved:()=>wall?.tag === 'bay'}
+  return {top,along,opposite,normal,low:(s,at)=>(lowObstacle(s) || thin(s)) && s.maxY-at.y <= 1.2,face:()=>wall,reset,settle,sheer,edge,turn,crawl,turning:()=>!!turning,canvas,covering,shelter,cornerStep,approach,launch,mount,catchWall,canVault,ascend,cross,rebound,vault,short:()=>short,curved:()=>wall?.tag === 'bay'}
 }
