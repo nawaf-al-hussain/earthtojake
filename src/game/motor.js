@@ -308,19 +308,68 @@ export function createMotor(ctx) {
 
   // Wall to wall: a kick with a wall facing it carries straight across.
   let alley = null, crossing = 0
-  // The slingshot: how long she has been wound up on a roof, and the two
-  // anchors the city really took, held past the release through the yank.
+  // The slingshot: how long she has been wound up, and the anchors the
+  // city really took, held past the release through the yank.
   let wound = 0
   let slingAt = [null,null], slingFlight = 0, slingArmed = false
+  // The anchor hunt, tiered so the city itself decides where a line can
+  // live: first the near cone each arm sweeps ahead (lampposts, railings,
+  // signs, parapets — the ray it has always cast), then a wider, farther
+  // cone against the static city, and when nothing vertical takes a line,
+  // the ground a real step below — never her own footing. Nothing is
+  // fabricated: every anchor is the first solid its own ray really met.
+  const SLING_NEAR = 4.5, SLING_FAR = 30, SLING_DROP = 2.5
+  function slingProbe(ox,oy,oz,tx,ty,tz) {
+    slingFrom.set(p.x+ox,p.y+1.5+oy,p.z+oz)
+    slingTo.set(p.x+tx,p.y+1.5+ty,p.z+tz)
+    const ax = slingTo.x-slingFrom.x, ay = slingTo.y-slingFrom.y, az = slingTo.z-slingFrom.z
+    const span = Math.sqrt(ax*ax+ay*ay+az*az), ux = ax/span, uy = ay/span, uz = az/span
+    slingTo.set(slingFrom.x+ux*(span+3),slingFrom.y+uy*(span+3),slingFrom.z+uz*(span+3))
+    const hit = geo.cast(slingFrom,slingTo,.05,false)
+    if (!(hit > SLING_NEAR && hit < span+3-.001)) return null
+    return new Vector3(slingFrom.x+ux*hit,slingFrom.y+uy*hit,slingFrom.z+uz*hit)
+  }
+  function slingHunt(side,hx,hz) {
+    // The arm's own side of forward.
+    const rx = hz*side, rz = -hx*side
+    // The near cone: eleven metres out, 4.5 to the side, a shade up.
+    const near = slingProbe(0,0,0,hx*11+rx*4.5,2.1,hz*11+rz*4.5)
+    if (near) return near
+    // The far cone: the same hunt wider and farther — ±28° and ±40°, out
+    // to 30 m — facades and towers the near ray shoots past.
+    for (const yaw of [.49,.70]) {
+      const c = Math.cos(yaw), s = Math.sin(yaw)
+      const far = slingProbe(0,0,0,(hx*c+rx*s)*SLING_FAR,SLING_FAR*.09,(hz*c+rz*s)*SLING_FAR)
+      if (far) return far
+    }
+    // The ground a real step below: when nothing vertical takes a line —
+    // a deck's edge over a lower roof, a pier over the water — the arm's
+    // ray drops onto the ground ahead. Her own footing is no anchor: the
+    // first drop is cast from her hand, and where the deck itself gets in
+    // the way first, the retry is cast from past it — and an anchor is
+    // only taken a real step below her feet.
+    const down = slingProbe(0,0,0,hx*12+rx*4.5,-9.5,hz*12+rz*4.5) ||
+      slingProbe(hx*4.2,0,hz*4.2,hx*12+rx*4.5,-9.5,hz*12+rz*4.5)
+    if (down && down.y < p.y-SLING_DROP) return down
+    return null
+  }
   function sling(charge) {
     const x = support?.vx || 0, z = support?.vz || 0
     const hx = forward.x, hz = forward.z
     // The yank aims through the anchors — the midpoint of the lines the
-    // city really took, a one-sided pair pulling toward the side that
-    // held — and falls back to the heading alone only if the anchor sits
-    // almost overhead. The push itself never falls short.
+    // city really took — and falls back to the heading alone only if the
+    // anchor sits almost overhead. A single line is no slingshot: it
+    // hauls her at its own anchor, a shorter honest pull, its release
+    // reading softer; only a pair carries the full wind. The push itself
+    // never falls short.
     let dx = hx, dz = hz
+    let push = 32+28*charge, lift = 26+12*charge, base = .75
     const held = slingAt.filter(Boolean)
+    if (held.length === 1) {
+      push = 21+15*charge
+      lift = 17+9*charge
+      base = .6
+    }
     if (held.length) {
       slingMid.set(0,0,0)
       for (const a of held) slingMid.add(a)
@@ -331,11 +380,11 @@ export function createMotor(ctx) {
     motor.yaw = Math.atan2(dx,dz)
     // The owner's word: the pull is even stronger — a full wind carries her
     // at 60 across the roofs, and the arc climbs with it.
-    v.x = x+dx*(32+28*charge)
-    v.z = z+dz*(32+28*charge)
-    takeOff(26+12*charge)
+    v.x = x+dx*push
+    v.z = z+dz*push
+    takeOff(lift)
     move('launch')
-    action.releaseQuality = .75+.25*charge
+    action.releaseQuality = base+.25*charge
     action.releaseAge = 0
     action.releaseRise = v.y
     action.flow = Math.min(1,action.flow+.25*charge)
@@ -1458,31 +1507,26 @@ export function createMotor(ctx) {
     // movement itself is untouched.
     action.sprint = !!input.run
     // A visual cue only. Keep the jump and the first stride immediate.
+    // The windup is armed anywhere she can stand — the roof-only gate is
+    // gone: whether a slingshot exists there is the anchor hunt's own
+    // answer, not the surface's label.
     action.windup = !!input.run && !input.x && !input.y && !input.walk && !input.dive && !input.grip &&
-      action.mode === 'ground' && !motor.runSpeed && support?.s?.tag === 'building' &&
-      support.s.roof && !action.support && !action.sample
+      action.mode === 'ground' && !motor.runSpeed && !!support && !action.support && !action.sample
     wound = action.windup ? wound+dt : 0
     slingFlight = Math.max(0,slingFlight-dt)
     // Wound up a moment, she has a line out to each side ahead and leans on
-    // them: the drawing's cue for the slingshot. Each line is cast to the
-    // city — the first solid its own arm's line really meets, a stride past
-    // the point she aims for — and a side with nothing there holds no line
-    // at all. Nothing is fabricated: the slingshot exists only where roofs,
-    // parapets, water towers and signs can truly take a line.
+    // them: the drawing's cue for the slingshot. Each arm hunts in tiers —
+    // the near cone first (the ray it has always cast), then a wider,
+    // farther cone against the static city, and when nothing vertical
+    // takes a line, the ground a real step below. A side with nothing
+    // there holds no line at all. Nothing is fabricated: every anchor is
+    // the first solid its own ray really met, and a surface she stands on
+    // is never one of them.
     if (wound > .25) {
       // the camera aims it, and she turns with it
       const hx = forward.x, hz = forward.z
       motor.yaw = Math.atan2(hx,hz)
-      const at = [1,-1].map(side => {
-        slingFrom.set(p.x,p.y+1.5,p.z)
-        slingTo.set(p.x+hx*11+hz*side*4.5,p.y+3.6,p.z+hz*11-hx*side*4.5)
-        const ax = slingTo.x-slingFrom.x, ay = slingTo.y-slingFrom.y, az = slingTo.z-slingFrom.z
-        const span = Math.sqrt(ax*ax+ay*ay+az*az), ux = ax/span, uy = ay/span, uz = az/span
-        slingTo.set(slingFrom.x+ux*(span+2),slingFrom.y+uy*(span+2),slingFrom.z+uz*(span+2))
-        const hit = geo.cast(slingFrom,slingTo,.05,false)
-        if (!(hit < span+2-.001)) return null
-        return new Vector3(slingFrom.x+ux*hit,slingFrom.y+uy*hit,slingFrom.z+uz*hit)
-      })
+      const at = [1,-1].map(side => slingHunt(side,hx,hz))
       action.sling = at.some(Boolean) ? {
         pull: Math.min(1,(wound-.25)/1.35),
         at

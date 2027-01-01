@@ -54,6 +54,62 @@ test('with nothing ahead to take the lines, a full wind-up is still just a jump'
   assert(bare.far<full.far-20,JSON.stringify({bare,full}))
 })
 
+test('the slingshot arms on any surface she stands on — the street included',()=>{
+  // The old windup wound up on a building roof and nowhere else: from a
+  // street, a deck or a walkway she would not even try. The same sign
+  // eleven metres out, taken from plain ground.
+  const street={tag:'street',x:0,y:-1,z:0,w:300,h:2,d:300}
+  const sign={tag:'building',grip:true,x:0,y:2,z:-15,w:26,h:4,d:8}
+  const m=createMotor({shapes:[street,sign]}); m.reset([0,0,0],0,0)
+  let t=0
+  const step=input=>m.step(t+=1/60,1/60,{x:0,y:0,...input},0,0)
+  for(let i=0;i<30;i++)step({})
+  for(let i=0;i<90;i++)step({run:true})
+  assert(m.action.sling,'armed off a roof')
+  assert(m.action.sling.at.every(Boolean),'two lines from the street')
+  step({run:true,jump:true,jumpPressed:true,jumpDown:true})
+  assert.equal(m.action.move,'launch')
+})
+
+test('one line is a haul to its anchor, not the full wind ahead',()=>{
+  // A sign only the left arm can take: the pair is broken, so the yank
+  // fires as a haul toward that one anchor at a fraction of the push —
+  // never the full wind straight ahead on a single line.
+  const roof={tag:'building',x:0,y:5,z:0,w:60,h:10,d:60,roof:true}
+  const sign={tag:'building',grip:true,x:-8,y:12,z:-15,w:10,h:4,d:8}
+  const m=createMotor({shapes:[roof,sign]}); m.reset([0,10,0],0,0)
+  let t=0
+  const step=input=>m.step(t+=1/60,1/60,{x:0,y:0,...input},0,0)
+  for(let i=0;i<30;i++)step({})
+  for(let i=0;i<120;i++)step({run:true})
+  assert(m.action.sling,'one line arms it')
+  const at=m.action.sling.at
+  assert(!!at[0] !== !!at[1],'exactly one line took '+JSON.stringify(at.map(a=>a&&[a.x,a.y,a.z])))
+  step({run:true,jump:true,jumpPressed:true,jumpDown:true})
+  assert.equal(m.action.move,'launch')
+  const speed=Math.hypot(m.velocity.x,m.velocity.z)
+  assert(speed<46,'the haul carries '+speed.toFixed(1)+', not the pair\'s 60')
+})
+
+test('nothing vertical ahead, the ground a step below takes both lines',()=>{
+  // A deck's edge over a lower lot: no wall, no prop within the cones —
+  // the arms drop their rays onto the ground itself ahead, a real step
+  // down, and the slingshot exists where it always falsely failed.
+  const deck={tag:'building',x:0,y:3.5,z:0,w:12,h:7,d:12}
+  const lot={tag:'street',x:0,y:1,z:-16,w:40,h:2,d:16}
+  const m=createMotor({shapes:[deck,lot]}); m.reset([0,7,-3.8],0,0)
+  let t=0
+  const step=input=>m.step(t+=1/60,1/60,{x:0,y:0,...input},0,0)
+  for(let i=0;i<30;i++)step({})
+  for(let i=0;i<120;i++)step({run:true})
+  assert(m.action.sling,'armed over the drop')
+  const at=m.action.sling.at
+  assert(at.every(Boolean),'both lines took the lot '+JSON.stringify(at.map(a=>a&&[a.x,a.y,a.z])))
+  for(const a of at) assert(a.y<4.5,'a real step below her feet '+a.y)
+  step({run:true,jump:true,jumpPressed:true,jumpDown:true})
+  assert.equal(m.action.move,'launch')
+})
+
 test('a wound-up slingshot holds two lines on the sign ahead, through the yank',()=>{
   const roof={tag:'building',x:0,y:5,z:0,w:60,h:10,d:60,roof:true}
   const sign={tag:'building',grip:true,x:0,y:12,z:-15,w:26,h:4,d:8}
