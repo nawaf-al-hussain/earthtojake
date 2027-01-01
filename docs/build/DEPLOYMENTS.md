@@ -3828,3 +3828,43 @@ sandbox (no WebGL); the byte-exactness, the roster check and the race
 probes carry it. Tagged `release/more-moves-2027-01-01`. The token was
 used for this deploy only and scrubbed after per rule 7; rotation still
 due (it also traveled through chat).
+
+## 2027-01-01 (fifty-first record) — the sheer face holds her: Claude's wallmoves-v2 ported and the soles solved onto the brick, physics 3.6
+
+Deployed from main's tip `38fb5a1` (the owner's word on the assessment: "Proceed
+with it"). The session began from a rolled-back clone (refs at `a6aea73`, the
+forty-fourth's tip) and recovered by fetch; the assessment found the uploaded
+series already half-landed — patches 1-2 rode the fiftieth as `add7bc8`/`2ba943c`
+verbatim minus their version edits — and proceeded with the rest: the soles
+solve (`84154a2`, Claude's patch 3 verbatim, green on the tip before the port)
+and the reconciled wallmoves-v2 port (`15e975a`): the sheer face holds her — the
+neutral stick hangs, a sideways stick takes her across at 4.5, a backward one
+climbs down to the street, both faces of a corner are one climb with the held
+stick latched through the turn; dive still drops, jump still kicks; the ledge
+walk, the roofline leap and the brace keep their hooks. The wall family redrawn:
+the crawl replaces the climb on sheer faces (wall() kept for lips and shop
+awnings), hands and soles solved onto the brick, letting go draws the push-off,
+the sprint climb's soles-run rides the shared turn. Two real defects caught in
+the port: the wall release collided with the swing family's own `release` in
+scope (renamed `letGo`) and the strict contact band fought the drawing's
+come-through — resolved with the palm plant held 3 cm short of the face in
+`plant` and the contract re-cut to the blend's skin (3 cm) as the landing
+contracts read. Physics 3.5→3.6 on the hang/traverse/corner movement. Gates:
+suite 1499/1499 (1486 + the two sprint-sole contracts + the seven sheer-crawl +
+the four wall-sole contacts) at the landing tip and again after the rebase over
+the fiftieth's record; browser `--local --minimal` green (desktop SHA
+1f942d73…); three builds over the standing roster; roster_check PASS 106/106/107;
+pre-land preflight PASSED on the pushed branch; deploy:check PASSED at the
+fiftieth after recovering the moved mainline (the fiftieth had deployed mid-read
+— its record `0566588` taken in by the rebase). Deployed as worker
+`6694de7f-07ca-4bbf-9356-18741372bee3` (bindings unchanged: CROWD_ROOM DO, PLAY
+D1, ASSETS, CROWD on), verified live byte-first with no-store — served root
+byte-exact (a4c0f689…, 19,676 B), served bundle `index-cYFAMpqH.js` sha256
+`fb0ca7ba…` (1,642,359 B) byte-exact against the local build with physics
+"3.6" ×3, wall-rise's 9.5-13.5 band, wallPace's 12.5 and wall-pride absent in
+the served bytes; `/race/board?route=loop-15-p2.5` 200 + bare 400 + GET
+`/race/replay` 404 as shaped; live boot zero errors twice at 98.4 % lit (4,444
+frame pixels changed in 3 s — the sandbox's WebGL answered this round).
+Tagged `release/sheer-crawl-2027-01-01`. The tokens (GitHub fetch/push, the
+owner's Cloudflare deploy) were used for this landing only and scrubbed after
+per rule 7; rotation still due.

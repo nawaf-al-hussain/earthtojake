@@ -72,22 +72,13 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [
-    {
-      "agent": "anim",
-      "branch": "task/sheer-crawl",
-      "worktree": "/home/z/my-project/scripts/animwork/push-repo",
-      "scope": ["src/game/motor.js", "src/game/motion/parkour.js", "src/game/routes/course.js", "src/game/routes/manhattan.js", "src/player/acrobat.js", "test/sheer-crawl.test.mjs", "test/wall-soles.test.mjs", "test/island-course.test.mjs", "docs/agents/REGISTRY.md"],
-      "since": "2027-01-01T07:50:00Z",
-      "task": "Claude's wallmoves-v2 ported onto the tip: the sheer face holds her (hang, traverse, descend, corners), the wall family redrawn, every hand and sole solved onto the brick; physics 3.6"
-    }
-  ],
+  "sessions": [],
   "lastDeploy": {
-    "when": "2027-01-01 (~07:05)",
-    "bundle": "index-BS6cM5j9.js",
-    "sha256": "ab605d7364ab9cd7b0674059bd9560837883a66c7e4c693819c2987bf7811f3f",
-    "worker": "3f71aa91-ea24-4814-9f73-0922a45499fd",
-    "record": "docs/build/DEPLOYMENTS.md — fiftieth record (the eighteen agent patches ride out: the slingshot firing where the camera looks, the loop over its anchor and the reel-in, the walk-held lip hang with shimmy/climb/drop, the timed roll carrying the one physics bump 3.4→3.5, the vault leap, the roofline leap and its early press, the crest carry and its touchdown, wallmoves v2's brace kick and wall-at-back lean, the ledge sit on action.seat, the brink and the parapet fix, the slam with the height read, the wall trail hand, the pose ease, the landing blend, the knee fold; independent audit of all 53 patch sections against the tip, suite 1486/1486, test+edge builds, roster 106/106/107, deploy:check PASSED at the forty-ninth; worker 3f71aa91, root 3f2b218b… (19,676 B) and bundle index-BS6cM5j9.js sha256 ab605d73… (1,635,866 B) byte-exact live, /race/board 200 + bare 400 + GET /race/replay 404 as shaped; tagged release/more-moves-2027-01-01; token rotation still due)"
+    "when": "2027-01-01 (~07:35)",
+    "bundle": "index-cYFAMpqH.js",
+    "sha256": "fb0ca7ba292a83b8a972701211e0d8c411b2a5c57d0f1489ed0fe35c6ae541da",
+    "worker": "6694de7f-07ca-4bbf-9356-18741372bee3",
+    "record": "docs/build/DEPLOYMENTS.md — fifty-first record (the sheer face holds her: Claude's wallmoves-v2 ported and the soles solved onto the brick, physics 3.6 — the neutral stick hangs, the sideways stick takes her across at 4.5, the backward one climbs down, both faces of a corner are one climb with the held stick latched through the turn; the wall family redrawn with the crawl on sheer faces, letting go drawn, the palm plant held 3 cm short of the face; the soles solve and wallmoves-v2 landed 84154a2..15e975a, suite 1499/1499 twice, browser --minimal green, three builds, roster 106/106/107, pre-land preflight PASSED on the pushed branch, deploy:check PASSED at the fiftieth; worker 6694de7f, root a4c0f689… (19,676 B) and bundle index-cYFAMpqH.js sha256 fb0ca7ba… (1,642,359 B) byte-exact live, /race/board 200 + bare 400 + GET /race/replay 404 as shaped, live boot zero errors twice (98.4 % lit); tagged release/sheer-crawl-2027-01-01; token rotation still due)"
   }
 }
 ```
@@ -267,5 +258,14 @@ Scope:  src/game/motor.js, src/game/motion/parkour.js, src/game/routes/course.js
 Tests:  node --test test/*.test.mjs (the full suite), node test/browser.mjs --local --minimal, three vite builds, roster_check, deploy:check
 Deploys planned: yes — the fifty-first from main's tip on the owner's token
 ETA:    this session
+```
+
+```
+Agent:  anim
+Branch: LANDED AND DEPLOYED — task/sheer-crawl on main as 0566588..38fb5a1
+Scope:  released
+Tests:  suite 1499/1499 twice around the recorded free.test flake, browser --minimal green, three builds, roster_check PASS 106/106/107, pre-land preflight PASSED, deploy:check PASSED at the fiftieth, deployed as the fifty-first and verified byte-exact live, boot zero errors twice
+Deploys planned: done — the fifty-first (worker 6694de7f, bundle index-cYFAMpqH.js, tagged release/sheer-crawl-2027-01-01)
+ETA:    scope released, sessions emptied
 ```
 
