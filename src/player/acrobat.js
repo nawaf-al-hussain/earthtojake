@@ -1461,14 +1461,14 @@ export function acrobat({rig,root,uniforms}) {
   function scale(beat,v) {
     const drive=sin(sprintStride)
     const turned=roll(crawlTurn)
-    // She runs the face, not reclined off it: the body stands close and
-    // near upright over the stride, the hips riding each push, the eyes
-    // up the brick.
-    const base=turned.clone().multiply(pitch(-17))
+    // She runs the face with the brick as her ground: the body stands out
+    // from it, leaned up into the climb, the knees driving under the hips,
+    // the eyes up the face.
+    const base=turned.clone().multiply(pitch(-72))
     const hip=base.clone().multiply(yaw(7*drive))
-    const chest=base.clone().multiply(pitch(9)).multiply(yaw(-11*drive))
-    pelvis.set(0,.77+.02*cos(2*sprintStride),-.2)
-    spine(hip,chest,turned.clone().multiply(pitch(-11)))
+    const chest=base.clone().multiply(pitch(30)).multiply(yaw(-11*drive))
+    pelvis.set(0,.77+.02*cos(2*sprintStride),-.3)
+    spine(hip,chest,turned.clone().multiply(pitch(-52)))
     // Each sole is solved onto the face like the crawl's: it lands high on
     // the brick, drives down through the stance and peels off the toe to
     // come through for the next hold — so the limit pass has nothing to
@@ -1479,7 +1479,7 @@ export function acrobat({rig,root,uniforms}) {
       const k=planted ? u/.44 : smooth(0,1,(u-.44)/(1-.44))
       const lift=planted ? 0 : sin(PI*k)
       const peel=planted ? smooth(.62,1,k) : 1-smooth(.82,1,k)
-      const end=V(side*.125,planted ? mix(.58,.22,k) : mix(.22,.58,k),.21-.1*peel-.3*lift)
+      const end=V(side*.125,planted ? mix(1.05,.4,k) : mix(.4,1.05,k),.21-.1*peel-.3*lift)
       const rock=(planted ? mix(-20,-48,k) : mix(-48,-20,k))*D
       const start=socket.clone().applyQuaternion(hip).add(pelvis)
       if(crawlTurn)end.sub(pelvis).applyAxisAngle(Z,crawlTurn).add(pelvis)
