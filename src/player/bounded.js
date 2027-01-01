@@ -30,6 +30,7 @@ const CORE = [['head',0,.18,-.01,.14],['head',0,.21,-.09,.15],['spine_03',0,.02,
 const MOVED = 1e-5
 const EASE = 16            // 1/s, how quickly a limb returns to its free pose
 const LEAN = .34           // the most the hips give way
+const FLUNG = .46          // and in the air, where a dive down a face leads with the head
 // Ways to swing a knee or an elbow aside, in radians: near where it is, then
 // anywhere. A leap across costs as much as JUMP metres of overlap.
 const NEAR = [0,.1,-.1,.2,-.2,.32,-.32]
@@ -240,7 +241,7 @@ export function bounded({table,root,feet,eyes}) {
     for(const c of core) c.offset.copy(c.point).applyMatrix4(c.bone.matrixWorld)
     const give = V()
     confine(limits,core,give,coreSides,true)
-    give.clampLength(0,LEAN)
+    give.clampLength(0,action?.mode==='air' ? FLUNG : LEAN)
     ease(limits,core,V(),give,lean,keep)
     const planted = !action || action.mode==='ground' || action.mode==='land'
     if(give.lengthSq()>MOVED**2) {
