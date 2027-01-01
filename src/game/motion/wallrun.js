@@ -46,11 +46,22 @@ export function wallRun(geo,body,p,v,action,G) {
   // building where it stands flush with this one — or, mid-run, the
   // gentle bend of a curved bay. The hit's own surface normal rides
   // along with the section, so a run can follow a face that bends.
+  // Flush wall first: a pier's edge or a seam between two buildings also
+  // reads as a gentle bend, and taking it over the flat face beside it
+  // steered the run off the wall. Only with no flush face does it bend.
   function wall(s,x,z,gate) {
-    let hit = touching(s,x,z,gate)
+    return section(s,x,z,.99,true) || gate && section(s,x,z,gate)
+  }
+
+  function section(s,x,z,gate,flat) {
+    const meets = s => {
+      const hit = touching(s,x,z,gate)
+      return hit && (!flat || flush(s,hit.nx,hit.nz)) ? hit : null
+    }
+    let hit = meets(s)
     if (hit) return {s,nx:hit.nx,nz:hit.nz}
     for (const q of geo.query(x-1,z-1,x+1,z+1,near,p.y+.3,p.y+1.4))
-      if (q !== s && q !== spent && rideable(q) && !q.slope && (hit=touching(q,x,z,gate)) &&
+      if (q !== s && q !== spent && rideable(q) && !q.slope && (hit=meets(q)) &&
           geo.top(q,x,z)-p.y > 1.7 && p.y+.85 >= geo.bottom(q,x,z)) return {s:q,nx:hit.nx,nz:hit.nz}
     return null
   }

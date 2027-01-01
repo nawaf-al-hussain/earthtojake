@@ -97,3 +97,33 @@ test('a square corner still ends the run — nothing wraps what will not bend',(
   assert(ticks[last+1] && ticks[last+1].move !== 'wallrun','The run outstayed the corner')
   assert(span[span.length-1].z > -1.6,'The run carried her into the standing wall')
 })
+
+test('a shallow pier or a seam between towers never steers a run off the flat face',()=>{
+  const face = -112
+  const wide = (x,w,set=0) => ({tag:'building',grip:true,x,y:30,z:-120-set,w,h:60,d:16})
+  const pier = x => ({tag:'building',grip:true,x,y:30,z:face+.1-1,w:1,h:60,d:2})
+  const metres = (shapes,x0,back) => {
+    const motor = createMotor({shapes:[ground,...shapes]})
+    motor.reset([x0,0,face+.4+back],Math.PI/2,0)
+    const stick = {x:Math.cos(Math.PI/6),y:Math.sin(Math.PI/6),run:true}
+    let from = null, far = 0
+    for (let i=1;i<=260;i++) {
+      motor.step(i*beat,beat,stick,0,0)
+      if (motor.action.move==='wallrun') { from ??= motor.position.x; far = motor.position.x-from }
+      else if (from!==null) break
+    }
+    return far
+  }
+  let piered = 0, cases = 0
+  for (const x0 of [-40,-37.3]) for (const back of [2,3.5,5,7]) {
+    const plain = metres([wide(0,160)],x0,back)
+    const seam = metres([wide(-20,40),wide(20,40,.1)],x0,back)
+    assert.ok(plain > 20,`the plain face ran ${plain.toFixed(1)} m`)
+    assert.ok(seam > plain*.9,`the seam cut the run to ${seam.toFixed(1)} of ${plain.toFixed(1)} m`)
+    const piers = [wide(0,160),...Array.from({length:12},(_,i)=>pier(-34+i*6))]
+    piered += metres(piers,x0,back)
+    cases++
+  }
+  // The piers themselves end a run early: 3 m is what the flat gate gives.
+  assert.ok(piered/cases > 2.5,`piers cut the runs to ${(piered/cases).toFixed(1)} m`)
+})
