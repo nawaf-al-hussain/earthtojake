@@ -184,8 +184,12 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     follow(dt,reset,uniforms.curlLag.value)
     // A jump between two poses is closed over a few ticks. A dance turns her
     // about on purpose, and a vault is drawn to fit the box it crosses, so
-    // both are left to themselves.
-    smooth.apply(dt,reset,dancing || groove.active || action?.mode==='vault',action && action.mode+' '+action.move)
+    // both are left to themselves. So is the sprint's run up a wall: its
+    // stride turns faster than any on the roof, and the ease would read each
+    // fold of the knee as a jump and hold the leg back from the brick — the
+    // catch itself is still closed by the air solver's own blend.
+    const sprintRun=action?.mode==='wall' && !!action.sprint
+    smooth.apply(dt,reset,dancing || groove.active || action?.mode==='vault' || sprintRun,action && action.mode+' '+action.move)
     // A dance holds the whole figure between drawings: the hips move on every
     // beat, and a body held above live hips would shake against them. Only
     // a glide keeps its feet live, as they slide along the floor. The tick

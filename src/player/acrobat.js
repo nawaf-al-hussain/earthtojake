@@ -1453,37 +1453,63 @@ export function acrobat({rig,root,uniforms}) {
   let cycle=0
   // The crawl's turn on the wall, shared by the soles' run it rides under.
   let crawlTurn=0
-  // Sprinting up a face she runs it on her feet: the body stands close and
-  // near upright over the brick, soles solved onto the face and driving
-  // down it — no recline, no running on air — with the arms pumping along
-  // the body and the eyes up the face.
+  // Sprinting up a face she runs it on her feet: the body stands out from
+  // the brick as a plank, leaned up into the climb, the legs cycling in
+  // their own plane against the face the way a sprinter's do against the
+  // ground, the eyes up the face.
   let sprintUp=0, sprintStride=0, letGo=false
   function scale(beat,v) {
     const drive=sin(sprintStride)
     const turned=roll(crawlTurn)
-    // She runs the face with the brick as her ground: the body stands out
-    // from it, leaned up into the climb, the knees driving under the hips,
-    // the eyes up the face.
     const base=turned.clone().multiply(pitch(-72))
     const hip=base.clone().multiply(yaw(7*drive))
     const chest=base.clone().multiply(pitch(30)).multiply(yaw(-11*drive))
-    pelvis.set(0,.77+.02*cos(2*sprintStride),-.3)
+    // The body rides the stride the way a runner's does: farthest off the
+    // brick through the flight, settling toward it as a leg takes the
+    // load and folds under the hips at mid-stance.
+    const breath=cos(2*(sprintStride-1.005))
+    pelvis.set(0,.77+.02*cos(2*sprintStride),-.3+.05*breath)
     spine(hip,chest,turned.clone().multiply(pitch(-52)))
-    // Each sole is solved onto the face like the crawl's: it lands high on
-    // the brick, drives down through the stance and peels off the toe to
-    // come through for the next hold — so the limit pass has nothing to
-    // shove, and a cresting lip never takes a sole with it over the edge.
+    // The stride is read off the climb itself. A planted sole stays on the
+    // brick while the body climbs past it, so the brick one stance covers
+    // is the pace times the stance's own length — about a metre at the
+    // sprint's cadence, reach to push. The ankle descends the face by
+    // exactly that, so the sole never skates up the wall: it lands ahead
+    // of the hips with the leg reaching, folds to the knee drive at
+    // mid-stance, drives down to a near-straight push, peels off the toe,
+    // then tucks in off the brick and reaches up the face to land again.
+    // The knee bends in the run's own plane — driving up the brick, never
+    // bowing sideways the way the crawl's spread-eagle knees do.
+    const rate=sprintRate(v.y), duty=.32
+    const travel=max(.12,v.y*duty/rate)
+    const face=.15
     for(const {side,solve,socket} of legs) {
       const u=((sprintStride/TAU+(side>0 ? 0 : .5))%1+1)%1
-      const planted=u<.44
-      const k=planted ? u/.44 : smooth(0,1,(u-.44)/(1-.44))
-      const lift=planted ? 0 : sin(PI*k)
-      const peel=planted ? smooth(.62,1,k) : 1-smooth(.82,1,k)
-      const end=V(side*.125,planted ? mix(1.05,.4,k) : mix(.4,1.05,k),.21-.1*peel-.3*lift)
-      const rock=(planted ? mix(-20,-48,k) : mix(-48,-20,k))*D
       const start=socket.clone().applyQuaternion(hip).add(pelvis)
+      const ahead=min(.46,travel*.42), behind=travel-ahead
+      let end, rock
+      if(u<duty) {
+        const k=u/duty
+        end=V(side*.125,start.y+ahead-travel*k,face-.04*smooth(.78,1,k))
+        rock=mix(-48,-62,k)*D
+      } else {
+        // The swing lands on the brick at the climb's own speed — the sole
+        // meets the face the way a sprinter's pawing foot meets the track,
+        // never stopping mid-air to drop onto it — and trails off it more
+        // slackly, so the leg never has to reach past itself to follow.
+        const s=(u-duty)/(1-duty), s2=s*s, s3=s2*s
+        const land=-travel*(1-duty)/duty
+        const off=.04*(1-smooth(0,.25,s))+.15*smooth(.05,.4,s)*(1-smooth(.55,.95,s))
+        end=V(side*.125,
+          (2*s3-3*s2+1)*(start.y-behind)+(s3-2*s2+s)*(.35*land)+(-2*s3+3*s2)*(start.y+ahead)+(s3-s2)*land,
+          face-off)
+        rock=mix(-62,-48,smooth(0,.5,s))*D
+      }
       if(crawlTurn)end.sub(pelvis).applyAxisAngle(Z,crawlTurn).add(pelvis)
-      solve(start,end,side*.16,rock,0,side*(.95+.3*lift))
+      // The knee bends toward the body's own forward — up the face, a
+      // trace into it — never sideways as the crawl's spread-eagle knees
+      // do. (The hint is (sin knee, rise, cos knee): the rise carries it.)
+      solve(start,end,side*.16,rock,0,0,0,3)
     }
     // The arms pump along the body, each swinging against its own leg.
     for(const side of [1,-1]) {
