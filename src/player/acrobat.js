@@ -1263,8 +1263,7 @@ export function acrobat({rig,root,uniforms}) {
   // the wrist, allowing the arm to fold back as the body passes the palm.
   function plant(side,target,over,release,climbing=false) {
     const {upper,fore}=arms[side]
-    const from=clavicle(side,over?2:13,climbing?28:19)
-    const ray=target.clone().sub(from)
+    const ray=target.clone().sub(clavicle(side,over?2:13,climbing?28:19))
     const reach=upper+fore
     if(climbing){
       // Give up height near the limits of the reach, retaining the depth
@@ -1276,13 +1275,6 @@ export function acrobat({rig,root,uniforms}) {
     }
     const limit=reach-.121
     const distance=ray.length()
-    // The palm never crosses the face. The short-length floor can overshoot
-    // a near target, so hold the solved wrist 3 cm short of the brick
-    // whatever the sway does to the shoulder line.
-    if(climbing){
-      const f=clamp(distance,.15,reach-.007)/distance
-      if(from.z+ray.z*f>.32) ray.z=(.32-from.z)/f
-    }
     const length=climbing ? clamp(distance,.15,reach-.007)
       : max(.214,distance>limit?limit+.113*Math.tanh((distance-limit)/.113):distance)
     ray.normalize()
@@ -1458,7 +1450,7 @@ export function acrobat({rig,root,uniforms}) {
     return smooth(2.2,1.61,bottom)*smooth(.17,.62,bottom)*weight
   }
 
-  let cycle=0, dropped=Infinity
+  let cycle=0
   // The crawl's turn on the wall, shared by the soles' run it rides under.
   let crawlTurn=0
   // Sprinting up a face she runs it on her feet: the body stands out from
@@ -1518,112 +1510,6 @@ export function acrobat({rig,root,uniforms}) {
   // Coming up off a face she is already clear of its lip; only a vault from
   // the ground holds the hips back from the near edge.
   let offWall=false
-
-  // On a sheer face: every hand and sole is set on the brick. A planted limb
-  // is drawn back against her travel, then lifts and reaches ahead again;
-  // opposite hand and foot work together. Standing still she settles into a
-  // lopsided hold, shifts her weight now and then and looks about.
-  let gait=0, going=0, headingX=0, headingY=1, hung=0
-  function crawl(age,dt,first,v,beat,turning,footing) {
-    const pace=Math.hypot(v.x,v.y)
-    const ease=first ? 1 : 1-Math.exp(-dt*9)
-    going=mix(going,smooth(.4,3,pace),ease)
-    if(pace>.4) {
-      headingX=mix(headingX,v.x/pace,ease)
-      headingY=mix(headingY,v.y/pace,ease)
-    }
-    if(first) gait=beat.foot>0 ? 0 : .5
-    else gait+=dt*(pace>.4 ? 1.25+.17*min(pace,11)+.12*(beat.variation-.5) : 0)
-    hung=first || pace>.4 ? 0 : hung+dt
-    const still=1-going
-    // Down the face she looks where the next hold is; across, ahead of her.
-    const down=max(0,-headingY)*going, side=headingX*going
-    // The weight goes over to the other side every few seconds of a hang.
-    const rest=sin(hung*TAU/9), weight=clamp(rest*3,-1,1)*smooth(1.2,2.6,hung)
-    const lean=mix(1,-1,smooth(-1,1,weight))
-    const breath=sin(hung*2.1)*still
-    const wide=beat.style===4 ? 1 : 0, long=beat.style===0 ? 1 : 0, tight=beat.style===2 ? 1 : 0
-    const sway=sin(gait*TAU)*going
-    // Met at speed she folds deep into the brick, hands and feet taking it,
-    // and presses back out of it.
-    const blow=struck*smooth(0,.07,age)*(1-smooth(.12,.52,age))
-    const tip=-8*sway*max(0,headingY)-7*side+6*still*lean
-    // A level traverse would lay her flat, so the turn stops short of that.
-    const swing=clamp(crawlTurn,-.6,.6), round=Math.min(1,Math.abs(turning))
-    const turned=Q().setFromAxisAngle(Z,swing)
-    const hip=turned.clone().multiply(roll(tip)).multiply(pitch(10+10*blow)).multiply(yaw(-6*sway+14*side))
-    const back=turned.clone().multiply(roll(.4*tip)).multiply(pitch(17+14*blow+1.5*breath+3*tight))
-      .multiply(yaw(8*sway+18*turning))
-    pelvis.set(.03*sway+.05*still*lean-.06*turning,
-      .79-.05*tight+.035*long+.02*cos(gait*TAU*2)*going-.25*blow+.006*breath,-.13+.09*blow)
-    const glance=still*smooth(1.5,2.4,hung)*smooth(.55,.9,-rest*lean)
-    const around=clamp(sin(hung*TAU/11)*2.5,-1,1)*smooth(2.5,4,hung)*still
-    spine(hip,back.clone().multiply(yaw(22*around)),
-      turned.clone().multiply(roll(.3*tip)).multiply(pitch(-34+64*down+30*blow+10*glance)).multiply(yaw(26*side+62*around+30*turning)))
-    // Travel as she sees it once turned to it: targets are laid out upright,
-    // then swung about the hips with the body.
-    const cos_=cos(swing), sin_=sin(swing)
-    const ahead={x:headingX*cos_+headingY*sin_,y:headingY*cos_-headingX*sin_}
-    const swung=p=>p.sub(pelvis).applyAxisAngle(Z,swing).add(pelvis)
-    const STANCE=.64
-    // Where a limb is along its stroke: +.5 ahead of its rest, -.5 behind.
-    const stroke=offset=>{
-      const u=((gait+offset)%1+1)%1
-      if(u<STANCE) return {at:.5-u/STANCE,lift:0}
-      const k=(u-STANCE)/(1-STANCE)
-      return {at:smooth(0,1,k)-.5,lift:sin(PI*k)}
-    }
-    for(const {side:s,solve,socket,reach} of legs) {
-      const step=stroke(s>0 ? 0 : .5)
-      const high=s*lean*still
-      const rock=(-50+30*step.lift*going-6*blow)*D
-      const x=(s*(.235+.05*wide-.02*tight+.04*blow)+ahead.x*.46*step.at*going)*(1-.5*round)
-      // Coming down to the street her legs reach for it.
-      const near=smooth(.8,.05,footing)
-      const y=mix(.36+.13*high+ahead.y*.52*step.at*going+.03*step.lift*going-.05*blow,.07,near)
-      const end=V(x,y,mix(.349-0.38*step.lift*going-.12*round,.12,near))
-      swung(end)
-      end.sub(V(-s*.007,-.078,.218).applyAxisAngle(X,rock).applyAxisAngle(Y,s*.22).applyAxisAngle(Z,swing))
-      const start=socket.clone().applyQuaternion(hip).add(pelvis)
-      const span=end.clone().sub(start)
-      if(span.length()>reach-.016) end.copy(start).addScaledVector(span.normalize(),reach-.016)
-      solve(start,end,s*.22,rock,0,s*(.92+.16*wide+.25*blow-.1*tight))
-    }
-    for(const s of [1,-1]) {
-      const step=stroke(s>0 ? .5 : 0)
-      const high=-s*lean*still
-      const x=(s*(.33+.04*wide)+ahead.x*.35*step.at*going)*(1-.6*round)
-      const y=1.4+.2*high+.02*long+ahead.y*(.46+.04*long)*step.at*going-.08*blow
-      plant(s,swung(V(x,y,.30-0.15*step.lift*going-.2*round)),false,step.lift*going,true)
-    }
-    aimX=.2*side+.35*around
-    aimY=mix(.5,-.55,down)+.1*still
-    furrow=-.35
-    drag=-.4*sway-.25*side
-    jolt=-.4*going-.3*blow-.05*breath
-  }
-
-  // Let go of a face: she pushes off it with her hands, draws one knee up
-  // and looks down past her shoulder for the landing. Named past the swing
-  // family's own release, which shares this scope.
-  function letGo(beat) {
-    const h=beat.foot, u=smooth(0,.16,beat.age)
-    const base=roll(h*7*u).multiply(pitch(mix(14,-7,u)))
-    const hip=base.clone().multiply(yaw(-h*12*u))
-    const back=base.clone().multiply(pitch(12)).multiply(yaw(h*16*u))
-    const head=roll(h*6).multiply(pitch(mix(-20,34,u))).multiply(yaw(h*34*u))
-    pelvis.set(h*.02*u,.82,mix(-.08,-.18,u))
-    spine(hip,back,head)
-    leg(h,base,mix(40,62,u),12,8,mix(80,92,u),14,-4)
-    leg(-h,base,mix(30,8,u),8,6,mix(55,30,u),24,4)
-    arm(h,mix(70,38,u),mix(20,52,u),6,mix(70,28,u),.3,10,-14)
-    arm(-h,mix(88,62,u),mix(14,30,u),10,mix(85,40,u),.3,6,-12)
-    aimX=-.35*h
-    aimY=-.6
-    furrow=-.25
-    drag=.2*h
-    jolt=.2
-  }
 
   let clinging=0
   function wall(age,dt,first,v,beat,lip) {
@@ -1946,21 +1832,21 @@ export function acrobat({rig,root,uniforms}) {
     wallStride=first ? 0 : wallStride+dt*TAU*(2.1+1.4*quick)
     const drive=sin(wallStride), swing=cos(wallStride)
     const out=31+11*quick
-    const base=roll(w*out).multiply(pitch(19+15*quick))
-    const hip=base.clone().multiply(roll(-w*5*swing)).multiply(yaw(19*drive))
-    const back=base.clone().multiply(pitch(10)).multiply(yaw(-25*drive))
-    const head=roll(.45*w*out).multiply(pitch(-8-8*quick)).multiply(yaw(-w*7))
+    const base=roll(w*out).multiply(pitch(13+11*quick))
+    const hip=base.clone().multiply(roll(-w*5*swing)).multiply(yaw(15*drive))
+    const back=base.clone().multiply(pitch(7)).multiply(yaw(-19*drive))
+    const head=roll(.45*w*out).multiply(pitch(4+6*quick)).multiply(yaw(-w*7))
     // Far enough from the wall for the shoes to land on it under the lean.
-    pelvis.set(-w*max(0,.86*sin(out*D)-.38),.7+.11*Math.abs(drive),-.04)
+    pelvis.set(-w*max(0,.86*sin(out*D)-.38),.74+.08*Math.abs(drive),-.04)
     spine(hip,back,head)
     // From behind, a stride is depth. What reads is one leg long to the
     // brick while the other knee comes up high and out from the wall.
     for(const side of [1,-1]) {
       const s=side*drive, c=side*swing, up=max(0,s)
-      leg(side,base,20+66*s,side===w ? 6 : 7+17*up,5+9*up,68+56*c,19-13*s,-side*w*6)
+      leg(side,base,17+58*s,side===w ? 6 : 7+17*up,5+9*up,64+51*c,19-13*s,-side*w*6)
     }
-    arm(w,-31+10*drive,55,-6,14+10*swing,.07,14,-22)
-    arm(-w,10+68*w*drive,17,13,88+20*w*drive,.6,9,-9)
+    arm(w,-31+9*drive,52,-6,17+7*swing,.07,14,-22)
+    arm(-w,4+47*w*drive,15,9,82+13*w*drive,.6,9,-9)
     aimX=-.2*w
     aimY=.12
     furrow=-.42
@@ -2154,8 +2040,6 @@ export function acrobat({rig,root,uniforms}) {
     if(aim!==lastAim) calledTrick=lastAim=aim
     const fits=name=>name && !action.dive && (flips[name] ? roomFor(action,flips[name].span) : (action.touchdown??Infinity)>.55)
     const change=abort || hoist!==riding || mode!==action.mode || (reach!==0 && reach!==hand) || move!==lastMove
-    if(mode==='wall' && action.mode==='air' && !action.move) dropped=t
-    else if(action.mode!=='air' || reset) dropped=Infinity
     if(action.mode!=='jump') kickSide=0
     else if(lastMove==='wallrun' && move!=='wallrun') kickSide=wallSide
     lastMove=move
@@ -2410,11 +2294,9 @@ export function acrobat({rig,root,uniforms}) {
     } else if(mode==='wall') {
       offWall=true
       if(reset) struck=0
-      else if(change) struck=smooth(5,24,lastPace)
+      else if(change) struck=smooth(9,26,lastPace)
       crawlTurn=wallTurn(action.lip,v.x,v.y,dt,reset||change,crawlTurn)
-      // A mantle over a rail or awning keeps the drawing made for it.
-      if(action.lip || root.userData.shop) wall(age,dt,reset||change,v,beat,action.lip)
-      else crawl(age,dt,reset||change,v,beat,action.turning||0,action.footing??Infinity)
+      wall(age,dt,reset||change,v,beat,action.lip)
       sprintUp=action.lip ? 0 : wallRise(action.sprint,v.y,dt,reset||change,sprintUp)
       sprintStride+=dt*TAU*sprintRate(v.y)
       overlay(sprintUp,scale,beat,v)
@@ -2433,7 +2315,6 @@ export function acrobat({rig,root,uniforms}) {
       if(righting) falling=mix(falling,v.y,brake)
       v.y=falling
       floatPose(t,v,action,beat)
-      if(mode==='air' && dropped<Infinity) overlay(1-smooth(.34,.62,t-dropped),letGo,{foot:beat.foot,age:t-dropped},v)
       if(move==='launch') overlay(1-smooth(.3,.58,beat.age),spring,beat,v)
       else if(mode==='jump' && kickSide) overlay(1-smooth(.2,.42,beat.age),kick,beat,v)
       else if(mode==='jump' && rig.rebound>0) {
