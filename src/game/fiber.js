@@ -101,7 +101,11 @@ export function spool(nib,marks,side,dye) {
     if(active) {
       age+=dt
       if(abs(age-flight)<1e-6) age=flight
-      tension+=(action.tension-tension)*(1-exp(-29*dt))
+      // The slingshot's hold draws its lines taut as the wind fills — the
+      // tautness climbing with the charge; a swinging line reads its own
+      // tension; anything else hangs loose.
+      const taut=action.sling ? .78*action.sling.pull : action.tension
+      tension+=(taut-tension)*(1-exp(-29*dt))
       sag+=((action.slack||0)-sag)*(1-exp(-12*dt))
       const p=min(1,age/flight)
       reach=p*(.46+.54*p+.73*p*(1-p))
@@ -127,6 +131,10 @@ export function spool(nib,marks,side,dye) {
     const light=u.lit.value*(1-u.night.value)
     const tint=light*.12
     const off=1-tension
+    // The hold's high-frequency hum: a line under charge shivers along its
+    // whole length, the shiver growing with the wind behind it and dying
+    // to nothing the moment the line reads slack.
+    const hum=.021*(action.sling?.pull ?? 0)*close
     // A line gone loose over the top of a swing hangs in a shallow curve:
     // the dip of an arc that much longer than the chord.
     const dip=min(.3*length,Math.sqrt(.375*length*sag))
@@ -138,11 +146,12 @@ export function spool(nib,marks,side,dye) {
       const twist=angle*(1.12+.81*free)-3.2*free
       const pulse=snap*bell((q-1+load*6)/.67)
       const flutter=.009*off*loose*close
+      const shiver=hum*loose
       return point.copy(hand).addScaledVector(tangent,span*q)
         .addScaledVector(modes[0].p,sin(PI*f))
         .addScaledVector(modes[1].p,sin(2*PI*f))
-        .addScaledVector(aside,.91*arc+curl*q*sin(twist)+.39*pulse*loose+flutter*sin(8*angle-wave))
-        .addScaledVector(up,.35*arc+curl*q*.57*(.43+cos(twist))+flutter*cos(7*angle+wave))
+        .addScaledVector(aside,.91*arc+curl*q*sin(twist)+.39*pulse*loose+flutter*sin(8*angle-wave)+shiver*sin(29*angle+wave*2.9))
+        .addScaledVector(up,.35*arc+curl*q*.57*(.43+cos(twist))+flutter*cos(7*angle+wave)+shiver*.62*cos(26*angle-wave*2.6))
         .addScaledVector(drop,4*q*(1-q)*dip)
     }
 

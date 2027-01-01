@@ -72,7 +72,16 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [],
+  "sessions": [
+    {
+      "agent": "sling",
+      "branch": "task/sling-solver",
+      "worktree": "/home/z/my-project/work/repo-earthtojake",
+      "scope": ["src/game/motor.js", "src/game/fiber.js", "src/game/input/guide.js", "test/mechanics.test.mjs", "docs/build/DEPLOYMENTS.md", "docs/agents/REGISTRY.md"],
+      "since": "2027-01-01T12:40:00Z",
+      "task": "the owner's slingshot round 3: a tiered anchor hunt (near cone, far cone, the ground a real step down), the windup armed anywhere she can stand, one line hauling to its anchor instead of pushing straight ahead, and the drawn line's tautness rising with the charge"
+    }
+  ],
   "lastDeploy": {
     "when": "2027-01-01 (~17:54 +06)",
     "bundle": "index-DFfEeoXG.js",
@@ -331,3 +340,4 @@ Tests:  suite 1488/1488 on the merged tree, vite build clean, roster_check PASS 
 Deploys planned: done — the fifty-fifth (worker 0dca6b1e, bundle index-HorhpP_k.js, tagged release/sling-strength-2027-01-01)
 ETA:    scope released, sessions emptied
 ```
+| 2027-01-01 ~12:40 | sling | Checked in on `task/sling-solver` (cut from main's tip `04f98d8`): the owner's slingshot round 3, three verdicts in one pass — (1) one web must not push straight ahead: a single line now hauls her at its own anchor, a shorter honest pull, two lines alone carry the full wind through their midpoint; (2) some surfaces would not even try: the windup's roof-only gate (`building` + `roof`) comes out — she winds up anywhere she can stand, and the anchor hunt itself decides whether a slingshot exists there; (3) the owner's Insomniac study adopted (tier 1 ignored, tier 2 + 3 taken): per side the hunt casts a near cone first (the landed 22° ray byte-for-byte), then a wider/farther cone (±28° and ±40° out to 30 m) against the static city, and when nothing vertical takes the line, a downward ray onto the ground a real step below — never her own deck, keeping the bare-roof contract honest. The drawn line gains the hold's tension: tautness rises with the charge (the fiber's tension eased toward .78·pull) and a high-frequency hum rides the line as the wind fills. Scope as in the machine block. Tests: test:activity, vite build, roster_check, pre-land preflight. Deploys planned: yes — the fifty-sixth from main's tip on the owner's token (the one already handed this round; rotation still owed). |
