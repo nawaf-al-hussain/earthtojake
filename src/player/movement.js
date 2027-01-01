@@ -740,11 +740,14 @@ function perchArm(joints,side,key,{root,action,ready},hold,upper,fore,wrist) {
   wrist.slerp(turnOnto(along,face,fingers,palm),hold)
 }
 
-// Wound up in the slingshot, each arm lies straight along its own line.
+// Wound up in the slingshot, each arm lies straight along its own line —
+// where the city took one; a side with no anchor keeps its own arm.
 function slingArm(joints,side,key,{root,action},upper,fore,wrist) {
+  const at=action.sling.at[side>0 ? 0 : 1]
+  if(!at) return
   const b=joints['upperarm'+key].b
   b.updateWorldMatrix(true,false)
-  const along=root.worldToLocal(action.sling.at[side>0 ? 0 : 1].clone())
+  const along=root.worldToLocal(at.clone())
     .sub(root.worldToLocal(b.getWorldPosition(V()))).normalize()
   const P=name=>joints[name+key].p, back=V(0,0,-1), weight=sat(action.sling.pull*3)
   upper.slerp(turnOnto(P('lowerarm').clone().sub(P('upperarm')),back,along,back),weight)

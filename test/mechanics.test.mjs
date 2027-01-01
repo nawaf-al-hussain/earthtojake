@@ -25,9 +25,13 @@ test('kick after kick climbs between two facing walls',()=>{
   }
 })
 
-function leap(wait){
+function leap(wait,anchors=true){
   const roof={tag:'building',x:0,y:5,z:0,w:60,h:10,d:60,roof:true}
-  const m=createMotor({shapes:[ground,roof]}); m.reset([0,10,0],0,0)
+  // The sign she slings from: a real face eleven metres ahead of the mark,
+  // low enough that the yank's arc clears it.
+  const shapes=[ground,roof]
+  if(anchors) shapes.push({tag:'building',grip:true,x:0,y:12,z:-15,w:26,h:4,d:8})
+  const m=createMotor({shapes}); m.reset([0,10,0],0,0)
   let t=0, rise=0, far=0, launched=false
   const step=input=>m.step(t+=1/60,1/60,{x:0,y:0,...input},0,0)
   for(let i=0;i<30;i++)step({})
@@ -43,9 +47,16 @@ test('a full wind-up slings her far; a quick jump is just a jump',()=>{
   assert(full.launched && full.rise>quick.rise+4 && full.far>quick.far+20,JSON.stringify({quick,full}))
 })
 
-test('a wound-up slingshot holds two lines, and drops them on release',()=>{
+test('with nothing ahead to take the lines, a full wind-up is still just a jump',()=>{
+  const bare=leap(1.8,false), full=leap(1.8)
+  assert(!bare.launched,'no anchors, no slingshot')
+  assert(bare.far<full.far-20,JSON.stringify({bare,full}))
+})
+
+test('a wound-up slingshot holds two lines on the sign ahead, through the yank',()=>{
   const roof={tag:'building',x:0,y:5,z:0,w:60,h:10,d:60,roof:true}
-  const m=createMotor({shapes:[ground,roof]}); m.reset([0,10,0],0,0)
+  const sign={tag:'building',grip:true,x:0,y:12,z:-15,w:26,h:4,d:8}
+  const m=createMotor({shapes:[ground,roof,sign]}); m.reset([0,10,0],0,0)
   let t=0
   const step=input=>m.step(t+=1/60,1/60,{x:0,y:0,...input},0,0)
   for(let i=0;i<30;i++)step({})
@@ -53,9 +64,21 @@ test('a wound-up slingshot holds two lines, and drops them on release',()=>{
   for(let i=0;i<90;i++)step({run:true})
   const [left,right]=m.action.sling.at
   assert(m.action.sling.pull>.8 && left.distanceTo(right)>8)
+  // Each line ends on the sign's face: nothing is fabricated.
+  for(const at of [left,right]){
+    assert(Math.abs(at.z+11)<.2,'on the face '+at.z)
+    assert(at.y>10&&at.y<14&&Math.abs(at.x)<13,JSON.stringify(at))
+  }
   step({run:true,jump:true,jumpPressed:true,jumpDown:true})
-  for(let i=0;i<5;i++)step({run:true})
-  assert.equal(m.action.sling,null)
+  assert.equal(m.action.move,'launch')
+  // The lines hold drawn through the yank, and let go once she is past them.
+  let held=0
+  for(let i=0;i<45;i++){
+    step({run:true})
+    if(m.action.sling)held++
+  }
+  assert(held>5,'held through the yank '+held)
+  assert.equal(m.action.sling,null,'let go past the anchors')
 })
 
 test('walking to the lip hangs her there; she shimmies, and climbs on letting go',()=>{
@@ -94,8 +117,12 @@ test('a fast held swing with room goes all the way round; a slow one does not',(
 
 test('the slingshot fires where the camera looks',()=>{
   const roof={tag:'building',x:0,y:5,z:0,w:200,h:10,d:200,roof:true}
+  // A low sign eleven metres out on every side: the lines always have
+  // something real ahead to take them, whatever way the camera looks.
+  const sign=(x,z,w,d)=>({tag:'building',grip:true,x,y:12,z,w,h:4,d})
+  const shapes=[ground,roof,sign(0,-15,26,8),sign(0,15,26,8),sign(-15,0,8,26),sign(15,0,8,26)]
   for(const yaw of [0,Math.PI/2,2.4]){
-    const m=createMotor({shapes:[ground,roof]}); m.reset([0,10,0],0,0)
+    const m=createMotor({shapes}); m.reset([0,10,0],0,0)
     let t=0
     const step=(n,input)=>{for(let i=0;i<n;i++)m.step(t+=1/60,1/60,{x:0,y:0,...input},yaw,0)}
     step(30,{}); step(100,{run:true}); step(1,{run:true,jump:true,jumpPressed:true,jumpDown:true}); step(30,{run:true})
