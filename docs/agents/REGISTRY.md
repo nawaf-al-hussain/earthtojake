@@ -72,13 +72,13 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [{"agent":"sling","branch":"task/sling-stronger","worktree":"/home/z/my-project/work/repo-earthtojake","scope":["src/game/motor.js","test/mechanics.test.mjs","docs/build/DEPLOYMENTS.md","docs/agents/REGISTRY.md"],"since":"2027-01-01T10:56Z","task":"the owner's word: the slingshot pull even stronger on the landed sling-anchors yank (anchors and cast untouched), then the fifty-fifth deploy rides the owner's token"}],
+  "sessions": [],
   "lastDeploy": {
-    "when": "2027-01-01 (~09:05)",
-    "bundle": "index-DYoIyyhv.js",
-    "sha256": "7b762433e54dbdafeaf4080907e17174cd8d5bed4188e95dc3e8c2b1c3bee91f",
-    "worker": "cf9a3522-2d93-4fc7-9a43-90117a29ec5c",
-    "record": "docs/build/DEPLOYMENTS.md — fifty-fourth record (the wall run turns and the sprint climb runs on its soles — the owner's two verdicts answered in one pass: a face that bends is followed (the gate .9 for the run alone, the normal eased 10/s, the tangent rebuilt, the hug 1+1.8*pace*lag, the square corner still ending the run), the yaw at a runner's 12 with the lag the drawing banks on; the soles-run's fixed-angle legs struck for the crawl's own solve at the crawl's contact depth, near upright, the peel at the push, the swing well clear; suite 1489/1489, roster 106/106/107, browser --minimal green; worker cf9a3522, root c68e1a12… (19,676 B) and bundle index-DYoIyyhv.js sha256 7b762433… (1,636,614 B) byte-exact live, probes 200/400/404; tagged release/wall-run-turn-2027-01-01; token rotation still due)"
+    "when": "2027-01-01 (~11:05)",
+    "bundle": "index-HorhpP_k.js",
+    "sha256": "9b2ab9c62902f4dad68b6d18c19c4afe6bc084522c807dc23ad52f25b372a913",
+    "worker": "0dca6b1e-e8ce-4aa3-926d-bbfeb46aabeb",
+    "record": "docs/build/DEPLOYMENTS.md — fifty-fifth record (the pull is even stronger: the sling-anchors yank 32+28*charge and the takeOff 26+12*charge at the owner's word, the anchors still cast to the city alone — and the motor line's landed sling-anchors + sit-removal rode out with it, merged onto main only after the fifty-fourth had ridden; suite 1488/1488 on the merged tree, roster_check PASS 106/106/107 over the edge build, pre-land preflight PASSED on the pushed branch, deploy:check PASSED at the fifty-fourth; worker 0dca6b1e, root 62a525e1… (19,676 B) and bundle index-HorhpP_k.js sha256 9b2ab9c6… (1,635,663 B) byte-exact live, the old 24+22*/23+10* absent and the sit's identifiers absent from the served bytes, /race/board 200 + bare 400 + GET /race/replay 404 as shaped; tagged release/sling-strength-2027-01-01; the owner's token scrubbed after, rotation due at once — it traveled through chat)"
   }
 }
 ```
@@ -321,4 +321,13 @@ Scope:  src/game/motor.js, test/mechanics.test.mjs, docs/build/DEPLOYMENTS.md, d
 Tests:  npm run test:activity, npm run build, agent:preflight --agent sling --pre-land, roster_check over the edge build, deploy:check
 Deploys planned: yes — the fifty-fifth from main's tip, on the owner's token handed this round
 ETA:    one session — the owner's word: the pull even stronger (the yank carries 32+28*charge across, the takeOff 26+12*charge, the anchors and the cast untouched), and the landed sling-anchors + sit-removal ride out with it
+```
+
+```
+Agent:  sling
+Branch: LANDED AND DEPLOYED — main as 48d4435..0381d70 (the work acbc1ee)
+Scope:  released
+Tests:  suite 1488/1488 on the merged tree, vite build clean, roster_check PASS 106/106/107 over the edge build (the pack/native sources lost to the recycle — the prepared pack.bin and the 106 recovered packs carried the build), pre-land preflight PASSED on the pushed branch, deploy:check PASSED at the fifty-fourth, deployed as the fifty-fifth and verified byte-exact live (32+28*/26+12* present, 24+22*/23+10* absent, the sit's identifiers absent, physics "3.5" once)
+Deploys planned: done — the fifty-fifth (worker 0dca6b1e, bundle index-HorhpP_k.js, tagged release/sling-strength-2027-01-01)
+ETA:    scope released, sessions emptied
 ```

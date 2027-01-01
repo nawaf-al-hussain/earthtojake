@@ -4000,3 +4000,50 @@ bare 400 + GET `/race/replay` 404 as shaped. Tagged
 `release/wall-run-turn-2027-01-01`. The tokens (GitHub push, the owner's
 Cloudflare deploy) were used for this landing only and scrubbed after per
 rule 7; rotation still due.
+
+## 2027-01-01 (fifty-fifth record) — the pull is even stronger: the sling-anchors yank and the sit's removal ride out, physics 3.5
+
+The owner's word: "want the pull to be even stronger" — said over the motor
+line's landed sling-anchors work (the ledge-sit out whole; the slingshot's two
+lines cast to the first solid each arm really meets, nothing fabricated; the
+launch aimed through the anchors' midpoint), which had been merged onto main
+(`48d4435`) only after the fifty-fourth had already ridden out, so production
+still served the fabricated-point slingshot and the sit.
+
+The answer: the yank's push goes from `24+22*charge` to `32+28*charge` — a
+full wind carries her at 60 across the roofs, a third harder than the landed
+46 — and the takeOff from `23+10*charge` to `26+12*charge`, the arc climbing
+with the pull. Everything else of the landed work stands byte-still: the
+anchors still cast to real geometry only, the aim still through the anchors'
+midpoint (a one-sided pair pulls toward the side that held), the lines still
+hold drawn through the flight until she passes the anchor plane or the
+half-second runs out, and a wind with no line anywhere is still a plain jump.
+The mechanics contract gains a floor so the strength cannot quietly fall
+back: the full wind carries her past 50 m — the old pull landed 43.2, the new
+one measures 56.8 at vmax 59.7. The two changes rode out together: this is
+the deploy the motor line's removal and yank were waiting on.
+
+The clone hit the recorded recycle pattern first (out/scans gone — pack.bin
+from Dec 20 and the 106 recovered packs all standing, so the prepared
+artifacts carried the build; the pack and native steps only rebuild those
+artifacts, and vite's guard requires exactly what exists). Gates: suite
+1488/1488 on the merged tree (1489 less the sit's two, plus the bare-roof
+one), vite build clean, roster_check PASS 106/106/107 over the edge build,
+pre-land preflight PASSED on the pushed branch (the task branch pushed
+first, then main fast-forwarded — the DIVERGED warning resolved by rebasing
+onto the merged tip, both prior sessions' ledger rows kept, newest last),
+deploy:check PASSED at the fifty-fourth before firing. Landed on main as
+`48d4435..0381d70` and deployed from the tip as worker
+`0dca6b1e-e8ce-4aa3-926d-bbfeb46aabeb` (bindings unchanged: CROWD_ROOM DO,
+PLAY D1, ASSETS, CROWD on), verified live byte-first with no-store — served
+root byte-exact (62a525e1…, 19,676 B), served bundle `index-HorhpP_k.js`
+sha256 `9b2ab9c62902f4dad68b6d18c19c4afe6bc084522c807dc23ad52f25b372a913`
+(1,635,663 B) byte-exact against the local build, with the stronger pull in
+the served bytes (`32+28*` ×2, `26+12*` ×1 — the second `26+12` read is an
+unrelated pose constant) and the old numbers absent, the sit's identifiers
+absent (`seat` only as street furniture's label), wall-rise's 9.5-13.5 band,
+`Shake it out`, and the physics version `"3.5"` (once, no `"3.4"`) in the
+served bytes; `/race/board?route=loop-15-p2.5` 200 + bare 400 + GET
+`/race/replay` 404 as shaped. Tagged `release/sling-strength-2027-01-01`. The
+owner's Cloudflare token was used for this deploy only and scrubbed after per
+rule 7 — it also traveled through chat, so rotation is due at once.
