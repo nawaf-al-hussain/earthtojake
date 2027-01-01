@@ -30,7 +30,7 @@ export function wallPace(speed,sprint,dt) {
 }
 
 export function wallRun(geo,body,p,v,action,G) {
-  const normal = new Vector3(), along = new Vector3(), near = []
+  const normal = new Vector3(), along = new Vector3(), near = [], began = new Vector3()
   let face = null, spent = null, speed = 0, age = 0, lean = 0, idle = 0, back = 0, steered = false, lag = 0
 
   // A flat side of a square-cornered building, met on the face itself.
@@ -89,6 +89,7 @@ export function wallRun(geo,body,p,v,action,G) {
     // anything lower is climbed over, as before.
     if (geo.top(s,p.x,p.z)-p.y < (grounded ? 6 : 3) || p.y+.85 < geo.bottom(s,p.x,p.z)) return false
     normal.set(nx,0,nz)
+    began.copy(normal)
     const lead = Math.max(2.5,.3*Math.abs(pace))
     if (!touching(s,p.x,p.z) || !wall(s,p.x-nz*sign*lead,p.z+nx*sign*lead)) return false
     face = s
@@ -121,7 +122,10 @@ export function wallRun(geo,body,p,v,action,G) {
   // the run's normal eases toward the surface's own, the tangent is
   // rebuilt from it and the wall is hugged a little harder the tighter it
   // turns, so she rides a curved bay round instead of running straight off
-  // its edge — the yaw follows through the travel as before.
+  // its edge — the yaw follows through the travel as before. Only so far,
+  // though: a bend is followed while it stays a bend, and once the wall's
+  // own normal has turned her past a right angle the run lets go rather
+  // than wrap the wall and run it backwards.
   function run(dt) {
     age += dt
     speed = wallPace(speed,action.sprint,dt)
@@ -152,6 +156,11 @@ export function wallRun(geo,body,p,v,action,G) {
       const side=Math.sign(left)||1
       along.set(-normal.z*side,0,normal.x*side)
     }
+    // The bend is followed only so far: once the wall's own normal has
+    // swung past a right angle from the face the run took, the travel
+    // would be carrying her back the way she came, so the run lets go
+    // there rather than wrap the wall and run it backwards.
+    if (normal.x*began.x+normal.z*began.z < 0) return false
     return true
   }
 

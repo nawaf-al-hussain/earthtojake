@@ -65,6 +65,13 @@ test('a run rides a curved bay round instead of running off its edge',()=>{
   // She stayed hers own reach off the brick while it turned — hugged, not
   // flung — and never sank into the street (the stride itself starts at it).
   assert(span.every(k=>k.y > -.2),'The run sank into the street: y '+Math.min(...span.map(k=>k.y)).toFixed(2))
+  // The bend is followed only so far: past a right angle the run would be
+  // carrying her back the way she came, so it lets go inside the turn —
+  // and the travel never runs backwards along the wall.
+  assert(turn(began,ended) < 1.75,'The bay wrapped the run: '+turn(began,ended).toFixed(2)+' rad')
+  const bx=Math.sin(began), bz=Math.cos(began)
+  for (const k of span) assert(k.vx*bx+k.vz*bz > -.5,
+    'The run carried her backwards at t='+k.t.toFixed(2))
 })
 
 test('a straight face is run exactly straight, as it always was',()=>{
