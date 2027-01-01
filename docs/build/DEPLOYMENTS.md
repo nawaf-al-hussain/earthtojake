@@ -4047,3 +4047,80 @@ served bytes; `/race/board?route=loop-15-p2.5` 200 + bare 400 + GET
 `/race/replay` 404 as shaped. Tagged `release/sling-strength-2027-01-01`. The
 owner's Cloudflare token was used for this deploy only and scrubbed after per
 rule 7 — it also traveled through chat, so rotation is due at once.
+
+## The fifty-sixth record — the wall run's bounds and the climb's handoff (2027-01-01)
+
+The owner played the fifty-fourth and ruled: the wall reads **worse** now;
+the sideways run sometimes **bounces her backwards** ("this was not there
+before"); the sprint-to-crawl handoff on the vertical wall is **weird, lots
+of weird animations**; and Claude's `run-upright.patch` (three parts) came
+with the word *assess it*.
+
+**Assessment, all three taken** (landed as `0505d32`, `7b9c5e0`, `006e340`
+under their own authorship): the flush-face-first wall selection — a pier's
+edge or a seam between towers also reads as a gentle bend, and taking it
+over the flat face beside it steered the run off the wall; the sprint climb
+drawn out from the face at the owner's own word to Claude (more
+perpendicular, as in the Spider-Man games — the hips pitch 72 off the brick,
+the chest leans 30 up into the climb, the soles stride 1.05 to .4, drawn
+only); and the fast dive's head kept out of the brick (the air's own give
+.46 where the dive leads with the head, its `dive-head` contract riding in).
+
+**The bounce was the fifty-fourth's bend-following with no bound.** The
+probe scene (seams proud/recessed, gaps, piers, the bay, the corner; stick
+following the travel and stick held) reproduced it exactly where the new
+feature rides: on the curved bay the run's normal eases along with the face,
+the tangent turns with it, and the ride never stopped turning — 181 ticks,
+the travel swinging to **−12.4 m/s against her entry** — she ran the wall
+round and ended up running it backwards. The pre-fifty-fourth tree ends the
+same ride at the bay's edge (45 ticks, +14.4), so *not there before* is
+exact. The bound: the run lets go once the wall's own normal has swung past
+a right angle from the face the run took — read as the dot against the run's
+**starting** normal, so the easing's trail (which the fifty-fourth's own
+hug keeps at ~.1 rad while riding) never counts as turn. An accumulation
+was tried first and struck precisely that rock: it fired at a 14° draw
+because the trail had summed to 94°. With the net bound the bay is still
+ridden round (117 ticks, past a rad of turn), the square corner still ends
+the run, and the travel never runs backwards — the bay's contract carries
+the new bounds, and the probe's whole battery is clean both stick ways.
+
+**The handoff had two faults, both drawn only.** The run's stride kept its
+own clock while the crawl kept theirs, so mid-blend the legs walked two
+patterns at once — while the run blends in or out its stride now walks onto
+the crawl's own phase (the plant windows' centers aligned) and the two
+clocks share one stroke across the blend. And the gate lingered: letting go
+of the sprint left the run half drawn while the released pace decayed
+through the **arrival's** band (9.5–13.5) — the overlay weight sat near .7
+for the better part of a second. The wall branch now latches the let-go
+(sprint off while the run was full) and the gate reads the crawl until the
+sprint returns or the pace is back to the crawl's own; a fresh catch never
+latches, so a fast arrival still rides its carry out on the brick, and the
+`wallRise` contract stands untouched (6/6). The probe measured both handoffs
+frame by frame against the steady climbs either side: the pops sit at or
+under the climb's own stride motion and the feet stay on the brick in every
+phase.
+
+The clone hit the recycle pattern again — `out/build/scene` gone, so the
+browser probe could not serve: the scene pack was recovered from the live
+deployment (`recover-scene.mjs`, one part, slug `e3816ec4da9bec41`,
+**matches the approved scene**), `out/pack.bin` rewritten by it, and the
+test build rebuilt around the recovered blocks (107 scene blocks). Gates:
+suite **1490/1490** (1488 + the pier/seam contract + the dive-head one),
+test build clean, `browser --local --minimal` green (Manhattan first visit,
+the menu, two rings by keyboard, pause and restart), roster_check **PASS
+106/106/107** over the fresh edge build, deploy:check **PASSED** at the
+fifty-fifth before firing.
+
+Deployed as worker **`d2d0b428-335b-4e0b-9882-e4d9a004bfd1`** (bindings
+unchanged: CROWD_ROOM DO, PLAY D1, ASSETS, CROWD on), verified live
+byte-first with no-store — served root byte-exact (**3fc15cdd…**, 19,676 B),
+served bundle **`index-DFfEeoXG.js`** sha256
+**`063604414516fab21e5ff5afb8c7b95f8c39654173c3dd595a1d6c610dc89af5`**
+(1,636,006 B) byte-exact against the local build, with the new read in the
+served bytes (the −72 pitch ×1, the 1.05/.4 sole stride ×2, the right-angle
+bound's 1.5707963 ×1, the flush-first `.99,!0` ×1, wall-rise's 9.5-13.5
+band) and the removed solve's marker (`.62,.06`) absent;
+`/race/board?route=loop-15-p2.5` 200 + bare 400 + GET `/race/replay` 404 as
+shaped. Tagged `release/wall-bounds-2027-01-01`. The owner's Cloudflare
+token was used for this deploy only and scrubbed after per rule 7 —
+rotation is still due.

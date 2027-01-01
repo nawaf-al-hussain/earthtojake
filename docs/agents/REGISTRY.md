@@ -74,11 +74,11 @@ date, record pointer.
   "mainline": "main",
   "sessions": [],
   "lastDeploy": {
-    "when": "2027-01-01 (~11:05)",
-    "bundle": "index-HorhpP_k.js",
-    "sha256": "9b2ab9c62902f4dad68b6d18c19c4afe6bc084522c807dc23ad52f25b372a913",
-    "worker": "0dca6b1e-e8ce-4aa3-926d-bbfeb46aabeb",
-    "record": "docs/build/DEPLOYMENTS.md — fifty-fifth record (the pull is even stronger: the sling-anchors yank 32+28*charge and the takeOff 26+12*charge at the owner's word, the anchors still cast to the city alone — and the motor line's landed sling-anchors + sit-removal rode out with it, merged onto main only after the fifty-fourth had ridden; suite 1488/1488 on the merged tree, roster_check PASS 106/106/107 over the edge build, pre-land preflight PASSED on the pushed branch, deploy:check PASSED at the fifty-fourth; worker 0dca6b1e, root 62a525e1… (19,676 B) and bundle index-HorhpP_k.js sha256 9b2ab9c6… (1,635,663 B) byte-exact live, the old 24+22*/23+10* absent and the sit's identifiers absent from the served bytes, /race/board 200 + bare 400 + GET /race/replay 404 as shaped; tagged release/sling-strength-2027-01-01; the owner's token scrubbed after, rotation due at once — it traveled through chat)"
+    "when": "2027-01-01 (~17:54 +06)",
+    "bundle": "index-DFfEeoXG.js",
+    "sha256": "063604414516fab21e5ff5afb8c7b95f8c39654173c3dd595a1d6c610dc89af5",
+    "worker": "d2d0b428-335b-4e0b-9882-e4d9a004bfd1",
+    "record": "docs/build/DEPLOYMENTS.md — fifty-sixth record (the wall run's bounds and the climb's handoff: the owner's verdicts on the fifty-fourth — the wall reads worse, the sideways run sometimes bounces backwards, the sprint-to-crawl handoff is weird — and Claude's run-upright.patch assessed and taken whole under its own authorship, 0505d32/7b9c5e0/006e340; the bounce was the fifty-fourth's bend-following with no bound — the probe's bay ride ran 181 ticks to -12.4 m/s against her entry while the pre-54 tree ends it at the edge — fixed by the right-angle net bound against the run's starting normal, the easing's trail never counting as turn, the bay still ridden 117 ticks past a rad and the travel never backwards; the handoff's stride scissor phase-locked onto the crawl's clock and the let-go latch reads the crawl at once while a fast arrival never latches, wallRise's contract untouched 6/6; suite 1490/1490, browser --local --minimal green over the recovered scene pack e3816ec4da9bec41 matching the approved scene, roster_check PASS 106/106/107, deploy:check PASSED at the fifty-fifth; worker d2d0b428, root 3fc15cdd… (19,676 B) and bundle index-DFfEeoXG.js sha256 06360441… (1,636,006 B) byte-exact live with -72/1.05,.4/1.5707963/.99,!0/9.5,13.5 in the served bytes and the removed solve's .62,.06 absent, /race/board 200 + bare 400 + GET /race/replay 404 as shaped; tagged release/wall-bounds-2027-01-01; the owner's token scrubbed after, rotation still due)"
   }
 }
 ```
