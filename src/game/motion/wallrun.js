@@ -31,24 +31,27 @@ export function wallPace(speed,sprint,dt) {
 
 export function wallRun(geo,body,p,v,action,G) {
   const normal = new Vector3(), along = new Vector3(), near = []
-  let face = null, spent = null, speed = 0, age = 0, lean = 0, idle = 0, back = 0, steered = false
+  let face = null, spent = null, speed = 0, age = 0, lean = 0, idle = 0, back = 0, steered = false, lag = 0
 
   // A flat side of a square-cornered building, met on the face itself.
   const flush = (s,nx,nz) => !s.r && !s.slope &&
     Math.max(Math.abs(nx*s.cos-nz*s.sin),Math.abs(nx*s.sin+nz*s.cos)) > .999
 
-  function touching(s,x,z) {
+  function touching(s,x,z,gate) {
     const hit = geo.overlap(s,x,z,RUN.reach)
-    return !!hit && hit.nx*normal.x+hit.nz*normal.z > .99
+    return hit && hit.nx*normal.x+hit.nz*normal.z > (gate??.99) ? hit : null
   }
 
   // The wall under the hand at a point: the same face, or the next
-  // building where it stands flush with this one.
-  function wall(s,x,z) {
-    if (touching(s,x,z)) return s
+  // building where it stands flush with this one — or, mid-run, the
+  // gentle bend of a curved bay. The hit's own surface normal rides
+  // along with the section, so a run can follow a face that bends.
+  function wall(s,x,z,gate) {
+    let hit = touching(s,x,z,gate)
+    if (hit) return {s,nx:hit.nx,nz:hit.nz}
     for (const q of geo.query(x-1,z-1,x+1,z+1,near,p.y+.3,p.y+1.4))
-      if (q !== s && q !== spent && rideable(q) && !q.r && !q.slope && touching(q,x,z) &&
-          geo.top(q,x,z)-p.y > 1.7 && p.y+.85 >= geo.bottom(q,x,z)) return q
+      if (q !== s && q !== spent && rideable(q) && !q.slope && (hit=touching(q,x,z,gate)) &&
+          geo.top(q,x,z)-p.y > 1.7 && p.y+.85 >= geo.bottom(q,x,z)) return {s:q,nx:hit.nx,nz:hit.nz}
     return null
   }
 
@@ -81,7 +84,7 @@ export function wallRun(geo,body,p,v,action,G) {
     spent = null
     along.set(-nz*sign,0,nx*sign)
     speed = clamp(Math.max(Math.abs(pace),.85*carry),RUN.keep,RUN.swing)
-    age = lean = idle = back = 0
+    age = lean = idle = back = lag = 0
     steered = !still
     v.copy(along).multiplyScalar(speed).y = grounded ? 0 : clamp(v.y,-2*RUN.sink,9)
     action.runWall = normal
@@ -103,7 +106,11 @@ export function wallRun(geo,body,p,v,action,G) {
 
   // One tick along the wall. Returns the floor when the feet reach one,
   // 'over' when its time is up, false when the wall ends or something
-  // stands in the way, true while it lasts.
+  // stands in the way, true while it lasts. A face that bends is followed:
+  // the run's normal eases toward the surface's own, the tangent is
+  // rebuilt from it and the wall is hugged a little harder the tighter it
+  // turns, so she rides a curved bay round instead of running straight off
+  // its edge — the yaw follows through the travel as before.
   function run(dt) {
     age += dt
     speed = wallPace(speed,action.sprint,dt)
@@ -112,17 +119,28 @@ export function wallRun(geo,body,p,v,action,G) {
     const floor = body.below(p.x,p.y,p.z,RUN.clear+1.5)
     const room = floor ? p.y-floor.y-RUN.clear : Infinity
     v.y = Math.max(room < 0 ? Math.min(2.2,-4*room) : -Math.min(RUN.sink,4*room),v.y-.15*G*dt)
-    v.x = along.x*speed-normal.x
-    v.z = along.z*speed-normal.z
+    const hug = 1+1.8*speed*lag
+    v.x = along.x*speed-normal.x*hug
+    v.z = along.z*speed-normal.z*hug
     const {support,impact} = body.move(p,v,dt,false,null,false)
     const left = v.x*along.x+v.z*along.z
     v.x = along.x*left
     v.z = along.z*left
     if (support) return {support,impact}
     if (age > RUN.time) return 'over'
-    const on = left < .6*speed ? null : wall(face,p.x,p.z)
-    if (!on || p.y >= geo.top(on,p.x,p.z) || p.y+.85 < geo.bottom(on,p.x,p.z)) return false
-    face = on
+    const on = left < .6*speed ? null : wall(face,p.x,p.z,.9)
+    if (!on || p.y >= geo.top(on.s,p.x,p.z) || p.y+.85 < geo.bottom(on.s,p.x,p.z)) return false
+    face = on.s
+    const match = on.nx*normal.x+on.nz*normal.z
+    lag = match < .999 ? Math.acos(Math.min(1,match)) : 0
+    if (lag) {
+      const k=1-Math.exp(-dt*10)
+      const nx=normal.x+(on.nx-normal.x)*k, nz=normal.z+(on.nz-normal.z)*k
+      const l=Math.hypot(nx,nz)||1
+      normal.set(nx/l,0,nz/l)
+      const side=Math.sign(left)||1
+      along.set(-normal.z*side,0,normal.x*side)
+    }
     return true
   }
 

@@ -261,11 +261,11 @@ export function createMotor(ctx) {
     return d < .79 ? d : 9
   }
 
-  function face(x,z,dt) {
+  function face(x,z,dt,rate=23) {
     if (Math.abs(x)+Math.abs(z) < .02) return
     const turn = Math.atan2(x,z)-motor.yaw
     const error = Math.atan2(Math.sin(turn),Math.cos(turn))
-    motor.yaw += clamp(error*(1-Math.exp(-23*dt)),-14*dt,14*dt)
+    motor.yaw += clamp(error*(1-Math.exp(-rate*dt)),-14*dt,14*dt)
   }
 
   function takeOff(vertical) {
@@ -1697,7 +1697,11 @@ export function createMotor(ctx) {
       if (action.ascent) {
         ascent.measure()
         motor.yaw = Math.atan2(-action.ascent.x,-action.ascent.z)
-      } else if (!action.wall && !action.ironCast) face(v.x,v.z,dt)
+      } else if (!action.wall && !action.ironCast) {
+        // A run follows a bending face: the yaw chases the travel at a
+        // runner's rate, the lag itself the lean the drawing banks on.
+        face(v.x,v.z,dt,action.runWall ? 12 : 23)
+      }
     }
     platform()
   }

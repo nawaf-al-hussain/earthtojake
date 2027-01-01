@@ -1453,28 +1453,46 @@ export function acrobat({rig,root,uniforms}) {
   let cycle=0
   // The crawl's turn on the wall, shared by the soles' run it rides under.
   let crawlTurn=0
-  // Sprinting up a face she runs it on her feet: the body stands out from
-  // the brick, leaned into the climb, soles driving down the wall. Close
-  // to the brick over a driving stride — the reclined moonwalk read the
-  // owner struck down — with the arms pumping along the body and the
-  // eyes up the face.
+  // Sprinting up a face she runs it on her feet: the body stands close and
+  // near upright over the brick, soles solved onto the face and driving
+  // down it — no recline, no running on air — with the arms pumping along
+  // the body and the eyes up the face.
   let sprintUp=0, sprintStride=0
   function scale(beat,v) {
     const drive=sin(sprintStride)
     const turned=roll(crawlTurn)
-    const base=turned.clone().multiply(pitch(-44))
-    const hip=base.clone().multiply(yaw(9*drive))
-    const chest=base.clone().multiply(pitch(12)).multiply(yaw(-14*drive))
-    pelvis.set(0,.74,-.34)
-    spine(hip,chest,turned.clone().multiply(pitch(-38)))
-    for(const side of [1,-1]) {
-      const s=side*drive, c=side*cos(sprintStride), up=max(0,c)
-      leg(side,base,8+34*s,7,6,40+58*up,26-14*s)
+    // She runs the face, not reclined off it: the body stands close and
+    // near upright over the stride, the hips riding each push, the eyes
+    // up the brick.
+    const base=turned.clone().multiply(pitch(-17))
+    const hip=base.clone().multiply(yaw(7*drive))
+    const chest=base.clone().multiply(pitch(9)).multiply(yaw(-11*drive))
+    pelvis.set(0,.77+.02*cos(2*sprintStride),-.2)
+    spine(hip,chest,turned.clone().multiply(pitch(-11)))
+    // Each sole is solved onto the face like the crawl's: it lands high on
+    // the brick, drives down through the stance and peels off the toe to
+    // come through for the next hold — so the limit pass has nothing to
+    // shove, and a cresting lip never takes a sole with it over the edge.
+    for(const {side,solve,socket} of legs) {
+      const u=((sprintStride/TAU+(side>0 ? 0 : .5))%1+1)%1
+      const planted=u<.44
+      const k=planted ? u/.44 : smooth(0,1,(u-.44)/(1-.44))
+      const lift=planted ? 0 : sin(PI*k)
+      const peel=planted ? smooth(.62,1,k) : 1-smooth(.82,1,k)
+      const end=V(side*.125,planted ? mix(.58,.22,k) : mix(.22,.58,k),.21-.1*peel-.3*lift)
+      const rock=(planted ? mix(-20,-48,k) : mix(-48,-20,k))*D
+      const start=socket.clone().applyQuaternion(hip).add(pelvis)
+      if(crawlTurn)end.sub(pelvis).applyAxisAngle(Z,crawlTurn).add(pelvis)
+      solve(start,end,side*.16,rock,0,side*(.95+.3*lift))
     }
-    for(const side of [1,-1]) arm(side,10-44*side*drive,13,9,66+9*side*drive,.55,9,-9)
+    // The arms pump along the body, each swinging against its own leg.
+    for(const side of [1,-1]) {
+      const s=sin(sprintStride+(side>0 ? 0 : PI))
+      arm(side,14+38*s,15,8,62+13*s,.55,9,-8)
+    }
     aimY=.55
     furrow=-.42
-    jolt=.3*cos(2*sprintStride)
+    jolt=.22*cos(2*sprintStride)
   }
 
   // Hanging from a lip: arms straight to it, the body long and loose below,
@@ -1815,15 +1833,19 @@ export function acrobat({rig,root,uniforms}) {
     const w=wallSide
     const speed=Math.hypot(v.x,v.z)
     const quick=smooth(6,30,speed)
+    // The carve: the yaw chasing a steered run lags the travel, and that
+    // lag — read off the stick-bent part of the pace — banks her into the
+    // turn, the eyes leading it a beat ahead of the shoulders.
+    const cross=clamp(v.x/2.5,-1,1)
     wallStride=first ? 0 : wallStride+dt*TAU*(2.1+1.4*quick)
     const drive=sin(wallStride), swing=cos(wallStride)
     const out=31+11*quick
-    const base=roll(w*out).multiply(pitch(13+11*quick))
-    const hip=base.clone().multiply(roll(-w*5*swing)).multiply(yaw(15*drive))
-    const back=base.clone().multiply(pitch(7)).multiply(yaw(-19*drive))
-    const head=roll(.45*w*out).multiply(pitch(4+6*quick)).multiply(yaw(-w*7))
+    const base=roll(w*out-cross*11).multiply(pitch(13+11*quick+6*Math.abs(cross)))
+    const hip=base.clone().multiply(roll(-w*5*swing)).multiply(yaw(15*drive-cross*6))
+    const back=base.clone().multiply(pitch(7)).multiply(yaw(-19*drive+cross*10))
+    const head=roll(.45*w*out).multiply(pitch(4+6*quick)).multiply(yaw(-w*7-cross*15))
     // Far enough from the wall for the shoes to land on it under the lean.
-    pelvis.set(-w*max(0,.86*sin(out*D)-.38),.74+.08*Math.abs(drive),-.04)
+    pelvis.set(-w*max(0,.86*sin(out*D)-.38)+cross*.05,.74+.08*Math.abs(drive),-.04)
     spine(hip,back,head)
     // From behind, a stride is depth. What reads is one leg long to the
     // brick while the other knee comes up high and out from the wall.

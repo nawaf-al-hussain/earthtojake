@@ -17,6 +17,8 @@ const scenes={
   climb_sprint_strafe_r:[[{n:120,a:{mode:'wall',velocity:V(-6,11.5,0),sprint:true}}],{shots:[.7,.9]}],
   wallrun:[[{n:100,a:{mode:'air',move:'wallrun',velocity:V(0,0,8),runWall:V(1,0,0)}}],{shots:[.85,.95]}],
   wallrun_sprint:[[{n:100,a:{mode:'air',move:'wallrun',velocity:V(0,0,12.5),runWall:V(1,0,0),sprint:true}}],{shots:[.85,.95]}],
+  wallrun_steered:[[{n:100,a:{mode:'air',move:'wallrun',velocity:V(2.6,0,11.5),runWall:V(1,0,0),sprint:true}}],{shots:[.85,.95]}],
+  wallrun_steered_soft:[[{n:100,a:{mode:'air',move:'wallrun',velocity:V(1.4,0,12),runWall:V(1,0,0),sprint:true}}],{shots:[.9]}],
 }
 const cells=[]
 for(const name of Object.keys(scenes)){
