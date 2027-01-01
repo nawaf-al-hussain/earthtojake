@@ -74,11 +74,11 @@ date, record pointer.
   "mainline": "main",
   "sessions": [],
   "lastDeploy": {
-    "when": "2027-01-01 (~07:35)",
-    "bundle": "index-cYFAMpqH.js",
-    "sha256": "fb0ca7ba292a83b8a972701211e0d8c411b2a5c57d0f1489ed0fe35c6ae541da",
-    "worker": "6694de7f-07ca-4bbf-9356-18741372bee3",
-    "record": "docs/build/DEPLOYMENTS.md — fifty-first record (the sheer face holds her: Claude's wallmoves-v2 ported and the soles solved onto the brick, physics 3.6 — the neutral stick hangs, the sideways stick takes her across at 4.5, the backward one climbs down, both faces of a corner are one climb with the held stick latched through the turn; the wall family redrawn with the crawl on sheer faces, letting go drawn, the palm plant held 3 cm short of the face; the soles solve and wallmoves-v2 landed 84154a2..15e975a, suite 1499/1499 twice, browser --minimal green, three builds, roster 106/106/107, pre-land preflight PASSED on the pushed branch, deploy:check PASSED at the fiftieth; worker 6694de7f, root a4c0f689… (19,676 B) and bundle index-cYFAMpqH.js sha256 fb0ca7ba… (1,642,359 B) byte-exact live, /race/board 200 + bare 400 + GET /race/replay 404 as shaped, live boot zero errors twice (98.4 % lit); tagged release/sheer-crawl-2027-01-01; token rotation still due)"
+    "when": "2027-01-01 (~08:05)",
+    "bundle": "index-DZ-Tn3tv.js",
+    "sha256": "941c5b67d4383cd18bd9875949e9b7dab1686b647227c5ff6b502474642fd6e9",
+    "worker": "05faf2ad-9004-4ea2-8f11-2a36c2982ef5",
+    "record": "docs/build/DEPLOYMENTS.md — fifty-second record (the wall climbs again: Claude's wallmoves-v2 struck whole at the owner's word — the sheer-face hold reverted with the drawing that served it, one commit 15e975a reverted; the tree's game code byte-identical to 84154a2, physics back to 3.5, the v2 identifiers absent from the served bytes; suite 1488/1488, roster_check PASS 106/106/107, deploy:check PASSED at the fifty-first; worker 05faf2ad, root 185dda2e… (19,676 B) and bundle index-DZ-Tn3tv.js sha256 941c5b67… (1,636,316 B) byte-exact live, /race/board 200 + bare 400 + GET /race/replay 404 as shaped; tagged release/wall-v2-removal-2027-01-01; token rotation still due)"
   }
 }
 ```
@@ -266,6 +266,15 @@ Branch: LANDED AND DEPLOYED — task/sheer-crawl on main as 0566588..38fb5a1
 Scope:  released
 Tests:  suite 1499/1499 twice around the recorded free.test flake, browser --minimal green, three builds, roster_check PASS 106/106/107, pre-land preflight PASSED, deploy:check PASSED at the fiftieth, deployed as the fifty-first and verified byte-exact live, boot zero errors twice
 Deploys planned: done — the fifty-first (worker 6694de7f, bundle index-cYFAMpqH.js, tagged release/sheer-crawl-2027-01-01)
+ETA:    scope released, sessions emptied
+```
+
+```
+Agent:  anim
+Branch: LANDED AND DEPLOYED — task/wall-v2-removal on main as e8d0d37..1e146c2
+Scope:  released
+Tests:  suite 1488/1488, test build clean, roster_check PASS 106/106/107, deploy:check PASSED at the fifty-first, deployed as the fifty-second and verified byte-exact live (v2 identifiers absent from the served bytes)
+Deploys planned: done — the fifty-second (worker 05faf2ad, bundle index-DZ-Tn3tv.js, tagged release/wall-v2-removal-2027-01-01)
 ETA:    scope released, sessions emptied
 ```
 

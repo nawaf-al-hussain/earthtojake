@@ -3868,3 +3868,49 @@ frame pixels changed in 3 s — the sandbox's WebGL answered this round).
 Tagged `release/sheer-crawl-2027-01-01`. The tokens (GitHub fetch/push, the
 owner's Cloudflare deploy) were used for this landing only and scrubbed after
 per rule 7; rotation still due.
+
+## 2027-01-01 (fifty-second record) — the wall climbs again: Claude's wallmoves-v2 struck whole at the owner's word, physics back to 3.5
+
+The owner's verdict on the fifty-first: "it looks worse now — Claude's patch
+made the wall run mechanics worse. Remove it. Mind that other agents may have
+added things while you were working, so don't remove their work." The removal
+is the whole of `15e975a` (the reconciled wallmoves-v2 port, patches 4-5,
+Co-Authored-By: Claude) — one commit, reverted; the mechanics and the drawing
+that served them went together, both cut from the same cloth: the neutral
+stick's hang, the sideways traverse at 4.5, the backward descent to the
+street, the corner swung as one climb behind the stick's latch, the crawl
+pressed back to the face at .51 depth, the crawl drawn where the climb drew on
+sheer faces, the hang's weight shift and the descent's reaching legs, the
+push-off and the look down, the 3 cm palm. The wall returns to its own read
+from the forty-ninth and the soles solve (`84154a2` stands): the climb climbs,
+the facade press carries her along at its own pace with the pose turned toward
+the travel, dive drops, jump kicks, lips, low ledges and curved bays as they
+were. Physics 3.6→3.5 with the boards' retune withdrawn.
+
+Nothing else moves — the guard the owner set: the fiftieth's eighteen-patch
+haul (the brace and its back tuck, the ledge-hang walk, the ledge-sit and the
+`action.seat` reconcile, the roofline leap, the timed roll, the vault leap,
+the crest carry, the slingshot, the alley kick, the beat launch), the
+forty-ninth's wall-direction work, the sprint pace (climbBoost, wallPace
+12.5), wallRise's band and the soles solve all stand. Proof: `git diff
+84154a2 HEAD -- src/ test/` empty — the tree's game code is byte-identical to
+the pre-patch state. Claude's patches 1-2 (the brace, already riding the
+fiftieth) were left standing: they are a standing-at-a-wall feature with their
+own contracts, not wall-run; the owner can strike them separately if wanted.
+Sheer-crawl's seven contracts and wall-soles' four v2 contact cases retire
+with the behavior they pinned; wall-moves' brace contracts stand.
+
+Gates: suite 1488/1488 (the 1499 less the eleven retired v2 contracts),
+test build clean, roster_check PASS 106/106/107 over the standing roster
+(pack.mjs skipped per runbook), deploy:check PASSED at the fifty-first.
+Landed `task/wall-v2-removal` on main as `e8d0d37..1e146c2` and deployed from
+the tip as worker `05faf2ad-9004-4ea2-8f11-2a36c2982ef5` (bindings unchanged:
+CROWD_ROOM DO, PLAY D1, ASSETS, CROWD on), verified live byte-first with
+no-store — served root byte-exact (185dda2e…, 19,676 B), served bundle
+`index-DZ-Tn3tv.js` sha256 `941c5b67…` (1,636,316 B) byte-exact against the
+local build, with the v2 identifiers (`sheer`, `footing`, `latch`, `settle()`)
+absent from the served bytes and wall-rise's 9.5-13.5 band and wallPace's 12.5
+present; `/race/board?route=loop-15-p2.5` 200 + bare 400 + GET `/race/replay`
+404 as shaped. Tagged `release/wall-v2-removal-2027-01-01`. The tokens (GitHub
+push, the owner's Cloudflare deploy) were used for this landing only and
+scrubbed after per rule 7; rotation still due.
