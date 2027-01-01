@@ -30,7 +30,13 @@ test('the sync reports the arc\u2019s swing on action.web while the arc holds th
   sync(motor,TICK)
   const web=motor.action.web
   assert.ok(web,'the swing rides the action')
-  assert.equal(web.hand,1,'the side answers')
+  // No travel yet: the side reads off the body's own facing (+Z, yaw 0),
+  // and the anchor at +X is across the body's port side (facing +Z, left
+  // is +X) — 1, the same answer the strand's rule gives on the fallback
+  // course. The report's first shape mirrored this sign; ik.js's own doc
+  // (+1 is the LEFT hand from (course x axis).y) is the rule both sources
+  // answer now.
+  assert.equal(web.hand,1,'the port anchor answers 1 (the facing fallback)')
   assert.equal(motor.action.anchor,null,'the motor\u2019s own anchor stays untouched')
   assert.equal(motor.action.mode,'air','the motor\u2019s own mode stays untouched')
   // Second tick: the root travelled — the velocity rides it.
@@ -45,13 +51,24 @@ test('the sync reports the arc\u2019s swing on action.web while the arc holds th
   sync2(motor2,TICK)
   motor2.position.x=.5
   sync2(motor2,TICK)
-  assert.equal(motor2.action.web.hand,-1,'the starboard anchor answers -1')
+  // Anchor at -Z of a +X travel: the body's port side — the strand's own
+  // expression on these numbers answers 1 too.
+  assert.equal(motor2.action.web.hand,1,'the port anchor answers 1')
   const motor3=fakeMotor(0,10,0)
   const sync3=createSwingSync(fakeMode({x:2,y:30,z:2}))
   sync3(motor3,TICK)
   motor3.position.x=.5
   sync3(motor3,TICK)
-  assert.equal(motor3.action.web.hand,1,'the port anchor answers 1')
+  // Travelled +X now: the anchor at +Z is starboard (left is -Z) — -1,
+  // and the strand's own expression on the same numbers agrees.
+  assert.equal(motor3.action.web.hand,-1,'the starboard anchor answers -1')
+  // The hand rule is the strand's, verbatim: the same numbers through
+  // the classic attach's own expression answer the same side.
+  const axis={x:2,z:2},course={x:1,z:0}
+  const strandHand=axis.x*course.z-axis.z*course.x>0?1:-1
+  assert.equal(strandHand,-1,'the strand answers starboard on these numbers')
+  assert.equal(strandHand,motor3.action.web.hand,
+    'the web report\u2019s side matches strand.attach\u2019s own rule')
 })
 
 test('a release clears the report and pays the arc\u2019s launch into the motor',()=>{
@@ -79,6 +96,102 @@ test('a wild per-tick travel never poisons the motor\u2019s velocity',()=>{
   sync(motor,TICK)
   assert.ok(Math.hypot(motor.velocity.x,motor.velocity.y,motor.velocity.z)<130,
     'the velocity guard holds')
+})
+
+// --- the arc's facing rides the shared yaw ----------------------------------
+
+// play.js paints the shared actor at motor.yaw every frame; the motor's own
+// face() chases the arc's velocity through the backswing, so the body spun
+// 180 deg at every return swing (measured: 5.05 -> 3.42 -> 0.66 -> 2.87
+// through one ride). The sync eases yaw toward the swing event's facing —
+// the same target the mode slerps its own GLB root by, at the same weight.
+test('the sync eases the shared yaw toward the arc\u2019s facing, the short way round',()=>{
+  const motor=fakeMotor(0,10,0)
+  // The body parked facing +Z (yaw 0); the arc's facing points 195 deg
+  // (x -0.26, z -0.97). The wrong way round sweeps +3.4 rad; the short
+  // way is -2.88 — the ease must walk the short way.
+  const targetYaw=Math.atan2(-0.26,-0.97)
+  motor.yaw=0
+  const mode=fakeMode({x:2,y:30,z:0})
+  mode.state={moveBlend:1}
+  mode.lastEvent={event:'swing',tension:.4,phase:0,facing:{x:-0.26,y:0,z:-0.97}}
+  const sync=createSwingSync(mode)
+  sync(motor,TICK)
+  const first=motor.yaw
+  assert.ok(first<0,'the yaw walks the short way (negative step)')
+  assert.ok(first>-0.5,`the step is one ease, not a snap (${first})`)
+  for(let i=0;i<240;i++)sync(motor,TICK)
+  const err=Math.atan2(Math.sin(motor.yaw-targetYaw),Math.cos(motor.yaw-targetYaw))
+  assert.ok(Math.abs(err)<.02,`the yaw converges on the facing (${motor.yaw.toFixed(3)})`)
+})
+
+test('a swing without a facing event leaves the yaw to the motor',()=>{
+  const motor=fakeMotor(0,10,0)
+  motor.yaw=2.5
+  const mode=fakeMode({x:2,y:30,z:0})
+  mode.lastEvent={event:'swing',tension:.4,phase:0,facing:null}
+  const sync=createSwingSync(mode)
+  sync(motor,TICK)
+  assert.equal(motor.yaw,2.5,'no facing, no ease')
+})
+
+// --- the water ends the swing ------------------------------------------------
+
+// The arc dragged the swimmer through the sea at the arc's own speed (the
+// motor's swim held the root at the surface while the arc kept pulling), and
+// a cast offered from the water re-attached a swimmer to a pier rim 3 m up.
+// The hook force-releases on immersion and withholds the cast while it
+// lasts; the swim's own entry (the plunge and the drag) absorbs the speed.
+import {createWebHook} from '../src/game/motion/spidey/attach.js'
+
+function fakeCamera(){
+  const e=new Float64Array(16)
+  e[0]=1;e[5]=1;e[10]=1;e[15]=1
+  return {matrixWorld:{elements:e}}}
+
+function hookRig(){
+  const calls={search:0,steps:[]}
+  const mode={attached:false,web:{anchor:null},lastEvent:null,
+    geo:{query:()=>[],top:()=>0},
+    state:{moveBlend:1},
+    fixedStep(dt,ctx){calls.steps.push({forceRelease:!!ctx.forceRelease,
+      webPoint:ctx.webPoint||null});
+      if(!this.attached&&ctx.webPoint){this.attached=true;
+        this.web.anchor=ctx.webPoint;return{event:'attach'}}
+      if(this.attached&&ctx.forceRelease){this.attached=false;
+        this.web.anchor=null;return{event:'release',launch:{x:3,y:9,z:0}}}
+      return this.attached?{event:'swing',tension:.3,phase:0,
+        facing:{x:0,y:0,z:1}}:{event:'idle'}}}
+  const motor={position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},yaw:0,
+    action:{mode:'air',water:null,immersion:0},street:null,runSpeed:0}
+  const search=()=>{calls.search++;
+    return {anchor:{x:0,y:12,z:-10},ground:0,heightAbove:12}}
+  return {mode,motor,search,calls,hook:createWebHook(mode,search),camera:fakeCamera()}}
+
+const WET={water:-22.2,immersion:.7}
+
+test('the web releases the tick the body is under the surface',()=>{
+  const r=hookRig()
+  r.hook({grip:true},TICK,0,r.camera,r.motor)
+  assert.ok(r.mode.attached,'the cast attaches on dry land')
+  r.motor.action.water=WET.water;r.motor.action.immersion=WET.immersion
+  r.hook({grip:true},TICK,1/60,r.camera,r.motor)
+  assert.ok(!r.mode.attached,'the swing is over in the water')
+  assert.equal(r.calls.steps.at(-1).forceRelease,true,'the release is forced')
+})
+
+test('no cast is offered from the water; the swim\u2019s jump pays the exit',()=>{
+  const r=hookRig()
+  r.motor.action.water=WET.water;r.motor.action.immersion=WET.immersion
+  const input=r.hook({grip:true,jump:false},TICK,0,r.camera,r.motor)
+  assert.equal(r.calls.search,0,'the search never ran from the swim')
+  assert.ok(!r.mode.attached,'the mode stays idle in the water')
+  assert.equal(input.grip,false,'the motor\u2019s grip stays stripped')
+  assert.equal(input.jump,false,'the jump input passes for the swim\u2019s own exit')
+  // A wet dock (over water, immersion 0) is dry ground for the web:
+  r.motor.action.immersion=0
+  r.hook({grip:true},TICK,1/60,r.camera,r.motor)
+  assert.equal(r.calls.search,1,'standing over water still casts')
 })
 
 // --- the controller reads the web report ------------------------------------
@@ -204,12 +317,29 @@ test('the player clamps the sole to the plane only while grounded',()=>{
     'the clamp gates on the grounded modes')
   assert(/&&!dancing\)/.test(src.replace(/.*sole clamp/s,'')),
     'the dance window keeps its own feet')
-  assert(/soleDepth\(\)-root\.position\.y/.test(src),
-    'the lift is the measured penetration of the skinned sole')
+  // The penetration is the sole in the ROOT's frame: the motor stands the
+  // root on whatever surface holds it — street, rooftop, dock — so the
+  // root-relative sole Y IS the depth under that surface's plane. The old
+  // shape subtracted the root's WORLD y off an already root-frame read and
+  // lifted a rooftop landing's hips by the roof's own height (measured: the
+  // hip rode 65 m of local lift on a 65 m roof; the body floated a full
+  // roof above the shingles). Both halves are pinned: the soleToRoot
+  // conversion exists, and the double-subtraction never comes back.
+  assert(/soleToRoot/.test(src)&&/applyMatrix4\(soleToRoot\)/.test(src),
+    'the sole is converted from the mesh\u2019s frame to the root\u2019s frame')
+  assert(/const depth=soleDepth\(\)/.test(src),
+    'the lift is the measured penetration of the skinned sole in root space')
+  assert(!/soleDepth\(\)-root\.position\.y/.test(src),
+    'the world-y double-subtraction stays dead')
   assert(/hipBone\.position\.y-=depth/.test(src),
     'the lift rides the hip bone\u2019s local position')
   assert(/footSet/.test(src)&&/soleBand=foot\.slice\(0,600\)/.test(src),
     'the contact band is the shoes only')
+  // The probe reports the same root-frame penetration and the world sole
+  // beside it — the old shape read a mesh-local Y as a world Y.
+  assert(/sole:\[\+soleDepth\(\)\.toFixed\(3\),\+\(soleDepth\(\)\+r\.y\)/.test(src),
+    'the probe reports the root-frame penetration and the world sole')
+
   // The bake measures the contact but never reaches into the tracks: the
   // runtime owns it.
   const bake=readFileSync(new URL('../scripts/spider-native.mjs', import.meta.url),'utf8')

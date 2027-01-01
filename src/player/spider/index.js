@@ -200,6 +200,20 @@ export function makeSpiderPlayer(asset,shared={},look={}){
   const hipBone=bones.find(b=>b.name==='hip')
   const soleVec=new T.Vector3()
   let soleBand=null
+  // The skinned sole is read in the mesh's own frame (applyBoneTransform);
+  // the clamp and the probe need it in the ROOT's frame — the root is where
+  // the motor stands the body, so a sole Y in root space IS the penetration
+  // under the plane, whatever height the surface sits at. The mesh's fixed
+  // transform relative to the root (the pack's bake offsets, look.height's
+  // scale) rides here once: the root's own world transform cancels out of
+  // the ratio, so the matrix stays valid wherever the body goes — street,
+  // rooftop, dock — the bug that lifted a rooftop landing's hips by the
+  // roof's own height (the sole was read against the world Y of the STREET
+  // frame) reads against the body's own plane now.
+  const soleToRoot=(()=>{
+    root.updateMatrixWorld(true)
+    return new T.Matrix4().copy(root.matrixWorld).invert().multiply(mesh.matrixWorld)
+  })()
   const soleDepth=()=>{
     const pos=mesh.geometry.getAttribute('position')
     if(!soleBand){
@@ -229,6 +243,7 @@ export function makeSpiderPlayer(asset,shared={},look={}){
     for(const i of soleBand){
       soleVec.fromBufferAttribute(pos,i)
       mesh.applyBoneTransform(i,soleVec)
+      soleVec.applyMatrix4(soleToRoot)
       if(soleVec.y<min)min=soleVec.y
     }
     return min
@@ -332,7 +347,10 @@ export function makeSpiderPlayer(asset,shared={},look={}){
       // skinned shoes; zero when the soles are clear of the plane.
       if(hipBone&&(action.mode==='ground'||action.mode==='land')&&!dancing){
         root.updateMatrixWorld(true)
-        const depth=soleDepth()-root.position.y
+        // soleDepth() answers in the root's frame (the soleToRoot matrix
+        // above): it is already the penetration under the plane the motor
+        // stands the root on — negative by exactly how deep the sole hangs.
+        const depth=soleDepth()
         if(depth<0)hipBone.position.y-=depth
       }
       // The swing reach layer, on the blended pose (update order and the
@@ -430,7 +448,7 @@ export function makeSpiderPlayer(asset,shared={},look={}){
           hang:+(action?.hang??0).toFixed(2),
           hipW,hipLocal:hipW.map((n,i)=>+(n-[r.x,r.y,r.z][i]).toFixed(3)),
           feetW,footLowest:+Math.min(feetW[0][1],feetW[1][1]).toFixed(3),
-          sole:[+(soleDepth()-r.y).toFixed(3),+soleDepth().toFixed(3)],
+          sole:[+soleDepth().toFixed(3),+(soleDepth()+r.y).toFixed(3)],
           reach:swingIK?{weight:+swingIK.weight.toFixed(3),
             side:(web?.hand??action?.hand)||0,
             attached:!!(web?.anchor??action?.anchor),

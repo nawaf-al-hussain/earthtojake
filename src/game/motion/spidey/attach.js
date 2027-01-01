@@ -27,6 +27,29 @@
 
 import { spideyInputSplit } from './mode.js'
 import { findWebAnchor, groundAt } from './grapple.js'
+import { TUNE } from './swing-math.js'
+
+// Whether the body is IN the water right now: the motor's water read answers
+// the surface level whenever the column below is a water region (a dock
+// stands over water with water set and immersion 0), and immersion carries
+// how far under the surface the root sits. Only a positive immersion is the
+// swim — and the swim ends the swing: the arc dragged the swimmer through
+// the sea at the arc's own speed (the motor's swim held the root at the
+// surface while the arc kept pulling horizontally), and a cast offered from
+// the water re-attached a swimmer to a pier rim 3 m up and swung them from
+// it. The water absorbs the release instead — the swim's own entry (the
+// plunge and the drag) takes the arc's speed out of the body.
+function immersed(action) {
+  return !!action && action.water != null && (action.immersion ?? 0) > 0
+}
+
+// (The motor's own fly branch stands its velocity-facing down while this
+// sync's report is live — see motor.js's web gate: the arc owns the body's
+// facing while it holds the root, and the ease below is the decompile's own
+// slerp weight. Without the stand-down the two fought every tick — the
+// motor's face() pulled the yaw onto the arc's velocity at 23/s (flipping at
+// every backswing) while this ease ran 7/s, and the velocity pull won
+// (measured mean facing error 97°).)
 
 // The view's horizontal forward, unit length, y flattened. A camera looking
 // straight down still yields a finite direction: the fallback is the world's
@@ -76,7 +99,7 @@ export function createWebHook(mode, search = findWebAnchor) {
     let stepped = false
     let event = null
     if (!mode.attached) {
-      if (input.grip) {
+      if (input.grip && !immersed(motor.action)) {
         // The ask: aim once per hold, search the city each tick — the player
         // moves under a held web, and the found anchor may change with them;
         // the mode's cooldown says not yet by returning 'idle', and the aim
@@ -103,6 +126,8 @@ export function createWebHook(mode, search = findWebAnchor) {
         aim = null
         // idle: the mode advances nothing, but the character still mirrors
         // the shared motor's state (Idle/Sprint/air) for the player it rides
+        // — and the swim holds this branch too: the aim drops, so the cast
+        // that follows the swim's own jump re-aims fresh.
         event = mode.fixedStep(dt, {
           time,
           action: motor.action, speed: motor.runSpeed, yaw: motor.yaw,
@@ -133,6 +158,10 @@ export function createWebHook(mode, search = findWebAnchor) {
         jumpCharge: 0, roadHeight: g.groundY, groundHeight: g.heightAbove,
         action: motor.action, speed: motor.runSpeed, yaw: motor.yaw,
         vy: motor.velocity?.y,
+        // In the water, the swing is over: the mode's own release branch
+        // pays the launch, the report goes, and the swim takes the body
+        // from here (the water absorbs the speed — water.js's entry).
+        forceRelease: immersed(motor.action),
       })
       if (event && event.event === 'release') chord = null
     }
@@ -184,19 +213,42 @@ export function createSwingSync(mode) {
       }
       const a = mode.web.anchor
       const ev = mode.lastEvent
-      // The side: the classic rule (strand.attach) on the measured travel
-      // direction; before any travel is known, on the body's own facing.
+      // The side: the classic rule (strand.attach — (course × toAnchor).y > 0
+      // is the body's LEFT, hand 1) on the measured travel direction; before
+      // any travel is known, on the body's own facing. The game's yaw
+      // convention is forward = (sin yaw, cos yaw) — the shared motor's face()
+      // turns yaw toward atan2(x, z) of where it goes — so the fallback reads
+      // the same fields that face() writes.
       const vx = motor.velocity.x, vz = motor.velocity.z
       const sp = Math.hypot(vx, vz)
-      const fx = -Math.sin(motor.yaw ?? 0), fz = -Math.cos(motor.yaw ?? 0)
+      const fx = Math.sin(motor.yaw ?? 0), fz = Math.cos(motor.yaw ?? 0)
       const cx = sp > .5 ? vx / sp : fx, cz = sp > .5 ? vz / sp : fz
       const ax = a.x - pos.x, az = a.z - pos.z
-      const side = (cx * az - cz * ax) > 0 ? 1 : -1
+      const side = (cz * ax - cx * az) > 0 ? 1 : -1
       motor.action.web = {
         anchor: { x: a.x, y: a.y, z: a.z },
         hand: side,
         tension: Math.min(1, Math.max(0, ev?.tension ?? 0)),
         phase: ev && ev.phase != null ? ev.phase : null,
+      }
+      // The arc's facing rides the shared yaw. play.js paints the shared
+      // actor at motor.yaw every frame, and the motor's own face() — which
+      // runs during the step — chases the arc's VELOCITY through the
+      // backswing: the pendulum reverses it twice per arc, so the body spun
+      // 180° at each return swing (measured: yaw 5.05 → 3.42 → 0.66 → 2.87
+      // through one ride) while the mode's intended facing never reached it
+      // — the mode slerps its own GLB root only. This ease is that slerp on
+      // the field the game's convention reads: the same target the mode
+      // builds (the swing event's facing, rope projected off the tangent),
+      // the same weight (moveBlend * 7 * dt), the short way round the
+      // circle. After a release the motor's face(v) converges on the launch
+      // direction on its own.
+      const facing = ev?.facing
+      if (facing && Number.isFinite(facing.x + facing.z) && dt > 0) {
+        const target = Math.atan2(facing.x, facing.z)
+        const err = Math.atan2(Math.sin(target - motor.yaw), Math.cos(target - motor.yaw))
+        const w = Math.min(1, (mode.state?.moveBlend ?? 1) * TUNE.rotSlerpScale * dt)
+        motor.yaw += err * w
       }
     } else {
       // Off the arc: the report goes. A release hands the launch in — the

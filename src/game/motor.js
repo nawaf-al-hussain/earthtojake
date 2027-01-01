@@ -1302,7 +1302,13 @@ export function createMotor(ctx) {
       if (action.ascent) {
         ascent.measure()
         motor.yaw = Math.atan2(-action.ascent.x,-action.ascent.z)
-      } else if (!action.wall && !action.ironCast) face(v.x,v.z,dt)
+      } else if (!action.wall && !action.ironCast && !action.web) face(v.x,v.z,dt)
+        // action.web is the SpiderFuser arc's swing report (motion/spidey/
+        // attach.js — written on the action after each step, the arc's own
+        // fields untouched): while it is live the arc owns the root, and the
+        // arc's facing ease (createSwingSync) owns the yaw — the same
+        // stand-down ironCast earns. The field is read-only here: no rope
+        // code wakes on it, the pendulum never fights the arc.
     }
     platform()
   }
