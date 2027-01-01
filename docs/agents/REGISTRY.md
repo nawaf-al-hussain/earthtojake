@@ -74,11 +74,11 @@ date, record pointer.
   "mainline": "main",
   "sessions": [],
   "lastDeploy": {
-    "when": "2027-01-01 (~08:05)",
-    "bundle": "index-DZ-Tn3tv.js",
-    "sha256": "941c5b67d4383cd18bd9875949e9b7dab1686b647227c5ff6b502474642fd6e9",
-    "worker": "05faf2ad-9004-4ea2-8f11-2a36c2982ef5",
-    "record": "docs/build/DEPLOYMENTS.md — fifty-second record (the wall climbs again: Claude's wallmoves-v2 struck whole at the owner's word — the sheer-face hold reverted with the drawing that served it, one commit 15e975a reverted; the tree's game code byte-identical to 84154a2, physics back to 3.5, the v2 identifiers absent from the served bytes; suite 1488/1488, roster_check PASS 106/106/107, deploy:check PASSED at the fifty-first; worker 05faf2ad, root 185dda2e… (19,676 B) and bundle index-DZ-Tn3tv.js sha256 941c5b67… (1,636,316 B) byte-exact live, /race/board 200 + bare 400 + GET /race/replay 404 as shaped; tagged release/wall-v2-removal-2027-01-01; token rotation still due)"
+    "when": "2027-01-01 (~08:25)",
+    "bundle": "index-D7zwGjNI.js",
+    "sha256": "2acf9f7c8a5595ae5a68636f37ee894a1ea535c14a8d7250fa76b821fd32d366",
+    "worker": "4fe525c9-24c7-41d4-ac17-59dd8b896446",
+    "record": "docs/build/DEPLOYMENTS.md — fifty-third record (the sprint climb draws the soles-run we worked again: Claude's soles-solve — patch 3, 84154a2, the +10 pitch, the hips .1, the per-sole IK — struck at the owner's word; the worked drawing returns as the fiftieth rode it — the -44 pitch, the hips .34, the arms 44/66; the wallRise gate and climbBoost's 11.5 never moved; suite 1486/1486, roster_check PASS 106/106/107, deploy:check PASSED at the fifty-second; worker 4fe525c9, root bddeef7d… (19,676 B) and bundle index-D7zwGjNI.js sha256 2acf9f7c… (1,635,866 B) byte-exact live, the solve's markers absent and the worked pelvis present in the served bytes, /race/board 200 + bare 400 + GET /race/replay 404 as shaped; tagged release/soles-solve-removal-2027-01-01; token rotation still due)"
   }
 }
 ```
@@ -275,6 +275,15 @@ Branch: LANDED AND DEPLOYED — task/wall-v2-removal on main as e8d0d37..1e146c2
 Scope:  released
 Tests:  suite 1488/1488, test build clean, roster_check PASS 106/106/107, deploy:check PASSED at the fifty-first, deployed as the fifty-second and verified byte-exact live (v2 identifiers absent from the served bytes)
 Deploys planned: done — the fifty-second (worker 05faf2ad, bundle index-DZ-Tn3tv.js, tagged release/wall-v2-removal-2027-01-01)
+ETA:    scope released, sessions emptied
+```
+
+```
+Agent:  anim
+Branch: LANDED AND DEPLOYED — task/soles-solve-removal on main as 35a4f5e..c35ffc2
+Scope:  released
+Tests:  suite 1486/1486, test build clean, roster_check PASS 106/106/107, deploy:check PASSED at the fifty-second, deployed as the fifty-third and verified byte-exact live (the solve's markers absent, the worked pelvis present)
+Deploys planned: done — the fifty-third (worker 4fe525c9, bundle index-D7zwGjNI.js, tagged release/soles-solve-removal-2027-01-01)
 ETA:    scope released, sessions emptied
 ```
 

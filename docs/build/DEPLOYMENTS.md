@@ -3914,3 +3914,44 @@ present; `/race/board?route=loop-15-p2.5` 200 + bare 400 + GET `/race/replay`
 404 as shaped. Tagged `release/wall-v2-removal-2027-01-01`. The tokens (GitHub
 push, the owner's Cloudflare deploy) were used for this landing only and
 scrubbed after per rule 7; rotation still due.
+
+## 2027-01-01 (fifty-third record) — the sprint climb draws the soles-run we worked again: Claude's soles-solve struck, physics 3.5
+
+The owner's verdict on the fifty-second: "The vertical sprint wall run we
+worked is gone. Claude's animations and speed is showing for that still."
+Claude's patches had come in three waves, and the fifty-second struck only the
+last: the v2 port (`15e975a`, patches 4-5) — while patch 3, the soles-solve
+(`84154a2`, Co-Authored-By: Claude, same session as the port), stood its own
+commit and kept drawing the vertical sprint climb its way: the body pitched
++10 off the brick, the hips .1 from the face, each sole planted high, driven
+for .45 of the cycle and peeled by IK, the arms pumping wide. That solve had
+replaced the worked drawing whole — the one the owner shaped through the
+forty-ninth's verdicts: the -44 pitch off the brick, the hips .34 from the
+face, the arms along the body 44/66, the turn shared with the crawl.
+
+Struck at the owner's word: `84154a2` reverted whole (`src/player/acrobat.js`
+back to the worked drawing, `test/wall-soles.test.mjs` — created by the solve
+for its two sprint-sole contracts — retired with it). Nothing else moved: the
+wallRise gate (crawl for the plain climb, the soles-run on the sprint held or
+a fast swing arrival) and the climb's pace (climbBoost's +3.7 on the crawl's
+7.8 — the sprint climb paces 11.5) are the anim line's own and never moved;
+the crest carry (`add7bc8`, also Claude-co-authored but a top-out motor
+behavior from the haul the owner has not called out), the brace (no Claude
+trailer), the jump-pose easing (`63e5371`, another Claude session) and every
+other agent's work stand. Proof: `git diff 0566588 HEAD -- src/ test/` empty —
+the tree's game code is byte-identical to the fiftieth's tip.
+
+Gates: suite 1486/1486 (the 1488 less the solve's two retired contracts),
+test build clean, roster_check PASS 106/106/107 over the standing roster,
+deploy:check PASSED at the fifty-second. Landed
+`task/soles-solve-removal` on main as `35a4f5e..c35ffc2` and deployed from the
+tip as worker `4fe525c9-24c7-41d4-ac17-59dd8b896446` (bindings unchanged),
+verified live byte-first with no-store — served root byte-exact (bddeef7d…,
+19,676 B), served bundle `index-D7zwGjNI.js` sha256 `2acf9f7c…` (1,635,866 B)
+byte-exact against the local build, with the solve's markers absent
+(`(.62,.06` 0) and the worked pelvis present (`.74,-.34)` 1) and wall-rise's
+9.5-13.5 band in the served bytes; `/race/board?route=loop-15-p2.5` 200 + bare
+400 + GET `/race/replay` 404 as shaped. Tagged
+`release/soles-solve-removal-2027-01-01`. The tokens (GitHub push, the
+owner's Cloudflare deploy) were used for this landing only and scrubbed after
+per rule 7; rotation still due.
