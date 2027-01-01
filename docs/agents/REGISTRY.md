@@ -72,7 +72,7 @@ date, record pointer.
 {
   "schema": "etj.registry/2",
   "mainline": "main",
-  "sessions": [{"agent":"sling","branch":"main","worktree":"/home/z/my-project/work/repo-earthtojake","scope":["src/game/motor.js","test/mechanics.test.mjs","docs/build/DEPLOYMENTS.md","docs/agents/REGISTRY.md"],"since":"2027-01-01T10:56Z","task":"the owner's word: the slingshot pull even stronger on the landed sling-anchors yank (anchors and cast untouched), then the fifty-fifth deploy rides the owner's token"}],
+  "sessions": [{"agent":"sling","branch":"task/sling-stronger","worktree":"/home/z/my-project/work/repo-earthtojake","scope":["src/game/motor.js","test/mechanics.test.mjs","docs/build/DEPLOYMENTS.md","docs/agents/REGISTRY.md"],"since":"2027-01-01T10:56Z","task":"the owner's word: the slingshot pull even stronger on the landed sling-anchors yank (anchors and cast untouched), then the fifty-fifth deploy rides the owner's token"}],
   "lastDeploy": {
     "when": "2027-01-01 (~09:05)",
     "bundle": "index-DYoIyyhv.js",
@@ -316,7 +316,7 @@ ETA:    scope released, sessions emptied
 
 ```
 Agent:  sling
-Branch: main @ 48d4435
+Branch: task/sling-stronger @ 48d4435 (the merged tip; lands on main)
 Scope:  src/game/motor.js, test/mechanics.test.mjs, docs/build/DEPLOYMENTS.md, docs/agents/REGISTRY.md
 Tests:  npm run test:activity, npm run build, agent:preflight --agent sling --pre-land, roster_check over the edge build, deploy:check
 Deploys planned: yes — the fifty-fifth from main's tip, on the owner's token handed this round
