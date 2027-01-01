@@ -83,7 +83,8 @@ export function createMotor(ctx) {
   const beam = new Vector3(), along = new Vector3()
   const leant = new Vector3()
   const chest = new Vector3(), probe = new Vector3()
-  const action = {met:9, brink:0, brace:null, room:9, slant:0, left:9, right:9, back:9, seat:9, kick:null, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
+  const slingFrom = new Vector3(), slingTo = new Vector3(), slingMid = new Vector3()
+  const action = {met:9, brink:0, brace:null, room:9, slant:0, left:9, right:9, back:9, kick:null, mode:'ground', age:0, velocity:v, hand:0, anchor:null,
     wall:null, support:null, grade:null, sample:null, impact:0, tension:0, dive:false, touchdown:Infinity, rise:0, crest:0,
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, slack:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
@@ -172,6 +173,9 @@ export function createMotor(ctx) {
     motor.runSpeed = grace = buffer = wallWait = pushing = recast = 0
     alley = null
     wound = 0
+    slingAt = [null,null]
+    slingFlight = 0
+    slingArmed = false
     over.end()
     ledge = action.ledge = null
     braced = 0
@@ -304,20 +308,37 @@ export function createMotor(ctx) {
 
   // Wall to wall: a kick with a wall facing it carries straight across.
   let alley = null, crossing = 0
-  // The slingshot: how long she has been wound up on a roof.
+  // The slingshot: how long she has been wound up on a roof, and the two
+  // anchors the city really took, held past the release through the yank.
   let wound = 0
+  let slingAt = [null,null], slingFlight = 0, slingArmed = false
   function sling(charge) {
     const x = support?.vx || 0, z = support?.vz || 0
     const hx = forward.x, hz = forward.z
-    motor.yaw = Math.atan2(hx,hz)
-    v.x = x+hx*(24+22*charge)
-    v.z = z+hz*(24+22*charge)
+    // The yank aims through the anchors — the midpoint of the lines the
+    // city really took, a one-sided pair pulling toward the side that
+    // held — and falls back to the heading alone only if the anchor sits
+    // almost overhead. The push itself never falls short.
+    let dx = hx, dz = hz
+    const held = slingAt.filter(Boolean)
+    if (held.length) {
+      slingMid.set(0,0,0)
+      for (const a of held) slingMid.add(a)
+      slingMid.multiplyScalar(1/held.length)
+      const mx = slingMid.x-p.x, mz = slingMid.z-p.z, d = Math.hypot(mx,mz)
+      if (d > 2) { dx = mx/d; dz = mz/d }
+    }
+    motor.yaw = Math.atan2(dx,dz)
+    v.x = x+dx*(24+22*charge)
+    v.z = z+dz*(24+22*charge)
     takeOff(23+10*charge)
     move('launch')
     action.releaseQuality = .75+.25*charge
     action.releaseAge = 0
     action.releaseRise = v.y
     action.flow = Math.min(1,action.flow+.25*charge)
+    // The lines hold drawn through the yank until she is past them.
+    slingFlight = .55
     wound = 0
   }
 
@@ -644,12 +665,6 @@ export function createMotor(ctx) {
           far = Math.max(far,geo.cast(chest,probe,.02,false))
         }
         action.back = far < .99 ? far : 9
-        // ...and how far ahead the deck ends over a real drop.
-        for (let d = -.35; d < .9; d += .05) {
-          chest.set(p.x+fx*d,p.y+.3,p.z+fz*d)
-          probe.set(chest.x,p.y-2.5,chest.z)
-          if (geo.cast(chest,probe,.02,false) > 2.75) { action.seat = d; break }
-        }
       }
       if (action.mode === 'land' && remaining <= 0 && !action.move) mode('ground')
     }
@@ -1392,7 +1407,6 @@ export function createMotor(ctx) {
     leaning = action.brace
     action.brace = null
     action.back = 9
-    action.seat = 9
     // Seconds since a kick off a wall, while she is still in its flight.
     if (action.kick !== null)
       action.kick = action.mode === 'jump' || action.mode === 'air' ? action.kick+dt : null
@@ -1446,17 +1460,47 @@ export function createMotor(ctx) {
       action.mode === 'ground' && !motor.runSpeed && support?.s?.tag === 'building' &&
       support.s.roof && !action.support && !action.sample
     wound = action.windup ? wound+dt : 0
+    slingFlight = Math.max(0,slingFlight-dt)
     // Wound up a moment, she has a line out to each side ahead and leans on
-    // them: the drawing's cue for the slingshot.
+    // them: the drawing's cue for the slingshot. Each line is cast to the
+    // city — the first solid its own arm's line really meets, a stride past
+    // the point she aims for — and a side with nothing there holds no line
+    // at all. Nothing is fabricated: the slingshot exists only where roofs,
+    // parapets, water towers and signs can truly take a line.
     if (wound > .25) {
       // the camera aims it, and she turns with it
       const hx = forward.x, hz = forward.z
       motor.yaw = Math.atan2(hx,hz)
-      action.sling = {
+      const at = [1,-1].map(side => {
+        slingFrom.set(p.x,p.y+1.5,p.z)
+        slingTo.set(p.x+hx*11+hz*side*4.5,p.y+3.6,p.z+hz*11-hx*side*4.5)
+        const ax = slingTo.x-slingFrom.x, ay = slingTo.y-slingFrom.y, az = slingTo.z-slingFrom.z
+        const span = Math.sqrt(ax*ax+ay*ay+az*az), ux = ax/span, uy = ay/span, uz = az/span
+        slingTo.set(slingFrom.x+ux*(span+2),slingFrom.y+uy*(span+2),slingFrom.z+uz*(span+2))
+        const hit = geo.cast(slingFrom,slingTo,.05,false)
+        if (!(hit < span+2-.001)) return null
+        return new Vector3(slingFrom.x+ux*hit,slingFrom.y+uy*hit,slingFrom.z+uz*hit)
+      })
+      action.sling = at.some(Boolean) ? {
         pull: Math.min(1,(wound-.25)/1.35),
-        at: [1,-1].map(side => new Vector3(p.x+hx*11+hz*side*4.5,p.y+3.6,p.z+hz*11-hx*side*4.5))
-      }
-    } else action.sling = null
+        at
+      } : null
+      slingArmed = !!action.sling
+      if (action.sling) slingAt = at
+    } else if (slingFlight > 0) {
+      // The lines hold through the yank: she flies at the anchors she wound
+      // up on, and they let go once she is past them.
+      const held = slingAt.filter(Boolean)
+      slingMid.set(0,0,0)
+      for (const a of held) slingMid.add(a)
+      slingMid.multiplyScalar(1/Math.max(1,held.length))
+      const ahead = held.length ? (slingMid.x-p.x)*forward.x+(slingMid.z-p.z)*forward.z : -1
+      if (ahead > 0) action.sling = { pull: 0, at: slingAt }
+      else slingFlight = 0
+    } else {
+      action.sling = null
+      slingArmed = false
+    }
     action.drop = apex-p.y
     river?.observe()
   }
@@ -1660,7 +1704,7 @@ export function createMotor(ctx) {
         runner.along.set(-leaning.z,0,leaning.x)
         shove = .5
       } else {
-        if (wound >= .8 && !grip && flat(intent) < .05) sling(Math.min(1,(wound-.8)/.8))
+        if (wound >= .8 && !grip && flat(intent) < .05 && slingArmed) sling(Math.min(1,(wound-.8)/.8))
         else jump(grip,input.run)
         if (lip) v.y = Math.max(v.y,canopy.speed)
       }

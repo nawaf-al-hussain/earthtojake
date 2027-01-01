@@ -5,7 +5,6 @@ import { trail } from './trail.js'
 import { slide } from './slide.js'
 import { clear } from './clear.js'
 import { wallMoves } from './wallmoves.js'
-import { ledgeSit } from './sit.js'
 import { fidget } from './fidget.js'
 import * as T from 'three'
 import { cuttingTable } from './atelier.js'
@@ -108,7 +107,6 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
   const low = slide(root,bones)
   const stopShort = clear(root,bones)
   const walled = wallMoves(root,bones)
-  const seat = ledgeSit(root,bones)
   const hold = poseHold(bones)
   const smooth = ease(root,bones)
   const direct = director()
@@ -174,7 +172,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     // G: dance in place. Any step, jump or swing hands the figure back.
     const dancing=groove(dt,!action || action.mode==='ground',speed,reset)
     if(dancing) root.updateMatrixWorld(true)
-    const fidgeting=restless(dt,action,speed,dancing || groove.active || !!action?.brace || action?.back < .99 || action?.seat < .9 || !!action?.brink,reset)
+    const fidgeting=restless(dt,action,speed,dancing || groove.active || !!action?.brace || action?.back < .99 || !!action?.brink,reset)
     if(fidgeting) root.updateMatrixWorld(true)
     const bracing=lean(dt,dancing || groove.active ? null : action,reset)
     const peering=wary(dt,dancing || groove.active ? null : action,speed,reset)
@@ -183,7 +181,6 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     const sliding=low(dt,dancing || groove.active ? null : action,reset)
     const short=!dancing && !groove.active && stopShort(action)
     const propped=walled(dt,dancing || groove.active ? null : action,reset)
-    const seated=seat(dt,dancing || groove.active ? null : action,reset)
     follow(dt,reset,uniforms.curlLag.value)
     // A jump between two poses is closed over a few ticks. A dance turns her
     // about on purpose, and a vault is drawn to fit the box it crosses, so
@@ -195,7 +192,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     // the dance hands the motor its half turn is a new drawing: a held pose
     // would face the old way for a frame.
     const still=dancing && !groove.travel
-    if(hold.apply(t,dt,reset,action,feet.stunt || (groove.turned ? 'turn' : still || fidgeting || bracing || peering || hit || sliding || short || propped || seated ? 'dance' : null),!!feet.turn)) root.updateMatrixWorld(true)
+    if(hold.apply(t,dt,reset,action,feet.stunt || (groove.turned ? 'turn' : still || fidgeting || bracing || peering || hit || sliding || short || propped ? 'dance' : null),!!feet.turn)) root.updateMatrixWorld(true)
     // Last, so whatever pose was drawn or held, it stays out of the walls.
     if(player.limits) bounds.apply(dt,reset,action,player.limits)
     // The web wings: deploy on the weight the air solver eased, after the
