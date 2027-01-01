@@ -4276,3 +4276,79 @@ served bytes (the pelvis ride `-.3+.05*` ×1, the sagittal knee hint
 `/race/replay` 404 as shaped. Tagged `release/sprint-climb-legs-2027-01-01`.
 The owner's Cloudflare token was used for this deploy only and scrubbed
 after per rule 7 — rotation overdue.
+
+## The fifty-ninth — the rope finds the hand: the wrist disc re-homed, the digits mapped (2027-01-02)
+
+2027-01-02 (~13:10 +06). `main` `06e2132` (the native line's `b900ceb` riding
+on the fifty-eighth's tip, plus the token-window check-in `06e2132`). The
+owner's word, carried from the last session: *the non-swingverse characters'
+skeletons look weird, not rigged properly — arms and feet stiff — and the
+web does not attach to the hands while swinging.* Root-caused by the native
+line before the token arrived (`b900ceb`, suite 1494/1494) and deployed now
+on the owner's token: this record carries **no game-code change** — the fix
+rides the rebuilt packs.
+
+**The root cause** (scripts/probe-terminal-follow.mjs, bind space via the
+IBMs): the drawn web starts at the `hand_l`/`hand_r` bone's ORIGIN
+(player/spider/index.js exits, crowd/actors.js pattern()) — the rope tracks
+the hand bone while the visible hand is whatever its skin weights say.
+Thirteen packs held the wrist's skin disc on the wrong frame — mania parked
+95.9% of it on `lowerarm`, mary-jane 76.2%, lasher 70.8%, and gwenom /
+agent-anti-venom on `lowerarm_twist` (a rigid child of the forearm) — so
+when the rig articulated the wrist, the visible hand stayed behind: the web
+left the hand in every swing, and the posed arms/feet read stiff and
+unriggered. A second defect: the digit map's all-five-chains guard had
+turned four real rips (spidervenom, spiderham, spidermanhomecoming,
+spidergwen2) into whole-hand mitts — the hands could not curl at all.
+
+**The fix, at build time** (scripts/su-native.mjs + scripts/lib/su-digits.mjs,
+from `b900ceb`): the disc's lowerarm/twist share is re-homed onto the hand
+slot (the fold audit's own move one joint later in the chain; healthy packs
+fire zero corners; at rest `boneWorld×IBM = I` for every rebuilt bone, so
+the skinned rest pose is identical — the change only shows in the wrist's
+own articulation). Displacement study on the worst pack (agent-anti-venom,
+41 corners, disc follow 20/19.2% → 100/100%): hand/twist regions mean
+1.0–1.3 cm, max 4.6 cm, under the replayed pose (ground + air + swing,
+warm frames dropped), every other region 0.0000, membrane guard 1.10 < 1.25.
+Partial digit chains now map depth-preservingly — mitts 6 → 2 (both
+retired packs). Roster re-read: SU medians native-or-better — wrist-disc
+hand follow 100% vs native 80.4%, digit-dominated hand mass 66.4% vs 0%
+(the natives are mitts), ball 38.5% vs 35.8%; rope-risk 0 (was 13);
+fold-scan 0/0/0; 97/97 rebuilt, 0 failed. Recorded for Claude's fix 2
+(animation-side, still wanted): proportion outliers alexross (arm 1.14,
+torso .81), miles (torso .76), the chibi set (spread .44).
+
+**Deploy-day notes.** The sandbox recycle had again lost the owner-local
+`out/scans/` (Carla.glb restored from the sibling worktree) and
+`out/scans/spiderman/` (the Bip001 source) — spider.bin recovered from the
+live worker by its production slug `3b45a4be…` through the handshake
+(hash-verified, 746,249 B), and the biped lane left untouched. alexross /
+miles / miles-fn / tam / nia likewise re-recovered through the handshake by
+their live slugs (each hash-verified) so the map parity stays exact —
+miles `68eed7a6…`, miles-fn `abda2da9…`, tam `12642b1b…`, nia `11152ebb…`,
+alexross `86204d69…` (the recorded `9534c316…` slug is stale). The native
+builders reproduce the untouched packs byte-exactly (gwen `beb82ded…`,
+ghost `4e3840a7…`, iron `be298dc7…`, agent-venom `eeac1d0a…` — all equal to
+the served slugs), while the 13 re-homed packs ship new slugs (mania
+`f170d576…`, agent-anti-venom `237d7632…`, gwenom `b9bfec10…`, lasher
+`2bf1c36b…`, …).
+
+**Gates and verification.** Suite 1494/1494 on the landed tree (re-run this
+session), deploy:check PASSED at the fifty-eighth before firing,
+roster_check PASS **106/106/107** over the edge build, vite edge build
+clean. Deployed as worker `f1394570-3e25-490c-be4f-e9f6bcdc09dd` (bindings
+unchanged), 80 files uploaded / 1,023 already standing. Verified live
+byte-first with no-store: served root byte-exact (`d3388550…`, 19,676 B);
+served bundle `index-B3fvOM5C.js` sha256 `f0323a05…` (1,636,896 B)
+byte-exact against the local build; the re-homed packs fetched back through
+the handshake byte-identical to the rebuilt packs (mania, agent-anti-venom,
+gwenom all slug-ok and `bytes==local`), spider and gwen unchanged; the
+fifty-eighth's game-code markers stand in the served bytes (the stride
+`-.3+.05*` ×1, the old sideways hint `.95+.3*` absent, wall-rise's
+`9.5,13.5` standing, physics `"3.5"` once with no `"3.4"`);
+`/race/board?route=loop-15-p2.5` 200 + bare 400 + GET `/race/replay` 404 as
+shaped; `/crowd` "on". Tagged `release/su-rope-socket-2027-01-02`. The
+owner's Cloudflare token was used for this deploy only and scrubbed after
+per rule 7 — **rotation overdue** (the tokens have now traveled through
+chat across four sessions; both GitHub PATs and the Cloudflare token are
+due).
