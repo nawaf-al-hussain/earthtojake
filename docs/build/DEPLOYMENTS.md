@@ -3791,3 +3791,40 @@ climb boost's `3.7`, the restored rows `3,3,3,3,3,2,2` /
 `GET /race/replay` **404** as shaped. Live boot zero errors twice
 (98.4 % then 98.8 % lit). Tagged `release/wall-direction-2027-01-01`.
 The token was pasted once more this round: rotation still due.
+
+## 2027-01-01 (fiftieth record) — the eighteen agent patches ride out: the slingshot that aims and loops, the lip hang, the timed roll and the leaps, the crest carry, the wall sits and slams, physics 3.5
+
+Deployed from main's tip `58f8b42` (the more-moves landing `ddb96f8..eb8d94c`
+on the owner's token handed this round — the word was "proceed", the answer
+to the landing audit's next step). The clone needed the runbook's recoveries
+first: the recycle had rolled the refs back to `d30934b` (fast-forwarded to
+the fetched tip) and cut `out/people` to 9 packs again —
+`restore-spider.mjs --force` recovered 103/103 + spider
+`3b45a4be59bab7d6` verified against the 2026-12-21 production pack (live
+200) — 106 whole. Gates before firing: an independent landing audit of all
+53 exported patch sections against the tip (every added line present or
+accounted for — the bundles' duplicates, the two recorded reconciliations,
+post-landing evolution), the full suite **1486/1486**, the test and edge
+builds clean over the restored roster, `roster_check` PASS **106/106/107**
+over the fresh edge build, `deploy:check` PASSED at the forty-ninth
+immediately before firing.
+
+Deployed as worker version `3f71aa91-ea24-4814-9f73-0922a45499fd` (5.92 s
+upload, 15 new files, 1,088 already uploaded, bindings unchanged:
+CROWD_ROOM DO, PLAY D1, ASSETS, CROWD "on"). Verified live byte-first with
+no-store: the served root **byte-exact** (sha256 `3f2b218b…`, 19,676 B),
+the served bundle **index-BS6cM5j9.js** sha256 `ab605d73…` (1,635,866 B,
++18,247 B over the forty-ninth — the eighteen patches' content)
+**byte-exact live** against the local edge build, the served bytes carrying
+every protected marker: wall-rise's `9.5,13.5` band, the sit's `seat:9`,
+the brink's `brink:0`, the height read's `met:9`, physics `"3.5"` with no
+`"3.4"` version string, the restored feel rows `3,3,3,3,3,2,2` /
+`1,1,1.5,1,1,1,.8`, the round-15 swing row `4,4,4,4,4,3,2`, `Shake it out`,
+the sling's `24+22*` / `23+10*` / `.75+.25*`, the wall run's `31+11*`, with
+the retired `wallPride` absent. The race shelf answering in shape:
+`/race/board?route=loop-15-p2.5` **200**, a bare `/race/board` **400**,
+`GET /race/replay` **404** as shaped. Boot stays indeterminable in this
+sandbox (no WebGL); the byte-exactness, the roster check and the race
+probes carry it. Tagged `release/more-moves-2027-01-01`. The token was
+used for this deploy only and scrubbed after per rule 7; rotation still
+due (it also traveled through chat).
