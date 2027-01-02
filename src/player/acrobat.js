@@ -7,7 +7,7 @@ import {glide} from './glide.js'
 import {hang,hangShapes} from './hang.js'
 import {flips,room as roomFor} from './tricks.js'
 import * as T from 'three'
-import { V, X, Y, Z, PI, TAU, sin, cos, min, max, smooth, sat, mix } from './atelier.js'
+import { V, X, Y, Z, PI, TAU, sin, cos, min, max, smooth, sat, mix, curlAxis } from './atelier.js'
 
 // In the offline capture build, ?trick=name plays a release flourish on
 // demand (flip, twist, barrel or a named flip), so its drawings can be
@@ -172,7 +172,7 @@ export function acrobat({rig,root,uniforms}) {
       const curl=mix(open,closed,grip)
       for(let j=1;j<=3;j++) {
         const {b,local}=joints[digit+'_0'+j+k]
-        b.quaternion.copy(local).multiply(roll(curl*knuckles[j]))
+        b.quaternion.copy(local).multiply(turn(curlAxis(joints,k),curl*knuckles[j]))
         if(j===1) b.quaternion.multiply(yaw((1-sat(grip))*spread))
       }
     }

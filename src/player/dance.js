@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { V, Y, Z, PI, TAU, sin, cos, abs, max, min, mix, sat, smooth } from './atelier.js'
+import { V, Y, Z, PI, TAU, sin, cos, abs, max, min, mix, sat, smooth, curlAxis } from './atelier.js'
 
 // A pop routine in the manner of an eighties stage show, drawn on the rig
 // with the same pose() and leg.solve() the walk uses. G starts a dance and
@@ -490,7 +490,7 @@ export function dance(rig) {
         const amount=digit==='index' ? mix(A.fist,.04,A.point) : digit==='middle' ? mix(A.fist,.04,A.vee) : digit==='thumb' ? A.thumb ?? A.fist*.3 : A.fist
         for(let k=1;k<=3;k++) {
           const {b,local}=joints[digit+'_0'+k+key]
-          b.quaternion.copy(local).multiply(Q().setFromAxisAngle(Z,amount*[0,.52,1.15,.639][k]))
+          b.quaternion.copy(local).multiply(Q().setFromAxisAngle(curlAxis(joints,key),amount*[0,.52,1.15,.639][k]))
         }
       }
     }

@@ -12,6 +12,60 @@ export function smooth(a, b, x) {
 }
 export const signed = (a, power) => Math.sign(a)*pow(abs(a), power)
 export const point = a => a.isVector3 ? a : V(...a)
+
+// The finger curl's axis, read off the rig's own hands once per rig. The
+// shipped Z was tuned on the rook, whose finger chains carry authored rest
+// orientations — mirrored bone frames, so one axis serves both of its
+// hands. The imported casts are translation-only (identity rest
+// orientations), and there one axis cannot serve both: the same +Z curls
+// the left hand's fingertips into its palm and levers the right hand's out
+// of it (the owner's verdict: "the right hands of these models are large"
+// — the ready pose's spread then fans the backward-bent fingers wide).
+// The axis is each hand's own: ext = hand->index_01, the fan index->pinky,
+// n = palm x ext rotates the fingertips toward the palm. The palm's SIGN
+// cannot be read off the thumb (the thumb rides the palm plane, not its
+// normal), so the signs come from the pair: the left keeps the shipped
+// behavior — its axis is signed toward +Z, the side the shipped code
+// renders correctly — and the right is signed so its axis mirrors the
+// left's across the body's middle, the property a symmetric A-pose rig
+// must have. Authored rigs (non-identity rest quaternions) keep Z.
+const curlCache = new WeakMap()
+export function curlAxis(joints, key) {
+  let cache = curlCache.get(joints)
+  if (!cache) curlCache.set(joints, cache = {})
+  if (cache._done) return cache[key]
+  cache._done = true
+  const build = side => {
+    const ix = joints['index_01' + side], pk = joints['pinky_01' + side], th = joints['thumb_01' + side]
+    if (!ix || !pk || !th) return null
+    const q = ix.local
+    const identity = abs(q.x) + abs(q.y) + abs(q.z) < 1e-6 && abs(q.w - 1) < 1e-6
+    const ext = ix.b.position.clone()
+    if (!identity || ext.lengthSq() < 1e-10) return null
+    const fan = pk.b.position.clone().sub(ix.b.position)
+    const palm = ext.clone().cross(fan)
+    if (palm.lengthSq() < 1e-10) return null
+    palm.normalize()
+    return {ext, palm}
+  }
+  const L = build('_l'), R = build('_r')
+  if (L && R) {
+    // The left keeps the shipped side: its axis signs toward +Z.
+    if (new T.Vector3().crossVectors(L.palm, L.ext).dot(Z) < 0) L.palm.negate()
+    const axisL = new T.Vector3().crossVectors(L.palm, L.ext).normalize()
+    // The right mirrors the left's axis across the body's middle.
+    const mirrorL = axisL.clone(); mirrorL.x = -mirrorL.x
+    if (new T.Vector3().crossVectors(R.palm, R.ext).dot(mirrorL) < 0) R.palm.negate()
+    cache._l = axisL
+    cache._r = new T.Vector3().crossVectors(R.palm, R.ext).normalize()
+  } else {
+    for (const k of ['_l', '_r']) {
+      const B = build(k)
+      cache[k] = B ? new T.Vector3().crossVectors(B.palm, B.ext).normalize() : Z
+    }
+  }
+  return cache[key]
+}
 export function rng(seed) {
   return () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0)/4294967296)
 }

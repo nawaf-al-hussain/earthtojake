@@ -5,7 +5,7 @@ import { locomotion } from './locomotion.js'
 import { repertoire } from './performance.js'
 import { tightrope, leaveCable, perch, footing, counterpoise, reach } from './balance.js'
 import { landingOf } from './phases.js'
-import { V, Y, Z, PI, TAU, sin, cos, abs, min, max, sqrt, smooth, sat, mix } from './atelier.js'
+import { V, Y, Z, PI, TAU, sin, cos, abs, min, max, sqrt, smooth, sat, mix, curlAxis } from './atelier.js'
 
 const clamp = T.MathUtils.clamp
 const wrap = a => Math.atan2(sin(a),cos(a))
@@ -838,7 +838,7 @@ function arm({joints,pose},leg,body) {
     const amount=mix(mix(curlAmount,.037+.043*i+curl,open),[.14,.18,.2,.22,.06][i],hold)
     for(let k=1;k<=3;k++) {
       const {b,local}=joints[digit+'_0'+k+key]
-      b.quaternion.copy(local).multiply(turn(Z,amount*[0,.52,1.15,.639][k]))
+      b.quaternion.copy(local).multiply(turn(curlAxis(joints,key),amount*[0,.52,1.15,.639][k]))
       if(k===1 && open)b.quaternion.multiply(turn(Y,open*[-.086,-.022,.049,.134,.068][i]))
     }
     i++
