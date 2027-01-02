@@ -14,9 +14,9 @@ const m = root.match(/assets\/index-[\w-]+\.js/)
 if (!m) throw Error('no bundle path on root')
 const bundle = await (await fetch(BASE + '/' + m[0], {headers:{'cache-control':'no-store'}})).text()
 
-// id -> slug: the __PEOPLE__ literal, {"id":[{"url":"./scene/<slug>-0",...
+// id -> slug: the __PEOPLE__ literal, minified — {"id":[{url:"./scene/<slug>-0",
 const map = new Map()
-for (const mm of bundle.matchAll(/"?([\w-][\w.-]*)"?:\[\{"url":"\.\/scene\/([0-9a-f]{16})-0"/g)) {
+for (const mm of bundle.matchAll(/"?([A-Za-z0-9][\w.-]*)"?:\[\{url:"\.\/scene\/([0-9a-f]{16})-0"/g)) {
   const id = mm[1].replace(/"/g, '')
   if (!map.has(id)) map.set(id, mm[2])
 }
