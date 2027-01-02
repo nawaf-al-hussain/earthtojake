@@ -4478,3 +4478,56 @@ bare 400 + GET `/race/replay` 404 as shaped. Tagged
 was used for this deploy only and scrubbed after per rule 7 —
 **rotation overdue** (the same token crossed chat once; both GitHub
 PATs and the Cloudflare token are due).
+
+## 62 — the slingshot's repertoire: the pull, the release and the gain — 2027-01-02
+
+The owner: **"Now add more animation variations to the slingshot
+mechanic. More variations of pulling, releasing, gaining etc."** Landed
+as `10e5ac9` (fast-forward over `a20165c`, branch deleted after the
+push): the slingshot earns its own repertoire in the new
+`src/player/slingstyle.js`, drawn and anchored only — the motor never
+moves for it.
+
+**The take.** Each moment draws from a small cast, chosen off the
+anchors the city really took: the pair's midpoint hashed on the swings'
+own 4 m grid (`fromAnchor`, salted 7 into the sling's row), so every
+viewer and the replay read the same shapes for the same lines — the
+shared-draw discipline the swing families keep. A broken pair chooses by
+its one line; family 0 of each moment is the shape the slingshot shipped
+with, so the old read stays in the rotation.
+
+**The pull** (the wind-up draw, `movement.js`): the stone (the shipped
+lean-back, both arms straight), the coil (folded low, chest wound away,
+elbows bent as a bow is drawn), the bow (side-on, one hand high on its
+line, one low across) and the wide (chest thrown forward, both lines
+dragged wide, eyes up) — each sinks, leans, shifts, coils and tips the
+chest by its own values, scaled by the draw's pull; the drawing arm folds
+while the other side keeps more of its line so the pair still reads as
+two. **The release** (the launch's first beat, `acrobat.js`): the snap
+(the shipped uncoil taken further), the spear (both arms overhead into
+one line, flung headfirst), the cork (a quarter turn through the yank)
+and the spread (the X the wind-up promised). **The gain** (through the
+haul): the streamline, the tuck and the reach. The take is remembered on
+the flight it was drawn for (the beat's count ties it), so the lines
+letting go early never pops the pose; a zip or perch launch keeps the
+spring it always had.
+
+Gates: suite **1504/1504** (the eight new contracts in
+`test/sling-styles.test.mjs`), vite build clean, the browser `--minimal`
+and `--touch` halves green, the posebook sheet
+`out/posebook/sling_styles.png` reading the eleven shapes on the real rig
+(`scripts/posebook/sling_probe.mjs`). The edge build rode the standing
+artifacts: the pack step's scans are lost to the sandbox recycle (the
+known failure mode), `restore-spider.mjs --force` recovered 103/103
+byte-exact, `roster_check` PASS 106/106/107 over the build.
+`deploy:check` PASSED at the sixty-first before firing. Deployed as
+worker `98f70324-b2ce-4385-8832-b13cfcad414d` (bindings unchanged),
+verified live byte-first with no-store — bundle `index-Cyh13LbA.js`
+sha256 `6e25c236ccd60874aed8c9e6663ee18deb8d8ce0d6cc8559deb58904eebc6a8c`
+(1,643,830 B) byte-identical to the local build, the protected markers
+standing in the served bytes (`21+15*` ×1, `32+28*` ×1, `26+12*` ×2,
+`9.5,13.5` ×1, physics "3.5" once with no "3.4"),
+`/race/board?route=loop-15-p2.5` 200 + bare 400 + GET `/race/replay` 404
+as shaped. Tagged `release/sling-repertoire-2027-01-02`. The owner's
+Cloudflare token was used for this deploy only and scrubbed after per
+rule 7 — **rotation overdue**.
