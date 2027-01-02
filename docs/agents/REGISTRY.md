@@ -76,7 +76,7 @@ date, record pointer.
   "lastDeploy": {
     "when": "2027-01-02 (~06:40 +06)",
     "bundle": "index-CoqScV8k.js",
-    "sha256": "fdb8b72e97182d35",
+    "sha256": "fdb8b72e97182d3541563d2744b1c80000f5fcbbf57db484c01b1cf28163343f",
     "worker": "31de648d-0ef6-4c27-b35c-f164043cfa26",
     "record": "docs/build/DEPLOYMENTS.md — sixtieth record (the slingshot's round 4: the roof's own edge anchors, the pre-tensioned cord out — the hunt's fourth tier reads the surface she stands on when both cones take nothing, marching the aim 5.5–34 m for where her footing ends a real 2.5 m step down, the lip refined by bisection, the anchor the rim's own last solid (parapet top or deck edge), both arms on the one lip so the pair reads a Y, every guard kept (real raycast hit, 4.5 m out, never past 34 m of footing — rimless ground stays a plain jump); the ground tier byte-still behind it; the fiber's round-3 pre-tension (.78*pull taut ride + .021*pull shiver) out whole, the drawn line back to its own honest tension; suite 1496/1496, roster_check PASS 106/106/107 after restore-spider --force (103/103 recovered; the recycle took the scans, the packs carried the build), preflight PASSED, deploy:check PASSED at the fifty-ninth; worker 31de648d, root 1ef0c0fd… (19,676 B) and bundle index-CoqScV8k.js sha256 fdb8b72e… (1,637,311 B) byte-identical live, the pre-tension markers absent and the edge probe present in the served bytes, the protected markers standing (21+15*/32+28*/26+12*, 9.5,13.5, physics \"3.5\" once no \"3.4\"), /race/board 200 + bare 400 + /race/replay 404 as shaped; tagged release/sling-edge-anchors-2027-01-02; the owner's token scrubbed after — rotation overdue, fifth session)"
   }
