@@ -4531,3 +4531,92 @@ standing in the served bytes (`21+15*` ×1, `32+28*` ×1, `26+12*` ×2,
 as shaped. Tagged `release/sling-repertoire-2027-01-02`. The owner's
 Cloudflare token was used for this deploy only and scrubbed after per
 rule 7 — **rotation overdue**.
+
+## The sixty-third — the wall handoffs: the arms cross by bone, the ease stops compounding (2027-01-02)
+
+2027-01-02 (~13:40 +06). `main` `7cd156a` (the sixty-second's tip) + this
+record's game commit. The owner's word: *the transition from the vertical
+wall sprint to the wall crawl is awkward — the hands stay close to the
+torso for a split second instead of being in their regular crawl position;
+there may be more issues like this, identify those.* Measured with a new
+probe (`scripts/probe_wall_handoffs.mjs`: per bone, the per-frame world
+rotation across crawl→sprint, sprint→crawl, the catch into the crawl, the
+catch into the run, and letting go; a pop is one tick's turn far above its
+neighbours), together with the hands' positions relative to the chest.
+
+**What the probe found**, and what lay under it:
+
+- **The arms froze by the torso on release, then snapped** (the owner's
+  reading, exact): the run's arms crossed the overlay by parameter —
+  `arm()` mixed its angles from `bone.angles`, the last full-weight arm
+  angles — but the crawl places its hands by IK (`plant()`), which never
+  stores angles, so under the crawl that base was the run's *own* previous
+  result. As the gate closed, the mix became a low-pass of the run's pump:
+  the hands settled at its neutral, beside the torso (47–49 cm from the
+  chest, y ≈ .85 at hip height, where the plain crawl's hands alternate
+  1.1–1.66 m reaching up the brick), and froze there for the ~.35 s the gate
+  takes to fade, then the crawl's hands appeared in one frame. The mirror
+  at the sprint's start: the arms snapped to the run at once (the left arm
+  34°/50°/50° in a single tick against 2–12° neighbours; on this tip the
+  right arm 75°/81°). **Fixed**: the run's arms now cross by bone like the
+  body — `overlay(…, 'bones')` snapshots the crawl's arm bones (clavicle,
+  upper and fore arm, hand, fingers) after its draw, draws the run's arms
+  at full weight, and slerps them by the gate; the bone slerp is
+  soft-stepped where the two poses lie far apart (the crawl's spread legs
+  against the run's). On release the hands now travel out and up into the
+  crawl's stroke from the first tick (right hand y 1.12 → 1.33 → 1.43 →
+  1.6, the hand-to-chest distance .47 → .63–.68 as in the plain crawl);
+  on the sprint's start there is no arm entry in the pop table at all.
+- **The generic pose ease compounded its own lag** (the "more like this"):
+  `ease.js` measures a new offset from the *shown* pose, so a limb that
+  trips it every tick — the crawl's hands at 8 m/s and over — folds its own
+  lag into each new offset and falls further behind each frame (measured on
+  the right upper arm during the crawl: 35° → 54° → 71° → 80° behind the
+  drawing), and the lag snaps forward the moment the easing stops — at the
+  sprint's start the right arm 75° and the right thigh 59° in one tick.
+  **Fixed** in `ease.js`: a new offset is measured from the solver's own
+  previous pose, so a fast limb lags at most one step (13–24° now); and the
+  sprint's exemption releases softly — an ease under way finishes its short
+  span instead of being dropped — while a dance or a vault keeps the hard
+  hand-over (the vault's roof-clearance contract needs the exact pose at
+  once: the soft release carried the crawl's leg into the roof and the
+  contract caught it).
+- **The handoff's phase-lock could leap**: up to 13 % of a full-cycle gap
+  (≈24° of stride) in one tick when the sprint began mid-crawl; capped at
+  4° a tick, so it walks as its comment promised.
+
+**Probe, after**: no one-frame pop attributable to a handoff in any of the
+five scenarios. What remains in the table is older and not the handoff's:
+the crawl's own hand plants step 20–30° in one tick at and above its speed
+band (visible in the plain crawl without any sprint — noted, not changed
+here), the run's stride fold is a fast but smooth whip, and the catch and
+the vault are large continuous changes whose neighbours turn just as far.
+Also noted: letting go of a wall into a fall holds the drawing for ~.2 s
+before the fall pose — that is the on-twos cadence hold (`poseHold`), by
+design.
+
+Session note: the local clone had reverted to an older copy mid-session
+(the sandbox rewind the registry warns of — its reflog sat at the
+fifty-sixth with no trace of this session's work); it was rebuilt from
+`origin` per ADR-002, the fifty-eighth confirmed an ancestor of main, and
+the sixty-second (the sling line's styles) that landed meanwhile was
+carried before this deploy.
+
+Gates: suite **1504/1504** (1496 + the sling styles' eight), test build
+clean, roster_check **PASS 106/106/107**, deploy:check **PASSED** at the
+sixty-second before firing. Contracts untouched: `wallRise`'s six, the
+crawl's depth contracts, `vault-contact`'s four green.
+
+Deployed as worker **`3907efb6-af7b-4560-9e10-d74e92047a1b`** (bindings
+unchanged: CROWD_ROOM DO, PLAY D1, ASSETS, CROWD on), verified live
+byte-first with no-store — served root byte-exact (**0fb978a9…**, 19,676 B),
+served bundle **`index-QLnxNH5W.js`** sha256
+**`5f5c588bd03ddbe0441fd18bdeaab03d23fb21059f43d2bd38ab643f762879f1`**
+(1,644,158 B) byte-exact against the local build, with the handoffs in the
+served bytes (the arm-by-bone overlay `==="bones"` ×1 with its `"mix"`
+default ×1, the lock cap `,-.07,.07)` ×1), the old sideways knee hint
+`.95+.3*` absent, wall-rise's `9.5,13.5` band standing, the physics version
+`"3.5"` (once, no `"3.4"`); `/race/board?route=loop-15-p2.5` 200 + bare 400
++ GET `/race/replay` 404 as shaped. Tagged
+`release/wall-handoffs-2027-01-02`. The owner's Cloudflare token was used
+for this deploy only and scrubbed after per rule 7 — rotation overdue.
