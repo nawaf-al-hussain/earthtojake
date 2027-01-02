@@ -189,7 +189,7 @@ export function makePlayer(asset, shared = {}, look = {}, sewn = null) {
     // fold of the knee as a jump and hold the leg back from the brick — the
     // catch itself is still closed by the air solver's own blend.
     const sprintRun=action?.mode==='wall' && !!action.sprint
-    smooth.apply(dt,reset,dancing || groove.active || action?.mode==='vault' || sprintRun,action && action.mode+' '+action.move)
+    smooth.apply(dt,reset,dancing || groove.active || action?.mode==='vault' || sprintRun,action && action.mode+' '+action.move,sprintRun)
     // A dance holds the whole figure between drawings: the hips move on every
     // beat, and a body held above live hips would shake against them. Only
     // a glide keeps its feet live, as they slide along the floor. The tick

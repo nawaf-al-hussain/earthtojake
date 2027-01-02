@@ -945,21 +945,36 @@ export function acrobat({rig,root,uniforms}) {
     ;({aimX,aimY,furrow,drag,jolt}=line)
   }
   const lowerHip=V()
-  function overlay(strength,draw,beat,v) {
+  // `arms` chooses how the arms cross an overlay. 'mix' (the default)
+  // blends the drawn arm's angles from the last full-weight ones — right
+  // where the pose under it also draws through arm(). 'bones' blends the
+  // arm bones themselves toward the pose under it, the way the body
+  // crosses: for the vertical run, whose arms pump while the crawl under
+  // it places its hands by IK, so there are no angles to mix from and a
+  // mixed arm settles at the run's own neutral and snaps at the end.
+  // `soft` eases the bones across (the gate's own value through a
+  // smoothstep) where the two poses lie far apart — the crawl's spread
+  // legs against the run's — so the first tick of a gate shows a few
+  // percent of the difference rather than a sixth of it.
+  function overlay(strength,draw,beat,v,arms='mix',soft=false) {
     if(strength<.001) return
+    const armBones=arms==='bones'
+    const bonesTo=soft ? strength*strength*(3-2*strength) : strength
     lowerHip.copy(pelvis)
     for(const {b,lower,pivot} of body) {
       lower.copy(b.quaternion)
       if(pivot) pivot.copy(b.position)
     }
+    if(armBones) for(const j of limbs) j.lower.copy(j.b.quaternion)
     const eyesX=aimX, eyesY=aimY, brow=furrow, side=drag, rise=jolt
-    armWeight=strength
+    armWeight=armBones ? 1 : strength
     draw(beat,v)
     armWeight=1
     for(const {b,lower,pivot} of body) {
-      b.quaternion.slerp(lower,1-strength)
-      if(pivot) b.position.lerp(pivot,1-strength)
+      b.quaternion.slerp(lower,1-bonesTo)
+      if(pivot) b.position.lerp(pivot,1-bonesTo)
     }
+    if(armBones) for(const j of limbs) j.b.quaternion.slerp(j.lower,1-bonesTo)
     pelvis.lerp(lowerHip,1-strength)
     aimX=mix(eyesX,aimX,strength)
     aimY=mix(eyesY,aimY,strength)
@@ -2049,6 +2064,8 @@ export function acrobat({rig,root,uniforms}) {
     arm:/arm|hand|shoulder/.test(b.name)
   }))
   const body=bones.filter(({b})=>/hip|spine|head|neck|leg|foot|ball/.test(b.name))
+  // The arms and their fingers, for the overlays that cross them by bone.
+  const limbs=bones.filter(({b})=>/arm|hand|shoulder|thumb|index|middle|ring|pinky/.test(b.name))
   const turning=body.find(({b})=>b===joints.hip.b)
   const spin=Q()
   let interval=1
@@ -2359,10 +2376,12 @@ export function acrobat({rig,root,uniforms}) {
       // of the crawl, its own stride walks onto the crawl's phase — the
       // soles leaving the brick pass the crawl's stroke instead of
       // scissoring against it mid-blend.
+      // The walk is capped per tick: a stride caught far from the crawl's
+      // phase closes the gap over a dozen frames, never in one leap.
       if(sprintUp>.02&&sprintUp<.98)
-        sprintStride+=Math.atan2(Math.sin(cycle+.22*TAU-sprintStride),
-          Math.cos(cycle+.22*TAU-sprintStride))*Math.min(1,dt*8)
-      overlay(sprintUp,scale,beat,v)
+        sprintStride+=clamp(Math.atan2(Math.sin(cycle+.22*TAU-sprintStride),
+          Math.cos(cycle+.22*TAU-sprintStride))*Math.min(1,dt*8),-.07,.07)
+      overlay(sprintUp,scale,beat,v,'bones',true)
       if(action.ledge!=null) {
         hanging=action.ledge
         shimmy+=dt*7*Math.abs(hanging)

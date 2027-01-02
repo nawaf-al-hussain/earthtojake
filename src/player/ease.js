@@ -47,11 +47,11 @@ export function ease(root,bones) {
 
   // `key` names the state being drawn. A change of it is eased even when no
   // single joint moved far: along an arm the small steps add up at the hand.
-  function apply(dt,reset,off,key) {
+  function apply(dt,reset,off,key,soft=false) {
     const turned = key !== state
     state = key
     root.updateMatrixWorld(true)
-    if (reset || off || !(dt > 0) || !ready) {
+    if (reset || !(dt > 0) || !ready || (off && !soft)) {
       for (const j of joints) {
         read(j)
         j.last.copy(j.want); j.shown.copy(j.want); j.age = Infinity; j.rate = 0
@@ -63,7 +63,12 @@ export function ease(root,bones) {
     // A longer tick moves further without having jumped.
     const beat = Math.max(1,dt*60)
     at.copy(hip.bone.position)
-    if (turned || at.distanceTo(lastAt) > SHIFT*beat) { offAt.copy(shownAt).sub(at); age = 0 }
+    // Switched off softly (the sprint's wall run): nothing new is eased,
+    // but an ease already under way finishes its span instead of snapping
+    // a held joint to the solver's pose in one tick — the walk below runs
+    // with its two triggers closed. A dance or a vault is switched off
+    // hard (the reset above): those take the solver's pose at once, exactly.
+    if (!off && (turned || at.distanceTo(lastAt) > SHIFT*beat)) { offAt.copy(shownAt).sub(at); age = 0 }
     lastAt.copy(at)
     let any = false
     localAt.copy(at)
@@ -75,10 +80,15 @@ export function ease(root,bones) {
     for (const j of joints) {
       read(j)
       const step = j.want.angleTo(j.last)
-      if (turned || step > JUMP*beat && step - j.rate > JUMP*beat*.66) {
-        j.off.copy(j.shown).multiply(still.copy(j.want).invert())
+      // The new offset is measured from the solver's own previous pose,
+      // not from the shown one: a limb that trips the ease on every tick
+      // (a crawl's hand at speed, a sprint's knee) would otherwise fold
+      // its own lag into each new offset and fall tens of degrees behind
+      // the drawing, to snap forward the moment the easing stops.
+      if (!off && (turned || step > JUMP*beat && step - j.rate > JUMP*beat*.66)) {
+        j.off.copy(j.last).multiply(still.copy(j.want).invert())
         j.age = 0
-      } else j.rate = step
+      } else j.rate = off ? 0 : step
       j.last.copy(j.want)
       j.age += dt
       j.local.copy(j.bone.quaternion)
