@@ -315,9 +315,10 @@ export function createMotor(ctx) {
   // The anchor hunt, tiered so the city itself decides where a line can
   // live: first the near cone each arm sweeps ahead (lampposts, railings,
   // signs, parapets — the ray it has always cast), then a wider, farther
-  // cone against the static city, and when nothing vertical takes a line,
-  // the ground a real step below — never her own footing. Nothing is
-  // fabricated: every anchor is the first solid its own ray really met.
+  // cone against the static city, then the rim of her own footing — the
+  // bare roof's edge ahead, a real step down — and when even the rim is
+  // out of reach, the ground a real step below. Nothing is fabricated:
+  // every anchor is the first solid its own ray really met.
   const SLING_NEAR = 4.5, SLING_FAR = 30, SLING_DROP = 2.5
   function slingProbe(ox,oy,oz,tx,ty,tz) {
     slingFrom.set(p.x+ox,p.y+1.5+oy,p.z+oz)
@@ -329,7 +330,40 @@ export function createMotor(ctx) {
     if (!(hit > SLING_NEAR && hit < span+3-.001)) return null
     return new Vector3(slingFrom.x+ux*hit,slingFrom.y+uy*hit,slingFrom.z+uz*hit)
   }
-  function slingHunt(side,hx,hz) {
+  // Her own rim: where the surface under her feet ends a real step down
+  // within reach — the roof's edge when no building, post or prop takes
+  // the cones. The aim is marched for where the footing ends, the lip
+  // refined by bisection, the anchor the surface's own last solid — the
+  // parapet's top where a parapet stands, the deck's edge where it does
+  // not. Both arms take the one lip: the pair reads a Y. The footing she
+  // stands on is never the anchor; its ending edge is the one honest
+  // exception the owner asked for, and it keeps every guard — a real
+  // step down, well out from her feet.
+  function slingEdge(hx,hz) {
+    const dropY=(x,z)=>{
+      slingFrom.set(x,p.y+1.2,z)
+      slingTo.set(x,p.y-28,z)
+      const hit=geo.cast(slingFrom,slingTo,.05,false)
+      return hit>.01 ? p.y+1.2-hit : null
+    }
+    const foot=dropY(p.x,p.z)
+    if (foot==null) return null
+    let lo=0, hi=-1
+    for (let d=SLING_NEAR+1;d<=SLING_FAR+4;d+=4) {
+      const y=dropY(p.x+hx*d,p.z+hz*d)
+      if (y==null||y<foot-SLING_DROP) { hi=d; break }
+      lo=d
+    }
+    if (hi<0) return null
+    while (hi-lo>.25) {
+      const mid=(lo+hi)/2, y=dropY(p.x+hx*mid,p.z+hz*mid)
+      if (y==null||y<foot-SLING_DROP) hi=mid; else lo=mid
+    }
+    if (lo<SLING_NEAR) return null
+    const y=dropY(p.x+hx*lo,p.z+hz*lo)
+    return y==null ? null : new Vector3(p.x+hx*lo,y,p.z+hz*lo)
+  }
+  function slingHunt(side,hx,hz,edge) {
     // The arm's own side of forward.
     const rx = hz*side, rz = -hx*side
     // The near cone: eleven metres out, 4.5 to the side, a shade up.
@@ -342,6 +376,9 @@ export function createMotor(ctx) {
       const far = slingProbe(0,0,0,(hx*c+rx*s)*SLING_FAR,SLING_FAR*.09,(hz*c+rz*s)*SLING_FAR)
       if (far) return far
     }
+    // Her own rim: the bare roof's edge ahead takes the line — both arms
+    // share the one lip, the pair reading a Y.
+    if (edge) return edge
     // The ground a real step below: when nothing vertical takes a line —
     // a deck's edge over a lower roof, a pier over the water — the arm's
     // ray drops onto the ground ahead. Her own footing is no anchor: the
@@ -1517,16 +1554,17 @@ export function createMotor(ctx) {
     // Wound up a moment, she has a line out to each side ahead and leans on
     // them: the drawing's cue for the slingshot. Each arm hunts in tiers —
     // the near cone first (the ray it has always cast), then a wider,
-    // farther cone against the static city, and when nothing vertical
-    // takes a line, the ground a real step below. A side with nothing
+    // farther cone against the static city, then the rim of her own
+    // footing (the bare roof's edge ahead, both arms sharing the one lip),
+    // and past that the ground a real step below. A side with nothing
     // there holds no line at all. Nothing is fabricated: every anchor is
-    // the first solid its own ray really met, and a surface she stands on
-    // is never one of them.
+    // the first solid its own ray really met — her own footing never one
+    // of them, its ending edge the one honest exception.
     if (wound > .25) {
       // the camera aims it, and she turns with it
       const hx = forward.x, hz = forward.z
       motor.yaw = Math.atan2(hx,hz)
-      const at = [1,-1].map(side => slingHunt(side,hx,hz))
+      const at = [1,-1].map(side => slingHunt(side,hx,hz,slingEdge(hx,hz)))
       action.sling = at.some(Boolean) ? {
         pull: Math.min(1,(wound-.25)/1.35),
         at

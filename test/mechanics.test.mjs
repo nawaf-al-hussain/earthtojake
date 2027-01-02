@@ -48,10 +48,40 @@ test('a full wind-up slings her far; a quick jump is just a jump',()=>{
   assert(full.far>50,'the owner asked the pull even stronger ('+full.far+')')
 })
 
-test('with nothing ahead to take the lines, a full wind-up is still just a jump',()=>{
-  const bare=leap(1.8,false), full=leap(1.8)
-  assert(!bare.launched,'no anchors, no slingshot')
-  assert(bare.far<full.far-20,JSON.stringify({bare,full}))
+test('a bare roof slings from its own rim, both lines on the one lip',()=>{
+  // The owner's round 4: when no building, post or prop takes the cones,
+  // the surface she stands on offers its own ending — the roof's rim
+  // ahead, a real step down — and both lines take the one lip in a Y.
+  const roof={tag:'building',x:0,y:5,z:0,w:60,h:10,d:60,roof:true}
+  const m=createMotor({shapes:[ground,roof]}); m.reset([0,10,0],0,0)
+  let t=0
+  const step=input=>m.step(t+=1/60,1/60,{x:0,y:0,...input},0,0)
+  for(let i=0;i<30;i++)step({})
+  for(let i=0;i<120;i++)step({run:true})
+  assert(m.action.sling,'armed off the bare roof')
+  const at=m.action.sling.at
+  assert(at.every(Boolean),'both lines took the rim '+JSON.stringify(at.map(a=>a&&[a.x,a.y,a.z])))
+  assert(at[0].distanceTo(at[1])<.3,'the one lip, the Y '+at[0].distanceTo(at[1]))
+  for(const a of at){
+    assert(Math.abs(a.y-10)<.3,'on the roof\'s own height '+a.y)
+    assert(a.z<-28.5&&a.z>-31.5,'at the far rim '+a.z)
+  }
+  step({run:true,jump:true,jumpPressed:true,jumpDown:true})
+  assert.equal(m.action.move,'launch')
+})
+
+test('open ground with no rim at all keeps the wind a plain jump',()=>{
+  // The street runs rimless to its edges: no cone, no lip, no step — the
+  // wind stays a crouch and the release a plain jump.
+  const street={tag:'street',x:0,y:-1,z:0,w:300,h:2,d:300}
+  const m=createMotor({shapes:[street]}); m.reset([0,0,0],0,0)
+  let t=0
+  const step=input=>m.step(t+=1/60,1/60,{x:0,y:0,...input},0,0)
+  for(let i=0;i<30;i++)step({})
+  for(let i=0;i<120;i++)step({run:true})
+  assert.equal(m.action.sling,null,'no rim, no line')
+  step({run:true,jump:true,jumpPressed:true,jumpDown:true})
+  assert.notEqual(m.action.move,'launch')
 })
 
 test('the slingshot arms on any surface she stands on — the street included',()=>{
@@ -74,8 +104,10 @@ test('the slingshot arms on any surface she stands on — the street included',(
 test('one line is a haul to its anchor, not the full wind ahead',()=>{
   // A sign only the left arm can take: the pair is broken, so the yank
   // fires as a haul toward that one anchor at a fraction of the push —
-  // never the full wind straight ahead on a single line.
-  const roof={tag:'building',x:0,y:5,z:0,w:60,h:10,d:60,roof:true}
+  // never the full wind straight ahead on a single line. The roof runs
+  // forty metres deep so its own rim lies past the edge hunt's reach:
+  // the right arm finds nothing at all.
+  const roof={tag:'building',x:0,y:5,z:0,w:60,h:10,d:80,roof:true}
   const sign={tag:'building',grip:true,x:-8,y:12,z:-15,w:10,h:4,d:8}
   const m=createMotor({shapes:[roof,sign]}); m.reset([0,10,0],0,0)
   let t=0
@@ -106,6 +138,30 @@ test('nothing vertical ahead, the ground a step below takes both lines',()=>{
   const at=m.action.sling.at
   assert(at.every(Boolean),'both lines took the lot '+JSON.stringify(at.map(a=>a&&[a.x,a.y,a.z])))
   for(const a of at) assert(a.y<4.5,'a real step below her feet '+a.y)
+  step({run:true,jump:true,jumpPressed:true,jumpDown:true})
+  assert.equal(m.action.move,'launch')
+})
+
+test('the deck\'s own rim takes both lines in a Y before the ground is asked',()=>{
+  // The same deck over the same lot, but standing far enough from the lip
+  // for the rim to be hers to take: the edge hunt answers first, both
+  // lines meeting on the deck's own top at its end — the Y — and the
+  // ground tier never gets the call.
+  const deck={tag:'building',x:0,y:3.5,z:0,w:12,h:7,d:12}
+  const lot={tag:'street',x:0,y:1,z:-16,w:40,h:2,d:16}
+  const m=createMotor({shapes:[deck,lot]}); m.reset([0,7,-1],0,0)
+  let t=0
+  const step=input=>m.step(t+=1/60,1/60,{x:0,y:0,...input},0,0)
+  for(let i=0;i<30;i++)step({})
+  for(let i=0;i<120;i++)step({run:true})
+  assert(m.action.sling,'armed at the rim')
+  const at=m.action.sling.at
+  assert(at.every(Boolean),'both lines took the lip '+JSON.stringify(at.map(a=>a&&[a.x,a.y,a.z])))
+  assert(at[0].distanceTo(at[1])<.3,'the Y')
+  for(const a of at){
+    assert(Math.abs(a.y-7)<.3,'on the deck\'s own top '+a.y)
+    assert(a.z<-5.2&&a.z>-6.8,'at the rim '+a.z)
+  }
   step({run:true,jump:true,jumpPressed:true,jumpDown:true})
   assert.equal(m.action.move,'launch')
 })
