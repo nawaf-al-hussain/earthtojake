@@ -68,17 +68,16 @@ date, record pointer.
 
 ```registry
 
-
 {
   "schema": "etj.registry/2",
   "mainline": "main",
   "sessions": [],
   "lastDeploy": {
-    "when": "2027-01-02 (~06:40 +06)",
-    "bundle": "index-CoqScV8k.js",
-    "sha256": "fdb8b72e97182d3541563d2744b1c80000f5fcbbf57db484c01b1cf28163343f",
-    "worker": "31de648d-0ef6-4c27-b35c-f164043cfa26",
-    "record": "docs/build/DEPLOYMENTS.md — sixtieth record (the slingshot's round 4: the roof's own edge anchors, the pre-tensioned cord out — the hunt's fourth tier reads the surface she stands on when both cones take nothing, marching the aim 5.5–34 m for where her footing ends a real 2.5 m step down, the lip refined by bisection, the anchor the rim's own last solid (parapet top or deck edge), both arms on the one lip so the pair reads a Y, every guard kept (real raycast hit, 4.5 m out, never past 34 m of footing — rimless ground stays a plain jump); the ground tier byte-still behind it; the fiber's round-3 pre-tension (.78*pull taut ride + .021*pull shiver) out whole, the drawn line back to its own honest tension; suite 1496/1496, roster_check PASS 106/106/107 after restore-spider --force (103/103 recovered; the recycle took the scans, the packs carried the build), preflight PASSED, deploy:check PASSED at the fifty-ninth; worker 31de648d, root 1ef0c0fd… (19,676 B) and bundle index-CoqScV8k.js sha256 fdb8b72e… (1,637,311 B) byte-identical live, the pre-tension markers absent and the edge probe present in the served bytes, the protected markers standing (21+15*/32+28*/26+12*, 9.5,13.5, physics \"3.5\" once no \"3.4\"), /race/board 200 + bare 400 + /race/replay 404 as shaped; tagged release/sling-edge-anchors-2027-01-02; the owner's token scrubbed after — rotation overdue, fifth session)"
+    "when": "2027-01-02 (~08:30 +06)",
+    "bundle": "index-CQOt0bcX.js",
+    "sha256": "212c5dbe14d59685b54ce94366c80b490dac43dc5b971eabe977d82328cfdba4",
+    "worker": "1ffc868a-4c0a-4137-b332-6728a039f358",
+    "record": "docs/build/DEPLOYMENTS.md — sixty-first record (the palm axis: the owner's 'still a buggy mess, and now the right hands of these models are large' — the finger curl, dance fists and acrobat digit roll rotated every finger chain about the same local +Z, tuned on the rook's authored mirrored frames; the imported casts are translation-only, where one axis cannot serve both hands — measured, the palm-curl axis reads +0.66-0.71 z left and -0.66-0.71 z right, so the shipped +Z levers the right hand's fingers out of the palm and the ready spread fans them into a starfish; invisible until b900ceb gave the finger slots real skin. atelier.js curlAxis(joints,key): identity-rest rigs read each hand's own axis (ext=hand->index_01, fan=index->pinky, n=palm x ext), signs from the pair — the left toward +Z (the shipped-good side), the right so its axis mirrors the left's across the middle; authored rigs keep Z. movement.js, dance.js, acrobat.js all ride it. Verified render-free: 106 hand pairs, shipped +Z drives the right fingertip opposite to the left on 99, the mirror axis matches on 99; rest pose, rook and swing clip untouched. Suite 1496/1496 on the rebased tree (over 20e4599, file-disjoint), roster_check PASS 106/106/107 after the full-roster handshake recovery (106/106, recorded hashes byte-exact), deploy:check PASSED after completing the sling line's truncated registry sha256 (582cf23); worker 1ffc868a, root 18c7333d… (19,676 B) and bundle index-CQOt0bcX.js sha256 212c5dbe… (1,638,184 B) byte-identical live, the curl-axis builder's \"index_01\"+r window in the served bytes, /race/board 200 + bare 400 + GET /race/replay 404 as shaped; tagged release/su-palm-axis-curl-2027-01-02; the owner's Cloudflare token scrubbed after per rule 7 — rotation overdue)"
   }
 }
 ```

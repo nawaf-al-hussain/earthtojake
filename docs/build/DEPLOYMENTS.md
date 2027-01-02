@@ -4402,3 +4402,79 @@ protected markers standing (haul `21+15*` ×1, push `32+28*` ×1, takeOff
 used for this deploy only and scrubbed after per rule 7 — **rotation
 overdue** (fifth session the same token has crossed chat; both GitHub
 PATs and the Cloudflare token are due at once).
+
+## 61 — the palm axis: the right hands come back — 2027-01-02
+
+The owner, after the rope-socket round: **"It is still a buggy mess. And
+now for some reason the right hands of these models are large."** The
+large right hands root-caused with a palm-axis probe
+(`scripts/probe-palm-axis.mjs`) and fixed game-side in
+`atelier.js`'s new `curlAxis(joints,key)` (commit `912f2a6`, rebased over
+the sling line's `20e4599` — file-disjoint, `src/player/*` against
+`src/game/*`).
+
+**The cause.** The finger curl (`movement.js`'s idle/grip curl), the
+dance fists (`dance.js`) and the acrobat's digit roll (`acrobat.js`) all
+rotate every finger chain about the same local +Z. That one axis was
+tuned on the rook, whose Bip001 chains carry authored mirrored rest
+orientations — there one axis serves both hands. The imported casts are
+translation-only (identity rest orientations), and there one axis
+cannot: measured over the digit-mapped roster, the axis that curls a
+hand's fingertips into its own palm reads +0.66-0.71 z on the left and
+-0.66-0.71 z on the right — the shipped +Z levers the right hand's
+fingers out of the palm, and the ready pose's spread then fans them
+wide: the starfish right hand. It was invisible until `b900ceb`'s digit
+mapping gave the finger slots real skin — on every cast before it, the
+idle curl and the swing grip moved empty bones. The spawn-idle
+screenshot (agent-venom, live site) shows it: the character's right
+hand fanned into a five-fingered star while the left stays relaxed.
+
+**The fix.** `curlAxis` reads each hand's own axis off the rig at rest:
+ext = hand→index_01, fan = index→pinky, n = palm × ext. The palm's sign
+cannot come from the thumb (the thumb rides the palm plane, not its
+normal — `verify-curl-fix.mjs`'s first draft proves the thumb rule
+mis-signs most packs), so the signs come from the pair: the left signs
+toward +Z — the side the shipped code renders correctly — and the right
+signs so its axis mirrors the left's across the body's middle, the
+property a symmetric A-pose rig must have. Authored rigs (non-identity
+rest quaternions) keep the shipped Z exactly; a side whose pair is
+missing keeps Z. All three articulation sites ride it.
+
+**Verified render-free** (`scripts/verify-curl-fix.mjs`): 106 hand
+pairs — the shipped +Z drives the right fingertip opposite to the
+left's curl direction on 99; the derived mirror axis matches the left's
+convention on 99 (7 packs carry asymmetric binds; their axis is their
+own). The rest pose is untouched (the axis only signs the curl), the
+rook is untouched (the identity guard), the swing clip untouched.
+
+Also this round: the recycle took `out/people` mid-build again (a
+native rebuild that died on the lost Bip001 spider scan — the
+production `spider.bin` is the *rebuilt* native, not the source rip the
+scan holds); all 106 packs came back through the full-roster handshake
+recovery (`scripts/recover-all-packs.mjs`, the slug map read off the
+served bundle's `__PEOPLE__` literal), each container-checked, and the
+recorded hashes re-verified byte-exact (mania `f170d576…`,
+agent-anti-venom `237d7632…`, gwenom `b9bfec10…`, spider `3b45a4be…`,
+gwen `beb82ded…`, alexross `86204d69…`, miles `68eed7a6…`, tam
+`12642b1b…`, nia `11152ebb…`, miles-fn `abda2da9…`). The sling line's
+registry record carried a truncated sha256 (sixteen hex chars) that
+deploy:check could not pass against; completed with the served bytes'
+full digest (`582cf23`), their bundle name/worker/date/record untouched.
+Surveys recorded for a later round (`probe-skin-bone.mjs`,
+`probe-arm-mismatch.mjs`): the SMU arm-chain skin rides 5-15° off its
+bone chain at rest against the natives' 4.5-6°, outliers dormammuverse
+32°, ai-apaec 30°.
+
+Gates: suite 1496/1496 (re-run green on the rebased tree),
+roster_check PASS 106/106/107 over the edge build, deploy:check PASSED
+(after the registry completion) before firing. Deployed as worker
+`1ffc868a-4c0a-4137-b332-6728a039f358` (bindings unchanged), verified
+live byte-first with no-store — root `18c7333d…` (19,676 B) and bundle
+`index-CQOt0bcX.js` sha256 `212c5dbe…` (1,638,184 B) byte-identical to
+the local build, the fix's marker in the served bytes (the curl-axis
+builder's `"index_01"+r` window present), `/race/board?route=…` 200 +
+bare 400 + GET `/race/replay` 404 as shaped. Tagged
+`release/su-palm-axis-curl-2027-01-02`. The owner's Cloudflare token
+was used for this deploy only and scrubbed after per rule 7 —
+**rotation overdue** (the same token crossed chat once; both GitHub
+PATs and the Cloudflare token are due).
