@@ -950,11 +950,16 @@ async function start(){
   // position is the adapter's position) and the grapple search reads the
   // motor's own collision surface (motor.geo, grapple.js); without the
   // request nothing of the mode is built and the page is the shared game.
-  const spidey=spideyRequested()?createSpideyMode({player:{position:game.motor.position},geo:game.motor.geo,scene:ctx.scene}):null
-  // Spider mode: when the owner-local character GLB is present (out/spidey/,
-  // docs/spidey/MODE-ENTRY.md) the skinned SpiderFuser takes over the visible
-  // body and the shared actor stands down. Without the GLB the loader
-  // reports 'proxy' and the page keeps the shared actor everywhere.
+  const spidey=spideyRequested()?createSpideyMode({player:{position:game.motor.position},geo:game.motor.geo,scene:ctx.scene,shared:ctx.u,body:params.has('spideyglb')?'glb':'proxy'}):null
+  // Spider mode: the visible body is the game's own TASM2 actor. The
+  // owner-local SpiderFuser GLB (out/spidey/, docs/spidey/MODE-ENTRY.md)
+  // takes the body only when the address asks for it (?spideyglb=1): the
+  // exported asset carried broken inverse binds and a tenth-scale mesh
+  // (both repaired by scripts/fix-fuser-binds.mjs) and its AdvancedSuit
+  // albedo reads black-and-gold, not this game's suit — on the live front
+  // door it drew as a black silhouette over the shared actor standing down
+  // (measured 2027-01-02). The shared actor is what every clip, the IK and
+  // the sole clamp were built against, so it keeps the body by default.
   // The outfit and rope color this browser chose, on before the first frame.
   game.actor.wear(wardrobe.worn)
   game.web(wardrobe.web)

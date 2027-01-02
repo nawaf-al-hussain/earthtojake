@@ -25,6 +25,9 @@
 
 import { Group, Quaternion, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { spiderSkin } from '../../../player/spider/index.js'
+import { depth } from '../../../player/layers.js'
+import { figureShadows } from '../../../player/shade.js'
 
 // Where the owner drops the locally exported character (never committed;
 // out/ is generated-only territory per AGENTS.md). mode.js re-exports this
@@ -105,7 +108,7 @@ function pickPose(state) {
 }
 
 export function createCharacter({ scene = null, fetchImpl = null,
-  paths = CHARACTER_PATHS, makeLoader = null } = {}) {
+  paths = CHARACTER_PATHS, makeLoader = null, shared = null } = {}) {
   const fetcher = fetchImpl ?? (typeof fetch === 'function' ? fetch : null)
   const root = new Group()
   root.visible = false
@@ -230,6 +233,24 @@ export function createCharacter({ scene = null, fetchImpl = null,
         const loader = makeLoader ? makeLoader() : new GLTFLoader()
         const gltf = await loader.parseAsync(buf, '')
         root.add(gltf.scene)
+        // The game's scene carries no three.js lights — every surface is
+        // painted by the game's own shaders. The GLB's stock PBR material
+        // reads black there (measured 2027-01-02: the live front door drew
+        // the skinned body as a solid silhouette once the shared actor
+        // stood down). Paint the body with the suit's own shader
+        // (player/spider/index.js): the same palette, the same sun/night
+        // the city sees, via the stage's shared uniforms.
+        root.traverse(o => {
+          if (!(o.isMesh || o.isSkinnedMesh)) return
+          const map = Array.isArray(o.material)
+            ? o.material.find(m => m?.map)?.map : o.material?.map
+          o.material = spiderSkin(shared ?? {}, map)
+          o.name = o.name || 'SpiderFuser body'
+          o.frustumCulled = false
+          o.castShadow = true
+          o.customDepthMaterial = depth(shared ?? {})
+          figureShadows.add(o)
+        })
         root.traverse(o => {
           if (o.isBone) rig.bones.set(o.name.replace(/^mixamorig:?/, ''), o)
         })

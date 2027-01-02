@@ -117,7 +117,8 @@ export function targetFacingQuat(forward, up, roll = 0) {
 // shared actor (proxy) and reports it honestly. Nothing outside
 // src/game/motion/spidey/ is touched.
 export function createSpideyMode({ player, geo = null, scene = null,
-  fetchImpl = null, makeLoader = null, input, world } = {}) {
+  fetchImpl = null, makeLoader = null, shared = null, body = 'glb',
+  input, world } = {}) {
   if (!player) throw new Error('spidey: player root required')
 
   const state = createSwingState()
@@ -130,7 +131,10 @@ export function createSpideyMode({ player, geo = null, scene = null,
 
   // Character load: owner-local GLB when present, proxy otherwise. The promise
   // resolves with a description either way so the mode can report honestly.
-  const character = createCharacter({ scene, fetchImpl, makeLoader })
+  const character = createCharacter({ scene, fetchImpl, makeLoader, shared,
+  // An empty path list resolves 'proxy' at once: the shared actor keeps
+  // the body and no GLB bytes are fetched.
+  paths: body === 'glb' ? CHARACTER_PATHS : [] })
   let pendingEnd = null // the release clip's name, consumed by the next drive
 
   // The serialized SwingEnd tables: the release clip comes from the picked
