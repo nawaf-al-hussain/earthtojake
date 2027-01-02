@@ -4352,3 +4352,53 @@ owner's Cloudflare token was used for this deploy only and scrubbed after
 per rule 7 — **rotation overdue** (the tokens have now traveled through
 chat across four sessions; both GitHub PATs and the Cloudflare token are
 due).
+
+## The sixtieth — the slingshot's round 4: the roof's own edge anchors, the pre-tensioned cord out (2027-01-02)
+
+The owner's two verdicts on the landed sling line, taken in one pass on
+`task/sling-edge` (the work `a59e6f2`, landed to main by fast-forward over
+the fifty-ninth's tip after the pre-land preflight passed).
+
+**Building edges are anchors now.** The anchor hunt grew its fourth tier:
+when the near cone (the landed ray, byte-for-byte) and the far cone
+(±28°/±40° to 30 m) both take nothing — the bare roof, no buildings
+nearby — the hunt reads the surface she stands on itself. The aim is
+marched (samples 5.5–34 m) for where her footing ends a real step down,
+the lip refined by bisection to a quarter metre, and the anchor taken at
+the surface's own last solid: the parapet's top where a parapet stands,
+the deck's edge where it does not. Both arms share the one lip, so the
+pair reads a Y — two lines from the hands converging on the rim ahead.
+The rim keeps every guard the tiers hold: a real raycast hit (nothing
+fabricated), a real 2.5 m step down (no curb is an anchor), 4.5 m out
+from her feet (no lip at her toes); past 34 m of footing the hunt says
+nothing and rimless ground keeps the wind a plain jump. The ground tier
+stands byte-still behind it (the deck-over-lot contract re-proven: 2.2 m
+from the lip the rim is too close to take and the lot still answers).
+
+**The pre-tensioned cord is gone.** The round-3 hold visuals — the
+charge-tautness ride (`.78*pull`) and the high-frequency shiver
+(`.021*pull*close`) — came out whole; the drawn line reads its own honest
+tension again and the wound lines hang with their natural sag
+(`src/game/fiber.js` byte-identical to its pre-round-3 self, proven
+against `241136b^`).
+
+Gates: suite 1496/1496 (1494 + the rim's two new contracts and the deck's
+own), vite build clean, roster_check PASS 106/106/107 over the edge build
+after `restore-spider.mjs --force` (103/103 recovered byte-exact through
+the handshake — the recycle again took out/scans and the pack sources,
+the prepared `out/pack.bin` and the recovered packs carried the build),
+pre-land preflight PASSED on the pushed branch, deploy:check PASSED at
+the fifty-ninth before firing. Deployed as worker
+`31de648d-0ef6-4c27-b35c-f164043cfa26` (bindings unchanged), verified
+live byte-first with no-store — root `1ef0c0fd…` (19,676 B) and bundle
+`index-CoqScV8k.js` sha256 `fdb8b72e…` (1,637,311 B) byte-identical to
+the local build, the round's markers in the served bytes (the pre-tension
+`?.78*` and `.021*(` both absent, the edge probe's `y-28` present), the
+protected markers standing (haul `21+15*` ×1, push `32+28*` ×1, takeOff
+`26+12*` ×2, wall-rise's `9.5,13.5`, physics `"3.5"` once with no
+`"3.4"`), `/race/board?route=loop-15-p2.5` 200 + bare 400 + GET
+`/race/replay` 404 as shaped. Tagged
+`release/sling-edge-anchors-2027-01-02`. The owner's Cloudflare token was
+used for this deploy only and scrubbed after per rule 7 — **rotation
+overdue** (fifth session the same token has crossed chat; both GitHub
+PATs and the Cloudflare token are due at once).
