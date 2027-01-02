@@ -3,6 +3,7 @@ import { acrobat } from './acrobat.js'
 import { windup, setWeight, sweep } from './windup.js'
 import { locomotion } from './locomotion.js'
 import { repertoire } from './performance.js'
+import { slingDraw, PULL } from './slingstyle.js'
 import { tightrope, leaveCable, perch, footing, counterpoise, reach } from './balance.js'
 import { landingOf } from './phases.js'
 import { V, Y, Z, PI, TAU, sin, cos, abs, min, max, sqrt, smooth, sat, mix, curlAxis } from './atelier.js'
@@ -740,19 +741,28 @@ function perchArm(joints,side,key,{root,action,ready},hold,upper,fore,wrist) {
   wrist.slerp(turnOnto(along,face,fingers,palm),hold)
 }
 
-// Wound up in the slingshot, each arm lies straight along its own line —
-// where the city took one; a side with no anchor keeps its own arm.
-function slingArm(joints,side,key,{root,action},upper,fore,wrist) {
+// Wound up in the slingshot, each arm lies along its own line — where the
+// city took one; a side with no anchor keeps its own arm. The take chooses
+// how: a drawing arm folds instead of lying straight, the high hand lifts
+// off its line, the wrist rolls over it (slingstyle.js's pull families).
+function slingArm(joints,side,key,body,upper,fore,wrist) {
+  const {root,action}=body
   const at=action.sling.at[side>0 ? 0 : 1]
   if(!at) return
+  const draw=body.slingTake ? PULL[body.slingTake.pull] : PULL[0]
   const b=joints['upperarm'+key].b
   b.updateWorldMatrix(true,false)
   const along=root.worldToLocal(at.clone())
     .sub(root.worldToLocal(b.getWorldPosition(V()))).normalize()
-  const P=name=>joints[name+key].p, back=V(0,0,-1), weight=sat(action.sling.pull*3)
+  if(draw.raise) along.lerp(Y,draw.raise*.5).normalize()
+  const P=name=>joints[name+key].p, back=V(0,0,-1)
+  // The drawing arm folds; the other side keeps more of the line so the
+  // pair still reads as two.
+  const weight=sat(action.sling.pull*3)*(1-.55*draw.elbow*(side>0 ? 1 : .62))
   upper.slerp(turnOnto(P('lowerarm').clone().sub(P('upperarm')),back,along,back),weight)
   fore.slerp(turnOnto(P('hand').clone().sub(P('lowerarm')),back,along,back),weight)
   wrist.slerp(turnOnto(P('middle_01').clone().sub(P('hand')),back,along,back),weight)
+  if(draw.wrist) wrist.multiply(turn(Z,draw.wrist*side))
 }
 
 function arm({joints,pose},leg,body) {
@@ -1273,10 +1283,15 @@ export function movement({table,root,uniforms,feet,eyes}) {
       center.y-=(.284-.131*run+.066*slide+impact.depth)*sink
     } else if(skid) center.y-=.27*skid
     if(!landing) center.y-=heft.dip
-    // Drawn back on the lines like a stone in its sling.
+    // Drawn back on the lines like a stone in its sling — the take chosen
+    // off the anchors (slingstyle.js), so every viewer sees the same draw:
+    // how deep she sinks, how far she leans, which way the chest winds.
+    const slingTake=action?.sling?.pull > 0 ? slingDraw(action.sling.at) : null
+    const slingPose=slingTake ? PULL[slingTake.pull] : null
     const pulled=action?.sling?.pull ?? 0
-    center.z-=.24*pulled
-    center.y-=.08*pulled
+    center.z-=(slingPose?.lean ?? .24)*pulled
+    center.y-=(slingPose?.dip ?? .08)*pulled
+    center.x+=(slingPose?.shift ?? 0)*pulled
     if(landing && touchPose) {
       const carry=1-smooth(0,.084,age)
       center.lerp(touchPose.position,carry)
@@ -1394,8 +1409,8 @@ export function movement({table,root,uniforms,feet,eyes}) {
     let rollBody=.11*weight-.039*sway-(.147+.125*run+.137*dash)*steer*move+.01*sin(1.764*t)+
       (landing ? impact.tilt*lead*sink : 0)-.088*(slope?.bank||0)+(beam?.roll||0)
     if(!landing) {
-      pitch+=heft.pitch-.3*(action?.sling?.pull ?? 0)
-      yawBody+=heft.twist
+      pitch+=heft.pitch-(slingPose?.pitch ?? .3)*pulled
+      yawBody+=heft.twist+(slingPose?.coil ?? 0)*pulled
       rollBody+=heft.bank
     }
     if(ready) {
@@ -1416,9 +1431,10 @@ export function movement({table,root,uniforms,feet,eyes}) {
     pose('spine_03',chest)
     pose('neck',aim(.078+.054*run+.46*pitch-.59*sight.pitch,mix(yawBody,sight.yaw,.52),rollBody*.81))
     const head=aim(.028+.031*(1-move)+.043*run+.016*accent-.019*breath-sight.pitch+.302*sink,
-      sight.yaw+.016*sin(t*1.21)+.021*twist-.069*brace,rollBody*.34-.109*sight.yaw+.016*sin(t*1.32))
+      sight.yaw+.016*sin(t*1.21)+.021*twist-.069*brace+(slingPose?.head ?? 0)*pulled,
+      rollBody*.34-.109*sight.yaw+.016*sin(t*1.32))
     pose('head',head)
-    const body={skid:max(skid,landing ? 0 : heft.flare),root,action,t,phase,move,run,dash,chest,breath,steer,settle,catchArm,lead,landing:impact,beam,ready}
+    const body={skid:max(skid,landing ? 0 : heft.flare),root,action,t,phase,move,run,dash,chest,breath,steer,settle,catchArm,lead,landing:impact,beam,ready,slingTake}
     if(typeof __TEST__!=='undefined' && __TEST__)
       (globalThis.qa??={}).rookBody={brace:catchArm,readyDown:ready?.down,readyWeight:ready?.weight}
     for(const leg of legs) arm(rig,leg,body)

@@ -1,4 +1,5 @@
 import { styleSwing } from './swingstyle.js'
+import { slingDraw, slingPoses } from './slingstyle.js'
 import {coast} from './coast.js'
 import {freeFlight,chainBuild} from './performance.js'
 import {swimming} from './swim.js'
@@ -895,6 +896,16 @@ export function acrobat({rig,root,uniforms}) {
   }
 
   const free=freeFlight({spine,pelvis,leg,arm,pitch,yaw,roll,prepare})
+  const sling=slingPoses({spine,pelvis,leg,arm,pitch,yaw,roll})
+  // A pose drawn through overlay() reads its face back through the same
+  // five values the free flight does.
+  const face=draw=>(beat,v)=>{
+    const f=draw(beat,v,bank)
+    aimX=f.aimX; aimY=f.aimY; furrow=f.furrow; drag=f.drag; jolt=f.jolt
+  }
+  // The slingshot's own take, remembered while its yank lasts: the count
+  // ties it to the one flight it was drawn for.
+  let slingTake=null
   const arc=coast({spine,pelvis,leg,arm,pitch,yaw,roll})
   let somersault=0, nextTurn=-Infinity, recover=0
   function overShoulder(beat) {
@@ -2077,7 +2088,7 @@ export function acrobat({rig,root,uniforms}) {
     if(action.mode!=='jump') kickSide=0
     else if(lastMove==='wallrun' && move!=='wallrun') kickSide=wallSide
     lastMove=move
-    if(reset) nextTurn=surfaced=-Infinity
+    if(reset) { nextTurn=surfaced=-Infinity; slingTake=null }
     if(!reset && mode==='swim' && action.mode==='jump')surfaced=t
     if(change || reset) {
       const depth=smooth(.1,.38,phase)*smooth(.86,.53,phase)
@@ -2367,7 +2378,22 @@ export function acrobat({rig,root,uniforms}) {
       if(righting) falling=mix(falling,v.y,brake)
       v.y=falling
       floatPose(t,v,action,beat)
-      if(move==='launch') overlay(1-smooth(.3,.58,beat.age),spring,beat,v)
+      if(move==='launch') {
+        // The slingshot's release and the gain that follows draw their own
+        // takes (slingstyle.js) — the shapes chosen off the anchors, so
+        // every viewer reads the same haul. A zip or perch launch keeps
+        // the spring it always had.
+        if(action.sling) slingTake={draw:slingDraw(action.sling.at),count:beat.count}
+        const mine=slingTake && slingTake.count===beat.count
+        if(mine) {
+          const take=slingTake.draw
+          const clear=(1-brake)*(1-smooth(.04,.89,diving))
+          overlay((1-smooth(.3,.56,beat.age))*clear,
+            face(sling.release[take.release]),beat,v)
+          const haul=smooth(.02,.16,beat.age)*(1-smooth(.34,.52,beat.age))
+          overlay(haul*clear,face(sling.gain[take.gain]),beat,v)
+        } else overlay(1-smooth(.3,.58,beat.age),spring,beat,v)
+      }
       else if(mode==='jump' && kickSide) overlay(1-smooth(.2,.42,beat.age),kick,beat,v)
       else if(mode==='jump' && rig.rebound>0) {
         const held=rig.rebound
