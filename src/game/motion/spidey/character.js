@@ -23,7 +23,7 @@
 // bake_clips_glb.py (clips, currently unplayed). The anim GLB is still the
 // primary fetch (it carries the same mesh), the rig-only GLB the fallback.
 
-import { Group, Quaternion, Vector3 } from 'three'
+import { Box3, Group, Quaternion, Sphere, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { spiderSkin } from '../../../player/spider/index.js'
 import { depth } from '../../../player/layers.js'
@@ -250,6 +250,12 @@ export function createCharacter({ scene = null, fetchImpl = null,
           o.castShadow = true
           o.customDepthMaterial = depth(shared ?? {})
           figureShadows.add(o)
+          // SkinnedMesh.computeBoundingSphere walks the bones on the CPU
+          // (r180) and one of this pack's joint slots reads undefined there;
+          // the pose driver owns the body's extents anyway, so hand the
+          // renderer a fixed ball around the standing figure and skip it.
+          o.boundingSphere = new Sphere(new Vector3(0, .9, 0), 2.2)
+          o.boundingBox = new Box3(new Vector3(-1, 0, -1), new Vector3(1, 1.9, 1))
         })
         root.traverse(o => {
           if (o.isBone) rig.bones.set(o.name.replace(/^mixamorig:?/, ''), o)
